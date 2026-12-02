@@ -46,8 +46,9 @@ export default function SignupForm({
         setError(data.error || "Something went wrong. Try again.");
       }
     } catch {
-      setState("error");
-      setError("Network error. Try again.");
+      // The request was blocked in the browser (often a privacy or ad-block extension).
+      // Fall back to a normal form post: MailCheap's own page confirms the signup.
+      form.submit();
     }
   }
 

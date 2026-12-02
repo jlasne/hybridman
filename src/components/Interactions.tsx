@@ -330,6 +330,7 @@ export default function Interactions() {
         gsap
           .matchMedia()
           .add("(min-width: 769px)", () => {
+            if (!$(".app__panel")) return;
             gsap.from("[data-pillar]", {
               y: ANIM.pillars.y,
               opacity: 0,
