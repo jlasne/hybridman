@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Interactions from "@/components/Interactions";
 import RaceTimeline from "@/components/RaceTimeline";
-import SignupForm from "@/components/SignupForm";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import SplitsBand from "@/components/SplitsBand";
 import { upcoming } from "@/lib/races";
 
 export const revalidate = 86400;
@@ -45,19 +45,7 @@ export default function RacesPage() {
           </div>
         </section>
 
-        <section className="nl" id="newsletter" aria-labelledby="nl-title">
-          <div className="nl__glow early__glow" aria-hidden="true" />
-          <div className="nl__row">
-            <div>
-              <p className="serif accent" data-reveal>One email a week</p>
-              <h2 className="big" id="nl-title" data-reveal data-sheen>Get race updates</h2>
-            </div>
-            <div className="nl__form" data-reveal>
-              <p className="nl__text">New race dates, Journal articles and early access to the app when it opens.</p>
-              <SignupForm source="newsletter" label="Subscribe" />
-            </div>
-          </div>
-        </section>
+        <SplitsBand title="Get race updates" eyebrow="The Splits, 2 emails a week" text="New race dates, ticket openings and race guides, twice a week." />
       </main>
       <SiteFooter base="/" />
     </>

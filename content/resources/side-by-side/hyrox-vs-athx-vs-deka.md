@@ -1,0 +1,33 @@
+---
+title: "HYROX vs ATHX vs DEKA"
+description: "Three hybrid races, three tests. Running distance, format and who each race suits, side by side."
+updated: "2026-12-02"
+order: 1
+---
+
+| | HYROX | DEKA FIT | DEKA MILE | DEKA STRONG | ATHX |
+|---|---|---|---|---|---|
+| Running | 8 × 1 km | 10 × 500 m | 10 × 160 m | None | Endurance zone |
+| Workout | 8 stations | 10 zones | 10 zones | 10 zones | Strength and conditioning zones |
+| Divisions | Open, Pro, Doubles, Relay | Open and more | Open and more | Open and more | Lite, ATHX, Pro |
+| Best for | Runners and all-rounders | Runners | All-rounders | Lifters | All-rounders |
+
+## HYROX
+
+The same 8 stations in the same order at every race. Your time in London compares with your time in Las Vegas. It is the most widespread format, with 107 race weekends planned for the 2026/27 season.
+
+## DEKA
+
+Run by Spartan. Every event has 10 zones, and the format sets how much you run. DEKA STRONG has no running at all, so it suits lifters who want a first race.
+
+## ATHX
+
+A race day split into strength, conditioning and endurance zones. A pure runner or a pure lifter will meet a weak zone.
+
+## Which one first?
+
+- **You run more than you lift:** HYROX or DEKA FIT.
+- **You lift more than you run:** DEKA STRONG or DEKA MILE.
+- **You train both:** any of the 3. Pick the date that leaves you 12 weeks to prepare.
+
+Read the full guide: [HYROX, ATHX or DEKA: 3 rules to pick your first race](/journal/hyrox-athx-deka-which-race).

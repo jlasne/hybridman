@@ -1,49 +1,99 @@
 import Link from "next/link";
-import { BtnLink } from "./Btn";
-import { COACHING_URL, INSTAGRAM_URL } from "@/lib/links";
+import Logo from "./Logo";
+import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/links";
 
 const WORDMARK = "HYBRIDMAN".split("");
+const GOOGLE_SOURCE_URL = "https://www.google.com/preferences/source?q=www.hybridman.app";
+
+const COLS = [
+  {
+    title: "Read",
+    links: [
+      { label: "HYROX vs ATHX vs DEKA", href: "/resources/side-by-side/hyrox-vs-athx-vs-deka" },
+      { label: "The 8 HYROX stations", href: "/resources/stations/the-8-hyrox-stations" },
+      { label: "HYROX weights", href: "/resources/tools/hyrox-weights" },
+      { label: "Your first HYROX", href: "/resources/made-for-you/your-first-hyrox" },
+      { label: "All articles", href: "/journal" },
+    ],
+  },
+  {
+    title: "Resources",
+    links: [
+      { label: "Free tools", href: "/resources/tools" },
+      { label: "Side by side", href: "/resources/side-by-side" },
+      { label: "Station library", href: "/resources/stations" },
+      { label: "Made for you", href: "/resources/made-for-you" },
+      { label: "Race calendar", href: "/races" },
+    ],
+  },
+  {
+    title: "The Splits",
+    links: [
+      { label: "Get The Splits", href: "/#splits" },
+      { label: "The Journal", href: "/journal" },
+    ],
+  },
+  {
+    title: "About",
+    links: [
+      { label: "Diogo", href: "/diogo" },
+      { label: "Contact", href: `mailto:${CONTACT_EMAIL}` },
+    ],
+  },
+];
 
 export default function SiteFooter({ base = "" }: { base?: string }) {
+  void base;
   return (
-    <footer className="footer">
+    <footer className="footer footer--v2">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="footer__glow" src="/img/glow.webp" alt="" aria-hidden="true" />
-      <div className="footer__top">
-        <h2 className="footer__title" data-reveal>
-          Build muscle.<br />Run further.<br />Or both.
-        </h2>
-        <div className="footer__right">
-          <div className="footer__cta" data-reveal>
-            <p>One plan that adapts after every session, with the reason behind every change. Be first when the app opens.</p>
-            <BtnLink href={`${base}#newsletter`}>Get the Journal</BtnLink>
-          </div>
-          <div className="footer__links" data-reveal>
-            <a className="insta" href={INSTAGRAM_URL} target="_blank" rel="noopener" aria-label="PHYSIQUE by Diogo on Instagram">
+      <div className="fgrid">
+        <div className="fgrid__brand" data-reveal>
+          <Logo />
+          <p className="fgrid__tag">The home of hybrid racing and training. Guides, tools and race calendars for HYROX and every hybrid race.</p>
+          <a className="gsource" href={GOOGLE_SOURCE_URL} target="_blank" rel="noopener">
+            <span className="gsource__star" aria-hidden="true">★</span>
+            <span>
+              <b>Add us on Google</b>
+              <small>See Hybridman more often in your results</small>
+            </span>
+          </a>
+          <div className="fgrid__social">
+            <a className="ficon" href={INSTAGRAM_URL} target="_blank" rel="noopener" aria-label="Instagram">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/instagram.svg" alt="" width={32} height={32} />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="insta__hover" src="/icons/instagram-hover.svg" alt="" width={32} height={32} />
+              <img src="/icons/instagram.svg" alt="" width={18} height={18} />
             </a>
-            <ul>
-              <li><a className="link" href={`${base}#app`}>The App</a></li>
-              <li><Link className="link" href="/races">Race Calendar</Link></li>
-              <li><Link className="link" href="/journal">Journal</Link></li>
-              <li><a className="link" href={COACHING_URL} target="_blank" rel="noopener">1:1 Coaching ↗</a></li>
-            </ul>
+            <a className="ficon" href={`mailto:${CONTACT_EMAIL}`} aria-label="Email">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                <rect x="3" y="5" width="18" height="14" rx="2" />
+                <path d="m4 7 8 6 8-6" />
+              </svg>
+            </a>
           </div>
         </div>
+        {COLS.map((c) => (
+          <nav key={c.title} className="fgrid__col" aria-label={c.title} data-reveal>
+            <p className="fgrid__h">{c.title}</p>
+            <ul>
+              {c.links.map((l) => (
+                <li key={l.label}>
+                  {l.href.startsWith("/") ? (
+                    <Link className="link" href={l.href}>{l.label}</Link>
+                  ) : (
+                    <a className="link" href={l.href}>{l.label}</a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
       </div>
       <div className="footer__bottom">
         <div className="footer__rule" aria-hidden="true" />
         <div className="footer__legal">
-          <p className="footer__by">
-            <span>An app by</span>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icons/logo-physique.svg" alt="PHYSIQUE" width={110} height={14} />
-            <span className="serif">by Diogo</span>
-          </p>
-          <p>© 2026 PHYSIQUE by Diogo. All Rights Reserved.</p>
+          <p>Founded by Diogo, hybrid coach and creator of the PHYSIQUE Hybrid Method®</p>
+          <p>© 2026 Hybridman. All Rights Reserved.</p>
         </div>
         <div className="wordmark" aria-hidden="true" data-wordmark>
           {WORDMARK.map((c, i) => (

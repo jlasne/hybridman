@@ -8,7 +8,6 @@ import SignupForm from "@/components/SignupForm";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { formatDate, getPost, getPosts } from "@/lib/journal";
-import { COACHING_URL } from "@/lib/links";
 
 type Params = { slug: string };
 
@@ -53,15 +52,9 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
           <div className="prose" dangerouslySetInnerHTML={{ __html: post.html }} />
 
           <aside className="post__cta" aria-label="Get the app">
-            <p className="serif accent">Hybridman: Muscles &amp; Miles</p>
-            <p className="post__cta-title">One plan that adapts after every session</p>
-            <SignupForm source="journal" />
-            <p className="post__coach">
-              Want a coach, not just an app?{" "}
-              <a className="uline" href={COACHING_URL} target="_blank" rel="noopener">
-                <span>Train 1:1 with Diogo ↗</span>
-              </a>
-            </p>
+            <p className="serif accent">The Splits</p>
+            <p className="post__cta-title">2 short emails a week on hybrid training and racing</p>
+            <SignupForm source="splits" label="Get The Splits" hint="Free. 2 emails a week. Unsubscribe in 1 click." />
           </aside>
         </article>
 

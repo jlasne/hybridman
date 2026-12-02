@@ -89,7 +89,7 @@ export default function Interactions() {
       if (el !== 0) {
         el.setAttribute("tabindex", "-1");
         el.focus({ preventScroll: true });
-        if (id === "#newsletter") setTimeout(() => $<HTMLInputElement>("#newsletter input[type=email]")?.focus({ preventScroll: true }), 1400);
+        if (id === "#splits") setTimeout(() => $<HTMLInputElement>("#splits input[type=email]")?.focus({ preventScroll: true }), 1400);
       }
       history.replaceState(null, "", id);
     };

@@ -1,4 +1,4 @@
-export type WaitlistSource = "hero" | "newsletter" | "journal";
+export type WaitlistSource = "hero" | "newsletter" | "journal" | "splits";
 
 export type WaitlistPayload = {
   email: string;
