@@ -7,7 +7,7 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getPosts } from "@/lib/journal";
 import { COACHING_URL } from "@/lib/links";
-import { byMonth } from "@/lib/races";
+import { upcoming } from "@/lib/races";
 
 // Re-render daily so the calendar moves with today's date
 export const revalidate = 86400;
@@ -49,7 +49,8 @@ const STEPS = [
 export default function Home() {
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
-  const months = byMonth(6, now);
+  const horizon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 6, 1)).toISOString().slice(0, 10);
+  const races = upcoming(now).filter((r) => r.start < horizon);
   const checked = now.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
   const posts = getPosts().slice(0, 3);
 
@@ -172,25 +173,22 @@ export default function Home() {
 
         {/* ============ RACE CALENDAR ============ */}
         <section className="races" id="races" aria-labelledby="races-title">
-          <div className="races__headrow">
-            <div>
+          <div className="races__grid">
+            <div className="races__aside">
               <p className="serif accent" data-reveal>Training for a race?</p>
               <h2 className="big races__title" id="races-title" data-reveal data-sheen>
                 Next on the<br />start line
               </h2>
+              <p className="races__intro" data-reveal>
+                HYROX, ATHX and DEKA races across the US and Europe for the next 6 months. One line per race brand.
+              </p>
+              <p className="races__note" data-reveal>
+                Dates from the official calendars, checked {checked}. Registration links coming soon.
+              </p>
             </div>
-            <p className="races__intro" data-reveal>
-              HYROX, ATHX and DEKA races across the US and Europe for the next 6 months. Scroll sideways and filter by
-              brand or region.
-            </p>
-          </div>
-          <div data-reveal>
-            <RaceTimeline months={months} today={today} />
-          </div>
-          <div className="races__foot">
-            <p className="races__note" data-reveal>
-              Dates from the official calendars, checked {checked}. Registration links coming soon.
-            </p>
+            <div data-reveal>
+              <RaceTimeline races={races} today={today} />
+            </div>
           </div>
         </section>
 

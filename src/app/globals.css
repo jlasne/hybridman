@@ -719,100 +719,6 @@ html.lenis, html.lenis body { height: auto; }
 }
 
 /* =========================================================================
-   RACE CALENDAR: visual timeline
-   ========================================================================= */
-.races { padding-left: var(--pad-x); padding-right: 0; }
-.races__headrow {
-  max-width: 1280px; margin: 0 auto 48px; padding-right: var(--pad-x);
-  display: flex; justify-content: space-between; align-items: flex-end; gap: 48px;
-}
-.races__title { margin-top: 16px; }
-.races__intro { max-width: 340px; font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.85); }
-.races .races__foot { max-width: 1280px; margin: 40px auto 0; padding-right: var(--pad-x); }
-
-.tl { --c-hyrox: var(--lime); --c-athx: var(--cyan); --c-deka: var(--blue); }
-.tl__filters { max-width: 1280px; margin: 0 auto 24px; padding-right: var(--pad-x); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.tl__group { display: flex; gap: 8px; flex-wrap: wrap; }
-.tl__filter {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 12px; border-radius: 8px; border: 1px solid var(--stroke);
-  font-size: 14px; color: var(--gray);
-  transition: border-color .25s, color .25s, background-color .25s;
-}
-.tl__filter:hover { border-color: var(--gray); color: var(--white); }
-.tl__filter[aria-pressed="true"] { background: var(--gray-900); border-color: #4b4b4b; color: var(--white); }
-.tl__swatch { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-.tl__filter--hyrox .tl__swatch { background: var(--c-hyrox); }
-.tl__filter--athx .tl__swatch { background: var(--c-athx); }
-.tl__filter--deka .tl__swatch { background: var(--c-deka); }
-.tl__filter[aria-pressed="false"] .tl__swatch { opacity: .35; }
-
-.tl__scroller {
-  overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
-  padding-bottom: 16px; scrollbar-width: thin; scrollbar-color: var(--stroke) transparent;
-  -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
-  mask-image: linear-gradient(90deg, #000 85%, transparent);
-}
-.tl__months { display: flex; gap: 12px; width: max-content; padding-right: 20vw; }
-.tl__month {
-  scroll-snap-align: start;
-  width: 300px; padding: 20px; border-radius: 16px;
-  border: 1px solid var(--stroke);
-  background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,0) 40%);
-}
-.tl__mhead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.tl__mname { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: 24px; line-height: 1; }
-.tl__mname span { color: var(--gray); font-size: 14px; margin-left: 4px; }
-.tl__count { font-family: var(--font-serif); font-size: 18px; color: var(--blue); }
-
-.tl__ruler { position: relative; height: 28px; margin: 18px 0 16px; }
-.tl__ruler .grad-rule { position: absolute; left: 0; right: 0; top: 13px; opacity: .8; }
-.tl__ruler::before { /* day ticks */
-  content: ""; position: absolute; left: 0; right: 0; top: 10px; height: 7px;
-  background: repeating-linear-gradient(90deg, rgba(255,255,255,.18) 0 1px, transparent 1px calc(100% / 30));
-}
-.tl__pin {
-  position: absolute; top: 7px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%;
-  border: 2px solid #000; background: var(--white);
-  box-shadow: 0 0 10px currentColor;
-}
-.tl__pin--hyrox { background: var(--c-hyrox); color: var(--c-hyrox); }
-.tl__pin--athx { background: var(--c-athx); color: var(--c-athx); }
-.tl__pin--deka { background: var(--c-deka); color: var(--c-deka); }
-.tl__today {
-  position: absolute; top: -10px; translate: -50% 0;
-  font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
-  padding: 2px 6px; border-radius: 4px; background: var(--white); color: var(--black);
-}
-.tl__today::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 22px; background: var(--white); }
-
-.tl__races { display: flex; flex-direction: column; gap: 8px; }
-.tl__race {
-  --c: var(--white);
-  position: relative; padding: 12px 12px 12px 16px; border-radius: 8px;
-  background: var(--gray-900); border: 1px solid var(--stroke); overflow: hidden;
-  transition: border-color .3s var(--ease-out), translate .3s var(--ease-out);
-}
-.tl__race::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
-.tl__race:hover { border-color: #4b4b4b; translate: 0 -2px; }
-.tl__race--hyrox { --c: var(--c-hyrox); }
-.tl__race--athx { --c: var(--c-athx); }
-.tl__race--deka { --c: var(--c-deka); }
-.tl__race-top { display: flex; justify-content: space-between; align-items: center; }
-.tl__brand { font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--c); }
-.tl__when { font-size: 11px; color: var(--gray); }
-.tl__city { margin-top: 6px; font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: 18px; line-height: 1.05; }
-.tl__meta { display: flex; justify-content: space-between; margin-top: 4px; font-size: 13px; color: rgba(255,255,255,.8); }
-.tl__meta span:last-child { color: var(--gray); font-size: 11px; letter-spacing: .08em; }
-.tl__label { margin-top: 6px; font-size: 16px; color: var(--lime); }
-.tl__empty { font-size: 13px; color: var(--gray); padding: 12px 0; }
-
-@media (max-width: 768px) {
-  .races__headrow { flex-direction: column; align-items: flex-start; gap: 20px; }
-  .tl__month { width: 270px; padding: 16px; }
-}
-
-/* =========================================================================
    COACHING BAND (redirect to physiquebydiogo.com)
    ========================================================================= */
 .coachband { padding: 0 var(--pad-x) 106px; }
@@ -846,11 +752,6 @@ html.lenis, html.lenis body { height: auto; }
 .footer__by { display: flex; align-items: center; gap: 10px; }
 .footer__by img { width: 110px; height: auto; }
 .footer__by .serif { font-size: 18px; }
-.tl__months { padding-left: max(0px, calc((100vw - var(--pad-x) - 1280px) / 2)); }
-/* Calendar: one shared left edge for title, filters and the first month */
-.races { --edge: max(var(--pad-x), calc((100vw - 1280px) / 2)); padding-left: 0; padding-right: 0; }
-.races__headrow, .tl__filters, .races .races__foot { max-width: none; margin-left: 0; margin-right: 0; padding-left: var(--edge); padding-right: var(--edge); }
-.tl__months { padding-left: var(--edge); }
 
 /* =========================================================================
    HERO additions: eyebrow, lede, inline sign-up
@@ -982,3 +883,105 @@ html.lenis, html.lenis body { height: auto; }
   .post__cta { padding: 24px 20px; }
 }
 .nl__row .big { margin-top: 16px; }
+
+/* =========================================================================
+   RACE CALENDAR: git-graph style (one lane per brand, one dot per race)
+   ========================================================================= */
+.races { padding: 106px var(--pad-x); }
+.races__grid { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; }
+.races__aside { position: sticky; top: 120px; display: flex; flex-direction: column; gap: 24px; }
+.races__title { margin-top: -8px; }
+.races__intro { max-width: 360px; font-size: 16px; line-height: 1.45; color: rgba(255,255,255,.85); }
+.races__note { max-width: 360px; font-size: 13px; line-height: 1.4; color: var(--gray); }
+
+.rg { --c-hyrox: var(--lime); --c-athx: var(--cyan); --c-deka: var(--blue); --lane: 22px; --row: 52px; }
+.rg__filters { display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.rg__group { display: flex; gap: 6px; flex-wrap: wrap; }
+.rg__filter {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 10px; border-radius: 8px; border: 1px solid transparent;
+  font-size: 13px; color: var(--gray);
+  transition: border-color .25s, color .25s, background-color .25s;
+}
+.rg__filter:hover { color: var(--white); }
+.rg__filter[aria-pressed="true"] { border-color: var(--stroke); color: var(--white); }
+.rg__swatch { width: 10px; height: 2px; border-radius: 2px; background: currentColor; }
+.rg__filter--hyrox .rg__swatch { background: var(--c-hyrox); }
+.rg__filter--athx .rg__swatch { background: var(--c-athx); }
+.rg__filter--deka .rg__swatch { background: var(--c-deka); }
+.rg__filter[aria-pressed="false"] .rg__swatch { opacity: .3; }
+
+.rg__list { border-top: 1px solid var(--stroke); }
+.rg__row {
+  display: grid; grid-template-columns: 96px calc(var(--lane) * 3) minmax(0, 1fr) auto;
+  align-items: center; column-gap: 16px;
+  min-height: var(--row);
+}
+.rg__row--race { border-bottom: 1px solid rgba(45,45,45,.55); transition: background-color .25s; }
+.rg__row--race:hover { background: linear-gradient(90deg, rgba(255,255,255,.03), rgba(255,255,255,0)); }
+.rg__date { font-size: 13px; color: var(--gray); font-variant-numeric: tabular-nums; }
+
+/* lanes: three thin vertical lines that run through every row */
+.rg__lanes { align-self: stretch; display: grid; grid-template-columns: repeat(3, var(--lane)); }
+.rg__lane { position: relative; display: grid; place-items: center; }
+.rg__lane::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--c); opacity: .55; transition: opacity .3s; }
+.rg__lane.is-off::before { opacity: .08; }
+.rg__lane--hyrox { --c: var(--c-hyrox); }
+.rg__lane--athx { --c: var(--c-athx); }
+.rg__lane--deka { --c: var(--c-deka); }
+.rg__node {
+  position: relative; z-index: 1; width: 11px; height: 11px; border-radius: 50%;
+  background: #000; border: 2px solid var(--c); box-shadow: 0 0 0 3px #000, 0 0 12px var(--c);
+  transition: transform .3s var(--ease-out);
+}
+.rg__row--race:hover .rg__node { transform: scale(1.25); }
+.is-major .rg__node { width: 15px; height: 15px; background: var(--c); }
+
+.rg__label { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.rg__city { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: 18px; line-height: 1.1; white-space: nowrap; }
+.rg__meta { font-size: 12px; color: var(--gray); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.is-major .rg__meta { color: var(--lime); }
+.rg__when { font-size: 12px; color: var(--gray); text-align: right; font-variant-numeric: tabular-nums; }
+
+.rg__row--month { min-height: 44px; }
+.rg__month { font-size: 20px; color: var(--blue); grid-column: 3 / -1; }
+.rg__row--today { min-height: 36px; position: relative; }
+.rg__row--today .rg__date { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--white); }
+.rg__row--today .rg__lane::before { top: 50%; }
+.rg__todayline { grid-column: 3 / -1; height: 1px; background: linear-gradient(90deg, var(--white), rgba(255,255,255,0)); }
+.rg__row:last-child .rg__lane::before { bottom: 50%; }
+.rg__more { display: inline-block; margin-top: 20px; color: var(--gray); }
+.rg__more:hover { color: var(--white); }
+
+@media (max-width: 1024px) {
+  .races__grid { grid-template-columns: 1fr; gap: 40px; }
+  .races__aside { position: static; }
+}
+@media (max-width: 768px) {
+  .races { padding: 88px var(--pad-x); }
+  .rg { --lane: 16px; --row: 56px; }
+  .rg__row { grid-template-columns: 58px calc(var(--lane) * 3) minmax(0, 1fr); column-gap: 10px; }
+  .rg__when { display: none; }
+  .rg__label { flex-direction: column; gap: 2px; }
+  .rg__city { font-size: 16px; }
+  .rg__date { font-size: 12px; }
+}
+/* calendar: lighter pass */
+.races__title { font-size: var(--fs-h3); line-height: .9375; margin-top: 0; }
+.rg__list { border-top: 0; }
+.rg__row--race { border-bottom: 0; }
+.rg__row--race:hover { background: none; }
+.rg__row--race:hover .rg__city { color: var(--c-row, var(--white)); }
+.rg__row--hyrox { --c-row: var(--c-hyrox); }
+.rg__row--athx { --c-row: var(--c-athx); }
+.rg__row--deka { --c-row: var(--c-deka); }
+.rg__city { transition: color .25s; }
+.rg { --row: 44px; }
+.rg__row--month { min-height: 52px; align-items: end; padding-bottom: 6px; }
+@media (max-width: 768px) {
+  .rg { --row: 52px; }
+  .rg__label { gap: 0; }
+  .rg__meta { font-size: 11px; }
+}
+.rg__row--month { padding-bottom: 0; align-items: stretch; }
+.rg__month { align-self: end; padding-bottom: 6px; }
