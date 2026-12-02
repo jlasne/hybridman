@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Logo from "./Logo";
 import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/links";
 
 const WORDMARK = "HYBRIDMAN".split("");
@@ -50,8 +51,7 @@ export default function SiteFooter({ base = "" }: { base?: string }) {
       <img className="footer__glow" src="/img/glow.webp" alt="" aria-hidden="true" />
       <div className="fgrid">
         <div className="fgrid__brand" data-reveal>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="fgrid__logo" src="/brand/logo-19-lockup-white.png" alt="Hybridman" width={345} height={202} />
+          <span className="fgrid__logo"><Logo tagline /></span>
           <p className="fgrid__tag">The home of hybrid racing and training. Guides, tools and race calendars for HYROX and every hybrid race.</p>
           <a className="gsource" href={GOOGLE_SOURCE_URL} target="_blank" rel="noopener">
             <span className="gsource__star" aria-hidden="true">★</span>
