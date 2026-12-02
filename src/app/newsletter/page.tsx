@@ -43,7 +43,7 @@ export default function NewsletterPage() {
               Free, twice a week, straight to your inbox: {SPLITS.pitch.split(": ")[1]}
             </p>
             <div className="splits-hero__form" data-hero-intro>
-              <SignupForm source="splits" />
+              <SignupForm />
             </div>
           </div>
         </section>

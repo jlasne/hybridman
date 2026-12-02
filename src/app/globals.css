@@ -1310,3 +1310,6 @@ html.lenis, html.lenis body { height: auto; }
 .brand__word { letter-spacing: .24em; font-size: 18px; }
 .brand--sm .brand__word { font-size: 16px; }
 @media (max-width: 860px) { .brand__word { font-size: 15px; letter-spacing: .2em; } }
+.brand__mark { display: block; flex: none; }
+.signup__hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.fgrid__logo { width: 180px; height: auto; }

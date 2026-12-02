@@ -59,7 +59,7 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
           <aside className="post__cta" aria-label="Get the newsletter">
             <p className="serif accent">Free newsletter</p>
             <p className="post__cta-title">One training rule, the next races and the best articles of the week. Twice a week.</p>
-            <SignupForm source="splits" />
+            <SignupForm />
           </aside>
         </article>
 

@@ -1,55 +1,69 @@
 "use client";
 
 import { useId, useState } from "react";
-import { EMAIL_RE, joinWaitlist, type WaitlistSource } from "@/lib/waitlist";
 import { Roll } from "./Btn";
+import { EMAIL_RE, MAILCHEAP_FORM_URL } from "@/lib/waitlist";
 
 type Props = {
-  source: WaitlistSource;
   label?: string;
   hint?: string;
-  done?: string;
 };
 
-/** One email field + one button. Signs up to the newsletter (2 emails a week). */
+/** Newsletter signup, posted to MailCheap (Hybridman list).
+ *  Works without JavaScript (plain form POST); with JavaScript it stays on the page. */
 export default function SignupForm({
-  source,
   label = "Get the newsletter",
   hint = "Free. 2 emails a week. Unsubscribe in 1 click.",
-  done = "You’re in. Your first newsletter lands in your inbox this week.",
 }: Props) {
   const id = useId();
   const [email, setEmail] = useState("");
-  const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
+  const [state, setState] = useState<"idle" | "loading" | "done" | "pending" | "error">("idle");
   const [error, setError] = useState("");
 
-  async function onSubmit(e: React.FormEvent) {
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     if (!EMAIL_RE.test(email.trim())) {
       setState("error");
       setError("Enter a valid email address.");
       return;
     }
     setState("loading");
-    const res = await joinWaitlist({ email, source });
-    if (res.ok) setState("done");
-    else {
+    try {
+      const body = new URLSearchParams();
+      body.set("email", email.trim());
+      body.set("website", (form.elements.namedItem("website") as HTMLInputElement | null)?.value ?? "");
+      const res = await fetch(MAILCHEAP_FORM_URL, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; pending?: boolean; error?: string };
+      if (data.ok) {
+        setState(data.pending ? "pending" : "done");
+      } else {
+        setState("error");
+        setError(data.error || "Something went wrong. Try again.");
+      }
+    } catch {
       setState("error");
-      setError(res.error ?? "Something went wrong. Try again.");
+      setError("Network error. Try again.");
     }
   }
 
-  if (state === "done") {
+  if (state === "done" || state === "pending") {
     return (
       <p className="signup__done" role="status">
         <span className="signup__check" aria-hidden="true">✓</span>
-        {done}
+        {state === "pending"
+          ? "Almost there. Check your inbox and confirm your email."
+          : "You’re in. Your first newsletter lands in your inbox this week."}
       </p>
     );
   }
 
   return (
-    <form className="signup" onSubmit={onSubmit} noValidate>
+    <form className="signup" action={MAILCHEAP_FORM_URL} method="post" onSubmit={onSubmit} noValidate>
       <label htmlFor={`${id}-email`} className="sr-only">
         Email address
       </label>
@@ -57,6 +71,8 @@ export default function SignupForm({
         id={`${id}-email`}
         className="field__input"
         type="email"
+        name="email"
+        required
         inputMode="email"
         autoComplete="email"
         placeholder="you@email.com"
@@ -68,10 +84,12 @@ export default function SignupForm({
         aria-invalid={state === "error"}
         aria-describedby={`${id}-msg`}
       />
+      {/* Honeypot: only bots fill it in */}
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="signup__hp" defaultValue="" />
       <button type="submit" className="btn" disabled={state === "loading"}>
         <Roll>{state === "loading" ? "Joining…" : label}</Roll>
       </button>
-      <p id={`${id}-msg`} className={`signup__msg ${state === "error" ? "is-error" : ""}`}>
+      <p id={`${id}-msg`} className={`signup__msg ${state === "error" ? "is-error" : ""}`} role={state === "error" ? "alert" : undefined}>
         {state === "error" ? error : hint}
       </p>
     </form>

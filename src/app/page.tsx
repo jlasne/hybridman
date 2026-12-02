@@ -68,7 +68,7 @@ export default function Home() {
                   week.
                 </p>
                 <div className="hero__formwrap" data-hero-intro id="splits-hero">
-                  <SignupForm source="splits" />
+                  <SignupForm />
                 </div>
                 <p className="hero__credit" data-hero-intro>
                   <span className="hero__avatar" aria-hidden="true" />

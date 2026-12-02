@@ -20,7 +20,7 @@ export default function SplitsBand({
         </div>
         <div className="nl__form" data-reveal>
           <p className="nl__text">{text}</p>
-          <SignupForm source="splits" />
+          <SignupForm />
         </div>
       </div>
     </section>
