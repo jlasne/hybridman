@@ -1,18 +1,11 @@
-/* Hybridman mark, direction A ("The Bridge"): two pillars for strength,
-   joined by a gradient lane for the engine. Works from 16px to billboard. */
-export function LogoMark({ size = 28, id = "lm" }: { size?: number; id?: string }) {
+/* Hybridman mark: logo direction 19 (kettlebell), redrawn as clean vector.
+   Temporary until the partners pick the final direction. */
+export function LogoMark({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <defs>
-        <linearGradient id={id} x1="0" x2="1">
-          <stop offset="0" stopColor="#e0fbac" />
-          <stop offset=".45" stopColor="#24c7d6" />
-          <stop offset="1" stopColor="#0099ff" />
-        </linearGradient>
-      </defs>
-      <rect x="4" y="3" width="6" height="26" rx="1.5" fill="#fff" />
-      <rect x="22" y="3" width="6" height="26" rx="1.5" fill="#fff" />
-      <rect x="2" y="13.5" width="28" height="5" rx="2.5" fill={`url(#${id})`} />
+    <svg width={(size * 100) / 136} height={size} viewBox="0 0 100 136" fill="none" aria-hidden="true">
+      <path d="M4.3 60 V48 A45.7 45.7 0 0 1 95.7 48 V60" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M13.5 66 V48 A36.5 36.5 0 0 1 86.5 48 V66" stroke="currentColor" strokeWidth="9" />
+      <path d="M50 40 A50 50 0 0 1 84 126.6 L80 136 H20 L16 126.6 A50 50 0 0 1 50 40 Z" fill="currentColor" />
     </svg>
   );
 }
