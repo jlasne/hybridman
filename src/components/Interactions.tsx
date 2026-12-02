@@ -184,6 +184,7 @@ export default function Interactions() {
         const prev = index;
         index = i;
         dots.forEach((d, n) => d.setAttribute("aria-current", n === i ? "true" : "false"));
+        $$("[data-phone-screen]").forEach((sc, n) => sc.classList.toggle("is-on", n === i));
         titles.forEach((el, n) => {
           el.classList.toggle("is-active", n === i);
           el.setAttribute("aria-hidden", n === i ? "false" : "true");
@@ -382,7 +383,7 @@ export default function Interactions() {
           );
         });
 
-        gsap.from("[data-rule]", {
+        if ($(".races__list")) gsap.from("[data-rule]", {
           scaleX: 0,
           duration: ANIM.rules.duration,
           ease: ANIM.rules.ease,
@@ -390,7 +391,7 @@ export default function Interactions() {
           scrollTrigger: { trigger: ".races__list", start: "top 80%", once: true },
         });
 
-        gsap.from("[data-vline]", {
+        if ($("[data-vline]")) gsap.from("[data-vline]", {
           scaleY: 0,
           duration: 1.1,
           ease: "power3.inOut",
