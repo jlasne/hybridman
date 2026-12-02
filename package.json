@@ -9,8 +9,10 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "gray-matter": "^4.0.3",
     "gsap": "^3.12.5",
     "lenis": "^1.1.13",
+    "marked": "^15.0.12",
     "next": "15.5.29",
     "react": "19.1.0",
     "react-dom": "19.1.0"

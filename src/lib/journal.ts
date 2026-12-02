@@ -1,0 +1,64 @@
+import fs from "node:fs";
+import path from "node:path";
+import matter from "gray-matter";
+import { marked } from "marked";
+
+// Journal posts live as Markdown files in /content/journal (one file per post).
+const DIR = path.join(process.cwd(), "content", "journal");
+
+export type PostMeta = {
+  slug: string;
+  title: string;
+  description: string;
+  date: string; // ISO
+  category: string;
+  author: string;
+  readMinutes: number;
+};
+
+export type Post = PostMeta & { html: string };
+
+function readFile(file: string): Post {
+  const slug = file.replace(/\.md$/, "");
+  const raw = fs.readFileSync(path.join(DIR, file), "utf8");
+  const { data, content } = matter(raw);
+  const words = content.split(/\s+/).filter(Boolean).length;
+  return {
+    slug,
+    title: String(data.title ?? slug),
+    description: String(data.description ?? ""),
+    date: String(data.date ?? ""),
+    category: String(data.category ?? "Journal"),
+    author: String(data.author ?? "Hybridman Journal"),
+    readMinutes: Math.max(1, Math.round(words / 220)),
+    html: marked.parse(content, { async: false }) as string,
+  };
+}
+
+export function getPosts(): PostMeta[] {
+  if (!fs.existsSync(DIR)) return [];
+  return fs
+    .readdirSync(DIR)
+    .filter((f) => f.endsWith(".md"))
+    .map((f) => {
+      const { html: _html, ...meta } = readFile(f);
+      void _html;
+      return meta;
+    })
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+export function getPost(slug: string): Post | null {
+  const file = `${slug}.md`;
+  if (!/^[a-z0-9-]+$/.test(slug) || !fs.existsSync(path.join(DIR, file))) return null;
+  return readFile(file);
+}
+
+export function formatDate(iso: string) {
+  return new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}

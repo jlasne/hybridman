@@ -1,10 +1,24 @@
 "use client";
 
-import { useState } from "react";
-import { EMAIL_RE, joinWaitlist } from "@/lib/waitlist";
+import { useId, useState } from "react";
+import { EMAIL_RE, joinWaitlist, type WaitlistSource } from "@/lib/waitlist";
 import { Roll } from "./Btn";
 
-export default function HeroForm() {
+type Props = {
+  source: WaitlistSource;
+  label?: string;
+  hint?: string;
+  done?: string;
+};
+
+/** One email field + one button. Signs up to the waitlist and the newsletter. */
+export default function SignupForm({
+  source,
+  label = "Get Early Access",
+  hint = "Early access and the weekly newsletter. Unsubscribe in one click.",
+  done = "You’re on the list. We’ll email you the day the app opens.",
+}: Props) {
+  const id = useId();
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [error, setError] = useState("");
@@ -17,7 +31,7 @@ export default function HeroForm() {
       return;
     }
     setState("loading");
-    const res = await joinWaitlist({ email, newsletter: true, source: "hero" });
+    const res = await joinWaitlist({ email, source });
     if (res.ok) setState("done");
     else {
       setState("error");
@@ -27,20 +41,20 @@ export default function HeroForm() {
 
   if (state === "done") {
     return (
-      <p className="hero__done" role="status">
-        <span className="hero__check" aria-hidden="true">✓</span>
-        You&rsquo;re on the list. We&rsquo;ll email you the day the app opens.
+      <p className="signup__done" role="status">
+        <span className="signup__check" aria-hidden="true">✓</span>
+        {done}
       </p>
     );
   }
 
   return (
-    <form className="hero__form" onSubmit={onSubmit} noValidate>
-      <label htmlFor="hero-email" className="sr-only">
+    <form className="signup" onSubmit={onSubmit} noValidate>
+      <label htmlFor={`${id}-email`} className="sr-only">
         Email address
       </label>
       <input
-        id="hero-email"
+        id={`${id}-email`}
         className="field__input"
         type="email"
         inputMode="email"
@@ -52,13 +66,13 @@ export default function HeroForm() {
           if (state === "error") setState("idle");
         }}
         aria-invalid={state === "error"}
-        aria-describedby="hero-msg"
+        aria-describedby={`${id}-msg`}
       />
       <button type="submit" className="btn" disabled={state === "loading"}>
-        <Roll>{state === "loading" ? "Joining…" : "Get Early Access"}</Roll>
+        <Roll>{state === "loading" ? "Joining…" : label}</Roll>
       </button>
-      <p id="hero-msg" className={`hero__msg ${state === "error" ? "is-error" : ""}`}>
-        {state === "error" ? error : "Waitlist and weekly newsletter. Unsubscribe in one click."}
+      <p id={`${id}-msg`} className={`signup__msg ${state === "error" ? "is-error" : ""}`}>
+        {state === "error" ? error : hint}
       </p>
     </form>
   );

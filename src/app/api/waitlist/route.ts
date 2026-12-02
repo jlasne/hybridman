@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
-import { EMAIL_RE, RACE_OPTIONS } from "@/lib/waitlist";
+import { EMAIL_RE } from "@/lib/waitlist";
 
 // Waitlist + newsletter capture.
-// TODO: connect the email provider (to be chosen) so sign-ups are stored and tagged
-// with `race`, `newsletter` and `source`. Until then this endpoint only validates.
+// TODO: connect Mailcheap so sign-ups are stored and tagged with `source`.
+// Until then this endpoint only validates.
+const SOURCES = ["hero", "newsletter", "journal"];
+
 export async function POST(req: Request) {
   let body: Record<string, unknown>;
   try {
@@ -14,14 +16,10 @@ export async function POST(req: Request) {
 
   const email = String(body.email ?? "").trim().toLowerCase();
   if (!EMAIL_RE.test(email) || email.length > 254) {
-    return NextResponse.json({ ok: false, error: "Enter a valid email." }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Enter a valid email address." }, { status: 400 });
   }
+  const source = SOURCES.includes(String(body.source)) ? String(body.source) : "hero";
 
-  const race = RACE_OPTIONS.some((r) => r.value === body.race) ? String(body.race) : undefined;
-  const newsletter = body.newsletter !== false;
-  const source = body.source === "waitlist-section" ? "waitlist-section" : "hero";
-
-  console.info("[waitlist] sign-up", { race, newsletter, source });
-
+  console.info("[waitlist] sign-up", { source });
   return NextResponse.json({ ok: true });
 }

@@ -89,7 +89,7 @@ export default function Interactions() {
       if (el !== 0) {
         el.setAttribute("tabindex", "-1");
         el.focus({ preventScroll: true });
-        if (id === "#early-access") setTimeout(() => $<HTMLInputElement>("#ea-email")?.focus({ preventScroll: true }), 1400);
+        if (id === "#newsletter") setTimeout(() => $<HTMLInputElement>("#newsletter input[type=email]")?.focus({ preventScroll: true }), 1400);
       }
       history.replaceState(null, "", id);
     };
@@ -356,7 +356,7 @@ export default function Interactions() {
         // Gradient glows light up with the scroll (and switch off when scrolling back up)
         [
           [".app__glow", ".app"],
-          [".early__glow", ".early"],
+          [".early__glow", ".nl"],
           [".footer__glow", ".footer"],
         ].forEach(([glow, section]) => {
           if (!$(glow)) return;

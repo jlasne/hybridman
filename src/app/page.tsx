@@ -1,42 +1,42 @@
 import { BtnLink } from "@/components/Btn";
-import EarlyAccessForm from "@/components/EarlyAccessForm";
-import HeroForm from "@/components/HeroForm";
 import Interactions from "@/components/Interactions";
-import Phone from "@/components/Phone";
+import PostCard from "@/components/PostCard";
 import RaceTimeline from "@/components/RaceTimeline";
+import SignupForm from "@/components/SignupForm";
+import SiteFooter from "@/components/SiteFooter";
+import SiteHeader from "@/components/SiteHeader";
+import { getPosts } from "@/lib/journal";
+import { COACHING_URL } from "@/lib/links";
 import { byMonth } from "@/lib/races";
 
 // Re-render daily so the calendar moves with today's date
 export const revalidate = 86400;
 
-const COACHING_URL = "https://www.physiquebydiogo.com/";
-const INSTAGRAM_URL = "https://www.instagram.com/physiquebydiogo";
-
-// One title per app screen, three lines each
+// One title per clip, three lines each (same rhythm as physiquebydiogo.com)
 const HERO_TITLES = [
   ["Muscles", "& Miles.", "One plan."],
-  ["Every set.", "Every load.", "Explained."],
-  ["Lift heavy.", "Run far.", "See it work."],
+  ["Lift heavy.", "Run far.", "Know why."],
+  ["Every session.", "Every load.", "Explained."],
 ];
 
 const STEPS = [
   {
     n: "01",
     icon: "/icons/personalized.svg",
-    title: "Tell it your week",
-    text: "Goal, level, training days and your next race. 3 steps, about 40 seconds.",
+    title: "Tell it your goal",
+    text: "Build muscle, run faster or both. Add a race date if you have one. 3 steps, about 40 seconds.",
   },
   {
     n: "02",
     icon: "/icons/pillar-strength.svg",
-    title: "Train both, planned together",
-    text: "Lifts and runs sit in one week, so a leg day never lands before a hard run.",
+    title: "Lifts and runs, one week",
+    text: "Train physique only, or mix in runs. When you do both, a leg day never lands before a hard run.",
   },
   {
     n: "03",
     icon: "/icons/pillar-progress.svg",
     title: "It adapts after every session",
-    text: "Hit your reps and the weight goes up. Bad night or missed days and the plan adjusts.",
+    text: "Hit your reps and the weight goes up. A bad night or missed days and the plan adjusts.",
   },
   {
     n: "04",
@@ -46,39 +46,17 @@ const STEPS = [
   },
 ];
 
-const WORDMARK = "HYBRIDMAN".split("");
-
 export default function Home() {
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   const months = byMonth(6, now);
   const checked = now.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const posts = getPosts().slice(0, 3);
 
   return (
     <>
       <Interactions />
-
-      {/* ============ HEADER ============ */}
-      <header className="header" data-header>
-        <a className="logo" href="#top" aria-label="Hybridman, back to top">
-          <span className="logo__word">Hybridman</span>
-        </a>
-        <nav className="nav" aria-label="Main">
-          <button className="nav__toggle" type="button" aria-expanded="false" aria-controls="nav-list" data-nav-toggle>
-            <span className="sr-only">Menu</span>
-            <span className="nav__bars" aria-hidden="true" />
-          </button>
-          <ul className="nav__list" id="nav-list">
-            <li><a className="link" href="#app">The App</a></li>
-            <li><a className="link" href="#races">Race Calendar</a></li>
-            <li><a className="link" href={COACHING_URL} target="_blank" rel="noopener">1:1 Coaching ↗</a></li>
-            <li className="nav__cta">
-              <BtnLink href="#early-access">Get Early Access</BtnLink>
-            </li>
-          </ul>
-        </nav>
-        <BtnLink href="#early-access" className="header__cta">Get Early Access</BtnLink>
-      </header>
+      <SiteHeader />
 
       <main id="main">
         {/* ============ HERO ============ */}
@@ -99,7 +77,7 @@ export default function Home() {
               </div>
             </div>
 
-            <div className="hero__layout">
+            <div className="hero__content">
               <div className="hero__bottom">
                 <p className="hero__eyebrow" data-hero-intro>
                   <span className="serif accent">The hybrid training app</span>
@@ -115,17 +93,14 @@ export default function Home() {
                   ))}
                 </h1>
                 <p className="hero__lede" data-hero-intro>
-                  Strength and running in one plan that adapts after every session, and tells you why.
+                  Build muscle, run further, or both. One plan that adapts after every session, and tells you why.
                 </p>
-                <div data-hero-intro className="hero__formwrap">
-                  <HeroForm />
+                <div className="hero__formwrap" data-hero-intro>
+                  <SignupForm source="hero" />
                 </div>
               </div>
-              <div className="hero__phone" data-hero-intro>
-                <Phone />
-              </div>
             </div>
-            <div className="hero__dots" role="group" aria-label="Choose app screen" data-hero-dots />
+            <div className="hero__dots" role="group" aria-label="Choose part of the video" data-hero-dots />
           </div>
         </section>
 
@@ -137,7 +112,7 @@ export default function Home() {
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/icons/pillar-strength.svg" alt="" width={24} height={14} />
               </span>
-              Strength + Running in One Plan
+              Muscle, Running or Both
             </li>
             <li className="pill" data-reveal>
               <span className="pill__icon">
@@ -170,7 +145,7 @@ export default function Home() {
                 </h2>
               </div>
               <p className="app__lede" data-reveal>
-                Built for people who lift and run. Your week, your race, your numbers.
+                For people who lift, people who run, and people who do both. Your goal, your week, your numbers.
               </p>
             </div>
 
@@ -190,7 +165,7 @@ export default function Home() {
                   </li>
                 ))}
               </ul>
-              <BtnLink href="#early-access" data-reveal>Join the Waitlist</BtnLink>
+              <BtnLink href="#newsletter" data-reveal>Join the Waitlist</BtnLink>
             </div>
           </div>
         </section>
@@ -199,7 +174,7 @@ export default function Home() {
         <section className="races" id="races" aria-labelledby="races-title">
           <div className="races__headrow">
             <div>
-              <p className="serif accent" data-reveal>Race calendar</p>
+              <p className="serif accent" data-reveal>Training for a race?</p>
               <h2 className="big races__title" id="races-title" data-reveal data-sheen>
                 Next on the<br />start line
               </h2>
@@ -214,11 +189,30 @@ export default function Home() {
           </div>
           <div className="races__foot">
             <p className="races__note" data-reveal>
-              Dates from the official calendars, checked {checked}. Full calendar with registration links coming soon.
+              Dates from the official calendars, checked {checked}. Registration links coming soon.
             </p>
-            <BtnLink href="#early-access" data-reveal>Get Race Updates</BtnLink>
           </div>
         </section>
+
+        {/* ============ JOURNAL PREVIEW ============ */}
+        {posts.length > 0 && (
+          <section className="jprev" id="journal" aria-labelledby="jprev-title">
+            <div className="jprev__head">
+              <div>
+                <p className="serif accent" data-reveal>From the Journal</p>
+                <h2 className="big" id="jprev-title" data-reveal data-sheen>Train smarter</h2>
+              </div>
+              <BtnLink href="/journal" data-reveal>All Articles</BtnLink>
+            </div>
+            <ul className="jgrid">
+              {posts.map((p) => (
+                <li key={p.slug} data-reveal>
+                  <PostCard post={p} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* ============ COACHING BAND (redirect) ============ */}
         <section className="coachband" id="coaching" aria-labelledby="coachband-title">
@@ -242,78 +236,26 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ============ EARLY ACCESS ============ */}
-        <section className="early" id="early-access" aria-labelledby="early-title">
-          <div className="early__glow" aria-hidden="true" />
-          <div className="early__row">
-            <div className="early__aside">
-              <div className="early__head">
-                <p className="serif accent" data-reveal>Be first in line</p>
-                <h2 className="big" id="early-title" data-reveal data-sheen>Early Access</h2>
-                <p data-reveal>
-                  The app opens to the waitlist first. Join now to get the download link on launch day, and the weekly
-                  Hybridman newsletter until then.
-                </p>
-              </div>
-              <div className="early__contact" data-reveal>
-                <p className="serif">Have a question?</p>
-                <a className="early__mail" href="mailto:team@physiquebydiogo.com">
-                  <span>team@physiquebydiogo.com</span>
-                </a>
-              </div>
+        {/* ============ NEWSLETTER / EARLY ACCESS ============ */}
+        <section className="nl" id="newsletter" aria-labelledby="nl-title">
+          <div className="nl__glow early__glow" aria-hidden="true" />
+          <div className="nl__row">
+            <div>
+              <p className="serif accent" data-reveal>Early access + newsletter</p>
+              <h2 className="big" id="nl-title" data-reveal data-sheen>Be first in line</h2>
             </div>
-            <EarlyAccessForm />
+            <div className="nl__form" data-reveal>
+              <p className="nl__text">
+                The app opens to the waitlist first. Until then, get one email a week: a session, an article from the
+                Journal and the next races.
+              </p>
+              <SignupForm source="newsletter" label="Join the Waitlist" />
+            </div>
           </div>
         </section>
       </main>
 
-      {/* ============ FOOTER ============ */}
-      <footer className="footer">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="footer__glow" src="/img/glow.webp" alt="" aria-hidden="true" />
-        <div className="footer__top">
-          <h2 className="footer__title" data-reveal>
-            Ready to train<br />for both?
-          </h2>
-          <div className="footer__right">
-            <div className="footer__cta" data-reveal>
-              <p>One plan for strength and running, with the reason behind every change. Be first when the app opens.</p>
-              <BtnLink href="#early-access">Get Early Access</BtnLink>
-            </div>
-            <div className="footer__links" data-reveal>
-              <a className="insta" href={INSTAGRAM_URL} target="_blank" rel="noopener" aria-label="PHYSIQUE by Diogo on Instagram">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/instagram.svg" alt="" width={32} height={32} />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img className="insta__hover" src="/icons/instagram-hover.svg" alt="" width={32} height={32} />
-              </a>
-              <ul>
-                <li><a className="link" href="#app">The App</a></li>
-                <li><a className="link" href="#races">Race Calendar</a></li>
-                <li><a className="link" href="#early-access">Early Access</a></li>
-                <li><a className="link" href={COACHING_URL} target="_blank" rel="noopener">1:1 Coaching ↗</a></li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        <div className="footer__bottom">
-          <div className="footer__rule" aria-hidden="true" />
-          <div className="footer__legal">
-            <p className="footer__by">
-              <span>An app by</span>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icons/logo-physique.svg" alt="PHYSIQUE" width={110} height={14} />
-              <span className="serif">by Diogo</span>
-            </p>
-            <p>© 2026 PHYSIQUE by Diogo. All Rights Reserved.</p>
-          </div>
-          <div className="wordmark" aria-hidden="true" data-wordmark>
-            {WORDMARK.map((c, i) => (
-              <span key={i}>{c}</span>
-            ))}
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </>
   );
 }
