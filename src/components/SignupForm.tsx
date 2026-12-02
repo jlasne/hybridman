@@ -11,12 +11,12 @@ type Props = {
   done?: string;
 };
 
-/** One email field + one button. Signs up to the waitlist and the newsletter. */
+/** One email field + one button. Signs up to the newsletter (2 emails a week). */
 export default function SignupForm({
   source,
-  label = "Get Early Access",
-  hint = "Early access and the weekly newsletter. Unsubscribe in one click.",
-  done = "You’re on the list. We’ll email you the day the app opens.",
+  label = "Get the newsletter",
+  hint = "Free. 2 emails a week. Unsubscribe in 1 click.",
+  done = "You’re in. Your first newsletter lands in your inbox this week.",
 }: Props) {
   const id = useId();
   const [email, setEmail] = useState("");

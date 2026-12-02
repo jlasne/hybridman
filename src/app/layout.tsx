@@ -8,15 +8,20 @@ const text = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"], wei
 const serif = Instrument_Serif({ variable: "--font-instrument", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: "Hybridman: Muscles & Miles · The hybrid training app by PHYSIQUE by Diogo",
+  metadataBase: new URL("https://www.hybridman.app"),
+  title: {
+    default: "Hybridman · The home of hybrid racing and training",
+    template: "%s · Hybridman",
+  },
   description:
-    "Strength and running in one plan, built on the PHYSIQUE Hybrid Method®. Every session explains why it is there. Join the waitlist for early access.",
+    "Guides, free tools and the race calendar for HYROX, ATHX, DEKA and every hybrid race. Plus a free newsletter, 2 emails a week.",
   openGraph: {
-    title: "Hybridman: Muscles & Miles",
-    description: "The hybrid training app by PHYSIQUE by Diogo. Join the waitlist for early access.",
+    title: "Hybridman · The home of hybrid racing and training",
+    description: "Guides, free tools and the race calendar for HYROX and every hybrid race.",
     siteName: "Hybridman",
     type: "website",
   },
+  alternates: { canonical: "/" },
 };
 
 export const viewport: Viewport = { themeColor: "#000000" };

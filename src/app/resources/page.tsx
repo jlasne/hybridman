@@ -8,7 +8,8 @@ import SplitsBand from "@/components/SplitsBand";
 import { CATEGORIES, getResources } from "@/lib/resources";
 
 export const metadata: Metadata = {
-  title: "Resources for HYROX and hybrid racing · Hybridman",
+  title: "Guides and free tools for HYROX and hybrid racing",
+  alternates: { canonical: "/resources" },
   description:
     "Free tools, race comparisons, the HYROX station library and guides for your situation. Everything you need before your next hybrid race.",
 };
@@ -16,7 +17,6 @@ export const metadata: Metadata = {
 export default function ResourcesHub() {
   const all = getResources();
   const cats = CATEGORIES.map((c) => ({ ...c, count: all.filter((r) => r.category === c.slug).length })).filter((c) => c.count > 0);
-  const newest = [...all].sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 9);
 
   return (
     <>
@@ -27,41 +27,50 @@ export default function ResourcesHub() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="app__glow" src="/img/glow.webp" alt="" aria-hidden="true" />
           <div className="phead__inner">
-            <p className="serif accent" data-hero-intro>Resources</p>
+            <p className="serif accent" data-hero-intro>Guides &amp; tools</p>
             <h1 className="big phead__title" data-hero-intro>Everything before race day</h1>
             <p className="phead__lede" data-hero-intro>
-              Free tools, races side by side, every HYROX station explained and guides for your situation.
+              Free tools, race comparisons, every HYROX station explained and guides for beginners.
             </p>
           </div>
         </section>
 
-        <section className="rhub" aria-label="Categories">
-          <ul className="rhub__cats">
+        <nav className="rhub" aria-label="Jump to a category">
+          <ul className="rhub__jump">
             {cats.map((c) => (
-              <li key={c.slug} data-reveal>
-                <Link className="rcat" href={`/resources/${c.slug}`}>
-                  <span className="rcat__name">{c.name}</span>
-                  <span className="rcat__count">{c.count} {c.count === 1 ? "page" : "pages"}</span>
-                  <span className="rcat__blurb">{c.blurb}</span>
-                  <span className="rcat__go" aria-hidden="true">→</span>
-                </Link>
+              <li key={c.slug}>
+                <a className="rjump" href={`#${c.slug}`}>
+                  {c.name} <span>{c.count}</span>
+                </a>
               </li>
             ))}
           </ul>
-        </section>
+        </nav>
 
-        <section className="rlist" aria-labelledby="newest-title">
-          <h2 className="rlist__title" id="newest-title" data-reveal>Newest pages</h2>
-          <ul className="rgrid">
-            {newest.map((r) => (
-              <li key={r.category + r.slug} data-reveal>
-                <ResourceCard r={r} />
-              </li>
-            ))}
-          </ul>
-        </section>
+        {cats.map((c) => (
+          <section key={c.slug} className="rsec" id={c.slug} aria-labelledby={`${c.slug}-title`}>
+            <div className="rsec__head">
+              <div>
+                <h2 className="rsec__title" id={`${c.slug}-title`} data-reveal>{c.name}</h2>
+                <p className="rsec__blurb" data-reveal>{c.blurb}</p>
+              </div>
+              <Link className="link" href={`/resources/${c.slug}`} data-reveal>
+                All {c.name.toLowerCase()} →
+              </Link>
+            </div>
+            <ul className="rgrid">
+              {all
+                .filter((r) => r.category === c.slug)
+                .map((r) => (
+                  <li key={r.slug} data-reveal>
+                    <ResourceCard r={r} />
+                  </li>
+                ))}
+            </ul>
+          </section>
+        ))}
 
-        <SplitsBand title="Get The Splits" eyebrow="2 emails a week" text="New guides, the next races and one training rule, twice a week." />
+        <SplitsBand />
       </main>
       <SiteFooter base="/" />
     </>

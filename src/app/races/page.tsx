@@ -9,7 +9,8 @@ import { upcoming } from "@/lib/races";
 export const revalidate = 86400;
 
 export const metadata: Metadata = {
-  title: "Hybrid Race Calendar · HYROX, ATHX, DEKA · Hybridman",
+  title: "Hybrid race calendar: HYROX, ATHX and DEKA dates",
+  alternates: { canonical: "/races" },
   description: "Upcoming HYROX, ATHX and DEKA races across the US and Europe for the next 6 months, with the weeks left before each one.",
 };
 
@@ -45,7 +46,7 @@ export default function RacesPage() {
           </div>
         </section>
 
-        <SplitsBand title="Get race updates" eyebrow="The Splits, 2 emails a week" text="New race dates, ticket openings and race guides, twice a week." />
+        <SplitsBand />
       </main>
       <SiteFooter base="/" />
     </>

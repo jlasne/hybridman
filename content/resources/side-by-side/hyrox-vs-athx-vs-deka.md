@@ -30,4 +30,4 @@ A race day split into strength, conditioning and endurance zones. A pure runner 
 - **You lift more than you run:** DEKA STRONG or DEKA MILE.
 - **You train both:** any of the 3. Pick the date that leaves you 12 weeks to prepare.
 
-Read the full guide: [HYROX, ATHX or DEKA: 3 rules to pick your first race](/journal/hyrox-athx-deka-which-race).
+Read the full guide: [HYROX, ATHX or DEKA: 3 rules to pick your first race](/articles/hyrox-athx-deka-which-race).

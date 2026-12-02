@@ -1277,3 +1277,31 @@ html.lenis, html.lenis body { height: auto; }
   .phead__inner { padding-top: 130px; }
 }
 .coach--page { position: relative; top: auto; }
+
+/* resources hub v2: grouped by category */
+.rhub__jump { max-width: 1280px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.rjump { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--stroke); font-size: 14px; transition: border-color .3s, background-color .3s; }
+.rjump:hover { border-color: #4b4b4b; background: var(--gray-900); }
+.rjump span { font-size: 12px; color: var(--gray); }
+.rsec { padding: 72px var(--pad-x) 0; scroll-margin-top: 90px; }
+.rsec:last-of-type { padding-bottom: 106px; }
+.rsec__head { max-width: 1280px; margin: 0 auto 24px; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; padding-top: 32px; border-top: 1px solid var(--stroke); }
+.rsec__title { font-family: var(--font-serif); font-weight: 400; font-size: clamp(32px, 3.4vw, 48px); line-height: 1; }
+.rsec__blurb { margin-top: 10px; font-size: 14px; color: var(--gray); max-width: 520px; }
+.rcard__meta { color: var(--white); font-size: 13px; }
+
+/* The Splits page */
+.splits-hero__form { width: 100%; max-width: 480px; margin-top: 8px; text-align: left; }
+.rcard--static { cursor: default; }
+.rcard--static:hover { translate: none; background: #050505; border-color: var(--stroke); }
+.faq__list2 { max-width: 1280px; margin: 0 auto; }
+.qa2 { border-bottom: 1px solid var(--stroke); }
+.qa2 summary {
+  list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 24px 4px; font-family: var(--font-serif); font-size: 24px; line-height: 1.1;
+}
+.qa2 summary::-webkit-details-marker { display: none; }
+.qa2 summary span { font-family: var(--font-text); font-size: 20px; color: var(--gray); transition: transform .4s var(--ease-out); }
+.qa2[open] summary span { transform: rotate(45deg); }
+.qa2 p { padding: 0 4px 24px; max-width: 640px; font-size: 15px; line-height: 1.5; color: var(--gray); }
+.faq { padding-bottom: 106px; }

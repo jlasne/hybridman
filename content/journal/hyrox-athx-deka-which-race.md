@@ -3,9 +3,8 @@ title: "HYROX, ATHX or DEKA: 3 rules to pick your first race"
 description: "8 km of running, 10 zones or 3 divisions. How each race works, what it rewards, and which one fits your training."
 date: "2026-12-02"
 category: "Races"
-author: "Hybridman Journal"
-number: 3
-cover: "/journal/hyrox-athx-deka-which-race.jpg"
+author: "Hybridman"
+cover: "/covers/hyrox-athx-deka-which-race.jpg"
 ---
 
 Hybrid racing mixes running with strength and conditioning work. Three formats lead the field in the US and Europe: HYROX, ATHX and DEKA. Each one tests a different balance of engine and strength.
@@ -51,8 +50,8 @@ ATHX splits the race day into zones that test strength, conditioning and enduran
 - **You lift more than you run:** start with DEKA STRONG or DEKA MILE.
 - **You train both:** any of the 3 works. Pick the date that gives you at least 12 weeks to prepare.
 
-Twelve weeks is the window Hybridman uses for race prep. It gives you time to build your running volume, keep your strength and arrive rested.
+Twelve weeks is the standard race prep window. It gives you time to build your running volume, keep your strength and arrive rested.
 
 ## Find a race near you
 
-The [Hybridman race calendar](/#races) lists HYROX, ATHX and DEKA races across the US and Europe for the next 6 months. Filter by brand or region, and see how many weeks you have left before each one.
+The [Hybridman race calendar](/races) lists HYROX, ATHX and DEKA races across the US and Europe for the next 6 months. Filter by brand or region, and see how many weeks you have left before each one. Count your weeks with the [race countdown](/resources/tools/race-countdown).

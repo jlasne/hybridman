@@ -20,7 +20,8 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const post = getPost(slug);
   if (!post) return {};
   return {
-    title: `${post.title} · Hybridman Journal`,
+    title: post.title,
+    alternates: { canonical: `/articles/${post.slug}` },
     description: post.description,
     openGraph: { title: post.title, description: post.description, type: "article", publishedTime: post.date },
   };
@@ -39,7 +40,7 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
       <main id="main" className="jpage">
         <article className="post">
           <header className="post__head">
-            <Link className="post__back link" href="/journal" data-hero-intro>← Journal</Link>
+            <Link className="post__back link" href="/articles" data-hero-intro>← All articles</Link>
             <p className="serif accent" data-hero-intro>{post.category}</p>
             <h1 className="post__title" data-hero-intro>{post.title}</h1>
             <p className="post__desc" data-hero-intro>{post.description}</p>
@@ -51,10 +52,10 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
 
           <div className="prose" dangerouslySetInnerHTML={{ __html: post.html }} />
 
-          <aside className="post__cta" aria-label="Get the app">
-            <p className="serif accent">The Splits</p>
-            <p className="post__cta-title">2 short emails a week on hybrid training and racing</p>
-            <SignupForm source="splits" label="Get The Splits" hint="Free. 2 emails a week. Unsubscribe in 1 click." />
+          <aside className="post__cta" aria-label="Get the newsletter">
+            <p className="serif accent">Free newsletter</p>
+            <p className="post__cta-title">One training rule, the next races and the best articles of the week. Twice a week.</p>
+            <SignupForm source="splits" />
           </aside>
         </article>
 
@@ -62,7 +63,7 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
           <section className="jlist jlist--more" aria-labelledby="more-title">
             <div className="jprev__head">
               <h2 className="post__more" id="more-title" data-reveal>Keep reading</h2>
-              <BtnLink href="/journal" data-reveal>All Articles</BtnLink>
+              <BtnLink href="/articles" data-reveal>All Articles</BtnLink>
             </div>
             <ul className="jgrid jgrid--2">
               {more.map((p) => (

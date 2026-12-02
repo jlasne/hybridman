@@ -4,6 +4,7 @@ import Logo from "./Logo";
 
 /** `base` is "" on the home page (in-page anchors) and "/" on other pages. */
 export default function SiteHeader({ base = "" }: { base?: string }) {
+  void base;
   return (
     <header className="header" data-header>
       <Link className="logo" href="/" aria-label="Hybridman, home">
@@ -15,16 +16,16 @@ export default function SiteHeader({ base = "" }: { base?: string }) {
           <span className="nav__bars" aria-hidden="true" />
         </button>
         <ul className="nav__list" id="nav-list">
-          <li><Link className="link" href="/journal">Journal</Link></li>
-          <li><Link className="link" href="/resources">Resources</Link></li>
-          <li><Link className="link" href="/races">Races</Link></li>
-          <li><Link className="link" href="/diogo">Diogo</Link></li>
+          <li><Link className="link" href="/articles">Articles</Link></li>
+          <li><Link className="link" href="/resources">Guides &amp; tools</Link></li>
+          <li><Link className="link" href="/races">Race calendar</Link></li>
+          <li><Link className="link" href="/diogo">About</Link></li>
           <li className="nav__cta">
-            <BtnLink href={`${base}#splits`}>Get The Splits</BtnLink>
+            <BtnLink href="/newsletter">Get the newsletter</BtnLink>
           </li>
         </ul>
       </nav>
-      <BtnLink href={`${base}#splits`} className="header__cta">Get The Splits</BtnLink>
+      <BtnLink href="/newsletter" className="header__cta">Get the newsletter</BtnLink>
     </header>
   );
 }

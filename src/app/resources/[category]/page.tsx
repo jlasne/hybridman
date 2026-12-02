@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { category } = await params;
   const cat = categoryBySlug(category);
   if (!cat) return {};
-  return { title: `${cat.name} · Hybridman Resources`, description: cat.blurb };
+  return { title: `${cat.name} for HYROX and hybrid racing`, description: cat.blurb, alternates: { canonical: `/resources/${cat.slug}` } };
 }
 
 export default async function CategoryPage({ params }: { params: Promise<Params> }) {
@@ -35,7 +35,7 @@ export default async function CategoryPage({ params }: { params: Promise<Params>
       <main id="main">
         <section className="phead phead--sm">
           <div className="phead__inner">
-            <Link className="post__back link" href="/resources" data-hero-intro>← Resources</Link>
+            <Link className="post__back link" href="/resources" data-hero-intro>← Guides &amp; tools</Link>
             <h1 className="big phead__title" data-hero-intro>{cat.name}</h1>
             <p className="phead__lede" data-hero-intro>{cat.blurb}</p>
           </div>
@@ -49,7 +49,7 @@ export default async function CategoryPage({ params }: { params: Promise<Params>
             ))}
           </ul>
         </section>
-        <SplitsBand title="Get The Splits" eyebrow="2 emails a week" text="New guides, the next races and one training rule, twice a week." />
+        <SplitsBand />
       </main>
       <SiteFooter base="/" />
     </>

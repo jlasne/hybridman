@@ -3,14 +3,13 @@ title: "48 hours between hard legs and hard runs"
 description: "Strength and running compete for the same recovery. 4 rules and 1 sample week to build muscle and run further in one plan."
 date: "2026-11-28"
 category: "Training"
-author: "Hybridman Journal"
-number: 1
-cover: "/journal/lifting-and-running-same-week.jpg"
+author: "Hybridman"
+cover: "/covers/lifting-and-running-same-week.jpg"
 ---
 
 Most people who lift and run make the same mistake. They plan the gym and the road as 2 separate programs. Then a heavy leg day lands the evening before an interval run, and both sessions suffer.
 
-The fix is to plan both in one week. Here are the 4 rules Hybridman builds on.
+The fix is to plan both in one week. Here are 4 rules that make it work.
 
 ## 1. Keep hard legs and hard runs apart
 
@@ -28,7 +27,7 @@ An easy run means you can speak in full sentences. If you can only say a few wor
 
 You can build muscle and run faster in the same year. Pushing both at full speed in the same block is where people get stuck.
 
-Hybridman picks one priority per block:
+Pick one priority per training block:
 
 - **Balanced:** muscle and cardio both progress. This is the default.
 - **Race prep:** from 12 weeks out, running gets pushed. Two lifting sessions a week keep your strength on maintenance.
@@ -60,4 +59,4 @@ The hard run sits on Wednesday, 2 days away from each leg session. The easy runs
 
 A sample week is a starting point. A bad night, a missed session or a race date changes what the next session should be.
 
-That is what Hybridman does after every session, and each change comes with a one-line reason. [Join the waitlist](/#early-access) to get early access.
+Adjust after every session, and know why you change it. Get one rule like this twice a week in the [free newsletter](/newsletter).

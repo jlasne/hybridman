@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { category, slug } = await params;
   const r = getResource(category, slug);
   if (!r) return {};
-  return { title: `${r.title} · Hybridman`, description: r.description };
+  return { title: r.title, description: r.description, alternates: { canonical: `/resources/${r.category}/${r.slug}` } };
 }
 
 export default async function ResourcePage({ params }: { params: Promise<Params> }) {
@@ -56,16 +56,16 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
 
           <div className="prose" dangerouslySetInnerHTML={{ __html: r.html }} />
 
-          <aside className="post__cta" aria-label="Get The Splits">
-            <p className="serif accent">The Splits</p>
-            <p className="post__cta-title">2 short emails a week on hybrid training and racing</p>
-            <SignupForm source="splits" label="Get The Splits" hint="Free. 2 emails a week. Unsubscribe in 1 click." />
+          <aside className="post__cta" aria-label="Get the newsletter">
+            <p className="serif accent">Free newsletter</p>
+            <p className="post__cta-title">One training rule, the next races and the best articles of the week. Twice a week.</p>
+            <SignupForm source="splits" />
           </aside>
         </article>
 
         {more.length > 0 && (
           <section className="rlist rlist--more" aria-labelledby="more-title">
-            <h2 className="rlist__title" id="more-title" data-reveal>More resources</h2>
+            <h2 className="rlist__title" id="more-title" data-reveal>More guides &amp; tools</h2>
             <ul className="rgrid">
               {more.map((m) => (
                 <li key={m.category + m.slug} data-reveal>

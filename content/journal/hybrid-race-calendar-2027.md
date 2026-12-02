@@ -1,11 +1,10 @@
 ---
 title: "3 championships and 12 races to plan before June 2027"
 description: "The HYROX, ATHX and DEKA dates to know across the US and Europe, and when to start your 12-week prep for each."
-date: "2026-12-01"
+date: "2026-12-02"
 category: "Races"
-author: "Hybridman Journal"
-number: 2
-cover: "/journal/hybrid-race-calendar-2027.jpg"
+author: "Hybridman"
+cover: "/covers/hybrid-race-calendar-2027.jpg"
 ---
 
 The 2026/27 hybrid race season is in full swing. Here are the dates to put in your calendar now. All dates come from the official HYROX, ATHX and DEKA calendars, checked on December 2, 2026.
@@ -45,4 +44,4 @@ Count back 12 weeks from your race. That is when your race prep block should sta
 
 For a HYROX race in mid-April, your prep starts in mid-January. For the World Championships in June, it starts in mid-March.
 
-The [Hybridman race calendar](/#races) shows every race for the next 6 months, with the number of weeks left before each one.
+The [Hybridman race calendar](/races) shows every race for the next 6 months, with the number of weeks left before each one.

@@ -7,11 +7,12 @@ import SplitsBand from "@/components/SplitsBand";
 import { getPosts } from "@/lib/journal";
 
 export const metadata: Metadata = {
-  title: "Journal · Hybridman: Muscles & Miles",
-  description: "Training, races and recovery for people who lift, run, or both. From the team behind the Hybridman app.",
+  title: "Articles on HYROX and hybrid training",
+  description: "Daily articles on HYROX, hybrid races and training for people who lift, run, or both.",
+  alternates: { canonical: "/articles" },
 };
 
-export default function JournalIndex() {
+export default function ArticlesIndex() {
   const posts = getPosts();
 
   return (
@@ -23,10 +24,10 @@ export default function JournalIndex() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="app__glow" src="/img/glow.webp" alt="" aria-hidden="true" />
           <div className="jhero__inner">
-            <p className="serif" data-hero-intro>The Hybridman Journal</p>
+            <p className="serif" data-hero-intro>Articles</p>
             <h1 className="big jhero__title" data-hero-intro>Train smarter</h1>
             <p className="jhero__lede" data-hero-intro>
-              Every article in one place. Training, races and recovery for people who lift, run, or both.
+              A new article every day on HYROX, hybrid races and training, for people who lift, run, or both.
             </p>
           </div>
         </section>
@@ -41,7 +42,7 @@ export default function JournalIndex() {
           </ul>
         </section>
 
-        <SplitsBand title="Get The Splits" eyebrow="2 emails a week" text="The best of the Journal, the next races and one training rule, twice a week." />
+        <SplitsBand />
       </main>
       <SiteFooter base="/" />
     </>

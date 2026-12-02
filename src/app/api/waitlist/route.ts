@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { EMAIL_RE } from "@/lib/waitlist";
 
 // Waitlist + newsletter capture.
-// TODO: connect Mailcheap (The Splits, 2 emails a week) so sign-ups are stored and tagged with `source`.
+// TODO: connect Mailcheap (newsletter, 2 emails a week) so sign-ups are stored and tagged with `source`.
 // Until then this endpoint only validates.
 const SOURCES = ["hero", "newsletter", "journal", "splits"];
 

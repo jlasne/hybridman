@@ -15,22 +15,22 @@ export const CATEGORIES = [
   },
   {
     slug: "side-by-side",
-    name: "Side by side",
+    name: "Comparisons",
     blurb: "Races, divisions and formats compared, so you can pick with the facts in front of you.",
   },
   {
     slug: "stations",
-    name: "Station library",
+    name: "HYROX stations",
     blurb: "Every HYROX station explained: distance, weight, standard and the mistakes that cost time.",
   },
   {
     slug: "made-for-you",
-    name: "Made for you",
-    blurb: "Pages for your situation: first race, lifter new to running, runner new to lifting.",
+    name: "Beginner guides",
+    blurb: "Start here: your first race, and how to add running or lifting to your training.",
   },
   {
     slug: "plans",
-    name: "Plans",
+    name: "Training plans",
     blurb: "Week-by-week training plans by goal time.",
   },
 ] as const;

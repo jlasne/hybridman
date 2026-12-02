@@ -24,4 +24,4 @@ Running eats into recovery, and your legs feel it first. Two rules protect your 
 
 After 4 weeks of easy running, add one session of 1 km repeats. Start with 4 × 1 km with 2 minutes of rest. Add 1 repeat every 2 weeks until you reach 8.
 
-Read next: [48 hours between hard legs and hard runs](/journal/lifting-and-running-same-week).
+Read next: [48 hours between hard legs and hard runs](/articles/lifting-and-running-same-week).

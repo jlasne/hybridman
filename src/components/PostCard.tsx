@@ -3,13 +3,12 @@ import { formatDate, type PostMeta } from "@/lib/journal";
 
 export default function PostCard({ post, featured = false }: { post: PostMeta; featured?: boolean }) {
   return (
-    <Link className={`pcard ${featured ? "pcard--featured" : ""}`} href={`/journal/${post.slug}`}>
+    <Link className={`pcard ${featured ? "pcard--featured" : ""}`} href={`/articles/${post.slug}`}>
       <span className="pcard__art" aria-hidden="true">
         {post.cover && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={post.cover} alt="" loading="lazy" />
         )}
-        {post.number > 0 && <span className="pcard__no">No. {post.number}</span>}
       </span>
       <span className="pcard__body">
         <span className="pcard__meta">

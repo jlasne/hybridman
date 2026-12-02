@@ -3,7 +3,7 @@ import path from "node:path";
 import matter from "gray-matter";
 import { marked } from "marked";
 
-// Journal posts live as Markdown files in /content/journal (one file per post).
+// Articles live as Markdown files in /content/journal (one file per post).
 const DIR = path.join(process.cwd(), "content", "journal");
 
 export type PostMeta = {
@@ -30,8 +30,8 @@ function readFile(file: string): Post {
     title: String(data.title ?? slug),
     description: String(data.description ?? ""),
     date: String(data.date ?? ""),
-    category: String(data.category ?? "Journal"),
-    author: String(data.author ?? "Hybridman Journal"),
+    category: String(data.category ?? "Article"),
+    author: String(data.author ?? "Hybridman"),
     readMinutes: Math.max(1, Math.round(words / 200)),
     number: Number(data.number ?? 0),
     cover: data.cover ? String(data.cover) : null,

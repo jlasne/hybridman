@@ -8,6 +8,7 @@ import { COACHING_URL, INSTAGRAM_URL } from "@/lib/links";
 
 export const metadata: Metadata = {
   title: "Diogo, hybrid coach and founder of Hybridman",
+  alternates: { canonical: "/diogo" },
   description:
     "Diogo is the hybrid coach behind Hybridman and the creator of the PHYSIQUE Hybrid Method®: strength, conditioning, nutrition and recovery in one plan.",
 };

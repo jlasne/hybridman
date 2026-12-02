@@ -64,11 +64,11 @@ export default function Home() {
                   <span className="hero__h1-last">Hybridman.</span>
                 </h1>
                 <p className="hero__lede" data-hero-intro>
-                  Guides, free tools and race calendars for HYROX and every hybrid race. Plus The Splits: 2 short emails a
+                  Daily articles, free guides and the race calendar for HYROX and every hybrid race. Plus a free newsletter, 2 emails a
                   week.
                 </p>
                 <div className="hero__formwrap" data-hero-intro id="splits-hero">
-                  <SignupForm source="splits" label="Get The Splits" hint="Free. 2 emails a week. Unsubscribe in 1 click." />
+                  <SignupForm source="splits" />
                 </div>
                 <p className="hero__credit" data-hero-intro>
                   <span className="hero__avatar" aria-hidden="true" />
@@ -88,7 +88,7 @@ export default function Home() {
         <section className="rlist rlist--home" aria-labelledby="start-title">
           <div className="jprev__head">
             <h2 className="jprev__title" id="start-title" data-reveal>New to hybrid? Start here</h2>
-            <Link className="link" href="/resources" data-reveal>All resources →</Link>
+            <Link className="link" href="/resources" data-reveal>All guides &amp; tools →</Link>
           </div>
           <ul className="rgrid rgrid--4">
             {startHere.map((r) => (
@@ -103,8 +103,8 @@ export default function Home() {
         {latest && (
           <section className="jprev" id="journal" aria-labelledby="jprev-title">
             <div className="jprev__head">
-              <h2 className="jprev__title" id="jprev-title" data-reveal>Latest from the Journal</h2>
-              <Link className="link" href="/journal" data-reveal>Every article →</Link>
+              <h2 className="jprev__title" id="jprev-title" data-reveal>Latest articles</h2>
+              <Link className="link" href="/articles" data-reveal>All articles →</Link>
             </div>
             <ul className="jgrid jgrid--2">
               <li className="jgrid__feat" data-reveal>

@@ -1,9 +1,10 @@
 import SignupForm from "./SignupForm";
+import { SPLITS } from "@/lib/links";
 
 export default function SplitsBand({
-  title = "Get The Splits",
+  title = "Get the newsletter",
   eyebrow = "Free, twice a week",
-  text = "2 short emails a week: a training rule, a race to plan for, and the best of the Journal.",
+  text = SPLITS.pitch,
 }: {
   title?: string;
   eyebrow?: string;
@@ -19,7 +20,7 @@ export default function SplitsBand({
         </div>
         <div className="nl__form" data-reveal>
           <p className="nl__text">{text}</p>
-          <SignupForm source="splits" label="Get The Splits" hint="Free. 2 emails a week. Unsubscribe in 1 click." />
+          <SignupForm source="splits" />
         </div>
       </div>
     </section>
