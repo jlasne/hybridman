@@ -16,7 +16,7 @@ export default function SiteHeader({ base = "" }: { base?: string }) {
         </button>
         <ul className="nav__list" id="nav-list">
           <li><a className="link" href={`${base}#app`}>The App</a></li>
-          <li><a className="link" href={`${base}#races`}>Race Calendar</a></li>
+          <li><Link className="link" href="/races">Race Calendar</Link></li>
           <li><Link className="link" href="/journal">Journal</Link></li>
           <li><a className="link" href={COACHING_URL} target="_blank" rel="noopener">1:1 Coaching ↗</a></li>
           <li className="nav__cta">

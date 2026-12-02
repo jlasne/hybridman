@@ -26,7 +26,7 @@ function range(r: Race) {
   return `${day.format(s)} – ${day.format(e)}`;
 }
 
-export default function RaceTimeline({ races, today }: { races: Race[]; today: string }) {
+export default function RaceTimeline({ races, today, compact = 0 }: { races: Race[]; today: string; compact?: number }) {
   const [brands, setBrands] = useState<Brand[]>(BRANDS);
   const [region, setRegion] = useState<(typeof REGIONS)[number]["value"]>("ALL");
   const [all, setAll] = useState(false);
@@ -39,7 +39,7 @@ export default function RaceTimeline({ races, today }: { races: Race[]; today: s
       ),
     [races, brands, region],
   );
-  const shown = all ? list : list.slice(0, FIRST);
+  const shown = compact ? list.slice(0, compact) : all ? list : list.slice(0, FIRST);
 
   const toggle = (b: Brand) =>
     setBrands((cur) => (cur.includes(b) ? (cur.length === 1 ? cur : cur.filter((x) => x !== b)) : [...cur, b]));
@@ -57,7 +57,8 @@ export default function RaceTimeline({ races, today }: { races: Race[]; today: s
   let lastMonth = "";
 
   return (
-    <div className="rg">
+    <div className={`rg ${compact ? "rg--compact" : ""}`}>
+      {!compact && (
       <div className="rg__filters" role="group" aria-label="Filter races">
         <div className="rg__group">
           {BRANDS.map((b) => (
@@ -81,6 +82,7 @@ export default function RaceTimeline({ races, today }: { races: Race[]; today: s
           ))}
         </div>
       </div>
+      )}
 
       <ol className="rg__list">
         <li className="rg__row rg__row--today">
@@ -121,7 +123,7 @@ export default function RaceTimeline({ races, today }: { races: Race[]; today: s
         })}
       </ol>
 
-      {list.length > FIRST && (
+      {!compact && list.length > FIRST && (
         <button type="button" className="rg__more link" onClick={() => setAll((v) => !v)}>
           {all ? "Show fewer races" : `Show all ${list.length} races`}
         </button>

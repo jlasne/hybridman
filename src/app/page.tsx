@@ -51,7 +51,6 @@ export default function Home() {
   const today = now.toISOString().slice(0, 10);
   const horizon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 6, 1)).toISOString().slice(0, 10);
   const races = upcoming(now).filter((r) => r.start < horizon);
-  const checked = now.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
   const posts = getPosts().slice(0, 3);
 
   return (
@@ -171,27 +170,6 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ============ RACE CALENDAR ============ */}
-        <section className="races" id="races" aria-labelledby="races-title">
-          <div className="races__grid">
-            <div className="races__aside">
-              <p className="serif accent" data-reveal>Training for a race?</p>
-              <h2 className="big races__title" id="races-title" data-reveal data-sheen>
-                Next on the<br />start line
-              </h2>
-              <p className="races__intro" data-reveal>
-                HYROX, ATHX and DEKA races across the US and Europe for the next 6 months. One line per race brand.
-              </p>
-              <p className="races__note" data-reveal>
-                Dates from the official calendars, checked {checked}. Registration links coming soon.
-              </p>
-            </div>
-            <div data-reveal>
-              <RaceTimeline races={races} today={today} />
-            </div>
-          </div>
-        </section>
-
         {/* ============ JOURNAL PREVIEW ============ */}
         {posts.length > 0 && (
           <section className="jprev" id="journal" aria-labelledby="jprev-title">
@@ -211,6 +189,21 @@ export default function Home() {
             </ul>
           </section>
         )}
+
+        {/* ============ NEXT RACES (teaser, full calendar on /races) ============ */}
+        <section className="rteaser" id="races" aria-labelledby="rteaser-title">
+          <div className="rteaser__row">
+            <div className="rteaser__aside">
+              <p className="serif accent" data-reveal>Training for a race?</p>
+              <h2 className="rteaser__title" id="rteaser-title" data-reveal>Next on the start line</h2>
+              <p className="rteaser__text" data-reveal>HYROX, ATHX and DEKA across the US and Europe.</p>
+              <BtnLink href="/races" data-reveal>Full Race Calendar</BtnLink>
+            </div>
+            <div className="rteaser__graph" data-reveal>
+              <RaceTimeline races={races} today={today} compact={5} />
+            </div>
+          </div>
+        </section>
 
         {/* ============ COACHING BAND (redirect) ============ */}
         <section className="coachband" id="coaching" aria-labelledby="coachband-title">

@@ -27,7 +27,7 @@ export default function SiteFooter({ base = "" }: { base?: string }) {
             </a>
             <ul>
               <li><a className="link" href={`${base}#app`}>The App</a></li>
-              <li><a className="link" href={`${base}#races`}>Race Calendar</a></li>
+              <li><Link className="link" href="/races">Race Calendar</Link></li>
               <li><Link className="link" href="/journal">Journal</Link></li>
               <li><a className="link" href={COACHING_URL} target="_blank" rel="noopener">1:1 Coaching ↗</a></li>
             </ul>

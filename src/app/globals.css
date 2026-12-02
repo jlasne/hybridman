@@ -985,3 +985,18 @@ html.lenis, html.lenis body { height: auto; }
 }
 .rg__row--month { padding-bottom: 0; align-items: stretch; }
 .rg__month { align-self: end; padding-bottom: 6px; }
+
+/* Race calendar page */
+.races--page { border-top: 0; padding-top: 160px; background: none; }
+@media (max-width: 768px) { .races--page { padding-top: 120px; } }
+
+/* Home: compact "next races" teaser */
+.rteaser { padding: 96px var(--pad-x); border-top: 1px solid var(--stroke); }
+.rteaser__row { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
+.rteaser__aside { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.rteaser__title { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: var(--fs-footer); line-height: 1; }
+.rteaser__text { font-size: 14px; color: var(--gray); margin-bottom: 8px; }
+.rg--compact .rg__row--today { display: none; }
+.rg--compact .rg__row:first-child + .rg__row--month { min-height: 32px; }
+@media (max-width: 1024px) { .rteaser__row { grid-template-columns: 1fr; gap: 32px; } }
+@media (max-width: 768px) { .rteaser { padding: 72px var(--pad-x); } }
