@@ -1,46 +1,36 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Hanken_Grotesk, Instrument_Serif } from "next/font/google";
-import SmoothScroll from "@/components/SmoothScroll";
 import "./globals.css";
 
-const display = Archivo({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["600", "800"],
-});
-
-const text = Hanken_Grotesk({
-  variable: "--font-text",
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-});
-
-const serif = Instrument_Serif({
-  variable: "--font-serif",
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-});
+// Same three families and weights as physiquebydiogo.com
+const display = Archivo({ variable: "--font-archivo", subsets: ["latin"], weight: "600" });
+const text = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"], weight: ["400", "700"] });
+const serif = Instrument_Serif({ variable: "--font-instrument", subsets: ["latin"], weight: "400" });
 
 export const metadata: Metadata = {
-  title: "Hybridman: Muscles & Miles",
+  title: "Hybridman: Muscles & Miles · The hybrid training app by PHYSIQUE by Diogo",
   description:
-    "The hybrid training app by PHYSIQUE by Diogo. Lift heavy, run far, and know why every session is in your plan. Join the waitlist for early access.",
+    "Strength and running in one plan, built on the PHYSIQUE Hybrid Method®. Every session explains why it is there. Join the waitlist for early access.",
+  openGraph: {
+    title: "Hybridman: Muscles & Miles",
+    description: "The hybrid training app by PHYSIQUE by Diogo. Join the waitlist for early access.",
+    siteName: "Hybridman",
+    type: "website",
+  },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#000000",
-};
+export const viewport: Viewport = { themeColor: "#000000" };
 
-export default function RootLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+// Hide [data-reveal] elements until GSAP animates them (skipped for reduced motion)
+const antiFlash = `if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('js-anim')`;
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${display.variable} ${text.variable} ${serif.variable}`}>
-        <SmoothScroll />
-        {children}
-      </body>
+    <html lang="en" className={`${display.variable} ${text.variable} ${serif.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: antiFlash }} />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }
