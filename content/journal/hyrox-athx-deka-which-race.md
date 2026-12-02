@@ -1,9 +1,11 @@
 ---
-title: "HYROX, ATHX or DEKA: which hybrid race fits you?"
-description: "Three hybrid race formats, three different tests. Here is how each race works, what it rewards and how to pick your first one."
+title: "HYROX, ATHX or DEKA: 3 rules to pick your first race"
+description: "8 km of running, 10 zones or 3 divisions. How each race works, what it rewards, and which one fits your training."
 date: "2026-12-02"
 category: "Races"
 author: "Hybridman Journal"
+number: 3
+cover: "/journal/hyrox-athx-deka-which-race.jpg"
 ---
 
 Hybrid racing mixes running with strength and conditioning work. Three formats lead the field in the US and Europe: HYROX, ATHX and DEKA. Each one tests a different balance of engine and strength.

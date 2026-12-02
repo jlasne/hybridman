@@ -26,16 +26,16 @@ export default function JournalIndex() {
             <p className="serif" data-hero-intro>The Hybridman Journal</p>
             <h1 className="big jhero__title" data-hero-intro>Train smarter</h1>
             <p className="jhero__lede" data-hero-intro>
-              Training, races and recovery for people who lift, run, or both. New articles every week.
+              Every article in one place. Training, races and recovery for people who lift, run, or both.
             </p>
           </div>
         </section>
 
         <section className="jlist" aria-label="Articles">
-          <ul className="jgrid">
-            {posts.map((p) => (
-              <li key={p.slug} data-reveal>
-                <PostCard post={p} />
+          <ul className="jgrid jgrid--2">
+            {posts.map((p, i) => (
+              <li key={p.slug} className={i === 0 ? "jgrid__feat" : undefined} data-reveal>
+                <PostCard post={p} featured={i === 0} />
               </li>
             ))}
           </ul>

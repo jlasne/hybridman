@@ -148,8 +148,8 @@ export default function Interactions() {
       const clips = $$<HTMLVideoElement>("[data-hero-clip]");
       const titles = $$(".hero__titles [data-hero-text]");
       const dotsWrap = $("[data-hero-dots]");
-      if (!clips.length || !titles.length) return;
-      const parts = titles.length;
+      if (!clips.length) return;
+      const parts = titles.length || clips.length;
       let index = 0;
       let active = false;
       let timer = 0;
@@ -168,7 +168,7 @@ export default function Interactions() {
       };
       const play = (v: HTMLVideoElement) => v.play().catch(() => {});
 
-      const dots = titles.map((_, i) => {
+      const dots = (dotsWrap ? Array.from({ length: parts }) : []).map((_, i) => {
         const b = document.createElement("button");
         b.type = "button";
         b.className = "hero__dot";

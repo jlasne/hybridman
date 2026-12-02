@@ -16,7 +16,7 @@ export default function SiteFooter({ base = "" }: { base?: string }) {
         <div className="footer__right">
           <div className="footer__cta" data-reveal>
             <p>One plan that adapts after every session, with the reason behind every change. Be first when the app opens.</p>
-            <BtnLink href={`${base}#newsletter`}>Get Early Access</BtnLink>
+            <BtnLink href={`${base}#newsletter`}>Get the Journal</BtnLink>
           </div>
           <div className="footer__links" data-reveal>
             <a className="insta" href={INSTAGRAM_URL} target="_blank" rel="noopener" aria-label="PHYSIQUE by Diogo on Instagram">

@@ -14,6 +14,8 @@ export type PostMeta = {
   category: string;
   author: string;
   readMinutes: number;
+  number: number;
+  cover: string | null;
 };
 
 export type Post = PostMeta & { html: string };
@@ -30,7 +32,9 @@ function readFile(file: string): Post {
     date: String(data.date ?? ""),
     category: String(data.category ?? "Journal"),
     author: String(data.author ?? "Hybridman Journal"),
-    readMinutes: Math.max(1, Math.round(words / 220)),
+    readMinutes: Math.max(1, Math.round(words / 200)),
+    number: Number(data.number ?? 0),
+    cover: data.cover ? String(data.cover) : null,
     html: marked.parse(content, { async: false }) as string,
   };
 }

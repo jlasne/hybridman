@@ -1000,3 +1000,106 @@ html.lenis, html.lenis body { height: auto; }
 .rg--compact .rg__row:first-child + .rg__row--month { min-height: 32px; }
 @media (max-width: 1024px) { .rteaser__row { grid-template-columns: 1fr; gap: 32px; } }
 @media (max-width: 768px) { .rteaser { padding: 72px var(--pad-x); } }
+
+/* =========================================================================
+   JOURNAL CARDS v2: real covers, brand duotone, issue numbers
+   ========================================================================= */
+.pcard__art {
+  position: relative; display: block; height: auto; aspect-ratio: 16 / 10; padding: 0; overflow: hidden;
+  background: linear-gradient(135deg, var(--blue-2), var(--cyan) 55%, var(--lime));
+}
+.jgrid > li:nth-child(n) .pcard__art { background: linear-gradient(135deg, var(--blue-2), var(--cyan) 55%, var(--lime)); }
+.pcard__art img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  filter: grayscale(1) contrast(1.15) brightness(.95);
+  mix-blend-mode: multiply;
+  transition: transform 1.2s var(--ease-out), filter .6s var(--ease-out);
+}
+.pcard__art::after { /* fade into the card */
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.85) 100%);
+}
+.pcard:hover .pcard__art img { transform: scale(1.04); filter: grayscale(.6) contrast(1.1) brightness(1); }
+.pcard:hover .pcard__art { filter: none; }
+.pcard__no {
+  position: absolute; z-index: 1; left: 16px; bottom: 14px;
+  font-family: var(--font-serif); font-size: 22px; line-height: 1; color: var(--white);
+}
+.pcard__body { gap: 12px; padding: 18px 20px 20px; }
+.pcard__meta { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--gray); }
+.pcard__cat { font-size: 12px; padding: 3px 7px; border-radius: 6px; border: 1px solid var(--stroke); background: none; color: var(--white); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.pcard__title { font-size: 22px; text-transform: none; font-family: var(--font-serif); font-weight: 400; line-height: 1.08; font-size: 28px; }
+.pcard__read { font-size: 14px; color: var(--white); }
+.pcard__read span { display: inline-block; transition: transform .4s var(--ease-out); }
+.pcard:hover .pcard__read span { transform: translateX(4px); }
+
+/* featured (latest) card spans the full row */
+.pcard--featured { flex-direction: row; }
+.pcard--featured .pcard__art { flex: 0 0 56%; aspect-ratio: auto; min-height: 380px; }
+.pcard--featured .pcard__art::after { background: linear-gradient(90deg, rgba(0,0,0,0) 55%, rgba(0,0,0,.9) 100%); }
+.pcard--featured .pcard__body { justify-content: center; padding: 40px; gap: 16px; }
+.pcard--featured .pcard__title { font-size: clamp(34px, 3.4vw, 48px); }
+.pcard--featured .pcard__desc { flex: 0; font-size: 16px; }
+.pcard--featured .pcard__read {
+  align-self: flex-start; margin-top: 8px; padding: 11px 14px; border-radius: 8px; background: var(--white); color: var(--black);
+}
+.jgrid > li.jgrid__feat { grid-column: 1 / -1; }
+@media (max-width: 860px) {
+  .pcard--featured { flex-direction: column; }
+  .pcard--featured .pcard__art { flex: none; min-height: 0; aspect-ratio: 16 / 10; }
+  .pcard--featured .pcard__art::after { background: linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.85) 100%); }
+  .pcard--featured .pcard__body { padding: 20px; }
+}
+
+/* =========================================================================
+   HERO v3: one fixed promise + email, clips on the right
+   ========================================================================= */
+.hero__card--v3 { height: auto; min-height: 700px; }
+.hero__card--v3 .hero__bottom { gap: 24px; }
+.hero__h1 {
+  display: flex; flex-direction: column;
+  font-family: var(--font-display); font-weight: 600; text-transform: uppercase;
+  font-size: clamp(44px, 5.6vw, 80px); line-height: .95; letter-spacing: -.01em;
+}
+.hero__h1-last {
+  width: fit-content;
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(100deg, var(--lime) 0%, var(--cyan) 45%, var(--blue) 100%);
+}
+.hero__card--v3 .hero__lede { max-width: 420px; }
+.hero__credit { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--gray); max-width: 460px; }
+.hero__credit a { color: var(--white); white-space: nowrap; }
+.hero__credit sup { font-size: .6em; }
+.hero__avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--stroke); background: url("/img/diogo.webp") 64% 14% / 300% auto; filter: grayscale(1); }
+@media (max-width: 768px) {
+  .hero__card--v3 { min-height: calc(100svh - 120px); }
+  .hero__h1 { font-size: 44px; }
+}
+
+.jprev__title { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: var(--fs-footer); line-height: 1; }
+.jprev__head { align-items: baseline; }
+/* covers: B&W + brand glow (same treatment as the PHYSIQUE coach photo) */
+.pcard__art, .jgrid > li:nth-child(n) .pcard__art { background: #0a0a0a; }
+.pcard__art img { mix-blend-mode: normal; filter: grayscale(1) contrast(1.12) brightness(.82); }
+.pcard:hover .pcard__art img { filter: grayscale(1) contrast(1.12) brightness(.95); }
+.pcard__art::after {
+  background:
+    linear-gradient(0deg, rgba(16,123,204,.42) 0%, rgba(36,199,214,.12) 30%, rgba(0,0,0,0) 55%),
+    linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%);
+  mix-blend-mode: normal;
+}
+.pcard--featured .pcard__art::after {
+  background:
+    linear-gradient(0deg, rgba(16,123,204,.42) 0%, rgba(36,199,214,.12) 30%, rgba(0,0,0,0) 55%),
+    linear-gradient(90deg, rgba(0,0,0,0) 60%, rgba(0,0,0,.9) 100%);
+}
+.jgrid--2 > li:not(.jgrid__feat) .pcard__art { aspect-ratio: 16 / 8; }
+.pcard__art img { object-position: 50% 30%; }
+@media (max-width: 768px) {
+  .hero__h1 { font-size: 34px; }
+  .hero__card--v3 .hero__media::after {
+    background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.35) 25%, rgba(0,0,0,.78) 48%, #000 72%);
+  }
+  .hero__card--v3 .hero__content { padding-top: 140px; }
+}
+@media (max-width: 768px) { .hero__card--v3 .hero__bottom > .serif { display: none; } }

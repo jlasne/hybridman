@@ -1,9 +1,11 @@
 ---
-title: "Hybrid race calendar: the key dates up to June 2027"
-description: "World Championships, Elite events and the first-time cities. The dates to know for HYROX, ATHX and DEKA across the US and Europe."
+title: "3 championships and 12 races to plan before June 2027"
+description: "The HYROX, ATHX and DEKA dates to know across the US and Europe, and when to start your 12-week prep for each."
 date: "2026-12-01"
 category: "Races"
 author: "Hybridman Journal"
+number: 2
+cover: "/journal/hybrid-race-calendar-2027.jpg"
 ---
 
 The 2026/27 hybrid race season is in full swing. Here are the dates to put in your calendar now. All dates come from the official HYROX, ATHX and DEKA calendars, checked on December 2, 2026.

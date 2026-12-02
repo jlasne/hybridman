@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { BtnLink } from "@/components/Btn";
 import Interactions from "@/components/Interactions";
 import PostCard from "@/components/PostCard";
@@ -9,15 +10,8 @@ import { getPosts } from "@/lib/journal";
 import { COACHING_URL } from "@/lib/links";
 import { upcoming } from "@/lib/races";
 
-// Re-render daily so the calendar moves with today's date
+// Re-render daily so the race teaser moves with today's date
 export const revalidate = 86400;
-
-// One title per clip, three lines each (same rhythm as physiquebydiogo.com)
-const HERO_TITLES = [
-  ["Muscles", "& Miles.", "One plan."],
-  ["Lift heavy.", "Run far.", "Know why."],
-  ["Every session.", "Every load.", "Explained."],
-];
 
 const STEPS = [
   {
@@ -51,7 +45,7 @@ export default function Home() {
   const today = now.toISOString().slice(0, 10);
   const horizon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 6, 1)).toISOString().slice(0, 10);
   const races = upcoming(now).filter((r) => r.start < horizon);
-  const posts = getPosts().slice(0, 3);
+  const [latest, ...others] = getPosts();
 
   return (
     <>
@@ -59,9 +53,9 @@ export default function Home() {
       <SiteHeader />
 
       <main id="main">
-        {/* ============ HERO ============ */}
+        {/* ============ HERO: one promise, one field ============ */}
         <section className="hero" id="top" aria-label="Introduction">
-          <div className="hero__card" data-hero>
+          <div className="hero__card hero__card--v3" data-hero>
             <div className="hero__media" data-hero-media>
               <div className="hero__clip is-on">
                 <video className="hero__video" data-hero-clip src="/media/lunge.mp4" poster="/media/lunge.jpg"
@@ -79,73 +73,67 @@ export default function Home() {
 
             <div className="hero__content">
               <div className="hero__bottom">
-                <p className="hero__eyebrow" data-hero-intro>
-                  <span className="serif accent">The hybrid training app</span>
-                  <span className="hero__badge">Coming soon</span>
-                </p>
-                <h1 className="hero__stack hero__titles" data-hero-intro aria-live="off">
-                  {HERO_TITLES.map((lines, i) => (
-                    <span key={i} className={`hero__title ${i === 0 ? "is-active" : ""}`} data-hero-text>
-                      {lines.map((l) => (
-                        <span key={l} className="line">{l}</span>
-                      ))}
-                    </span>
-                  ))}
+                <p className="serif accent" data-hero-intro>The Hybridman Journal</p>
+                <h1 className="hero__h1" data-hero-intro>
+                  <span>Build muscle.</span>
+                  <span>Run further.</span>
+                  <span className="hero__h1-last">Lose neither.</span>
                 </h1>
                 <p className="hero__lede" data-hero-intro>
-                  Build muscle, run further, or both. One plan that adapts after every session, and tells you why.
+                  One short email a week on training strength and endurance together. Plus first access to the Hybridman
+                  app.
                 </p>
                 <div className="hero__formwrap" data-hero-intro>
-                  <SignupForm source="hero" />
+                  <SignupForm source="hero" label="Get the Journal" hint="Free. 1 email a week. Unsubscribe in 1 click." />
                 </div>
+                <p className="hero__credit" data-hero-intro>
+                  <span className="hero__avatar" aria-hidden="true" />
+                  <span>
+                    Built on the PHYSIQUE Hybrid Method<sup>®</sup> by coach Diogo.{" "}
+                    <a className="uline" href={COACHING_URL} target="_blank" rel="noopener">
+                      <span>1:1 coaching ↗</span>
+                    </a>
+                  </span>
+                </p>
               </div>
             </div>
-            <div className="hero__dots" role="group" aria-label="Choose part of the video" data-hero-dots />
           </div>
         </section>
 
-        {/* ============ BENEFITS ============ */}
-        <section className="benefits" aria-label="What the app does">
-          <ul className="benefits__list">
-            <li className="pill" data-reveal>
-              <span className="pill__icon">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/pillar-strength.svg" alt="" width={24} height={14} />
-              </span>
-              Muscle, Running or Both
-            </li>
-            <li className="pill" data-reveal>
-              <span className="pill__icon">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/plan-reviews.svg" alt="" width={24} height={24} />
-              </span>
-              Every Change Explained
-            </li>
-            <li className="pill" data-reveal>
-              <span className="pill__icon">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/icons/personalized.svg" alt="" width={24} height={24} />
-              </span>
-              Built on the PHYSIQUE Hybrid Method®
-            </li>
-          </ul>
-          <div className="benefits__rule" aria-hidden="true" />
-        </section>
+        {/* ============ LATEST ARTICLES ============ */}
+        {latest && (
+          <section className="jprev" id="journal" aria-labelledby="jprev-title">
+            <div className="jprev__head">
+              <h2 className="jprev__title" id="jprev-title" data-reveal>Read the latest</h2>
+              <Link className="link" href="/journal" data-reveal>Every article →</Link>
+            </div>
+            <ul className="jgrid jgrid--2">
+              <li className="jgrid__feat" data-reveal>
+                <PostCard post={latest} featured />
+              </li>
+              {others.slice(0, 2).map((p) => (
+                <li key={p.slug} data-reveal>
+                  <PostCard post={p} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
-        {/* ============ HOW IT WORKS ============ */}
+        {/* ============ THE APP (coming soon) ============ */}
         <section className="app" id="app" aria-labelledby="app-title">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="app__glow" src="/img/glow.webp" alt="" aria-hidden="true" />
           <div className="app__inner">
             <div className="app__head">
               <div className="app__titles">
-                <p className="serif" data-reveal>How it works</p>
+                <p className="serif" data-reveal>The app · coming soon</p>
                 <h2 className="app__title" id="app-title" data-reveal data-sheen>
                   One plan<br />that adapts
                 </h2>
               </div>
               <p className="app__lede" data-reveal>
-                For people who lift, people who run, and people who do both. Your goal, your week, your numbers.
+                For people who lift, people who run, and people who do both. Journal readers get access first.
               </p>
             </div>
 
@@ -169,26 +157,6 @@ export default function Home() {
             </div>
           </div>
         </section>
-
-        {/* ============ JOURNAL PREVIEW ============ */}
-        {posts.length > 0 && (
-          <section className="jprev" id="journal" aria-labelledby="jprev-title">
-            <div className="jprev__head">
-              <div>
-                <p className="serif accent" data-reveal>From the Journal</p>
-                <h2 className="big" id="jprev-title" data-reveal data-sheen>Train smarter</h2>
-              </div>
-              <BtnLink href="/journal" data-reveal>All Articles</BtnLink>
-            </div>
-            <ul className="jgrid">
-              {posts.map((p) => (
-                <li key={p.slug} data-reveal>
-                  <PostCard post={p} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
 
         {/* ============ NEXT RACES (teaser, full calendar on /races) ============ */}
         <section className="rteaser" id="races" aria-labelledby="rteaser-title">
@@ -216,8 +184,8 @@ export default function Home() {
               <p className="serif accent">Want a coach, not just an app?</p>
               <h2 className="coachband__title" id="coachband-title">Train 1:1 with Diogo</h2>
               <p className="coachband__text">
-                Hybridman is built on the PHYSIQUE Hybrid Method®. Diogo&rsquo;s 1:1 coaching adds a personal plan, a review
-                every 2 weeks and direct WhatsApp support.
+                Diogo&rsquo;s 1:1 coaching adds a personal plan, a review every 2 weeks and direct WhatsApp support. One
+                client went from 220 lbs to 157 lbs in 6 months.
               </p>
               <div className="coachband__actions">
                 <BtnLink href={COACHING_URL} target="_blank" rel="noopener">Apply for Coaching ↗</BtnLink>
@@ -232,15 +200,14 @@ export default function Home() {
           <div className="nl__glow early__glow" aria-hidden="true" />
           <div className="nl__row">
             <div>
-              <p className="serif accent" data-reveal>Early access + newsletter</p>
-              <h2 className="big" id="nl-title" data-reveal data-sheen>Be first in line</h2>
+              <p className="serif accent" data-reveal>Free, every week</p>
+              <h2 className="big" id="nl-title" data-reveal data-sheen>Get the Journal</h2>
             </div>
             <div className="nl__form" data-reveal>
               <p className="nl__text">
-                The app opens to the waitlist first. Until then, get one email a week: a session, an article from the
-                Journal and the next races.
+                One short email a week: a training rule, a race to plan for, and first access to the app when it opens.
               </p>
-              <SignupForm source="newsletter" label="Join the Waitlist" />
+              <SignupForm source="newsletter" label="Get the Journal" hint="Free. 1 email a week. Unsubscribe in 1 click." />
             </div>
           </div>
         </section>

@@ -1,9 +1,11 @@
 ---
-title: "How to plan lifting and running in the same week"
-description: "Strength and running compete for the same recovery. Four rules and one sample week to make both progress."
+title: "48 hours between hard legs and hard runs"
+description: "Strength and running compete for the same recovery. 4 rules and 1 sample week to build muscle and run further in one plan."
 date: "2026-11-28"
 category: "Training"
 author: "Hybridman Journal"
+number: 1
+cover: "/journal/lifting-and-running-same-week.jpg"
 ---
 
 Most people who lift and run make the same mistake. They plan the gym and the road as 2 separate programs. Then a heavy leg day lands the evening before an interval run, and both sessions suffer.

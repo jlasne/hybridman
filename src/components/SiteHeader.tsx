@@ -20,11 +20,11 @@ export default function SiteHeader({ base = "" }: { base?: string }) {
           <li><Link className="link" href="/journal">Journal</Link></li>
           <li><a className="link" href={COACHING_URL} target="_blank" rel="noopener">1:1 Coaching ↗</a></li>
           <li className="nav__cta">
-            <BtnLink href={`${base}#newsletter`}>Get Early Access</BtnLink>
+            <BtnLink href={`${base}#newsletter`}>Get the Journal</BtnLink>
           </li>
         </ul>
       </nav>
-      <BtnLink href={`${base}#newsletter`} className="header__cta">Get Early Access</BtnLink>
+      <BtnLink href={`${base}#newsletter`} className="header__cta">Get the Journal</BtnLink>
     </header>
   );
 }
