@@ -22,6 +22,10 @@ faq:
 sources:
   - title: "HYROX: The science behind HYROX (Sports Science Report)"
     url: "https://hyrox.com/the-science-of-hyrox/"
+  - title: "Robineau et al. 2016. Concurrent training effects depend on recovery duration. Journal of Strength and Conditioning Research"
+    url: "https://pubmed.ncbi.nlm.nih.gov/25546450/"
+  - title: "Schumann et al. 2022. Compatibility of concurrent aerobic and strength training. Sports Medicine"
+    url: "https://pubmed.ncbi.nlm.nih.gov/34757594/"
 next: "/resources/made-for-you/lifters-new-to-running"
 ---
 

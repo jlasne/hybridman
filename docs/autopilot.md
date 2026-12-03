@@ -1,0 +1,66 @@
+# Daily article autopilot
+
+Runs once a day from a scheduled task. Approved by Jeremy on 2026-12-03: "programmer la rédaction de tout le content du site en automatique et push tout en ligne".
+Goal: 1 new article a day on www.hybridman.app, as good as /articles/hybrid-training-science.
+
+## 0. Setup
+
+1. Run `date` and use today's date for everything below.
+2. Repository: jlasne/hybridman, branch `claude/tender-brown-xjmcek`. Fetch it, check it out and pull. If the repository is missing, attach it and clone it.
+3. Read docs/voice.md, docs/science-library.md and content/journal/hybrid-training-science.md (the reference article).
+
+## 1. Pick the topic
+
+- Open docs/article-backlog.md. Take the first line without "· published:".
+- Order: the Science section (31 to 36) first, then 1 to 30.
+- If every topic is published: find 10 new topics from Google search suggestions (US), append them under "## Autopilot suggestions" with level and searches, then take the first one.
+- If an article on the same subject already exists in content/journal, take the next topic.
+
+## 2. Research and fact-check
+
+- Every number, rule, weight, date and fun fact comes from a source you opened today:
+  - HYROX: hyrox.com pages (the-fitness-race, the-history, the-science-of-hyrox, rulebook, find-my-race).
+  - DEKA: spartan.com/en/deka. ATHX: athxgames.com.
+  - Science: PubMed or PMC abstracts. Reuse docs/science-library.md first. Add any new study to that file after reading its abstract.
+- A claim you cannot verify is removed. Never invent a number, a study, a story or a quote.
+- Nothing in Diogo's name. Byline stays "Hybridman editorial team" with `reviewedBy: null`.
+- Race results and news: only from the organizer's official page, with the date checked.
+
+## 3. Write
+
+- File: `content/journal/<slug>.md`. Slug: short, lowercase, words joined by hyphens, with the main search term.
+- Frontmatter: copy the fields of the reference article: title, description, date (today), category (Training, Races, Nutrition, Recovery or Gear), cover, level, updated, reviewedBy, keywords (4 to 6 search terms), takeaways (4 to 6, each with a number), faq (3 to 5 questions people type into Google), sources (https only), next.
+- Body: follow docs/voice.md, sections 1 to 6b. Opening scene, numbered sections with 1 action each, 1 to 2 fun facts, a table when it helps, last line leads to another page.
+- Training claims cite a study from the science library with 1 action after each.
+- Links: at least 4 links by hand to existing articles, guides, tools or /races. `next` points to the best follow-up page.
+- Add 2 to 4 phrases for the new article to TERMS in src/lib/linker.ts, so other pages link to it.
+- Add 1 line in an older related article or guide that links to the new article.
+
+## 4. Cover
+
+`node scripts/cover.mjs <slug> "<Category>" "<Short title, 6 words max>"` writes public/covers/<slug>.jpg.
+
+## 5. Checks (all must pass)
+
+- `grep -nP '—|–|;'` on the new file finds nothing.
+- None of the words in docs/voice.md section 5.
+- Every sentence 25 words max.
+- `npx next build` passes.
+- In the built page: FAQ data present, sources listed, at least 4 internal links.
+If a check fails and you cannot fix it, publish nothing and stop with a short note of what failed.
+
+## 6. Publish
+
+1. Mark the topic in docs/article-backlog.md: add "· published: /articles/<slug>" at the end of its line.
+2. Commit with a message like "Article: <title>". End the message with the attribution lines your session gives you.
+3. Push to `claude/tender-brown-xjmcek`.
+4. Deploy to production with the Vercel tool create_deployment: slug `jeremys-projects-10271e92`, skipAutoDetectionConfirmation `1`, requestBody `{name: "hybridman", project: "hybridman", target: "production", gitSource: {type: "github", org: "jlasne", repo: "hybridman", ref: "claude/tender-brown-xjmcek", sha: <the new commit>}}`.
+5. Poll https://www.hybridman.app/articles/<slug> every 10 seconds, up to 5 minutes, until it answers 200 with the title.
+6. End with 2 lines: the title and the live link.
+
+## Never
+
+- Send a newsletter or any email.
+- Change files outside content/journal, public/covers, docs/article-backlog.md, docs/science-library.md and src/lib/linker.ts (plus the 1 linking line in an older page).
+- Force-push or rewrite history.
+- Publish a page that failed a check.

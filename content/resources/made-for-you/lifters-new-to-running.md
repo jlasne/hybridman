@@ -23,6 +23,10 @@ sources:
     url: "https://hyrox.com/the-science-of-hyrox/"
   - title: "HYROX: The fitness race (official format)"
     url: "https://hyrox.com/the-fitness-race/"
+  - title: "Schumann et al. 2022. Compatibility of concurrent aerobic and strength training. Sports Medicine"
+    url: "https://pubmed.ncbi.nlm.nih.gov/34757594/"
+  - title: "Morton et al. 2018. Protein supplementation and resistance training gains. British Journal of Sports Medicine"
+    url: "https://pubmed.ncbi.nlm.nih.gov/28698222/"
   - title: "DEKA by Spartan (official site)"
     url: "https://www.spartan.com/en/deka"
 ---
@@ -47,6 +51,8 @@ Running eats into recovery, and your legs feel it first.
 2. **Keep your heavy lifts, cut 1 set.** Same weights, 1 set less, while your running grows.
 
 The full week, with a sample plan: [48 hours between hard legs and hard runs](/articles/lifting-and-running-same-week).
+
+Worried about your gains? A 2022 review of 43 studies found that adding cardio did not reduce muscle size or max strength. The studies, in plain words: [muscle and endurance at the same time](/articles/hybrid-training-science).
 
 ## Week 5: your first hard session
 

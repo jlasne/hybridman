@@ -53,6 +53,18 @@ very, really, just, actually, basically, many, some, often, quite, unlock, eleva
 6. FAQ: 3 questions people type into Google.
 7. Last line: 1 full sentence that leads to the newsletter.
 
+## 6b. Science, in plain words
+
+Training advice leans on peer-reviewed research. Start from docs/science-library.md.
+
+- Every training claim cites a study: author, year, what was tested, what they found.
+- Prefer meta-analyses and reviews over single studies. Name the sample when it is small: "11 athletes".
+- Translate every finding into 1 action: "So what? Leave 6 hours between a lift and a hard run."
+- Give the human detail that makes it stick: the year, who was tested, how long.
+- Say what the science does not settle in 1 line, without hedging the rest.
+- The "In short" box holds 4 to 6 takeaways a reader can apply this week, each with a number.
+- Sources list: PubMed, PMC or the journal page. The study title and journal, never a blog about it.
+
 ## 7. Self-check before publishing
 
 - [ ] First line is a number, a result or a tension.
@@ -60,6 +72,7 @@ very, really, just, actually, basically, many, some, often, quite, unlock, eleva
 - [ ] Zero em dashes, en dashes, semicolons.
 - [ ] Zero words from section 5.
 - [ ] Every number and fun fact has a source.
+- [ ] Every training claim cites a study, with 1 action after it.
 - [ ] Nothing said in Diogo's name that he didn't say.
 - [ ] Read out loud: it sounds like a coach talking to 1 athlete.
 
