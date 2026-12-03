@@ -3,8 +3,29 @@ title: "HYROX, ATHX or DEKA: 3 rules to pick your first race"
 description: "8 km of running, 10 zones or 3 divisions. How each race works, what it rewards, and which one fits your training."
 date: "2026-12-02"
 category: "Races"
-author: "Hybridman"
 cover: "/covers/hyrox-athx-deka-which-race.jpg"
+level: "New to hybrid"
+updated: "2026-12-02"
+keywords: ["hyrox vs deka", "hyrox vs athx", "what is hyrox", "deka fit vs deka mile vs deka strong", "first hybrid race"]
+takeaways:
+  - "HYROX: 8 × 1 km runs, each followed by 1 of 8 stations. It rewards a strong aerobic engine."
+  - "DEKA: 10 zones in 3 formats. FIT has 5 km of running, MILE has 1.6 km, STRONG has none."
+  - "ATHX: strength, conditioning and endurance zones in 3 divisions (Lite, ATHX, Pro)."
+  - "You run more than you lift: pick HYROX or DEKA FIT. You lift more than you run: pick DEKA STRONG or DEKA MILE."
+faq:
+  - q: "What is the difference between HYROX and DEKA?"
+    a: "HYROX is 8 km of running split by 8 stations. DEKA has 10 zones, and its format (FIT, MILE or STRONG) sets how much you run: 5 km, 1.6 km or none."
+  - q: "Which hybrid race is best for beginners?"
+    a: "The one that matches your background. Runners do well at HYROX or DEKA FIT. Gym-goers do well at DEKA STRONG or DEKA MILE. Leave at least 12 weeks to prepare."
+  - q: "Can I race HYROX with a partner?"
+    a: "Yes. HYROX has a doubles division for 2 athletes and a relay for 4."
+sources:
+  - title: "HYROX: The fitness race (official format)"
+    url: "https://hyrox.com/the-fitness-race/"
+  - title: "DEKA by Spartan (official site)"
+    url: "https://www.spartan.com/en/deka"
+  - title: "ATHX Games (official site)"
+    url: "https://athxgames.com/"
 ---
 
 Hybrid racing mixes running with strength and conditioning work. Three formats lead the field in the US and Europe: HYROX, ATHX and DEKA. Each one tests a different balance of engine and strength.

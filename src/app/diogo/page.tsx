@@ -5,6 +5,8 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import SplitsBand from "@/components/SplitsBand";
 import { COACHING_URL, INSTAGRAM_URL } from "@/lib/links";
+import JsonLd from "@/components/JsonLd";
+import { diogoLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Diogo, hybrid coach and founder of Hybridman",
@@ -25,6 +27,7 @@ export default function DiogoPage() {
   return (
     <>
       <Interactions />
+      <JsonLd data={diogoLd} />
       <SiteHeader base="/" />
       <main id="main">
         {/* Hero: full-bleed photo, as on physiquebydiogo.com */}

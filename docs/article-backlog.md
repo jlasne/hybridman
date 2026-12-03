@@ -1,0 +1,45 @@
+# Article backlog (for approval)
+
+Built from Google search suggestions (US, 2026-12-03). Keyword tools with volumes were unavailable (Semrush out of units, Ahrefs plan too small).
+Each topic: working title · level · searches it answers.
+
+## New to hybrid
+1. What is HYROX? The race explained in 5 minutes · New to hybrid · "hyrox what is the workout", "hyrox what is the course"
+2. What is hybrid training, and who is it for? · New to hybrid · "hybrid training meaning", "hybrid athlete meaning"
+3. What is a good HYROX time? Averages by age and gender · All levels · "hyrox average time by age", "hyrox what is a good time"
+4. HYROX vs CrossFit: which one fits you · New to hybrid · "hyrox vs crossfit"
+5. HYROX vs a marathon or an Ironman: how hard is it? · New to hybrid · "hyrox vs marathon", "hyrox vs ironman"
+6. How to sign up for HYROX: divisions, prices and ticket transfers · New to hybrid · "hyrox how to sign up", "hyrox how to transfer ticket"
+7. What is the Roxzone? · New to hybrid · "hyrox what is roxzone"
+8. The hybrid athlete physique: what builds it · New to hybrid · "hybrid athlete physique", "hybrid athlete build"
+
+## Beginner
+9. How to train for HYROX as a beginner: a 12-week plan · Beginner · "how to train for hyrox as a beginner", "hyrox training plan"
+10. Train for HYROX at home or in a normal gym, with no sled · Beginner · "how to train for hyrox at home", "...in a normal gym"
+11. A hybrid training program, 4 days a week · Beginner · "hybrid training program 4 days a week", "hybrid training split"
+12. Hybrid training for fat loss · Beginner · "hybrid training for fat loss", "...weight loss"
+13. Hybrid training for women · Beginner · "hybrid training for women", "hyrox women"
+14. HYROX doubles: rules, weights and how to split the work · Beginner · "hyrox doubles rules", "hyrox doubles mixed weights"
+15. HYROX nutrition: the week before and race day · Beginner · "hyrox nutrition race day", "hyrox nutrition guide"
+16. HYROX shoes: what to look for · Beginner · "hyrox shoes", "hybrid training shoes"
+17. Wall balls: weight, target height, rules and pacing 100 reps · Beginner · "hyrox wall balls weight/rules/height"
+18. Sled push and pull: weights, technique and gym alternatives · Beginner · "hyrox sled push weight", "hyrox sled pull"
+19. Burpee broad jumps: the standard and how to pace 80 m · Beginner · "hyrox burpee broad jump standard/technique"
+20. Compromised running: what it is, plus 5 workouts · Beginner · "compromised running hyrox workout"
+21. Zone 2 for hybrid athletes · Beginner · "zone 2 heart rate", "zone 2 running"
+
+## Advanced
+22. How to pace your 8 runs for your goal time · Advanced · "hyrox running pace chart", "hyrox running pace"
+23. SkiErg and rowing: damper settings and target times · Advanced · "hyrox ski erg setting", "hyrox rowing damper setting"
+24. Farmers carry and sandbag lunges: grip and leg fatigue · Advanced · "hyrox farmers carry weight", "sandbag lunges technique"
+25. Roxzone transitions: where race time is lost · Advanced · "hyrox what is roxzone", "hyrox times lookup"
+26. Taper for HYROX: the last 14 days · Advanced · "how to prepare hyrox"
+27. HYROX World Championships 2027: how to qualify · Advanced · "hyrox world championships 2027"
+28. HYROX age groups and rankings explained · Advanced · "hyrox age group rankings", "hyrox age groups"
+29. Recovery after HYROX: how long and what to do · All levels · "hyrox recovery time", "hyrox recovery workout"
+30. Knees and lower back: preventing injury in hybrid training · All levels · "hyrox injury prevention", "hyrox knee injury"
+
+## Also suggested by the data (not articles)
+- Race pages per city: people search "hyrox dallas 2026", "hyrox anaheim", "hyrox nashville", "hyrox tampa", "hyrox portland". Our calendar has 2 US HYROX races: it needs a US refresh.
+- New tools: zone 2 heart rate calculator, average HYROX time by age, doubles weights.
+- 8 station pages: each station gets "weight", "rules", "technique" and "average time" searches.

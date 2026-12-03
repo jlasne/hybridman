@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo, Hanken_Grotesk, Instrument_Serif } from "next/font/google";
 import "./globals.css";
+import JsonLd from "@/components/JsonLd";
+import { organizationLd, websiteLd } from "@/lib/seo";
 
 // Same three families and weights as physiquebydiogo.com
 const display = Archivo({ variable: "--font-archivo", subsets: ["latin"], weight: ["600", "900"] });
@@ -20,8 +22,10 @@ export const metadata: Metadata = {
     description: "Guides, free tools and the race calendar for HYROX and every hybrid race.",
     siteName: "Hybridman",
     type: "website",
+    locale: "en_US",
   },
-  alternates: { canonical: "/" },
+  alternates: { canonical: "/", types: { "text/plain": "/llms.txt" } },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { themeColor: "#000000" };
@@ -34,6 +38,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={`${display.variable} ${text.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: antiFlash }} />
+        <JsonLd data={[organizationLd, websiteLd]} />
       </head>
       <body>{children}</body>
     </html>

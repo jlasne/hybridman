@@ -7,6 +7,9 @@ import SignupForm from "@/components/SignupForm";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import ToolEmbed from "@/components/tools/ToolEmbed";
+import JsonLd from "@/components/JsonLd";
+import { AuthorBox, FaqBlock, LevelTag, Sources, Takeaways } from "@/components/PostExtras";
+import { articleLd, breadcrumbLd, faqLd, SITE } from "@/lib/seo";
 import { formatDate } from "@/lib/journal";
 import { categoryBySlug, getResource, getResources } from "@/lib/resources";
 
@@ -20,7 +23,11 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   const { category, slug } = await params;
   const r = getResource(category, slug);
   if (!r) return {};
-  return { title: r.title, description: r.description, alternates: { canonical: `/resources/${r.category}/${r.slug}` } };
+  return {
+    title: r.title, description: r.description, alternates: { canonical: `/resources/${r.category}/${r.slug}` },
+    keywords: r.extras.keywords.length ? r.extras.keywords : undefined,
+    openGraph: { title: r.title, description: r.description, type: "article", modifiedTime: r.updated },
+  };
 }
 
 export default async function ResourcePage({ params }: { params: Promise<Params> }) {
@@ -29,10 +36,23 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
   const cat = categoryBySlug(category);
   if (!r || !cat) notFound();
   const more = getResources().filter((x) => !(x.category === r.category && x.slug === r.slug)).slice(0, 3);
+  const x = r.extras;
+  const path = `/resources/${r.category}/${r.slug}`;
+  const toolLd = r.tool
+    ? { "@context": "https://schema.org", "@type": "WebApplication", name: r.title, description: r.description, url: `${SITE}${path}`,
+        applicationCategory: "SportsApplication", operatingSystem: "Any", isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } }
+    : null;
 
   return (
     <>
       <Interactions />
+      <JsonLd data={[
+        articleLd({ path, title: r.title, description: r.description, date: r.updated, section: cat.name, extras: x }),
+        breadcrumbLd([{ name: "Home", path: "/" }, { name: "Guides & tools", path: "/resources" }, { name: cat.name, path: `/resources/${cat.slug}` }, { name: r.title, path }]),
+        faqLd(x.faq),
+        toolLd,
+      ]} />
       <SiteHeader base="/" />
       <main id="main">
         <article className={`post ${r.tool ? "post--tool" : ""}`}>
@@ -40,6 +60,7 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
             <Link className="post__back link" href={`/resources/${cat.slug}`} data-hero-intro>
               ← {cat.name}
             </Link>
+            {x.level && <span data-hero-intro><LevelTag level={x.level} /></span>}
             <h1 className="post__title" data-hero-intro>{r.title}</h1>
             <p className="post__desc" data-hero-intro>{r.description}</p>
             <p className="post__meta" data-hero-intro>
@@ -54,7 +75,11 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
             </div>
           )}
 
+          <Takeaways items={x.takeaways} />
           <div className="prose" dangerouslySetInnerHTML={{ __html: r.html }} />
+          <FaqBlock faq={x.faq} />
+          <Sources sources={x.sources} updated={x.updated ?? r.updated} />
+          <AuthorBox reviewedBy={x.reviewedBy} />
 
           <aside className="post__cta" aria-label="Get the newsletter">
             <p className="serif accent">Free newsletter</p>

@@ -5,6 +5,10 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import SplitsBand from "@/components/SplitsBand";
 import { upcoming } from "@/lib/races";
+import JsonLd from "@/components/JsonLd";
+import { breadcrumbLd } from "@/lib/seo";
+
+const ORGANIZERS = { HYROX: "https://hyrox.com", ATHX: "https://athxgames.com", DEKA: "https://www.spartan.com/deka" } as const;
 
 export const revalidate = 86400;
 
@@ -24,6 +28,21 @@ export default function RacesPage() {
   return (
     <>
       <Interactions />
+      <JsonLd data={[
+        breadcrumbLd([{ name: "Home", path: "/" }, { name: "Race calendar", path: "/races" }]),
+        ...races.map((r) => ({
+          "@context": "https://schema.org",
+          "@type": "SportsEvent",
+          name: `${r.brand} ${r.city}${r.label ? ` ${r.label}` : ""}`,
+          sport: "Hybrid fitness racing",
+          startDate: r.start,
+          endDate: r.end,
+          eventStatus: "https://schema.org/EventScheduled",
+          eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+          location: { "@type": "Place", name: r.city, address: { "@type": "PostalAddress", addressLocality: r.city, addressCountry: r.country } },
+          organizer: { "@type": "Organization", name: r.brand, url: ORGANIZERS[r.brand] },
+        })),
+      ]} />
       <SiteHeader base="/" />
       <main id="main">
         <section className="races races--page" aria-labelledby="races-title">

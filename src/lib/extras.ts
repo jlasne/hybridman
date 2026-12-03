@@ -1,0 +1,37 @@
+// Optional frontmatter shared by articles and guides. It feeds the reader boxes
+// (takeaways, FAQ, sources, level) and the structured data read by Google and AI search tools.
+export type Level = "New to hybrid" | "Beginner" | "Intermediate" | "Advanced" | "All levels";
+export type Faq = { q: string; a: string };
+export type Source = { title: string; url: string };
+
+export type Extras = {
+  level: Level | null;
+  takeaways: string[];
+  faq: Faq[];
+  sources: Source[];
+  updated: string | null;
+  reviewedBy: string | null;
+  keywords: string[];
+};
+
+const LEVELS: Level[] = ["New to hybrid", "Beginner", "Intermediate", "Advanced", "All levels"];
+
+export function parseExtras(data: Record<string, unknown>): Extras {
+  const arr = (v: unknown) => (Array.isArray(v) ? v : []);
+  const level = LEVELS.includes(data.level as Level) ? (data.level as Level) : null;
+  return {
+    level,
+    takeaways: arr(data.takeaways).map(String),
+    faq: arr(data.faq)
+      .map((f) => f as Record<string, unknown>)
+      .filter((f) => f && f.q && f.a)
+      .map((f) => ({ q: String(f.q), a: String(f.a) })),
+    sources: arr(data.sources)
+      .map((s) => s as Record<string, unknown>)
+      .filter((s) => s && s.url && /^https:\/\//.test(String(s.url)))
+      .map((s) => ({ title: String(s.title ?? s.url), url: String(s.url) })),
+    updated: data.updated ? String(data.updated) : null,
+    reviewedBy: data.reviewedBy ? String(data.reviewedBy) : null,
+    keywords: arr(data.keywords).map(String),
+  };
+}

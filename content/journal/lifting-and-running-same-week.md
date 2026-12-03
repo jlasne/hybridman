@@ -3,8 +3,22 @@ title: "48 hours between hard legs and hard runs"
 description: "Strength and running compete for the same recovery. 4 rules and 1 sample week to build muscle and run further in one plan."
 date: "2026-11-28"
 category: "Training"
-author: "Hybridman"
 cover: "/covers/lifting-and-running-same-week.jpg"
+level: "Beginner"
+updated: "2026-12-02"
+keywords: ["hybrid training program", "lifting and running same week", "hybrid training split", "concurrent training", "running and lifting"]
+takeaways:
+  - "Leave at least 48 hours between a heavy leg session and a hard run."
+  - "Same day? Run first, lift later, with at least 6 hours in between."
+  - "Keep roughly 80% of your running easy: you can still speak in full sentences."
+  - "Every 4th week, cut volume roughly in half and keep the same weights."
+faq:
+  - q: "Can I build muscle and run faster at the same time?"
+    a: "Yes, over a year. Within a single training block, pick one priority and keep the other on maintenance: same weights, fewer sets."
+  - q: "Should I run or lift first on the same day?"
+    a: "Run first and lift later, with at least 6 hours between the 2 sessions."
+  - q: "How many days a week should a hybrid athlete train?"
+    a: "The sample week here uses 4 training days and 3 rest days: 2 full-body strength sessions, 1 threshold run and 1 long easy run, plus 2 short easy runs after lifting."
 ---
 
 Most people who lift and run make the same mistake. They plan the gym and the road as 2 separate programs. Then a heavy leg day lands the evening before an interval run, and both sessions suffer.

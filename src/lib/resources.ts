@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { marked } from "marked";
+import { parseExtras, type Extras } from "./extras";
 
 // Resources live as Markdown files in /content/resources/<category>/<slug>.md.
 // A page can embed an interactive tool with `tool: <id>` in its frontmatter.
@@ -47,7 +48,7 @@ export type ResourceMeta = {
   readMinutes: number;
   order: number;
 };
-export type Resource = ResourceMeta & { html: string };
+export type Resource = ResourceMeta & { html: string; extras: Extras };
 
 export function categoryBySlug(slug: string) {
   return CATEGORIES.find((c) => c.slug === slug) ?? null;
@@ -66,6 +67,7 @@ function read(category: CategorySlug, file: string): Resource {
     tool: data.tool ? String(data.tool) : null,
     readMinutes: Math.max(1, Math.round(words / 200)),
     order: Number(data.order ?? 99),
+    extras: parseExtras(data),
     html: marked.parse(content, { async: false }) as string,
   };
 }
@@ -77,8 +79,9 @@ export function getResources(category?: CategorySlug): ResourceMeta[] {
     const dir = path.join(ROOT, c);
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".md"))) {
-      const { html: _h, ...meta } = read(c, f);
+      const { html: _h, extras: _x, ...meta } = read(c, f);
       void _h;
+      void _x;
       out.push(meta);
     }
   }

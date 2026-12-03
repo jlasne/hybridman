@@ -3,8 +3,28 @@ title: "3 championships and 12 races to plan before June 2027"
 description: "The HYROX, ATHX and DEKA dates to know across the US and Europe, and when to start your 12-week prep for each."
 date: "2026-12-02"
 category: "Races"
-author: "Hybridman"
 cover: "/covers/hybrid-race-calendar-2027.jpg"
+level: "All levels"
+updated: "2026-12-02"
+keywords: ["hyrox 2027 schedule", "hyrox world championships 2027", "athx 2027", "deka 2027", "hybrid race calendar"]
+takeaways:
+  - "3 championships to plan for: DEKA World Championship (Fort Worth, Dec 10–13, 2026), DEKA EMEA Championship (Liverpool, May 28–30, 2027) and HYROX World Championships (Hong Kong, June 10–13, 2027)."
+  - "HYROX races in Las Vegas (March 12–13, 2027) and Minneapolis (May 7–9, 2027) in the US, plus 6 big European dates."
+  - "Start your race prep 12 weeks before race day."
+faq:
+  - q: "When are the HYROX World Championships 2027?"
+    a: "June 10–13, 2027, in Hong Kong, per the official HYROX calendar checked on December 2, 2026."
+  - q: "When should I start training for a hybrid race?"
+    a: "Count back 12 weeks from race day. For a mid-April race, start your prep block in mid-January."
+  - q: "Are more US HYROX dates coming for 2027?"
+    a: "Usually yes. HYROX adds dates during the season, so check the official calendar before you plan."
+sources:
+  - title: "HYROX: Find my race (official calendar)"
+    url: "https://hyrox.com/find-my-race/"
+  - title: "ATHX Games (official site)"
+    url: "https://athxgames.com/"
+  - title: "DEKA by Spartan (official site)"
+    url: "https://www.spartan.com/en/deka"
 ---
 
 The 2026/27 hybrid race season is in full swing. Here are the dates to put in your calendar now. All dates come from the official HYROX, ATHX and DEKA calendars, checked on December 2, 2026.

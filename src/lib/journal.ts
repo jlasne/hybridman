@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { marked } from "marked";
+import { parseExtras, type Extras } from "./extras";
 
 // Articles live as Markdown files in /content/journal (one file per post).
 const DIR = path.join(process.cwd(), "content", "journal");
@@ -16,9 +17,11 @@ export type PostMeta = {
   readMinutes: number;
   number: number;
   cover: string | null;
+  level: Extras["level"];
+  updated: string | null;
 };
 
-export type Post = PostMeta & { html: string };
+export type Post = PostMeta & { html: string; extras: Extras };
 
 function readFile(file: string): Post {
   const slug = file.replace(/\.md$/, "");
@@ -31,10 +34,13 @@ function readFile(file: string): Post {
     description: String(data.description ?? ""),
     date: String(data.date ?? ""),
     category: String(data.category ?? "Article"),
-    author: String(data.author ?? "Hybridman"),
+    author: String(data.author ?? "Hybridman editorial team"),
     readMinutes: Math.max(1, Math.round(words / 200)),
     number: Number(data.number ?? 0),
     cover: data.cover ? String(data.cover) : null,
+    level: parseExtras(data).level,
+    updated: data.updated ? String(data.updated) : null,
+    extras: parseExtras(data),
     html: marked.parse(content, { async: false }) as string,
   };
 }
@@ -45,8 +51,9 @@ export function getPosts(): PostMeta[] {
     .readdirSync(DIR)
     .filter((f) => f.endsWith(".md"))
     .map((f) => {
-      const { html: _html, ...meta } = readFile(f);
+      const { html: _html, extras: _x, ...meta } = readFile(f);
       void _html;
+      void _x;
       return meta;
     })
     .sort((a, b) => b.date.localeCompare(a.date));

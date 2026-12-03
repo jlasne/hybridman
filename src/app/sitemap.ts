@@ -17,6 +17,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     lastModified: now,
   }));
   const res = getResources().map((r) => ({ url: `${BASE}${resourceHref(r)}`, lastModified: new Date(r.updated + "T00:00:00Z") }));
-  const posts = getPosts().map((p) => ({ url: `${BASE}/articles/${p.slug}`, lastModified: new Date(p.date + "T00:00:00Z") }));
+  const posts = getPosts().map((p) => ({ url: `${BASE}/articles/${p.slug}`, lastModified: new Date((p.updated ?? p.date) + "T00:00:00Z") }));
   return [...fixed, ...cats, ...res, ...posts];
 }
