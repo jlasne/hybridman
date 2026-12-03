@@ -1,35 +1,68 @@
 ---
-title: "Your first HYROX"
-description: "What to expect, what to train in the 12 weeks before, and the 5 mistakes first-timers make on the day."
+title: "Your first HYROX: a 12-week plan and 5 race-day mistakes"
+description: "What to expect on race day, what to train in the 12 weeks before, and the 5 mistakes first-timers make. Written for beginners."
 updated: "2026-12-03"
-sources:
-  - title: "HYROX: The history"
-    url: "https://hyrox.com/the-history/"
 order: 1
+level: "New to hybrid"
 next: "/resources/stations/the-8-hyrox-stations"
+keywords: ["hyrox for beginners", "how to train for hyrox as a beginner", "first hyrox", "hyrox training plan", "hyrox time limit"]
+takeaways:
+  - "Your first HYROX is 8 km of running and 8 stations, back to back."
+  - "Over 98% of HYROX starters finish. There is no time limit and no qualification."
+  - "Train for 12 weeks: 4 weeks of base, 6 weeks of race prep, 2 weeks of taper."
+  - "The #1 race-day mistake: running the first 1 km too fast."
+faq:
+  - q: "Can a beginner do HYROX?"
+    a: "Yes. HYROX has no time limit and no qualification, and over 98% of starters finish, per HYROX. Give yourself 12 weeks of training."
+  - q: "How long does a first HYROX take?"
+    a: "Your time depends on your running pace and your station times. Use the HYROX pace calculator to set a goal that matches your training."
+  - q: "Is there a time limit at HYROX?"
+    a: "No. HYROX sets no finishing time limit. Start waves go off every 10 minutes all day."
+  - q: "What should I wear for my first HYROX?"
+    a: "Shoes and clothes you've trained in at least 3 times. Grippy shoes help on the sled push, per HYROX. Test everything before race day."
+sources:
+  - title: "HYROX: The history (finish rate, start waves)"
+    url: "https://hyrox.com/the-history/"
+  - title: "HYROX: The fitness race (format and tips)"
+    url: "https://hyrox.com/the-fitness-race/"
 ---
 
-Your first HYROX is 8 km of running and [8 stations](/resources/stations/the-8-hyrox-stations), back to back. Over 98% of HYROX starters finish, per HYROX. With 12 weeks of steady training and a plan for each station, you'll be one of them.
+You clicked "register". Now a little voice asks: can I finish this?
 
-## The 12 weeks before
+Here's the answer in numbers. Over 98% of HYROX starters finish, per HYROX. There's no time limit and no qualification. With 12 weeks of steady training, you'll be one of them.
+
+Your first HYROX is 8 km of running and [8 stations](/resources/stations/the-8-hyrox-stations), back to back. This page gives you the plan.
+
+## Your 12 weeks
 
 Count your weeks with the [race countdown](/resources/tools/race-countdown).
 
-- **Weeks 1 to 4:** run 2 to 3 times a week, at an [easy, talking pace](/articles/lifting-and-running-same-week). Lift twice a week with full body sessions.
-- **Weeks 5 to 10:** add 1 run with 1 km repeats. Practise 2 or 3 stations after each run, to train running on tired legs.
-- **Weeks 11 and 12:** cut your volume by about half. Keep 1 short session at race pace.
+- **Weeks 1 to 4, base:** run 2 to 3 times a week, at an [easy, talking pace](/articles/lifting-and-running-same-week). Lift twice a week with full body sessions.
+- **Weeks 5 to 10, race prep:** add 1 run with 1 km repeats. After each run, practise 2 or 3 stations. You're training to run on tired legs.
+- **Weeks 11 and 12, taper:** cut your volume in half. Keep 1 short session at race pace.
+
+New to running? Start with [running for lifters](/resources/made-for-you/lifters-new-to-running). New to lifting? Start the sleds light and add weight every 2 weeks.
+
+## What race day looks like
+
+You arrive 1 hour before your wave. You warm up, drop your bag and walk to the start pen.
+
+Then it's 1 km, 1 station, 8 times. Between each run and each station, you cross the Roxzone: the transition lane where you'll see the clock tick.
+
+> **Fun fact:** At HYROX, a new wave starts every 10 minutes all day. A 3-hour athlete can cross the finish line next to a sub-60 athlete, per HYROX.
 
 ## The 5 first-timer mistakes
 
 1. **Running the first 1 km too fast.** The crowd pulls you. The sled push punishes you. Set your pace in advance with the [pace calculator](/resources/tools/hyrox-pace-calculator).
-2. **Stopping on the sled.** A stopped sled takes the most force to restart.
+2. **Stopping on the sled.** A stopped sled takes the most force to restart. Short steps, keep moving.
 3. **No wall ball plan.** 100 reps at the end of the race need sets decided in advance, like 25, 25, 20, 15, 15.
 4. **New shoes or new gels on race day.** Test everything in training first.
-5. **Ignoring the Roxzone.** The walk between run and station adds up across 16 transitions.
+5. **Ignoring the Roxzone.** You cross it 16 times. Walk in with a plan for each station.
 
-## Next steps
+## Before you go
 
 - Check your loads: [HYROX weights by division](/resources/tools/hyrox-weights).
-- Set your run pace: [HYROX pace calculator](/resources/tools/hyrox-pace-calculator).
 - Pick your date: [race calendar](/races).
-- Not sure HYROX is your race? [HYROX, ATHX or DEKA: 3 rules to pick](/articles/hyrox-athx-deka-which-race).
+- Not sure HYROX is your race? Read [HYROX, ATHX or DEKA: 3 rules to pick](/articles/hyrox-athx-deka-which-race).
+
+Your goal for race 1: cross the line and learn your numbers. Race 2 is where you chase a time.
