@@ -1,0 +1,111 @@
+import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react'
+import { iso, mondayOf, todayLocal, addDays, dateOf, weekIndexOf } from './engine/dates'
+import { weekPlan } from './engine/plan'
+import { suggest } from './engine/progress'
+import type { AppState, Log, Profile, WeekOverride, SessionId, ExerciseLog } from './engine/types'
+
+const KEY = 'hybridman.v1'
+
+const EMPTY: AppState = { version: 1, profile: null, logs: [], weeks: {}, skipped: {}, connections: { health: false, garmin: false, strava: false } }
+
+type Action =
+  | { t: 'profile'; p: Profile }
+  | { t: 'patch'; p: Partial<Profile> }
+  | { t: 'log'; log: Log }
+  | { t: 'week'; w: number; ov: WeekOverride }
+  | { t: 'seen'; w: number }
+  | { t: 'skip'; key: string }
+  | { t: 'connect'; k: keyof AppState['connections'] }
+  | { t: 'replace'; s: AppState }
+  | { t: 'reset' }
+
+function reducer(s: AppState, a: Action): AppState {
+  switch (a.t) {
+    case 'profile': return { ...EMPTY, profile: a.p }
+    case 'patch': return s.profile ? { ...s, profile: { ...s.profile, ...a.p } } : s
+    case 'log': return { ...s, logs: [...s.logs.filter((l) => l.key !== a.log.key), a.log] }
+    case 'week': return { ...s, weeks: { ...s.weeks, [a.w]: a.ov } }
+    case 'seen': return s.weeks[a.w] ? { ...s, weeks: { ...s.weeks, [a.w]: { ...s.weeks[a.w], seen: true } } } : s
+    case 'skip': return { ...s, skipped: { ...s.skipped, [a.key]: true } }
+    case 'connect': return { ...s, connections: { ...s.connections, [a.k]: !s.connections[a.k] } }
+    case 'replace': return a.s
+    case 'reset': return EMPTY
+  }
+}
+
+function load(): AppState {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) return { ...EMPTY, ...JSON.parse(raw) }
+  } catch { /* first launch */ }
+  return EMPTY
+}
+
+const Ctx = createContext<{ s: AppState; d: (a: Action) => void } | null>(null)
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [s, d] = useReducer(reducer, undefined, load)
+  useEffect(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* storage full */ }
+  }, [s])
+  return <Ctx.Provider value={{ s, d }}>{children}</Ctx.Provider>
+}
+
+export function useStore() {
+  const c = useContext(Ctx)
+  if (!c) throw new Error('StoreProvider missing')
+  return c
+}
+
+export function currentWeek(p: Profile): number {
+  return Math.max(0, weekIndexOf(p.startDate, todayLocal()))
+}
+
+export function newProfileStart(): string {
+  return iso(mondayOf(todayLocal()))
+}
+
+// ---------- Demo history: 3 weeks of realistic training, built with the real engine ----------
+let seed = 7
+const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280 }
+
+const DEFAULT_W: Record<string, number> = {
+  'back-squat': 80, 'leg-press': 140, 'goblet-squat': 24, deadlift: 110, rdl: 70, 'db-rdl': 22, 'leg-curl': 35,
+  'sandbag-lunge': 20, 'db-lunge': 14, bulgarian: 14, bench: 65, 'db-bench': 24, ohp: 42.5, 'db-press': 18,
+  'barbell-row': 60, 'cable-row': 55, 'db-row': 26, 'lat-pulldown': 55, 'db-pullover': 18,
+}
+
+export function buildDemo(p: Profile): AppState {
+  seed = 7
+  const today = todayLocal()
+  const start = iso(addDays(mondayOf(today), -21))
+  const profile: Profile = { ...p, startDate: start, firstDay: null }
+  let logs: Log[] = []
+  const todayW = weekIndexOf(start, today)
+  for (let w = 0; w <= todayW; w++) {
+    const plan = weekPlan(profile, w, undefined, logs)
+    for (const s of plan) {
+      if (s.day == null) continue
+      const date = dateOf(start, w, s.day)
+      if (date >= today) continue
+      if (w === 1 && s.id === 'easy') continue // one honest miss
+      const dIso = iso(date)
+      if (s.kind === 'run' && s.run) {
+        logs = [...logs, { type: 'run', key: s.key, week: w, sessionId: s.id as SessionId, date: dIso, durationSec: Math.round(s.run.totalMin * 60 * (0.97 + rnd() * 0.06)), distanceKm: Math.round(s.run.distanceKm * (0.96 + rnd() * 0.08) * 10) / 10, rpe: s.run.type === 'intervals' ? 8 : 5 }]
+      } else {
+        const exercises: ExerciseLog[] = s.exercises.map((pe) => {
+          const sg = suggest(profile, logs, pe, w)
+          const weight = sg.weight ?? DEFAULT_W[pe.exId] ?? 0
+          const sets = Array.from({ length: pe.sets }, (_, i) => {
+            const target = sg.weight == null ? pe.repMax - 1 : sg.reps
+            const r = Math.max(pe.repMin - 1, Math.min(pe.repMax, target + (rnd() > 0.55 ? 1 : 0) - (i === pe.sets - 1 && rnd() > 0.7 ? 1 : 0)))
+            return { w: weight, r, done: true }
+          })
+          return { exId: pe.exId, sets, rpe: 7 + Math.round(rnd() * 3) / 2 }
+        })
+        logs = [...logs, { type: 'strength', key: s.key, week: w, sessionId: s.id as SessionId, date: dIso, durationSec: s.durationMin * 60 + Math.round(rnd() * 300), exercises }]
+      }
+    }
+  }
+  return { ...EMPTY, profile, logs }
+}

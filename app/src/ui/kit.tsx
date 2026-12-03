@@ -1,0 +1,144 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
+
+export const haptic = {
+  tap: () => Haptics.impact({ style: ImpactStyle.Light }).catch(() => {}),
+  hit: () => Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}),
+  win: () => Haptics.notification({ type: NotificationType.Success }).catch(() => {}),
+}
+
+type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | 'dumbbell' | 'run' | 'check' | 'close' | 'back' | 'info' | 'swap' | 'play' | 'pause' | 'plus' | 'minus' | 'chevron' | 'bolt' | 'trophy' | 'clock' | 'flame' | 'search' | 'link' | 'moon' | 'warn' | 'video' | 'skip' | 'calendar' | 'heart' | 'spark'
+
+const P: Record<IconName, ReactNode> = {
+  today: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
+  plan: <><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
+  progress: <path d="M4 19V11M10 19V5M16 19v-6M21 19H3" />,
+  library: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" /></>,
+  profile: <><circle cx="12" cy="8.5" r="3.8" /><path d="M4.5 20c1.4-3.6 4.2-5.2 7.5-5.2s6.1 1.6 7.5 5.2" /></>,
+  dumbbell: <path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11" />,
+  run: <><circle cx="14.5" cy="4.8" r="1.8" /><path d="M8 21l3.2-5.6 3 2.4V21M6 11.5l3-3.2 4.2.3 2.3 3.2 3 1M11.2 15.4l1.4-4.4" /></>,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  back: <path d="M15 5l-7 7 7 7" />,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.4" /></>,
+  swap: <path d="M7 4l-3 3 3 3M4 7h12M17 20l3-3-3-3M20 17H8" />,
+  play: <path d="M7 4.5v15l12.5-7.5z" fill="currentColor" stroke="none" />,
+  pause: <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  chevron: <path d="M9 5l7 7-7 7" />,
+  bolt: <path d="M13 3L5 13.5h6L10 21l8-10.5h-6z" />,
+  trophy: <path d="M7 4h10v5a5 5 0 01-10 0zM12 14v4M8.5 20.5h7M7 6H4v1.5A3.5 3.5 0 007.3 11M17 6h3v1.5a3.5 3.5 0 01-3.3 3.5" />,
+  clock: <><circle cx="12" cy="13" r="7.5" /><path d="M12 9.5V13l2.2 1.8M10 2.8h4" /></>,
+  flame: <path d="M12 21c-3.9 0-6.5-2.6-6.5-6.1 0-3.4 2.6-5.3 3.6-8.4 2.4 1.5 3 3.6 3 5 1.2-.8 1.8-2 1.9-3.3 1.9 1.6 4.5 4 4.5 6.9 0 3.4-2.6 5.9-6.5 5.9z" />,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
+  link: <path d="M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1" />,
+  moon: <path d="M19.5 14.5A7.5 7.5 0 019.5 4.5a7.5 7.5 0 1010 10z" />,
+  warn: <><path d="M12 3.5L2.5 20h19z" /><path d="M12 10v4.5M12 17.3v.2" /></>,
+  video: <><rect x="3" y="6" width="13" height="12" rx="2.5" /><path d="M16 10.5l5-3v9l-5-3" /></>,
+  skip: <path d="M5 5l9 7-9 7zM18 5v14" />,
+  calendar: <><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3" /></>,
+  heart: <path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0112 7.3a4.3 4.3 0 017.5 2.5C19.5 15.4 12 20 12 20z" />,
+  spark: <path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3" />,
+}
+
+export function Icon({ n, s = 22, w = 1.8 }: { n: IconName; s?: number; w?: number }) {
+  return (
+    <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {P[n]}
+    </svg>
+  )
+}
+
+/** The split H: one solid leg for strength, three lanes for endurance. */
+export function Mark({ s = 36 }: { s?: number }) {
+  return (
+    <svg width={s} height={s} viewBox="0 0 64 64" aria-label="Hybridman">
+      <rect x="10" y="12" width="12" height="40" rx="3" fill="#fff" />
+      <rect x="20" y="27" width="18" height="10" fill="#fff" />
+      <rect x="36" y="12" width="4.5" height="40" rx="2.25" fill="#E0FBAC" />
+      <rect x="44" y="12" width="4.5" height="40" rx="2.25" fill="#24C7D6" />
+      <rect x="52" y="12" width="4.5" height="40" rx="2.25" fill="#0099FF" />
+    </svg>
+  )
+}
+
+export function Wordmark() {
+  return (
+    <div className="row gap-8">
+      <Mark s={30} />
+      <div className="stack">
+        <span className="display d-s" style={{ fontWeight: 900, letterSpacing: '.02em' }}>Hybridman</span>
+        <span className="tiny dim" style={{ fontSize: 8.5, marginTop: 2 }}>Muscles &amp; Miles</span>
+      </div>
+    </div>
+  )
+}
+
+export function Why({ children, tone, icon = 'info' }: { children: ReactNode; tone?: 'lime' | 'warn'; icon?: IconName }) {
+  return (
+    <div className={`why ${tone ?? ''}`}>
+      <Icon n={icon} s={16} w={2} />
+      <div>{children}</div>
+    </div>
+  )
+}
+
+export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  if (!open) return null
+  return (
+    <>
+      <div className="scrim" onClick={onClose} />
+      <div className="sheet" role="dialog">
+        <div className="grabber" />
+        {children}
+      </div>
+    </>
+  )
+}
+
+export function Toast({ msg, onDone }: { msg: ReactNode; onDone: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, 2600)
+    return () => clearTimeout(t)
+  }, [msg, onDone])
+  return <div className="toast"><Icon n="trophy" s={18} w={2.2} />{msg}</div>
+}
+
+export function Ring({ pct, size = 56, stroke = 5, color = 'var(--lime)', children }: { pct: number; size?: number; stroke?: number; color?: string; children?: ReactNode }) {
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  return (
+    <div style={{ position: 'relative', width: size, height: size, flex: 'none' }}>
+      <svg className="ring" width={size} height={size}>
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="#262626" strokeWidth={stroke} />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={color} strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - Math.min(1, Math.max(0, pct)))} style={{ transition: 'stroke-dashoffset .6s cubic-bezier(.22,1,.36,1)' }} />
+      </svg>
+      <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>{children}</div>
+    </div>
+  )
+}
+
+export function useNow(ms = 1000) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms)
+    return () => clearInterval(t)
+  }, [ms])
+  return now
+}
+
+export function Stepper({ value, onChange, step, placeholder, decimals = 0 }: { value: number | null; onChange: (v: number | null) => void; step: number; placeholder?: string; decimals?: number }) {
+  const [txt, setTxt] = useState(value == null ? '' : String(+value.toFixed(decimals)))
+  useEffect(() => { setTxt(value == null ? '' : String(+value.toFixed(decimals))) }, [value, decimals])
+  const bump = (d: number) => { haptic.tap(); onChange(Math.max(0, +(((value ?? 0) + d).toFixed(2)))) }
+  return (
+    <div className="stepper">
+      <button onClick={() => bump(-step)} aria-label="decrease">−</button>
+      <input inputMode="decimal" value={txt} placeholder={placeholder}
+        onChange={(e) => setTxt(e.target.value.replace(',', '.'))}
+        onBlur={() => { const v = parseFloat(txt); onChange(isNaN(v) ? null : v) }} />
+      <button onClick={() => bump(step)} aria-label="increase">+</button>
+    </div>
+  )
+}
