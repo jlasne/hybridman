@@ -6,7 +6,7 @@ Lines in [brackets] wait for Diogo's real story. Nothing goes out until he appro
 1. The squat that ruined your Wednesday run [41]
    Preview: 48 hours fixes it. Here's the test.
 2. 48 hours between legs and intervals [35]
-   Preview: Count yours this week. Most weeks fail it.
+   Preview: Count the hours in your own week.
 3. Why your intervals feel so heavy [32]
    Preview: Look at what you did the night before.
 
