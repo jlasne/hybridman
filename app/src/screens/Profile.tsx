@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { Icon, Mark, Sheet, haptic } from '../ui/kit'
 import { SETUP_LABEL, type EquipmentSetup } from '../data/exercises'
 import { DAY_SHORT, fmtClock, fmtPace } from '../engine/dates'
-import type { AppState, Experience, Mode, Profile as P } from '../engine/types'
+import type { AppState, Experience, Mode, Priority, Profile as P, RaceKind } from '../engine/types'
+import { RACE_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
+import { addDays, iso, todayLocal } from '../engine/dates'
 import { buildDemo, currentWeek, useStore } from '../store'
 import { HowItWorks } from './Plan'
 import { HrSetupForm, ZoneTable } from '../ui/HrZones'
@@ -65,6 +67,39 @@ export default function Profile() {
             )}
           </div>
         </Section>
+
+        {p.mode === 'hybrid' && (
+          <Section t="Goal">
+            <div className="stack gap-12" style={{ padding: 16 }}>
+              <span className="small muted">What matters most right now</span>
+              <div className="seg">
+                {(['strength', 'balanced', 'run'] as Priority[]).map((x) => <button key={x} className={(p.priority ?? 'balanced') === x ? 'on' : ''} onClick={() => patch({ priority: x })}>{x === 'strength' ? 'Strength' : x === 'balanced' ? 'Balanced' : 'Running'}</button>)}
+              </div>
+              <span className="small dim">{(p.priority ?? 'balanced') === 'strength' ? 'Runs stay short and easy, legs recover for heavy lifting.' : (p.priority ?? 'balanced') === 'run' ? 'More running, lifting at maintenance: about a third less volume keeps your strength.' : 'Lifting and running grow together, at a steady pace.'}</span>
+              <div className="row between mt-8">
+                <span className="small muted">Target race</span>
+                {p.race ? <button className="chip" onClick={() => patch({ race: null })}>Remove</button> : <button className="chip on" onClick={() => patch({ race: { kind: '10k', date: iso(addDays(todayLocal(), 70)) } })}>Add a race</button>}
+              </div>
+              {p.race && (
+                <>
+                  <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
+                    {(['5k', '10k', 'half', 'marathon', 'hyrox'] as RaceKind[]).map((k) => <button key={k} className={`chip ${p.race!.kind === k ? 'on' : ''}`} onClick={() => patch({ race: { ...p.race!, kind: k } })}>{RACE_LABEL[k]}</button>)}
+                  </div>
+                  <input className="text-input" type="date" value={p.race.date} min={iso(todayLocal())} onChange={(e) => e.target.value && patch({ race: { ...p.race!, date: e.target.value } })} />
+                  <span className="small dim">8 weeks out: race block. Last 2 weeks: taper. No heavy legs 3 days before.</span>
+                </>
+              )}
+              <div className="row between mt-8">
+                <span className="small muted">Run 30 min non-stop</span>
+                <div className="seg" style={{ width: 170 }}>
+                  <button className={p.runBase !== false ? 'on' : ''} onClick={() => patch({ runBase: true })}>Yes</button>
+                  <button className={p.runBase === false ? 'on' : ''} onClick={() => patch({ runBase: false })}>Not yet</button>
+                </div>
+              </div>
+              {p.runBase === false && <span className="small dim">{walkStage(p, s.logs) == null ? 'Run-walk complete: you now run continuously.' : `Run-walk stage ${walkStage(p, s.logs)! + 1} of ${WALK_STAGES.length}.`}</span>}
+            </div>
+          </Section>
+        )}
 
         {p.mode === 'hybrid' && (
           <Section t="Heart rate">

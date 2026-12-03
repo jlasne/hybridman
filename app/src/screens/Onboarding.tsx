@@ -4,10 +4,10 @@ import { DAY_SHORT, DAY_LONG, fmtClock, fmtPace, weekday, todayLocal } from '../
 import { META, weekPlan, sessionsFor } from '../engine/plan'
 import { zoneText } from '../engine/hr'
 import { SETUP_LABEL, type EquipmentSetup } from '../data/exercises'
-import type { Experience, Mode, Profile } from '../engine/types'
+import type { Experience, Mode, Priority, Profile } from '../engine/types'
 import { newProfileStart, useStore } from '../store'
 
-const STEPS = ['mode', 'days', 'level', 'setup', 'numbers', 'name'] as const
+const ALL_STEPS = ['mode', 'focus', 'days', 'level', 'setup', 'numbers', 'name'] as const
 
 export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: Profile) => void }) {
   const { d } = useStore()
@@ -21,11 +21,15 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [lifts, setLifts] = useState({ squat: 100, bench: 80, deadlift: 120 })
   const [name, setName] = useState('')
   const [age, setAge] = useState<number | null>(null)
+  const [focus, setFocus] = useState<Priority | null>(null)
+  const [canRun, setCanRun] = useState(true)
+  const STEPS = ALL_STEPS.filter((x) => x !== 'focus' || mode === 'hybrid')
   const [phase, setPhase] = useState<'steps' | 'build' | 'reveal'>('steps')
 
   const profile: Profile | null = mode && exp && setup ? {
     name: name.trim(), mode, days: [...days].sort(), experience: exp, setup,
-    fiveK: mode === 'hybrid' ? fiveK : null,
+    fiveK: mode === 'hybrid' && canRun ? fiveK : null,
+    ...(mode === 'hybrid' ? { priority: focus ?? 'balanced', runBase: canRun } : {}),
     baselines: knowLifts ? lifts : {}, startDate: newProfileStart(), firstDay: weekday(todayLocal()), swaps: {},
     ...(mode === 'hybrid' && age ? { hr: { age } } : {}),
   } : null
@@ -59,7 +63,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   )
 
   const step = STEPS[i]
-  const canNext = step === 'days' ? days.length >= 2 : step === 'mode' ? !!mode : step === 'level' ? !!exp : step === 'setup' ? !!setup : true
+  const canNext = step === 'days' ? days.length >= 2 : step === 'mode' ? !!mode : step === 'focus' ? !!focus : step === 'level' ? !!exp : step === 'setup' ? !!setup : true
 
   return (
     <div className="ob">
@@ -75,6 +79,15 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
             <Title k="What do you train?" s="We build the week around it. You can switch any time." />
             <Choice on={mode === 'strength'} icon="dumbbell" t="Strength only" s="Lift 2 to 6 times a week, no running." onClick={() => pick(setMode, 'strength')} />
             <Choice on={mode === 'hybrid'} icon="run" t="Strength + running" s="Lift and run in one plan that manages fatigue across both." onClick={() => pick(setMode, 'hybrid')} />
+          </div>
+        )}
+
+        {step === 'focus' && (
+          <div className="stack gap-12 stagger">
+            <Title k="What matters most right now?" s="Nobody maxes strength and endurance at the same time. One leads, the other holds. You can change it any time." />
+            <Choice on={focus === 'strength'} icon="dumbbell" t="Strength first" s="More lifting, short easy runs that never cost you a lift." onClick={() => pick(setFocus, 'strength')} />
+            <Choice on={focus === 'balanced'} icon="bolt" t="Balanced" s="Both grow together, at a steady pace." onClick={() => pick(setFocus, 'balanced')} />
+            <Choice on={focus === 'run'} icon="run" t="Running first" s="More running, lifting at maintenance so you keep your strength." onClick={() => pick(setFocus, 'run')} />
           </div>
         )}
 
@@ -121,6 +134,16 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
           <div className="stack gap-16 stagger">
             <Title k="Your numbers" s="Optional. With them, paces and loads are exact from day 1. Without them, session 1 calibrates." />
             {mode === 'hybrid' && (
+              <div className="card stack gap-12">
+                <span className="display d-xs">Can you run 30 minutes without stopping?</span>
+                <div className="row gap-8">
+                  <button className={`chip ${canRun ? 'on' : ''}`} onClick={() => { haptic.tap(); setCanRun(true) }}>Yes</button>
+                  <button className={`chip ${!canRun ? 'on' : ''}`} onClick={() => { haptic.tap(); setCanRun(false) }}>Not yet</button>
+                </div>
+                {!canRun && <Why>No problem: you start with run-walk, 1 minute running and 1:30 walking. About 8 weeks later you run 30 minutes non-stop.</Why>}
+              </div>
+            )}
+            {mode === 'hybrid' && canRun && (
               <div className="card stack gap-12">
                 <div className="row between">
                   <span className="display d-xs">Recent 5 km time</span>
@@ -179,7 +202,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       </div>
 
       <div className="ob-foot">
-        {(step === 'days' || step === 'numbers' || step === 'name' || (step === 'mode' && mode) || (step === 'level' && exp) || (step === 'setup' && setup)) && (
+        {(step === 'days' || step === 'numbers' || step === 'name' || (step === 'mode' && mode) || (step === 'focus' && focus) || (step === 'level' && exp) || (step === 'setup' && setup)) && (
           <button className="btn primary" disabled={!canNext} onClick={next}>{step === 'name' ? 'Build my plan' : 'Continue'}</button>
         )}
         {step === 'name' && <button className="btn ghost" onClick={next}>Skip</button>}

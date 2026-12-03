@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow } from '../ui/kit'
 import { alternatives, byId, SETUP_EQUIPMENT, PATTERN_LABEL } from '../data/exercises'
 import { bestE1rm, e1rm, history, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
-import { isDeload, plannedExercises } from '../engine/plan'
+import { plannedExercises } from '../engine/plan'
+import { CoachNotes } from '../ui/CoachNotes'
 import { fmtClock, iso, todayLocal } from '../engine/dates'
 import type { PlannedExercise, PlannedSession, StrengthLog } from '../engine/types'
 import { useStore } from '../store'
@@ -69,6 +70,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const finish = () => {
     const log: StrengthLog = {
       type: 'strength', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()),
+      ...(session.readiness ? { readiness: session.readiness } : {}),
       durationSec: Math.round((Date.now() - started) / 1000),
       exercises: items.filter((x) => x.rows.some((r) => r.done)).map((x) => ({ exId: x.pe.exId, rpe: x.rpe ?? 8, sets: x.rows.filter((r) => r.done).map((r) => ({ w: r.w ?? 0, r: r.r, done: true })) })),
     }
@@ -95,8 +97,8 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       </div>
 
       <div className="player-body stack gap-12">
-        {isDeload(session.week) ? <Why tone="lime" icon="moon"><b>Deload week.</b> 90% loads, one set less. 4 weeks of build need one week to turn into progress.</Why>
-          : <Why>{session.why}</Why>}
+        <Why>{session.why}</Why>
+        <CoachNotes notes={session.notes} />
         {session.adjustNote && <Why tone="lime" icon="spark">{session.adjustNote}</Why>}
 
         {items.map((x, i) => {
@@ -121,6 +123,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                   {ex.loadType === 'weight' && ex.equipment.includes('barbell') && x.rows[0].w ? <button className="chip" onClick={() => setPlates(x.rows[0].w)}>Plates</button> : null}
                 </div>
                 <p className="small" style={{ color: '#cfe9ec', lineHeight: 1.45 }}>{x.sg.why}</p>
+                {x.sg.warmup?.length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>Warm-up first</span> <span className="muted">· {x.sg.warmup.map((u) => `${u.w} kg × ${u.r}`).join(' · ')} · not logged</span></p> : null}
               </div>
               <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? (ex.equipment.includes('dumbbell') && !ex.equipment.includes('barbell') ? 'kg / hand' : 'kg') : ''}</span><span>{unit}</span><span /></div>
               {x.rows.map((r, j) => (
@@ -178,12 +181,12 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
             <h3 className="display d-m">Same pattern: {PATTERN_LABEL[byId(swapEx.pe.exId).pattern].toLowerCase()}</h3>
             <p className="small muted">The swap keeps the training effect. It stays for future sessions too.</p>
             <div className="list">
-              {alternatives(byId(swapEx.pe.exId), SETUP_EQUIPMENT[p.setup]).map(({ ex, ok }) => (
+              {alternatives(byId(swapEx.pe.exId), SETUP_EQUIPMENT[session.setup ?? p.setup]).map(({ ex, ok }) => (
                 <button key={ex.id} className="li" disabled={!ok} style={{ opacity: ok ? 1 : .4 }} onClick={() => {
                   haptic.tap()
                   const swaps = { ...p.swaps, [swapEx.pe.slot]: ex.id }
                   d({ t: 'patch', p: { swaps } })
-                  const pe = plannedExercises({ ...p, swaps }, session.id, session.week).find((x) => x.slot === swapEx.pe.slot)!
+                  const pe = plannedExercises({ ...p, swaps }, session.id, session.week, s.logs, session.setup).find((x) => x.slot === swapEx.pe.slot)!
                   update(swapFor!, () => initEx(pe, suggest(p, s.logs, pe, session.week)))
                   setSwapFor(null)
                 }}>

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon, Mark, Sheet, Why, haptic } from '../ui/kit'
 import { byId } from '../data/exercises'
 import { DAY_LONG, DAY_SHORT, fmtDate, todayLocal, weekday } from '../engine/dates'
-import { blockWeek, isDeload, reconcile, weekPlan, BLOCK_LEN } from '../engine/plan'
-import { fatigueFlag } from '../engine/progress'
+import { blockWeek, deloadWeek, reconcile, weekFocus, weekPlan, BLOCK_LEN } from '../engine/plan'
+import { comeback, fatigue, FATIGUE_THRESHOLD, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import type { PlannedSession } from '../engine/types'
 import { currentWeek, useStore } from '../store'
 import { SessionPreview } from './SessionPreview'
@@ -22,7 +22,21 @@ export default function Today({ onStart }: { onStart: (s: PlannedSession) => voi
     if (ov) d({ t: 'week', w, ov })
   }, [w, tIdx, s.logs.length, skippedToday.length]) // eslint-disable-line
 
+  // Fatigue check: several signals over 10 days bring the deload forward, automatically
+  useEffect(() => {
+    if (w < 1 || deloadWeek(p, w) || deloadWeek(p, w - 1) || deloadWeek(p, w - 2) || comeback(p, s.logs, w)) return
+    const wtr = weeksToRace(p, w)
+    if (wtr != null && wtr >= -1 && wtr <= 1) return
+    const f = fatigue(s.logs)
+    if (f.score >= FATIGUE_THRESHOLD) d({ t: 'patch', p: { deloads: [...(p.deloads ?? []), { w, why: f.reasons.join(', ') }] } })
+  }, [w, s.logs.length]) // eslint-disable-line
+
   const plan = useMemo(() => weekPlan(p, w, s.weeks[w], s.logs), [p, w, s.weeks, s.logs])
+  const focus = useMemo(() => weekFocus(p, w, s.logs), [p, w, s.logs])
+  const physio = recurringPain(s.logs)
+  const recapKey = `recap:${w}`
+  const last = s.logs.filter((l) => l.week === w - 1)
+  const showRecap = w > 0 && tIdx <= 2 && last.length > 0 && !s.dismissed?.[recapKey]
   const doneKeys = new Set(s.logs.map((l) => l.key))
   const today = plan.filter((x) => x.day === tIdx)
   const todo = today.find((x) => !doneKeys.has(x.key))
@@ -30,7 +44,6 @@ export default function Today({ onStart }: { onStart: (s: PlannedSession) => voi
   const upcoming = plan.filter((x) => x.day != null && x.day > tIdx && !doneKeys.has(x.key))
   const nextS = upcoming[0]
   const ov = s.weeks[w]
-  const fatigue = fatigueFlag(s.logs)
   const bw = blockWeek(w)
   const hour = new Date().getHours()
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
@@ -73,12 +86,31 @@ export default function Today({ onStart }: { onStart: (s: PlannedSession) => voi
           </div>
         )}
 
-        {fatigue && <Why tone="warn" icon="warn">{fatigue}</Why>}
+        {physio.length > 0 && <Why tone="warn" icon="warn">Your {physio.map(zoneLabel).join(' and ')} came up in 3 sessions or more over 3 weeks. Book a physio: pain that keeps coming back needs a real check. The plan keeps protecting it meanwhile.</Why>}
+
+        {showRecap && (
+          <div className="card stack gap-12">
+            <div className="row between"><span className="display d-s">Your week ahead</span><button className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => d({ t: 'dismiss', key: recapKey })} aria-label="Close"><Icon n="close" s={14} /></button></div>
+            <div className="stat-grid">
+              <div className="stat"><div className="num">{last.length}</div><div className="tiny dim mt-8">Sessions last week</div></div>
+              <div className="stat"><div className="num cyan">{last.reduce((a, l) => a + (l.type === 'run' ? l.distanceKm : 0), 0).toFixed(1)}</div><div className="tiny dim mt-8">Km run</div></div>
+              <div className="stat"><div className="num">{last.reduce((a, l) => a + (l.type === 'strength' ? l.exercises.reduce((b, e) => b + e.sets.length, 0) : 0), 0)}</div><div className="tiny dim mt-8">Sets lifted</div></div>
+            </div>
+            {(focus.length > 0 || plan.some((x) => x.notes?.length)) && (
+              <div className="stack gap-8">
+                <span className="small muted">What changes this week</span>
+                {[...focus, ...[...new Set(plan.flatMap((x) => x.notes ?? []).filter((n) => n.k !== 'deload' || !focus.length).map((n) => n.text))].slice(0, 3)].map((t, k) => <p key={k} className="small" style={{ lineHeight: 1.45 }}>• {t}</p>)}
+              </div>
+            )}
+          </div>
+        )}
+
+        {!showRecap && focus.length > 0 && <Why icon="calendar">{focus[0]}</Why>}
 
         {todo ? (
           <div className="card hero-card has-media press" onClick={() => setPreview(todo)}>
             <div className="hero-media"><img src={todo.kind === 'run' ? '/media/run.jpg' : '/media/lunge.jpg'} alt="" /></div>
-            <div className="row gap-8"><span className="chip on">Today</span><span className="chip">{todo.durationMin} min</span>{isDeload(w) && <span className="chip blue">Deload</span>}</div>
+            <div className="row gap-8"><span className="chip on">Today</span><span className="chip">{todo.durationMin} min</span>{deloadWeek(p, w) && <span className="chip blue">Deload</span>}</div>
             <h2 className="display mt-12" style={{ fontSize: 46 }}>{todo.title}</h2>
             <p className="muted mt-8 small">{todo.kind === 'run' ? `${todo.run!.summary} · ${todo.run!.distanceKm} km` : todo.exercises.map((e) => byId(e.exId).name).join(' · ')}</p>
             <div className="mt-12"><Why>{todo.why}</Why></div>
@@ -111,7 +143,7 @@ export default function Today({ onStart }: { onStart: (s: PlannedSession) => voi
             <span className="small muted">{doneCount}/{activeCount} sessions</span>
           </div>
           <div className="block-bar">{Array.from({ length: BLOCK_LEN }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === BLOCK_LEN - 1 ? 'deload' : ''}`} />)}</div>
-          <span className="small muted">{isDeload(w) ? 'Deload week: lighter loads, shorter runs. You come back stronger next week.' : `Deload in ${BLOCK_LEN - 1 - bw} week${BLOCK_LEN - 1 - bw > 1 ? 's' : ''}: 4 weeks of build, then 1 to absorb it.`}</span>
+          <span className="small muted">{deloadWeek(p, w) ? 'Deload week: lighter loads, shorter runs. You come back stronger next week.' : `Deload in ${BLOCK_LEN - 1 - bw} week${BLOCK_LEN - 1 - bw > 1 ? 's' : ''}: 4 weeks of build, then 1 to absorb it.`}</span>
         </div>
 
         {upcoming.length > 0 && (

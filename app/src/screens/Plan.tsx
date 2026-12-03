@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Icon, Sheet, Why } from '../ui/kit'
 import { DAY_SHORT, dateOf, todayLocal, weekday } from '../engine/dates'
-import { BLOCK_LEN, blockWeek, isDeload, weekPlan } from '../engine/plan'
+import { BLOCK_LEN, blockKind, blockWeek, deloadWeek, weekFocus, weekPlan } from '../engine/plan'
+import { haptic } from '../ui/kit'
 import type { PlannedSession } from '../engine/types'
 import { currentWeek, useStore } from '../store'
 import { SessionPreview } from './SessionPreview'
 
 export default function Plan({ onStart }: { onStart: (s: PlannedSession) => void }) {
-  const { s } = useStore()
+  const { s, d } = useStore()
   const p = s.profile!
   const cw = currentWeek(p)
   const [w, setW] = useState(cw)
@@ -20,6 +21,14 @@ export default function Plan({ onStart }: { onStart: (s: PlannedSession) => void
   const sun = dateOf(p.startDate, w, 6)
   const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
   const bw = blockWeek(w)
+  const deload = deloadWeek(p, w)
+  const focus = useMemo(() => weekFocus(p, w, s.logs), [p, w, s.logs])
+  const ov = s.weeks[w]
+  const away = ov?.setup === 'dumbbells'
+  const toggleAway = () => {
+    haptic.tap()
+    d({ t: 'week', w, ov: { assign: ov?.assign ?? {}, note: ov?.note ?? '', seen: ov?.seen ?? true, setup: away ? undefined : 'dumbbells' } })
+  }
 
   return (
     <div className="screen">
@@ -39,10 +48,18 @@ export default function Plan({ onStart }: { onStart: (s: PlannedSession) => void
             <button className="icon-btn" onClick={() => setW(w + 1)}><Icon n="chevron" s={18} /></button>
           </div>
           <div className="block-bar">{Array.from({ length: BLOCK_LEN }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === BLOCK_LEN - 1 ? 'deload' : ''}`} />)}</div>
-          <div className="row between small"><span className="muted">Block {Math.floor(w / BLOCK_LEN) + 1} · week {bw + 1} of {BLOCK_LEN}</span>{isDeload(w) ? <span className="chip blue">Deload</span> : <span className="muted">{bw === 3 ? 'Peak week' : 'Build'}</span>}</div>
+          <div className="row between small"><span className="muted">Block {Math.floor(w / BLOCK_LEN) + 1}{p.experience !== 'beginner' ? ` · ${blockKind(p, w)}` : ''} · week {bw + 1} of {BLOCK_LEN}</span>{deload ? <span className="chip blue">Deload</span> : <span className="muted">{bw === 3 ? 'Peak week' : 'Build'}</span>}</div>
         </div>
 
-        {isDeload(w) && <Why tone="lime" icon="moon"><b>Deload week.</b> Weights at 90%, one set less, shorter runs. After 4 weeks of build, this is where fatigue drops and fitness shows up.</Why>}
+        {deload && <Why tone="lime" icon="moon"><b>Deload week.</b> {p.deloads?.some((x) => x.w === w) ? 'Brought forward by the fatigue check.' : 'Weights at 90%, one set less, shorter runs.'} This is where fatigue drops and fitness shows up.</Why>}
+        {focus.map((f, k) => <Why key={k} icon="calendar">{f}</Why>)}
+        {w >= cw && plan.some((x) => x.kind === 'strength') && p.setup !== 'dumbbells' && (
+          <button className="card tight row gap-12" style={{ textAlign: 'left', color: 'inherit' }} onClick={toggleAway}>
+            <Icon n="calendar" s={18} />
+            <span className="grow small">{away ? <><b>Travel week on.</b> <span className="muted">Dumbbell version of every session. Tap to switch back.</span></> : <><b>Away or no gym this week?</b> <span className="muted">Switch to a dumbbell version in 1 tap.</span></>}</span>
+            <span className={`toggle ${away ? 'on' : ''}`} />
+          </button>
+        )}
 
         <div className="stack gap-8 stagger" key={w}>
           {DAY_SHORT.map((dn, k) => {
@@ -106,12 +123,17 @@ export function HowItWorks() {
       <p className="small muted">No black box. These are the rules behind every suggestion.</p>
       <R t="Load goes up" c="Hit the top of the rep range on every set at RPE 8.5 or less: the weight goes up one step (2.5 kg upper body, 5 kg lower body, 2 kg dumbbells)." />
       <R t="Load holds" c="All reps done but RPE 9 or more: same weight once more. Inside the range: same weight, add reps." />
-      <R t="Load steps back" c="2 sets under the bottom of the range, or 1 at RPE 9.5+: −5%. Clean reps before heavy reps." />
-      <R t="Deload" c="Every 5th week: 90% of your loads, one set less, shorter runs. 4 weeks of build, 1 week to absorb it." />
+      <R t="Load steps back" c="Missed reps 2 sessions in a row at the same weight: −5%. One bad day is noise, two is a signal." />
+      <R t="Warm-up" c="Main lifts start with 2 to 3 lighter ramp-up sets, calculated from your work weight." />
+      <R t="Deload" c="Every 5th week: 90% of your loads, one set less, shorter runs. Brought forward if 3 fatigue signals stack up in 10 days: hard lifting sessions, easy runs that felt hard, tired or sore check-ins." />
+      <R t="Comeback" c="After 12 days off or more, loads restart at 60 to 80% and runs at 40 to 70% of your usual, then climb back about 10% a week." />
+      <R t="Pain" c="Report pain at the end of a session: moves that load the zone are swapped or lightened, runs shortened, until 2 sessions in a row are pain-free. 3 reports in 3 weeks: see a physio." />
       <R t="Lifting and running" c="Never legs two days in a row. No hard run the day after legs. No legs the day after a long run. Easy runs go after leg days to help recovery." />
-      <R t="Paces" c="From your 5 km time: easy runs about 25% slower, long runs 30% slower, intervals at 5 km pace." />
+      <R t="Running volume" c="Never more than 10% above your highest weekly run time of the last 2 weeks. Easy runs that felt hard or ran above zone 2: same duration next week." />
+      <R t="Paces" c="From your 5 km time, then from your real runs: the easy pace guide follows your last 3 easy runs, intervals adjust to how hard they felt." />
+      <R t="Priority" c="Strength first, balanced or running first. One quality grows while the other holds: about a third less lifting volume keeps strength while running leads." />
+      <R t="Race" c="8 weeks out: race block, longer long runs, lifting at maintenance. Last 2 weeks: taper, 30% then 50% less running, no heavy legs 3 days before." />
       <R t="Missed sessions" c="The week reshuffles onto your free days. If it doesn’t fit, the least important session drops. Never two sessions in one day to catch up." />
-      <R t="Fatigue guard" c="2 sessions in a row averaging RPE 9.5+: the app flags it and suggests an early deload." />
       <p className="tiny dim mt-8">Method: PHYSIQUE by Diogo</p>
     </div>
   )

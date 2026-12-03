@@ -3,7 +3,7 @@ import { Icon, Ring, Sheet, Stepper, Why, haptic, useNow } from '../ui/kit'
 import { HrSetupForm, HrWhy } from '../ui/HrZones'
 import { ZONE_INFO, zoneOf, zoneText, zones } from '../engine/hr'
 import { fmtClock, fmtPace, iso, todayLocal } from '../engine/dates'
-import { isDeload } from '../engine/plan'
+import { CoachNotes } from '../ui/CoachNotes'
 import type { PlannedSession, RunLog } from '../engine/types'
 import { useStore } from '../store'
 import { Summary } from './Summary'
@@ -50,7 +50,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
     if (paused) { const gap = Date.now() - paused; setPausedTotal(pausedTotal + gap); setStepStart(stepStart + gap); setPaused(null) } else setPaused(Date.now())
   }
   const save = () => {
-    const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), distanceKm: dist ?? run.distanceKm, rpe, ...(hr ? { avgHr: hr } : {}) }
+    const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), distanceKm: dist ?? run.distanceKm, rpe, ...(hr ? { avgHr: hr } : {}), ...(session.readiness ? { readiness: session.readiness } : {}), ...(run.walk != null ? { stage: run.walk } : {}) }
     d({ t: 'log', log }); haptic.win(); setDone(log)
   }
 
@@ -72,11 +72,12 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
           <div className="stack gap-16 stagger">
             <div className="card hero-card has-media" style={{ minHeight: 220 }}>
               <div className="hero-media"><img src="/media/run.jpg" alt="" /></div>
-              <span className="eyebrow">{isDeload(session.week) ? 'Deload week' : `${run.distanceKm} km planned`}</span>
+              <span className="eyebrow">{run.walk != null ? `Run-walk · stage ${run.walk + 1}` : session.deload ? 'Deload week' : `${run.distanceKm} km planned`}</span>
               <h2 className="display d-xl mt-8">{run.summary}</h2>
               <p className="muted mt-8">About {run.totalMin} min</p>
             </div>
             {session.adjustNote && <Why tone="lime" icon="spark">{session.adjustNote}</Why>}
+            <CoachNotes notes={session.notes} />
             <div className="goal-card">
               <span className="eyebrow">Coach’s goal</span>
               <p style={{ lineHeight: 1.5 }}>{run.goal}</p>

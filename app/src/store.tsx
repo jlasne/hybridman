@@ -21,6 +21,7 @@ type Action =
   | { t: 'metrics'; m: TrackedMetric[] }
   | { t: 'entry'; e: MetricEntry }
   | { t: 'entryDel'; id: string }
+  | { t: 'dismiss'; key: string }
   | { t: 'reset' }
 
 function reducer(s: AppState, a: Action): AppState {
@@ -36,6 +37,7 @@ function reducer(s: AppState, a: Action): AppState {
     case 'metrics': return { ...s, metrics: a.m }
     case 'entry': return { ...s, entries: [...(s.entries ?? []), a.e] }
     case 'entryDel': return { ...s, entries: (s.entries ?? []).filter((e) => e.id !== a.id) }
+    case 'dismiss': return { ...s, dismissed: { ...(s.dismissed ?? {}), [a.key]: true } }
     case 'reset': return EMPTY
   }
 }
@@ -80,6 +82,10 @@ const DEFAULT_W: Record<string, number> = {
   'back-squat': 80, 'leg-press': 140, 'goblet-squat': 24, deadlift: 110, rdl: 70, 'db-rdl': 22, 'leg-curl': 35,
   'sandbag-lunge': 20, 'db-lunge': 14, bulgarian: 14, bench: 65, 'db-bench': 24, ohp: 42.5, 'db-press': 18,
   'barbell-row': 60, 'cable-row': 55, 'db-row': 26, 'lat-pulldown': 55, 'db-pullover': 18,
+  'hack-squat': 100, 'trap-bar-deadlift': 120, 'leg-extension': 45, 'hip-thrust': 100, 'calf-raise': 60, 'machine-shoulder-press': 40,
+  'incline-db-press': 24, 'chest-press-machine': 60, 'incline-machine-press': 50, 'machine-row': 55, 'machine-pulldown': 55, 'single-arm-pulldown': 25,
+  'pec-deck': 45, 'cable-fly': 12.5, 'lateral-raise': 8, 'cable-lateral-raise': 7.5, 'machine-lateral-raise': 30, 'rear-delt-fly': 30,
+  'db-curl': 12, 'incline-db-curl': 10, 'hammer-curl': 14, 'preacher-curl': 30, 'triceps-pushdown': 25, 'skull-crusher': 25, 'db-kickback': 8, 'overhead-extension': 18,
 }
 
 export function buildDemo(p: Profile): AppState {

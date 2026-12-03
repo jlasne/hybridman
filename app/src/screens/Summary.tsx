@@ -1,18 +1,29 @@
-import { Icon, Why } from '../ui/kit'
+import { useState } from 'react'
+import { Icon, Why, haptic } from '../ui/kit'
 import { byId } from '../data/exercises'
 import { suggest, TAG_LABEL } from '../engine/progress'
-import { plannedExercises, runPlan, sessionsFor, isDeload } from '../engine/plan'
+import { deloadWeek, sessionsFor, weekPlan } from '../engine/plan'
+import { ZONES } from '../engine/coach'
 import { fmtClock, fmtPace } from '../engine/dates'
-import type { Log, PlannedSession } from '../engine/types'
+import type { BodyZone, Log, PlannedSession } from '../engine/types'
 import { useStore } from '../store'
 
 export function Summary({ log, session, prs, onClose }: { log: Log; session: PlannedSession; prs: string[]; onClose: () => void }) {
-  const { s } = useStore()
+  const { s, d } = useStore()
   const p = s.profile!
-  const logs = [...s.logs.filter((l) => l.key !== log.key), log]
+  const [pain, setPain] = useState<BodyZone[]>(log.pain ?? [])
+  const cur = { ...log, ...(pain.length ? { pain } : { pain: undefined }) } as Log
+  const logs = [...s.logs.filter((l) => l.key !== log.key), cur]
+  const togglePain = (z: BodyZone | null) => {
+    haptic.tap()
+    const next = z == null ? [] : pain.includes(z) ? pain.filter((x) => x !== z) : [...pain, z]
+    setPain(next)
+    d({ t: 'log', log: { ...log, pain: next.length ? next : undefined } as Log })
+  }
   const doneThisWeek = logs.filter((l) => l.week === session.week).length
   const planned = sessionsFor(p).length
   const nextW = session.week + 1
+  const nextSess = weekPlan(p, nextW, s.weeks[nextW], logs).find((x) => x.id === session.id)
 
   return (
     <div className="player">
@@ -27,7 +38,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
         {log.type === 'strength' ? (() => {
           const vol = log.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0)
           const sets = log.exercises.reduce((a, e) => a + e.sets.length, 0)
-          const nextPes = plannedExercises(p, session.id, nextW)
+          const nextPes = nextSess?.exercises ?? []
           return (
             <>
               <div className="stat-grid stagger">
@@ -43,7 +54,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
               )}
               <div className="stack gap-8">
                 <span className="display d-s">Next {session.title.toLowerCase()}</span>
-                <p className="small muted">Built from what you just logged. {isDeload(nextW) ? 'Next week is your deload.' : ''}</p>
+                <p className="small muted">Built from what you just logged. {deloadWeek(p, nextW) ? 'Next week is your deload.' : ''}</p>
                 <div className="list">
                   {nextPes.map((pe) => {
                     const sg = suggest(p, logs, pe, nextW)
@@ -66,7 +77,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
             </>
           )
         })() : (() => {
-          const nr = runPlan(p, session.id, nextW)
+          const nr = nextSess?.run
           return (
             <>
               <div className="stat-grid stagger">
@@ -74,16 +85,28 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                 <div className="stat"><div className="num">{fmtClock(log.durationSec)}</div><div className="tiny dim mt-8">Time</div></div>
                 <div className="stat"><div className="num">{log.distanceKm > 0 ? fmtPace(log.durationSec / log.distanceKm) : '–'}</div><div className="tiny dim mt-8">Avg /km</div></div>
               </div>
-              <div className="stack gap-8">
-                <span className="display d-s">Next {session.title.toLowerCase()}</span>
+              {nr && <div className="stack gap-8">
+                <span className="display d-s">Next {nextSess!.title.toLowerCase()}</span>
                 <div className="card stack gap-8">
                   <span className="num lime" style={{ fontSize: 22 }}>{nr.summary}</span>
                   <span className="small muted">{nr.paceWhy}</span>
                 </div>
-              </div>
+              </div>}
             </>
           )
         })()}
+
+        <div className="card stack gap-12">
+          <div className="stack gap-4">
+            <span className="display d-xs">Any pain during the session?</span>
+            <span className="small muted">Optional. The plan protects the zone until 2 sessions in a row are pain-free.</span>
+          </div>
+          <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
+            <button className={`chip ${pain.length ? '' : 'on'}`} onClick={() => togglePain(null)}>No pain</button>
+            {ZONES.map((z) => <button key={z.k} className={`chip ${pain.includes(z.k) ? 'red' : ''}`} onClick={() => togglePain(z.k)}>{z.label}</button>)}
+          </div>
+          {pain.length > 0 && <p className="small" style={{ color: '#ffb4ad' }}>Noted. Your next sessions swap or lighten the moves that load it. Sharp pain, swelling or pain at rest: see a physio.</p>}
+        </div>
 
         <Why tone="lime" icon="heart">Recovery starts now: protein within 2 hours and 7 to 9 hours of sleep turn this session into progress.</Why>
       </div>

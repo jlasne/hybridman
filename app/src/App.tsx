@@ -67,7 +67,7 @@ function Shell() {
             <h3 className="display d-m">How do you feel today?</h3>
             <p className="small muted">Your answer adapts today’s session. Honest beats heroic.</p>
             {READINESS.map((r) => (
-              <button key={r.k} className="feel-opt" onClick={() => { haptic.tap(); const a = adapt(s.profile!, pending, r.k); setPending(null); setActive(a) }}>
+              <button key={r.k} className="feel-opt" onClick={() => { haptic.tap(); const a = adapt(s.profile!, pending, r.k, s.logs); setPending(null); setActive(a) }}>
                 <span className="ico"><Icon n={r.k === 'ready' ? 'bolt' : r.k === 'tired' ? 'moon' : 'warn'} s={20} /></span>
                 <span className="grow stack"><span style={{ fontWeight: 700 }}>{r.label}</span><span className="small muted">{r.sub}</span></span>
                 <Icon n="chevron" s={16} />

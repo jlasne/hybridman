@@ -16,7 +16,22 @@ export interface Profile {
   firstDay?: number | null // weekday of sign-up: week 0 only uses days from here
   swaps: Record<string, string> // slot key -> exercise id
   hr?: HrSetup
+  priority?: Priority // hybrid only: which quality the plan grows first
+  race?: Race | null // optional target race
+  runBase?: boolean // false = cannot run 30 min non-stop yet: run-walk until graduation
+  deloads?: { w: number; why: string }[] // deload weeks brought forward by the fatigue check
 }
+
+/** Hybrid priority: you can't max strength and endurance at once, so one leads. */
+export type Priority = 'strength' | 'balanced' | 'run'
+export type RaceKind = '5k' | '10k' | 'half' | 'marathon' | 'hyrox'
+export interface Race { kind: RaceKind; date: string }
+
+export type BodyZone = 'knee' | 'back' | 'shoulder' | 'ankle' | 'hip' | 'elbow'
+
+/** One coaching adjustment applied to a session, with its reason. */
+export type NoteKind = 'deload' | 'return' | 'pain' | 'taper' | 'race' | 'cap' | 'hold' | 'walk' | 'travel' | 'block' | 'tune' | 'focus'
+export interface CoachNote { k: NoteKind; text: string }
 
 /** Heart-rate inputs. The best available method is picked automatically. */
 export interface HrSetup { age?: number; max?: number; rest?: number; lthr?: number }
@@ -32,6 +47,10 @@ export interface PlannedExercise {
   rest: number
   main: boolean
   hold?: boolean // readiness: no load increase today
+  deload?: boolean // deload week: 90% loads
+  ret?: { factor: number; since: string; week: number; weeks: number; gap: number } // comeback ramp after a break
+  pain?: BodyZone // move kept despite a painful zone: lighter, pain-free range
+  painSwap?: { from: string; zone: BodyZone } // move swapped away from a painful zone
 }
 
 export interface RunStep {
@@ -54,6 +73,8 @@ export interface RunPlan {
   lead: 'hr' | 'pace' // the metric that rules this run
   zone: number // main heart-rate zone target
   goal: string // the coach's goal for this run
+  walk?: number // run-walk stage (0-based) when the member is building up to 30 min
+  notes?: CoachNote[] // run-level adjustments, merged into the session notes
 }
 
 export interface PlannedSession {
@@ -70,6 +91,9 @@ export interface PlannedSession {
   run?: RunPlan
   readiness?: Readiness
   adjustNote?: string
+  deload?: boolean
+  notes?: CoachNote[] // coaching adjustments applied by the engine, each with its reason
+  setup?: EquipmentSetup // equipment for this week (travel week can differ)
 }
 
 export interface SetLog { w: number; r: number; done: boolean }
@@ -83,6 +107,8 @@ export interface StrengthLog {
   date: string
   durationSec: number
   exercises: ExerciseLog[]
+  readiness?: Readiness
+  pain?: BodyZone[]
 }
 
 export interface RunLog {
@@ -95,6 +121,9 @@ export interface RunLog {
   distanceKm: number
   rpe: number
   avgHr?: number
+  readiness?: Readiness
+  pain?: BodyZone[]
+  stage?: number // run-walk stage of this run
 }
 
 export type Log = StrengthLog | RunLog
@@ -103,6 +132,7 @@ export interface WeekOverride {
   assign: Partial<Record<SessionId, number | null>>
   note: string
   seen: boolean
+  setup?: EquipmentSetup // travel week: equipment for this week only
 }
 
 export interface AppState {
@@ -114,6 +144,7 @@ export interface AppState {
   connections: { health: boolean; garmin: boolean; strava: boolean }
   metrics?: TrackedMetric[] // the member's own progress metrics
   entries?: MetricEntry[] // manual results (race times, PRs, custom)
+  dismissed?: Record<string, true> // cards the member closed (weekly recap...)
 }
 
 export type MetricKind = 'lift' | 'total' | 'race' | 'z2pace' | 'custom'

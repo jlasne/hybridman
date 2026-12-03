@@ -120,13 +120,13 @@ export const SETUP_LABEL: Record<EquipmentSetup, string> = {
 
 // Preference order per pattern: first available wins
 export const PATTERN_PREF: Record<Pattern, string[]> = {
-  squat: ['back-squat', 'leg-press', 'goblet-squat'],
+  squat: ['back-squat', 'leg-press', 'hack-squat', 'goblet-squat'],
   hinge: ['rdl', 'db-rdl', 'leg-curl'],
   lunge: ['sandbag-lunge', 'db-lunge', 'bulgarian', 'reverse-lunge'],
-  hpush: ['bench', 'db-bench', 'push-up'],
-  vpush: ['ohp', 'db-press'],
-  hpull: ['barbell-row', 'cable-row', 'db-row'],
-  vpull: ['pull-up', 'lat-pulldown', 'db-pullover'],
+  hpush: ['bench', 'db-bench', 'incline-db-press', 'chest-press-machine', 'push-up'],
+  vpush: ['ohp', 'db-press', 'machine-shoulder-press'],
+  hpull: ['barbell-row', 'cable-row', 'machine-row', 'db-row'],
+  vpull: ['pull-up', 'lat-pulldown', 'machine-pulldown', 'db-pullover'],
   core: ['plank', 'hanging-knee'],
   conditioning: ['row-erg'],
   quad: ['leg-extension'],
@@ -139,6 +139,12 @@ export const PATTERN_PREF: Record<Pattern, string[]> = {
 }
 
 export const available = (ex: Exercise, eq: Equipment[]) => ex.equipment.every((e) => eq.includes(e))
+
+/** Every move of a pattern that fits the kit, in preference order. */
+export function candidatesFor(pattern: Pattern, eq: Equipment[], prefer?: string[]): Exercise[] {
+  const ids = [...new Set([...(prefer ?? []), ...PATTERN_PREF[pattern]])]
+  return ids.map(byId).filter((e) => e && available(e, eq))
+}
 
 export function pickFor(pattern: Pattern, eq: Equipment[], prefer?: string[]): Exercise {
   const order = prefer ?? PATTERN_PREF[pattern]

@@ -1,0 +1,232 @@
+# Hybridman coaching engine: what the app decides, and why
+
+Version 1.3, 3 December 2026. Owner: product team. To validate: Diogo.
+
+**tl;dr** The app coaches with fixed, readable rules. No AI decides a load or a run. The member does 3 things: says how they feel, ticks their sets, ends the session. Everything else adapts on its own and explains itself in one sentence. Each rule below lists its trigger, its effect, the reason behind it and the numbers we chose. All numbers are our defaults until Diogo validates them. Each rule has a scenario test (`npm run test:coach`, 43 tests).
+
+---
+
+## 0. Principles
+
+1. **The member follows, the app thinks.** The promise is "switch off your brain, do the session, give feedback". The member is never asked to plan, calculate or choose a load.
+2. **Feedback costs at most 1 tap, at a moment the member already stops.** The check-in before the session (Ready / Tired / Sore), the effort rating after each exercise or run, and the optional "Any pain?" chips at the end.
+3. **When in doubt, the safest option wins.** Protecting the next 4 weeks beats squeezing out today.
+4. **Every change says why.** The engine attaches a note to each adjusted session: "Comeback week 1 of 3 after 30 days off: loads start at 70%...".
+5. **One quality leads.** Nobody maxes strength and endurance at the same time. The member picks a priority, the plan grows one quality and holds the other.
+
+How to read each rule: **Trigger** (what the app sees) → **Action** (what changes) → **Why** → **Numbers** (defaults to validate).
+
+---
+
+## 1. Balancing lifting and running (hybrid science)
+
+### What the research says
+- Running next to lifting slows lower-body strength and power gains (the "interference effect"). The effect grows with running volume, frequency and session length. Running interferes more than cycling. (Wilson et al., 2012)
+- Recent data: done well, concurrent training does not reduce muscle growth or max strength, but it does reduce explosive strength, mostly when both happen in the same session. (Schumann et al., 2022)
+- Strength holds with about one third of the usual volume, if intensity stays high. (Bickel et al., 2011; Spiering et al., 2021)
+- Endurance athletes progress best with about 80% of running at easy intensity. (Seiler, 2010)
+
+### Rules in the app
+
+| Rule | Action | Why |
+|---|---|---|
+| Priority, set at sign-up and in Profile | **Strength first**: 1 run a week at 4 days, easy runs capped at 35 min, long run capped at 60 min. **Balanced**: 2 runs at 4 days. **Running first**: 3 runs at 4 days, +5 min easy, +10 min long, lifting at maintenance | One quality grows, the other holds |
+| Maintenance lifting | Main lift 3 sets, accessories 2 sets, intensity unchanged | A third less volume keeps strength (Bickel 2011) |
+| Accessories | Shoulder raise on upper days, biceps and triceps on upper B. Removed in running-first and race blocks | Extra volume only when recovery allows |
+| Scheduling | Never legs 2 days in a row. No intervals the day after legs. No legs the day after a long run. Easy run placed after leg days | Hard leg work and hard running compete for the same recovery |
+| Intensity split | Easy and long runs in zone 2 (heart rate leads). One interval session a week at most (pace leads) | About 80/20 easy to hard |
+
+**Numbers to validate:** run counts per priority, the 35 and 60 min caps, the maintenance set counts.
+
+---
+
+## 2. Lifting progression
+
+| Rule | Trigger | Action | Why |
+|---|---|---|---|
+| Load up | All sets at the top of the range, RPE 8.5 or less | +1 step (2.5 kg upper, 5 kg lower, 1 to 2 kg dumbbells) | Double progression: reps first, then load |
+| Hold | All reps done at RPE 9+ | Same weight once more | Own the load before adding |
+| Add reps | Inside the range | Same weight, +1 rep target | Steady progress without risk |
+| **Two misses before stepping back** (new) | Reps under the range at the same weight in 2 sessions in a row | −5% | One bad day is noise. Two is a signal. Before: one bad day dropped the load |
+| One miss | First session under the range | Same weight, target the bottom of the range | Gives the member a second chance |
+| **Warm-up sets** (new) | Main lift at 30 kg or more | 60 kg+: 40% × 5, 60% × 3, 80% × 1. Under 60 kg: 50% × 8, 75% × 3. Not logged | Prepares joints and nervous system, low fatigue (Fradkin et al., 2010) |
+| **Blocks alternate** (new) | Lifters past year 1 | Odd blocks: main lift 4 to 6 reps (was 6 to 8), 3 min rest. Even blocks: 6 to 10 reps | Periodized programmes beat non-periodized ones for strength (Williams et al., 2017) |
+| **Load re-based on a new rep range** (new) | First session of a block with a different range | New load = estimated max (Epley) converted to the new top reps, × 0.97 | No guessing when reps change |
+| **Accessory rotation** (new) | New block | Accessory slots switch between the 2 best moves for the member's kit. Main lifts never rotate | Variety keeps progress going, main lifts stay comparable (Kassiano et al., 2022) |
+| Readiness: Tired | Check-in before the session | 1 set less per move (min 2), no load increase | Training tired still counts; chasing records does not |
+| Readiness: Sore | Check-in | Loads held, swap suggested | Avoid loading a sore area |
+
+**Numbers to validate:** load steps, RPE thresholds, warm-up percentages, rep ranges per block, the 0.97 safety factor.
+
+---
+
+## 3. Fatigue and deload
+
+| Rule | Trigger | Action | Why |
+|---|---|---|---|
+| Planned deload | Every 5th week | 90% loads, 1 set less, runs 25 to 35 min | 4 weeks of build, 1 to absorb it |
+| **Deload brought forward** (new, automatic) | 3 fatigue signals or more in 10 days | The current week becomes a deload. The planned one, if 1 or 2 weeks later, is skipped | Fatigue is a pattern, not one number |
+
+Fatigue signals counted over 10 days:
+- a lifting session averaging RPE 9.5+;
+- an easy or long run rated 7/10 or harder;
+- an interval session rated 9.5/10 or more;
+- a check-in "Tired" or "Sore".
+
+Guards: no early deload in week 1, within 2 weeks of another deload, during a comeback, or in the 2 weeks around a race.
+
+**Numbers to validate:** 3 signals, 10 days, the RPE thresholds.
+
+---
+
+## 4. Comeback after a break (new)
+
+**Trigger:** 12 days or more without any logged session.
+
+| Days off | Lifting, week by week | Running, week by week | Intervals |
+|---|---|---|---|
+| 12 to 20 | 80%, 90%, then normal | 70%, 85%, then normal | Easy run in week 1 |
+| 21 to 41 | 70%, 80%, 90%, then normal | 50%, 70%, 85%, then normal | Easy run in week 1 |
+| 42+ | 60%, 70%, 80%, 90%, then normal | 40%, 55%, 70%, 85%, then normal | Easy run in weeks 1 and 2 |
+
+- Lifting percentages apply to the last load lifted before the break. If the member recovers faster, normal progression takes over, capped at the pre-break load.
+- Week 1 of a comeback: 1 set less per move.
+
+**Why:** strength fades slowly, but tendons and bones adapt slower than heart and lungs, so running restarts lower than lifting (Mujika and Padilla, 2000). Starting well below the old level removes bad surprises. Climbing about 10% a week rebuilds momentum fast: the member feels strong from session 1.
+
+**Numbers to validate:** the 12-day trigger and every percentage.
+
+---
+
+## 5. Pain (new)
+
+**Input:** at the end of a session, optional chips: knee, lower back, shoulder, hip, ankle or shin, elbow or wrist. Default: "No pain".
+
+| Rule | Action |
+|---|---|
+| Zone active | Reported in one of the last 2 sessions, within 10 days |
+| Lifting | Each move that loads the zone is swapped for a pain-free move of the same pattern, then the same body region. If none exists, the move stays at −20% load, pain-free range only, stop above 3/10 |
+| Running (knee, ankle, hip) | Intervals become an easy run. Run time −30%. Walk if pain goes above 3/10 or changes the stride |
+| Zone cleared | 2 sessions in a row without pain |
+| Physio flag | Same zone reported in 3 sessions or more over 21 days: a banner advises a physio |
+
+Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. Lunge → knee, hip, ankle. Presses → shoulder, elbow. Rows → back, elbow. Pulldowns → shoulder, elbow. Leg press and hack squat → knee, hip only. Machine and cable rows → elbow only.
+
+**Why:** pain that guides the load lets the member keep training without making it worse. The 0 to 10 pain-monitoring model allows mild pain during exercise; we use a stricter 3/10 limit (Silbernagel et al., 2007).
+
+**Numbers to validate:** the 3/10 limit, −20%, −30%, 2 sessions, 3 reports in 21 days, the zone map.
+
+---
+
+## 6. Running
+
+| Rule | Trigger | Action | Why |
+|---|---|---|---|
+| Volume steps | Block week | Easy 30, 35, 35, 40 min (+5 per block, max +15). Long 45, 50, 55, 60 min (+5 per block, max +20). Beginners −5 and −10 | Gradual build, then deload |
+| **Weekly run-time cap** (new) | Planned easy + long time | Never more than 10% above the highest weekly run time of the last 2 weeks. Floor: the entry-level week | Sudden jumps in running are the top injury driver. Novices increasing weekly volume by 30%+ get injured more (Nielsen et al., 2014) |
+| **Hold** (new) | Last week, an easy run rated 7/10+ or average heart rate 5+ bpm above zone 2 | Same duration as last week | Volume grows only once easy feels easy |
+| **Learned easy pace** (new) | Last 3 easy or long runs | Pace guide = their average pace, +10 s/km for each run above zone 2 (or rated 6/10+ without heart rate). Kept within −15% / +25% of the 5 km-based pace | The guide follows real fitness, heat and fatigue |
+| **Interval tuning** (new) | Last interval session rated 9.5/10+ | 1 rep less, same pace | Finishing every rep builds more than failing the last one |
+| | Last 2 interval sessions rated 6.5/10 or easier | Reps 1.5% faster | Progress without a new race result |
+| Paces from a race | A 5 km result logged in Progress | All paces reset from it (other distances converted with Riegel's formula) | A real result beats any estimate |
+| **Run-walk** (new) | Member answers "Not yet" to "Can you run 30 minutes without stopping?" | All runs become run-walk. 8 stages, from 8 × (1 min run, 1:30 walk) to 2 × 15 min. 2 sessions at 6/10 or easier: next stage. 9/10 or more: back one stage. After stage 8: normal runs | Couch-to-5K logic: about 8 weeks to 30 minutes, without overloading new runners' legs |
+| Heart-rate zones | Age, resting and max HR, or a 30-min threshold test | Best available method used automatically | Detailed in diogo-v1-inputs.md, section 11 |
+
+**Numbers to validate:** the volume table, 10%, the hold thresholds, +10 s/km, 1.5%, the run-walk stages.
+
+---
+
+## 7. Race (new)
+
+**Input:** Profile → Goal → target race (5 km, 10 km, half, marathon, Hyrox) and date.
+
+| Weeks to race | Running | Lifting |
+|---|---|---|
+| 8 to 2 (race block) | Long run grows toward the race: up to +5 min (10 km), +15 (half), +30 (marathon), capped at 75, 105 and 150 min | Maintenance, unless priority is strength first |
+| 1 | Easy and long runs −30%. Intervals: 1 rep less, same pace | 1 set less, no load increase |
+| 0 (race week) | Easy runs −50%. Long run → 20-min shakeout. Intervals: half the reps, 400 m max | 1 set less. No leg session in the 3 days before the race. Nothing on race day or after |
+| −1 (week after) | No intervals, runs −40%, all easy | Normal plan |
+
+**Why:** a 2-week taper that cuts volume by 40 to 60% while keeping intensity gives the best race performance (Mujika and Padilla, 2003).
+
+**Limits:** marathon long runs stop at 150 min (hybrid members, not marathon specialists). Hyrox has no station work yet (no videos).
+
+---
+
+## 8. Life around the plan
+
+| Rule | Trigger | Action |
+|---|---|---|
+| Missed session | A planned day passes without a log | The week reshuffles onto free days. If it does not fit, the least important session drops. Never 2 sessions in one day |
+| **Travel week** (new) | 1 tap in Plan: "Away or no gym this week?" | Every session switches to its dumbbell version for that week only |
+| **Weekly recap** (new) | Monday to Wednesday | Card with last week's sessions, km and sets, plus what changes this week and why. Closes in 1 tap |
+| Session notes | Any adjustment | Shown on the session preview, the workout and the run brief |
+
+---
+
+## 9. What the member does
+
+| Moment | Taps | Required |
+|---|---|---|
+| Before the session | Ready / Tired / Sore | Yes, 1 tap |
+| Each set | Tick, change weight or reps if needed | Yes |
+| After each exercise | Effort (reps left) | Yes, 1 tap |
+| After a run | Time, distance, effort, optional heart rate | Prefilled |
+| End of session | "Any pain?" | Optional, default "No pain" |
+| Sign-up | Priority, "Can you run 30 min?" | 2 taps |
+| Anytime | Race date, travel week | Optional |
+
+---
+
+## 10. Not covered without AI
+
+- Technique correction: the member watches the videos.
+- Free-text questions ("my knee hurts going downhill").
+- Rare cases: illness, pregnancy, injury rehab. The app advises a professional.
+
+---
+
+## 11. To validate with Diogo
+
+1. Priorities: runs per week and caps (section 1).
+2. Two-miss rule, warm-up percentages, block rep ranges, accessory rotation (section 2).
+3. Fatigue signals and threshold (section 3).
+4. Comeback percentages (section 4).
+5. Pain limits and the movement-to-zone map (section 5).
+6. Run volume table, 10% cap, run-walk stages (section 6).
+7. Race block and taper numbers (section 7).
+
+---
+
+## 12. Where it lives
+
+| Part | File |
+|---|---|
+| Coaching rules (comeback, fatigue, pain, run-walk, learned paces, race) | `src/engine/coach.ts` |
+| Plan, priorities, blocks, weekly cap, race week, notes | `src/engine/plan.ts` |
+| Load suggestions, warm-up, two-miss rule | `src/engine/progress.ts` |
+| Readiness check-in | `src/engine/adapt.ts` |
+| Scenario tests (43) | `tests/coach.test.ts`, run `npm run test:coach` |
+
+---
+
+## References
+
+- Bickel CS, Cross JM, Bamman MM. Exercise dosing to retain resistance training adaptations in young and older adults. Med Sci Sports Exerc, 2011.
+- Fradkin AJ, Zazryn TR, Smoliga JM. Effects of warming-up on physical performance: a systematic review with meta-analysis. J Strength Cond Res, 2010.
+- Kassiano W et al. Does varying resistance exercises promote superior muscle hypertrophy and strength gains? A systematic review. J Strength Cond Res, 2022.
+- Mujika I, Padilla S. Detraining: loss of training-induced physiological and performance adaptations. Sports Med, 2000.
+- Mujika I, Padilla S. Scientific bases for precompetition tapering strategies. Med Sci Sports Exerc, 2003.
+- Nielsen RO et al. Excessive progression in weekly running distance and risk of running-related injuries. J Orthop Sports Phys Ther, 2014.
+- Schumann M et al. Compatibility of concurrent aerobic and strength training for skeletal muscle size and function: an updated systematic review and meta-analysis. Sports Med, 2022.
+- Seiler S. What is best practice for training intensity and duration distribution in endurance athletes? Int J Sports Physiol Perform, 2010.
+- Silbernagel KG et al. Continued sports activity, using a pain-monitoring model, during rehabilitation in patients with Achilles tendinopathy. Am J Sports Med, 2007.
+- Spiering BA et al. Maintaining physical performance: the minimal dose of exercise needed to preserve endurance and strength over time. J Strength Cond Res, 2021.
+- Williams TD et al. Comparison of periodized and non-periodized resistance training on maximal strength: a meta-analysis. Sports Med, 2017.
+- Wilson JM et al. Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises. J Strength Cond Res, 2012.
+
+## Changelog
+
+- **1.3 (3 Dec 2026)**: priority and race, comeback, early deload, pain, weekly run cap, learned paces, interval tuning, run-walk, warm-up sets, two-miss rule, block periodization, accessory rotation, accessories, travel week, weekly recap.
+- **1.2**: heart-rate zones, readiness check-in, custom progress metrics.
+- **1.1**: progression, deload, missed-session reshuffle, scheduling rules.

@@ -1,4 +1,5 @@
 import { Icon, Why } from '../ui/kit'
+import { CoachNotes } from '../ui/CoachNotes'
 import { byId } from '../data/exercises'
 import { suggest, TAG_LABEL } from '../engine/progress'
 import { DAY_LONG, fmtClock, fmtPace } from '../engine/dates'
@@ -15,6 +16,7 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
       <span className="eyebrow">{sess.day != null ? DAY_LONG[sess.day] : 'Not scheduled'} · {sess.durationMin} min</span>
       <h3 className="display d-l">{sess.title}</h3>
       <Why>{sess.why}</Why>
+      {!done && <CoachNotes notes={sess.notes} />}
       {log ? (
         <>
           <div className="stat-grid">

@@ -4,6 +4,8 @@
 
 Target: answers within 2 weeks, videos within 6 weeks.
 
+Every coaching rule in the app, with its trigger, effect, reason and numbers, is listed in [coaching-engine.md](coaching-engine.md). Section 11 there is the validation list.
+
 ---
 
 ## 1. Progression rules (validate or replace)

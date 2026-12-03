@@ -1,6 +1,6 @@
 // Readiness check-in: the member says how they feel, the session adapts with explicit rules.
 import { runPlan } from './plan'
-import type { PlannedSession, Profile, Readiness } from './types'
+import type { Log, PlannedSession, Profile, Readiness } from './types'
 
 export const READINESS: { k: Readiness; label: string; sub: string }[] = [
   { k: 'ready', label: 'Ready', sub: 'Slept well, legs feel normal' },
@@ -8,7 +8,7 @@ export const READINESS: { k: Readiness; label: string; sub: string }[] = [
   { k: 'sore', label: 'Sore or in pain', sub: 'Aching muscles or a joint that hurts' },
 ]
 
-export function adapt(p: Profile, s: PlannedSession, r: Readiness): PlannedSession {
+export function adapt(p: Profile, s: PlannedSession, r: Readiness, logs: Log[] = []): PlannedSession {
   if (r === 'ready') return { ...s, readiness: r, adjustNote: undefined }
   if (s.kind === 'strength') {
     const exercises = s.exercises.map((e) => ({ ...e, hold: true, sets: r === 'tired' ? Math.max(2, e.sets - 1) : e.sets }))
@@ -18,8 +18,9 @@ export function adapt(p: Profile, s: PlannedSession, r: Readiness): PlannedSessi
     return { ...s, exercises, readiness: r, adjustNote, durationMin: Math.round(s.durationMin * (r === 'tired' ? 0.8 : 1)) }
   }
   const run = s.run!
+  if (run.walk != null) return { ...s, readiness: r, adjustNote: 'Run-walk stays as planned: it is easy by design. Walk longer between runs if you need to, and rate the session honestly at the end.' }
   if (run.type === 'intervals') {
-    const easy = runPlan(p, 'easy', s.week)
+    const easy = runPlan(p, 'easy', s.week, logs)
     return {
       ...s, title: 'Easy run', run: { ...easy, summary: `${easy.totalMin} min easy` }, durationMin: easy.totalMin, readiness: r,
       adjustNote: r === 'tired'
