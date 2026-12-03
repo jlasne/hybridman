@@ -1,61 +1,74 @@
 ---
 title: "48 hours between hard legs and hard runs"
-description: "Strength and running compete for the same recovery. 4 rules and 1 sample week to build muscle and run further in one plan."
+description: "Heavy squats on Tuesday, intervals on Wednesday, dead legs on both. 4 rules and 1 sample week to lift and run in the same plan."
 date: "2026-11-28"
 category: "Training"
 cover: "/covers/lifting-and-running-same-week.jpg"
 level: "Beginner"
-updated: "2026-12-02"
+updated: "2026-12-03"
 keywords: ["hybrid training program", "lifting and running same week", "hybrid training split", "concurrent training", "running and lifting"]
 takeaways:
-  - "Leave at least 48 hours between a heavy leg session and a hard run."
-  - "Same day? Run first, lift later, with at least 6 hours in between."
-  - "Keep roughly 80% of your running easy: you can still speak in full sentences."
-  - "Every 4th week, cut volume roughly in half and keep the same weights."
+  - "Leave 48 hours between a heavy leg session and a hard run."
+  - "Same day? Run first. Lift at least 6 hours later."
+  - "Run easy 4 runs out of 5. Easy means you can talk in full sentences."
+  - "Every 4th week, cut your volume in half and keep the same weights."
 faq:
   - q: "Can I build muscle and run faster at the same time?"
-    a: "Yes, over a year. Within a single training block, pick one priority and keep the other on maintenance: same weights, fewer sets."
+    a: "Yes, over a year. Inside one 8 to 12 week block, push 1 goal and hold the other: same weights, fewer sets."
   - q: "Should I run or lift first on the same day?"
-    a: "Run first and lift later, with at least 6 hours between the 2 sessions."
+    a: "Run first. Lift at least 6 hours later, so your legs are fresh for the run."
   - q: "How many days a week should a hybrid athlete train?"
-    a: "The sample week here uses 4 training days and 3 rest days: 2 full-body strength sessions, 1 threshold run and 1 long easy run, plus 2 short easy runs after lifting."
+    a: "The sample week here has 4 training days and 3 rest days: 2 strength sessions, 1 hard run, 1 long easy run and 2 short easy runs after lifting."
+sources:
+  - title: "HYROX: The science behind HYROX (Sports Science Report)"
+    url: "https://hyrox.com/the-science-of-hyrox/"
 ---
 
-Most people who lift and run make the same mistake. They plan the gym and the road as 2 separate programs. Then a heavy leg day lands the evening before an interval run, and both sessions suffer.
+Tuesday night, you squat heavy. Wednesday morning, your plan says 5 × 3 minutes at threshold pace.
 
-The fix is to plan both in one week. Here are 4 rules that make it work.
+By rep 2, your legs feel like wet sand.
 
-## 1. Keep hard legs and hard runs apart
+The run is slow. Thursday's lift feels flat too. You trained hard twice, and both sessions came out half as good.
 
-A heavy squat session and a hard interval run both tax your legs. Leave at least 48 hours between them.
+Nothing was wrong with either session. The order was. The fix is to plan your lifting and your running as 1 week. Here are the 4 rules a good coach gives you on day 1.
 
-If they must fall on the same day, run first and lift later. Leave at least 6 hours between the 2 sessions.
+## 1. Give your legs 48 hours
 
-## 2. Make most of your running easy
+A heavy leg day and a hard run tire the same muscles. Put 48 hours between them.
 
-Easy runs build your aerobic engine without wrecking your legs for the gym. A widely used split is roughly 80% easy running and 20% hard running.
+Squats on Monday? Your next hard run is Wednesday.
 
-An easy run means you can speak in full sentences. If you can only say a few words, you are running too hard.
+Both on the same day? Run first, while your legs are fresh. Lift at least 6 hours later.
 
-## 3. Progress one thing at a time
+## 2. Run easy 4 runs out of 5
 
-You can build muscle and run faster in the same year. Pushing both at full speed in the same block is where people get stuck.
+Easy runs build your engine. They also leave your legs ready for the gym the next day.
 
-Pick one priority per training block:
+Here's the test. On an easy run, you can talk in full sentences. If you get 3 words out between breaths, slow down.
 
-- **Balanced:** muscle and cardio both progress. This is the default.
-- **Race prep:** from 12 weeks out, running gets pushed. Two lifting sessions a week keep your strength on maintenance.
-- **Physique push:** after a race, 8 to 12 weeks of muscle first, with 2 runs a week to keep your engine.
+It feels too slow at first. Stay with it for 4 weeks and watch your easy pace drop.
 
-Maintenance means the same weights with fewer sets. You keep what you built.
+> **Fun fact:** HYROX published its own sports science report on what drives race times. Running takes the biggest share of race time. Your easy runs are race prep.
 
-## 4. Plan your lighter weeks
+## 3. Push 1 goal per block
 
-Every 4th week, cut your volume roughly in half and keep the same weights. You recover, and the next block starts fresh.
+You can build muscle and run faster in the same year. Push both at full speed in the same 8 weeks, and both stall.
 
-A planned lighter week beats a forced week off after you burn out.
+So pick 1 priority per block:
 
-## A sample balanced week
+- **Balanced:** muscle and cardio move up together. This is your default.
+- **Race prep:** starts 12 weeks out. Running goes up. 2 lifting sessions a week hold your strength.
+- **Physique push:** after a race. 8 to 12 weeks of muscle first, with 2 runs a week to keep your engine.
+
+To hold your strength, keep the same weights and cut the sets. You keep what you built.
+
+## 4. Book your easy week in advance
+
+Every 4th week, cut your volume in half. Keep the same weights.
+
+Your body catches up, and the next block starts fresh. Plan that week yourself. If you skip it, burnout picks the week for you.
+
+## Your sample week
 
 | Day | Session |
 |---|---|
@@ -67,10 +80,14 @@ A planned lighter week beats a forced week off after you burn out.
 | Saturday | Long easy run |
 | Sunday | Rest |
 
-The hard run sits on Wednesday, 2 days away from each leg session. The easy runs follow strength work, when your legs can handle low intensity.
+Look at Wednesday. Your hard run sits 2 days after Monday's legs and 2 days before Friday's.
 
-## Let the plan adjust
+Your easy runs come right after lifting. Tired legs can still jog at talking pace.
 
-A sample week is a starting point. A bad night, a missed session or a race date changes what the next session should be.
+## When life breaks the plan
 
-Adjust after every session, and know why you change it. Get one rule like this twice a week in the [free newsletter](/newsletter).
+A short night. A missed session. A work trip on race week.
+
+Your week will change, and that's fine. Move the hard run first, then fit the rest around it. Keep 48 hours between hard legs and hard runs, and the week still works.
+
+Get 1 training rule like this twice a week in the [free newsletter](/newsletter).

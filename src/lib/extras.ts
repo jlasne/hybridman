@@ -35,3 +35,11 @@ export function parseExtras(data: Record<string, unknown>): Extras {
     keywords: arr(data.keywords).map(String),
   };
 }
+
+/** Turns Markdown quotes that start with "Fun fact:" or "From Diogo:" into styled boxes. */
+export function enhanceHtml(html: string): string {
+  return html
+    .replace(/<blockquote>\s*<p><strong>Fun fact:?<\/strong>:?\s*/g, '<aside class="xfact"><p class="xfact__h">Fun fact</p><p>')
+    .replace(/<blockquote>\s*<p><strong>From Diogo:?<\/strong>:?\s*/g, '<aside class="xfact xfact--coach"><p class="xfact__h">From Diogo</p><p>')
+    .replace(/(<aside class="xfact[^"]*">[\s\S]*?)<\/blockquote>/g, "$1</aside>");
+}

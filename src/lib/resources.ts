@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { marked } from "marked";
-import { parseExtras, type Extras } from "./extras";
+import { enhanceHtml, parseExtras, type Extras } from "./extras";
 
 // Resources live as Markdown files in /content/resources/<category>/<slug>.md.
 // A page can embed an interactive tool with `tool: <id>` in its frontmatter.
@@ -68,7 +68,7 @@ function read(category: CategorySlug, file: string): Resource {
     readMinutes: Math.max(1, Math.round(words / 200)),
     order: Number(data.order ?? 99),
     extras: parseExtras(data),
-    html: marked.parse(content, { async: false }) as string,
+    html: enhanceHtml(marked.parse(content, { async: false }) as string),
   };
 }
 

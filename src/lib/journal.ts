@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 import { marked } from "marked";
-import { parseExtras, type Extras } from "./extras";
+import { enhanceHtml, parseExtras, type Extras } from "./extras";
 
 // Articles live as Markdown files in /content/journal (one file per post).
 const DIR = path.join(process.cwd(), "content", "journal");
@@ -41,7 +41,7 @@ function readFile(file: string): Post {
     level: parseExtras(data).level,
     updated: data.updated ? String(data.updated) : null,
     extras: parseExtras(data),
-    html: marked.parse(content, { async: false }) as string,
+    html: enhanceHtml(marked.parse(content, { async: false }) as string),
   };
 }
 

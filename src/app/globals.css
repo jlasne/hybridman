@@ -1383,3 +1383,9 @@ html.lenis, html.lenis body { height: auto; }
 .xauthor { margin-top: 48px; padding: 18px 20px; border-radius: 14px; background: var(--gray-900); font-size: 15px; line-height: 1.55; color: rgba(255,255,255,.8); }
 .xauthor a { color: var(--white); text-decoration: underline; text-underline-offset: 3px; }
 .xauthor b { color: var(--white); }
+/* Fun fact / From Diogo boxes inside articles */
+.prose .xfact { margin: 2em 0; padding: 20px 22px; border-radius: 14px; border: 1px solid rgba(224,251,172,.28); background: linear-gradient(135deg, rgba(224,251,172,.08), rgba(36,199,214,.05)); }
+.prose .xfact__h { font-family: var(--font-display); font-weight: 900; text-transform: uppercase; letter-spacing: .1em; font-size: 13px; color: var(--lime); margin-bottom: 6px; }
+.prose .xfact p + p { margin-top: .5em; }
+.prose .xfact--coach { border-color: rgba(36,199,214,.35); background: rgba(36,199,214,.06); }
+.prose .xfact--coach .xfact__h { color: var(--cyan); }
