@@ -22,6 +22,7 @@ faq:
 sources:
   - title: "HYROX: The science behind HYROX (Sports Science Report)"
     url: "https://hyrox.com/the-science-of-hyrox/"
+next: "/resources/made-for-you/lifters-new-to-running"
 ---
 
 Tuesday night, you squat heavy. Wednesday morning, your plan says 5 × 3 minutes at threshold pace.
@@ -30,7 +31,7 @@ By rep 2, your legs feel like wet sand.
 
 The run is slow. Thursday's lift feels flat too. You trained hard twice, and both sessions came out half as good.
 
-Nothing was wrong with either session. The order was. The fix is to plan your lifting and your running as 1 week. Here are the 4 rules a good coach gives you on day 1.
+Nothing was wrong with either session. The order was. The fix is to plan your lifting and your running as 1 week. Here are the 4 rules [a good hybrid coach](/diogo) gives you on day 1.
 
 ## 1. Give your legs 48 hours
 
@@ -46,7 +47,7 @@ Easy runs build your engine. They also leave your legs ready for the gym the nex
 
 Here's the test. On an easy run, you can talk in full sentences. If you get 3 words out between breaths, slow down.
 
-It feels too slow at first. Stay with it for 4 weeks and watch your easy pace drop.
+It feels too slow at first. Stay with it for 4 weeks and watch your easy pace drop. New to running? Start with [the 4-week plan for lifters](/resources/made-for-you/lifters-new-to-running).
 
 > **Fun fact:** HYROX published its own sports science report on what drives race times. Running takes the biggest share of race time. Your easy runs are race prep.
 
@@ -57,7 +58,7 @@ You can build muscle and run faster in the same year. Push both at full speed in
 So pick 1 priority per block:
 
 - **Balanced:** muscle and cardio move up together. This is your default.
-- **Race prep:** starts 12 weeks out. Running goes up. 2 lifting sessions a week hold your strength.
+- **Race prep:** starts [12 weeks out](/resources/tools/race-countdown). Running goes up. 2 lifting sessions a week hold your strength.
 - **Physique push:** after a race. 8 to 12 weeks of muscle first, with 2 runs a week to keep your engine.
 
 To hold your strength, keep the same weights and cut the sets. You keep what you built.

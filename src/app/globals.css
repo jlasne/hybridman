@@ -1389,3 +1389,21 @@ html.lenis, html.lenis body { height: auto; }
 .prose .xfact p + p { margin-top: .5em; }
 .prose .xfact--coach { border-color: rgba(36,199,214,.35); background: rgba(36,199,214,.06); }
 .prose .xfact--coach .xfact__h { color: var(--cyan); }
+
+/* Internal links: in-text, "Next:" line and related pages */
+.prose a.ilink { color: var(--white); }
+.xnext { margin-top: 40px; font-size: 18px; }
+.xnext span { font-family: var(--font-serif); font-size: 22px; color: var(--cyan); margin-right: 6px; }
+.xnext a { color: var(--white); font-weight: 700; background: linear-gradient(90deg, var(--cyan), var(--lime)) left bottom / 100% 1px no-repeat; }
+.xnext a:hover { color: var(--cyan); }
+.rnext { max-width: 1280px; margin: 0 auto; padding: 0 var(--pad-x) 96px; }
+.rnext__title { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: clamp(28px, 3vw, 40px); margin-bottom: 24px; }
+.rnext__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 860px) { .rnext__list { grid-template-columns: 1fr; } }
+.rnext__item { position: relative; display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 22px 48px 22px 22px; border: 1px solid var(--stroke); border-radius: 16px; background: rgba(255,255,255,.02); transition: border-color .25s, background .25s, transform .25s; }
+.rnext__item:hover { border-color: rgba(36,199,214,.5); background: rgba(36,199,214,.05); transform: translateY(-2px); }
+.rnext__kind { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--cyan); }
+.rnext__name { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: 20px; line-height: 1.05; }
+.rnext__desc { font-size: 15px; line-height: 1.45; color: var(--gray); }
+.rnext__arrow { position: absolute; right: 20px; top: 22px; font-size: 20px; color: var(--gray); transition: transform .25s, color .25s; }
+.rnext__item:hover .rnext__arrow { transform: translateX(4px); color: var(--cyan); }

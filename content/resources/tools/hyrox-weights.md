@@ -4,11 +4,14 @@ description: "Sled push, sled pull, farmers carry, sandbag and wall ball loads f
 updated: "2026-12-02"
 tool: "weights"
 order: 1
+next: "/resources/side-by-side/hyrox-open-vs-pro"
 ---
 
-HYROX uses the same 8 stations at every race. Only the loads change with your division. Pick yours above to see each station.
+HYROX uses the [same 8 stations](/resources/stations/the-8-hyrox-stations) at every race. Only the loads change with your division. Pick yours above to see each station.
 
 ## What changes between Open and Pro
+
+Thinking of moving up? Read [when to switch to Pro](/resources/side-by-side/hyrox-open-vs-pro).
 
 Pro adds weight on 5 stations: sled push, sled pull, farmers carry, sandbag lunges and wall balls. SkiErg, rowing and burpee broad jumps stay the same distance in every division.
 

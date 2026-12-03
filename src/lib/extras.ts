@@ -12,6 +12,7 @@ export type Extras = {
   updated: string | null;
   reviewedBy: string | null;
   keywords: string[];
+  next: string | null;
 };
 
 const LEVELS: Level[] = ["New to hybrid", "Beginner", "Intermediate", "Advanced", "All levels"];
@@ -33,6 +34,7 @@ export function parseExtras(data: Record<string, unknown>): Extras {
     updated: data.updated ? String(data.updated) : null,
     reviewedBy: data.reviewedBy ? String(data.reviewedBy) : null,
     keywords: arr(data.keywords).map(String),
+    next: data.next ? String(data.next) : null,
   };
 }
 

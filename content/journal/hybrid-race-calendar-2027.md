@@ -27,11 +27,12 @@ sources:
     url: "https://athxgames.com/"
   - title: "DEKA by Spartan (official site)"
     url: "https://www.spartan.com/en/deka"
+next: "/resources/tools/race-countdown"
 ---
 
 Your next race decides your next 12 weeks. Pick the date first, and your training plan writes itself.
 
-Here are the dates to put in your calendar today. All of them come from the official HYROX, ATHX and DEKA calendars, checked on December 2, 2026.
+Not sure which race fits you? Read [HYROX, ATHX or DEKA: 3 rules to pick your first race](/articles/hyrox-athx-deka-which-race). Then put these dates in your calendar. All of them come from the official HYROX, ATHX and DEKA calendars, checked on December 2, 2026.
 
 ## The 3 championships
 
@@ -70,7 +71,7 @@ Count back 12 weeks from race day. That's the Monday your race prep starts.
 
 Racing mid-April? Your prep starts mid-January. Watching Hong Kong in June? Mid-March.
 
-Those 12 weeks give you time to build your running, hold your strength and taper. Start later, and you'll squeeze 12 weeks of work into 8.
+Those 12 weeks give you time to build your running, [hold your strength](/articles/lifting-and-running-same-week) and taper. The [race countdown](/resources/tools/race-countdown) tells you which phase you're in today. Start later, and you'll squeeze 12 weeks of work into 8.
 
 ## See every race in 1 place
 

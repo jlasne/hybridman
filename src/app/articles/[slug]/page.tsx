@@ -1,15 +1,16 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BtnLink } from "@/components/Btn";
 import Interactions from "@/components/Interactions";
-import PostCard from "@/components/PostCard";
 import SignupForm from "@/components/SignupForm";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import JsonLd from "@/components/JsonLd";
 import { AuthorBox, FaqBlock, LevelTag, Sources, Takeaways } from "@/components/PostExtras";
 import { articleLd, breadcrumbLd, faqLd } from "@/lib/seo";
+import ReadNext, { NextLine } from "@/components/ReadNext";
+import { autoLink, related } from "@/lib/linker";
+import { allPages } from "@/lib/pool";
 import { formatDate, getPost, getPosts } from "@/lib/journal";
 
 type Params = { slug: string };
@@ -38,9 +39,13 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
   const { slug } = await params;
   const post = getPost(slug);
   if (!post) notFound();
-  const more = getPosts().filter((p) => p.slug !== slug).slice(0, 2);
   const x = post.extras;
   const path = `/articles/${post.slug}`;
+  const pool = allPages();
+  const self = pool.find((p) => p.path === path)!;
+  const rel = related(self, pool, 5);
+  const next = pool.find((p) => p.path === x.next) ?? rel[0];
+  const html = autoLink(post.html, path);
 
   return (
     <>
@@ -66,7 +71,8 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
           </header>
 
           <Takeaways items={x.takeaways} />
-          <div className="prose" dangerouslySetInnerHTML={{ __html: post.html }} />
+          <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+          <NextLine page={next} />
           <FaqBlock faq={x.faq} />
           <Sources sources={x.sources} updated={x.updated ?? post.date} />
           <AuthorBox reviewedBy={x.reviewedBy} />
@@ -78,21 +84,7 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
           </aside>
         </article>
 
-        {more.length > 0 && (
-          <section className="jlist jlist--more" aria-labelledby="more-title">
-            <div className="jprev__head">
-              <h2 className="post__more" id="more-title" data-reveal>Keep reading</h2>
-              <BtnLink href="/articles" data-reveal>All Articles</BtnLink>
-            </div>
-            <ul className="jgrid jgrid--2">
-              {more.map((p) => (
-                <li key={p.slug} data-reveal>
-                  <PostCard post={p} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <ReadNext pages={rel.filter((p) => p.path !== next?.path).slice(0, 4)} />
       </main>
       <SiteFooter base="/" />
     </>

@@ -3,9 +3,13 @@ title: "The 8 HYROX stations, in race order"
 description: "Distance, Open loads and the one thing to get right on each station."
 updated: "2026-12-02"
 order: 1
+next: "/resources/tools/hyrox-weights"
+sources:
+  - title: "HYROX: The fitness race (official format)"
+    url: "https://hyrox.com/the-fitness-race/"
 ---
 
-You run 1 km before each station. That makes 8 km of running and 8 stations in total.
+You run 1 km before each station. That makes 8 km of running and 8 stations in total. Set your pace for each 1 km with the [HYROX pace calculator](/resources/tools/hyrox-pace-calculator).
 
 | # | Station | Distance or reps | Women Open | Men Open |
 |---|---|---|---|---|
@@ -28,5 +32,9 @@ You run 1 km before each station. That makes 8 km of running and 8 stations in t
 6. **Farmers carry:** grip tight, walk fast, stand tall. Set the bells down once at most.
 7. **Sandbag lunges:** the back knee touches the floor on every rep. Short steps keep your legs for wall balls.
 8. **Wall balls:** break the 100 reps into sets before you start, such as 25, 25, 20, 15, 15.
+
+> **Fun fact:** The burpee was born in 1939, per HYROX. At HYROX, you do it for 80 m with a broad jump on every rep.
+
+Racing Pro? Sleds, carries, lunges and wall balls get heavier. See [HYROX Open vs Pro](/resources/side-by-side/hyrox-open-vs-pro). First race? Avoid [the 5 first-timer mistakes](/resources/made-for-you/your-first-hyrox).
 
 All loads by division: [HYROX weights by division](/resources/tools/hyrox-weights).

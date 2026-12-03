@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Interactions from "@/components/Interactions";
-import ResourceCard from "@/components/ResourceCard";
 import SignupForm from "@/components/SignupForm";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
@@ -10,6 +9,9 @@ import ToolEmbed from "@/components/tools/ToolEmbed";
 import JsonLd from "@/components/JsonLd";
 import { AuthorBox, FaqBlock, LevelTag, Sources, Takeaways } from "@/components/PostExtras";
 import { articleLd, breadcrumbLd, faqLd, SITE } from "@/lib/seo";
+import ReadNext, { NextLine } from "@/components/ReadNext";
+import { autoLink, related } from "@/lib/linker";
+import { allPages } from "@/lib/pool";
 import { formatDate } from "@/lib/journal";
 import { categoryBySlug, getResource, getResources } from "@/lib/resources";
 
@@ -35,9 +37,13 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
   const r = getResource(category, slug);
   const cat = categoryBySlug(category);
   if (!r || !cat) notFound();
-  const more = getResources().filter((x) => !(x.category === r.category && x.slug === r.slug)).slice(0, 3);
   const x = r.extras;
   const path = `/resources/${r.category}/${r.slug}`;
+  const pool = allPages();
+  const self = pool.find((p) => p.path === path)!;
+  const rel = related(self, pool, 5);
+  const next = pool.find((p) => p.path === x.next) ?? rel[0];
+  const html = autoLink(r.html, path);
   const toolLd = r.tool
     ? { "@context": "https://schema.org", "@type": "WebApplication", name: r.title, description: r.description, url: `${SITE}${path}`,
         applicationCategory: "SportsApplication", operatingSystem: "Any", isAccessibleForFree: true,
@@ -76,7 +82,8 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
           )}
 
           <Takeaways items={x.takeaways} />
-          <div className="prose" dangerouslySetInnerHTML={{ __html: r.html }} />
+          <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
+          <NextLine page={next} />
           <FaqBlock faq={x.faq} />
           <Sources sources={x.sources} updated={x.updated ?? r.updated} />
           <AuthorBox reviewedBy={x.reviewedBy} />
@@ -88,18 +95,7 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
           </aside>
         </article>
 
-        {more.length > 0 && (
-          <section className="rlist rlist--more" aria-labelledby="more-title">
-            <h2 className="rlist__title" id="more-title" data-reveal>More guides &amp; tools</h2>
-            <ul className="rgrid">
-              {more.map((m) => (
-                <li key={m.category + m.slug} data-reveal>
-                  <ResourceCard r={m} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <ReadNext pages={rel.filter((p) => p.path !== next?.path).slice(0, 4)} title="Keep reading" />
       </main>
       <SiteFooter base="/" />
     </>

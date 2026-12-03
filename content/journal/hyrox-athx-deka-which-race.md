@@ -30,6 +30,7 @@ sources:
     url: "https://www.spartan.com/en/deka"
   - title: "ATHX Games (official site)"
     url: "https://athxgames.com/"
+next: "/resources/made-for-you/your-first-hyrox"
 ---
 
 You've seen the videos. Sleds, wall balls, people collapsing on the finish mat with a grin.
@@ -53,9 +54,9 @@ The 8 stations, in race order:
 7. Sandbag lunges, 100 m
 8. Wall balls, 100 reps
 
-The course is the same in every city. Your time in London compares with your time in Las Vegas. You can race solo, in Doubles with a partner, or in a Relay of 4.
+The course is the same in every city. Your time in London compares with your time in Las Vegas. You can race solo, in Doubles with a partner, or in a Relay of 4. Each division has its own loads: see [HYROX weights by division](/resources/tools/hyrox-weights).
 
-**Who it suits:** athletes with a strong engine. You run 8 km, and every station hits you with your heart rate already high.
+**Who it suits:** athletes with a strong engine. Each station is explained in [the 8 HYROX stations](/resources/stations/the-8-hyrox-stations). You run 8 km, and every station hits you with your heart rate already high.
 
 > **Fun fact:** HYROX started in Hamburg, Germany, in 2017. One of its 3 founders, Moritz Fürste, is a 3-time Olympic medalist. Its biggest events now welcome over 50,000 athletes.
 
@@ -67,7 +68,7 @@ DEKA is run by Spartan. Every DEKA event has 10 fitness zones. Your format decid
 - **DEKA MILE:** 160 m runs between zones. 1.6 km in total.
 - **DEKA STRONG:** the 10 zones, with no running.
 
-**Who it suits:** DEKA FIT suits runners. DEKA STRONG suits people who live in the gym. DEKA MILE sits in between.
+**Who it suits:** DEKA FIT suits runners. DEKA STRONG suits people who live in the gym. All 3 races side by side: [HYROX vs ATHX vs DEKA](/resources/side-by-side/hyrox-vs-athx-vs-deka). DEKA MILE sits in between.
 
 ## ATHX: strength, conditioning and endurance
 
@@ -81,7 +82,7 @@ ATHX splits race day into zones. Each zone tests 1 thing: strength, conditioning
 2. **You lift more than you run:** start with DEKA STRONG or DEKA MILE.
 3. **You train both:** all 3 work. Pick the date that gives you 12 weeks to prepare.
 
-Why 12 weeks? It's the time you need to build your running, keep your strength and show up rested.
+Why 12 weeks? It's the time you need to build your running, keep your strength and show up rested. Here's [your first HYROX, week by week](/resources/made-for-you/your-first-hyrox).
 
 > **Fun fact:** At HYROX, a new wave starts every 10 minutes all day. A 3-hour athlete can cross the finish line next to a sub-60 athlete. Over 98% of starters finish.
 
