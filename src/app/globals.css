@@ -1350,3 +1350,9 @@ html.lenis, html.lenis body { height: auto; }
 .sig__tag { font-family: var(--font-text); font-weight: 700; text-transform: uppercase; color: rgba(255,255,255,.78);
   font-size: clamp(11px, 1.35vw, 22px); letter-spacing: .42em; padding-left: .42em; }
 @media (max-width: 860px) { .footer__legal { white-space: normal; } }
+
+/* PERFORMANCE 2026-12-03: the glows were blurred, masked and drifting on every frame (main cause of scroll lag).
+   Same look, but only opacity changes now, which the graphics card handles for free. */
+.app__glow, .footer__glow, .early__glow {
+  filter: none; -webkit-mask-image: none; mask-image: none; animation: none; will-change: opacity;
+}
