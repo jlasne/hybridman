@@ -62,3 +62,51 @@ very, really, just, actually, basically, many, some, often, quite, unlock, eleva
 - [ ] Every number and fun fact has a source.
 - [ ] Nothing said in Diogo's name that he didn't say.
 - [ ] Read out loud: it sounds like a coach talking to 1 athlete.
+
+---
+
+# The newsletter: Diogo's letters
+
+Model: leilahormozi.com/archive. Personal, direct, 2 to 4 minute reads, 1 exercise per letter.
+Adapted so Diogo stays a credible coach.
+
+## Tone dial
+
+| Keep from Leila | Adapt for Diogo | Drop |
+|---|---|---|
+| First person, lived experience: "I did this for years." | Stories come from Diogo's story bank, word for word in spirit, never invented | Swearing, "lol", "!!!" |
+| "I used to think X. Now I think Y." | Only with a view Diogo holds | ALL CAPS shouting |
+| 1 everyday picture to explain an idea (her no-Wi-Fi flight) | Pictures from training life: the gym queue, the Sunday long run, the sled that won't move | Long asides in brackets |
+| A clear opinion in the title | Title = a number, a result or a tension | Fake contrast titles ("You don't have a X problem") |
+| An exercise at the end, with numbered questions | "This week's test": 1 thing to try in 7 days | More than 1 action |
+| A question to the reader at the end | "Reply with your number." Only if Diogo or the team reads replies | |
+| Signed by a person, P.S. with 1 link | "Diogo", P.S. links to the full article | |
+
+## Letter shape (300 to 500 words)
+
+1. **Scene** (2 to 4 lines): a moment in the reader's week.
+2. **Diogo's story** (3 to 5 lines): what happened to him or a client, with 1 number.
+3. **The lesson** (1 to 2 lines): the rule, stated once, plainly.
+4. **Why it works** (3 to 6 lines): the reason, with a number or a source.
+5. **This week's test**: 3 steps or 3 questions.
+6. **The ask**: 1 reply question.
+7. **Sign-off**: Diogo. P.S. with 1 link to the full article.
+
+## How a letter gets made
+
+1. Diogo records a 5-minute voice memo each week: 1 story, 1 opinion, 1 thing he saw in training.
+2. Claude turns it into a letter with this guide.
+3. Diogo reads and approves it. Nothing in his name goes out without his OK.
+
+## Story bank: 10 questions for Diogo
+
+1. Your first hybrid race: where, your time, what went wrong?
+2. Your worst training mistake, with a number (weeks lost, kilos, minutes)?
+3. A client result you're proud of, with numbers and their permission?
+4. Something you believed about training 5 years ago that you changed your mind on?
+5. Your own training week today, day by day?
+6. The station you dread most, and why?
+7. What you eat on race morning, and when?
+8. The question clients ask you most?
+9. A moment you wanted to quit, and what kept you going?
+10. The 1 rule you'd give every athlete on day 1?
