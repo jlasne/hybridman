@@ -1,28 +1,20 @@
 import { useState } from 'react'
 import { Icon } from '../ui/kit'
-import { alternatives, byId, EXERCISES, PATTERN_LABEL, SETUP_EQUIPMENT, available, type Pattern } from '../data/exercises'
-import { bestE1rm, history } from '../engine/progress'
+import { alternatives, byId, EXERCISES, PATTERN_LABEL, SETUP_EQUIPMENT, type Pattern } from '../data/exercises'
 import { useStore } from '../store'
 
 export default function Library({ onOpen }: { onOpen: (id: string) => void }) {
-  const { s } = useStore()
-  const eq = SETUP_EQUIPMENT[s.profile!.setup]
   const [q, setQ] = useState('')
   const [pat, setPat] = useState<Pattern | null>(null)
   const list = EXERCISES.filter((e) => (!pat || e.pattern === pat) && e.name.toLowerCase().includes(q.toLowerCase()))
-  const withVideo = EXERCISES.filter((e) => e.video).length
   return (
     <div className="screen">
-      <div className="top"><span className="display d-l">Library</span><span className="small muted">{EXERCISES.length} moves</span></div>
+      <div className="top"><span className="display d-l">Library</span></div>
       <div className="stack gap-12">
         <div className="search"><Icon n="search" s={18} /><input placeholder="Search exercises" value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="hscroll">
           <button className={`chip ${!pat ? 'on' : ''}`} onClick={() => setPat(null)}>All</button>
           {(Object.keys(PATTERN_LABEL) as Pattern[]).map((k) => <button key={k} className={`chip ${pat === k ? 'on' : ''}`} onClick={() => setPat(k)}>{PATTERN_LABEL[k]}</button>)}
-        </div>
-        <div className="card tight row gap-12" style={{ background: 'linear-gradient(120deg, #142008, #0b0b0b)' }}>
-          <Icon n="video" s={20} />
-          <span className="small grow"><b className="lime">Coached by Diogo.</b> <span className="muted">{withVideo} videos live, the rest arrive with the beta. Every move has 3 coaching cues today.</span></span>
         </div>
         <div className="list">
           {list.map((e) => (
@@ -33,7 +25,6 @@ export default function Library({ onOpen }: { onOpen: (id: string) => void }) {
                 <span className="small muted">{PATTERN_LABEL[e.pattern]} · {e.muscles.join(', ')}</span>
               </div>
               {e.video && <span className="chip lime-o"><Icon n="play" s={10} /> Video</span>}
-              {!available(e, eq) && <span className="chip">No kit</span>}
             </button>
           ))}
         </div>
@@ -42,13 +33,10 @@ export default function Library({ onOpen }: { onOpen: (id: string) => void }) {
   )
 }
 
-export function ExerciseDetail({ id, compact }: { id: string; compact?: boolean }) {
+export function ExerciseDetail({ id, compact, onOpen }: { id: string; compact?: boolean; onOpen?: (id: string) => void }) {
   const { s } = useStore()
   const ex = byId(id)
   const eq = SETUP_EQUIPMENT[s.profile!.setup]
-  const h = history(s.logs, id)
-  const best = bestE1rm(h)
-  const last = h[h.length - 1]
   return (
     <div className="stack gap-16">
       <div className="media-box" style={compact ? { aspectRatio: '16/11' } : undefined}>
@@ -66,7 +54,7 @@ export function ExerciseDetail({ id, compact }: { id: string; compact?: boolean 
       <div className="stack gap-4">
         <span className="eyebrow">{PATTERN_LABEL[ex.pattern]}</span>
         <h3 className="display d-l">{ex.name}</h3>
-        <span className="small muted">{ex.muscles.join(' · ')} · {ex.equipment.join(', ')}</span>
+        <span className="small muted">{ex.muscles.join(' · ')}</span>
       </div>
       <div className="stack gap-8">
         <span className="display d-xs">Coaching cues</span>
@@ -76,19 +64,16 @@ export function ExerciseDetail({ id, compact }: { id: string; compact?: boolean 
           </div>
         ))}
       </div>
-      {h.length > 0 && (
-        <div className="stat-grid">
-          <div className="stat"><div className="num">{h.length}</div><div className="tiny dim mt-8">Sessions</div></div>
-          <div className="stat"><div className="num">{Math.max(...last.log.sets.map((x) => x.w))}</div><div className="tiny dim mt-8">Last kg</div></div>
-          <div className="stat"><div className="num lime">{Math.round(best)}</div><div className="tiny dim mt-8">Est. max</div></div>
-        </div>
-      )}
-      {!compact && (
+      {!compact && alternatives(ex, eq).length > 0 && (
         <div className="stack gap-8">
           <span className="display d-xs">Alternatives</span>
           <div className="list">
             {alternatives(ex, eq).map(({ ex: a, ok }) => (
-              <div key={a.id} className="li" style={{ opacity: ok ? 1 : .45 }}><span className="grow" style={{ fontWeight: 600 }}>{a.name}</span><span className="small muted">{ok ? 'Fits your kit' : 'Needs other kit'}</span></div>
+              <button key={a.id} className="li" style={{ opacity: ok ? 1 : .5 }} onClick={() => onOpen?.(a.id)}>
+                <div className="ex-thumb" style={{ width: 40, height: 40 }}>{a.poster ? <img src={a.poster} alt="" /> : <Icon n="dumbbell" s={16} />}</div>
+                <span className="grow" style={{ fontWeight: 600 }}>{a.name}</span><span className="small muted">{ok ? 'Fits your kit' : 'Other kit'}</span>
+                {onOpen && <Icon n="chevron" s={14} />}
+              </button>
             ))}
           </div>
         </div>

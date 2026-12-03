@@ -15,7 +15,13 @@ export interface Profile {
   startDate: string // ISO date of the Monday of week 0
   firstDay?: number | null // weekday of sign-up: week 0 only uses days from here
   swaps: Record<string, string> // slot key -> exercise id
+  hr?: HrSetup
 }
+
+/** Heart-rate inputs. The best available method is picked automatically. */
+export interface HrSetup { age?: number; max?: number; rest?: number; lthr?: number }
+
+export type Readiness = 'ready' | 'tired' | 'sore'
 
 export interface PlannedExercise {
   slot: string
@@ -25,6 +31,7 @@ export interface PlannedExercise {
   repMax: number
   rest: number
   main: boolean
+  hold?: boolean // readiness: no load increase today
 }
 
 export interface RunStep {
@@ -34,6 +41,7 @@ export interface RunStep {
   distanceM?: number
   pace?: number // sec per km
   effort: string
+  zone?: number // target heart-rate zone 1-5
 }
 
 export interface RunPlan {
@@ -43,6 +51,9 @@ export interface RunPlan {
   distanceKm: number
   summary: string
   paceWhy: string
+  lead: 'hr' | 'pace' // the metric that rules this run
+  zone: number // main heart-rate zone target
+  goal: string // the coach's goal for this run
 }
 
 export interface PlannedSession {
@@ -57,6 +68,8 @@ export interface PlannedSession {
   why: string
   exercises: PlannedExercise[]
   run?: RunPlan
+  readiness?: Readiness
+  adjustNote?: string
 }
 
 export interface SetLog { w: number; r: number; done: boolean }
@@ -81,6 +94,7 @@ export interface RunLog {
   durationSec: number
   distanceKm: number
   rpe: number
+  avgHr?: number
 }
 
 export type Log = StrengthLog | RunLog
@@ -98,4 +112,20 @@ export interface AppState {
   weeks: Record<number, WeekOverride>
   skipped: Record<string, true>
   connections: { health: boolean; garmin: boolean; strava: boolean }
+  metrics?: TrackedMetric[] // the member's own progress metrics
+  entries?: MetricEntry[] // manual results (race times, PRs, custom)
 }
+
+export type MetricKind = 'lift' | 'total' | 'race' | 'z2pace' | 'custom'
+export interface TrackedMetric {
+  id: string
+  kind: MetricKind
+  label: string
+  exId?: string // lift
+  measure?: 'e1rm' | 'top' // lift
+  parts?: string[] // total: ids of other metrics in kg
+  distanceKm?: number // race
+  unit?: 'kg' | 'reps' | 'time' | 'km' | 'other' // custom
+  better?: 'up' | 'down'
+}
+export interface MetricEntry { id: string; metricId: string; date: string; value: number }

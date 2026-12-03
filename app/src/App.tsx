@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { StatusBar, Style } from '@capacitor/status-bar'
-import { Icon, haptic } from './ui/kit'
+import { Icon, Sheet, haptic } from './ui/kit'
+import { READINESS, adapt } from './engine/adapt'
 import { StoreProvider, currentWeek, useStore } from './store'
 import { todayLocal, weekday } from './engine/dates'
 import { weekPlan } from './engine/plan'
@@ -22,6 +23,9 @@ function Shell() {
   const [tab, setTab] = useState<Tab>('today')
   const [active, setActive] = useState<PlannedSession | null>(null)
   const [exOpen, setExOpen] = useState<string | null>(null)
+  const [pending, setPending] = useState<PlannedSession | null>(null)
+  // Every session starts with a 3-second check-in: the plan adapts to how the member feels
+  const start = (x: PlannedSession) => setPending(x)
 
   useEffect(() => {
     StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
@@ -40,8 +44,8 @@ function Shell() {
   return (
     <div className="app">
       <div className="screen-wrap" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }} key={tab}>
-        {tab === 'today' && <Today onStart={setActive} />}
-        {tab === 'plan' && <Plan onStart={setActive} />}
+        {tab === 'today' && <Today onStart={start} />}
+        {tab === 'plan' && <Plan onStart={start} />}
         {tab === 'progress' && <Progress />}
         {tab === 'library' && <Library onOpen={setExOpen} />}
         {tab === 'profile' && <Profile />}
@@ -56,10 +60,26 @@ function Shell() {
       {active && (active.kind === 'run'
         ? <RunSession session={active} onClose={() => setActive(null)} />
         : <Workout session={active} onClose={() => setActive(null)} />)}
+      <Sheet open={!!pending} onClose={() => setPending(null)}>
+        {pending && (
+          <div className="stack gap-12">
+            <span className="eyebrow">{pending.title} · before you start</span>
+            <h3 className="display d-m">How do you feel today?</h3>
+            <p className="small muted">Your answer adapts today’s session. Honest beats heroic.</p>
+            {READINESS.map((r) => (
+              <button key={r.k} className="feel-opt" onClick={() => { haptic.tap(); const a = adapt(s.profile!, pending, r.k); setPending(null); setActive(a) }}>
+                <span className="ico"><Icon n={r.k === 'ready' ? 'bolt' : r.k === 'tired' ? 'moon' : 'warn'} s={20} /></span>
+                <span className="grow stack"><span style={{ fontWeight: 700 }}>{r.label}</span><span className="small muted">{r.sub}</span></span>
+                <Icon n="chevron" s={16} />
+              </button>
+            ))}
+          </div>
+        )}
+      </Sheet>
       {exOpen && (
         <div className="player">
           <div className="player-top"><button className="icon-btn" onClick={() => setExOpen(null)}><Icon n="back" s={18} /></button><span className="display d-s">Exercise</span></div>
-          <div className="player-body"><ExerciseDetail id={exOpen} /></div>
+          <div className="player-body" key={exOpen}><ExerciseDetail id={exOpen} onOpen={setExOpen} /></div>
         </div>
       )}
     </div>

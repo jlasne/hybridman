@@ -1,143 +1,332 @@
-import { useMemo, useState } from 'react'
-import { Icon } from '../ui/kit'
-import { byId } from '../data/exercises'
-import { e1rm, history } from '../engine/progress'
-import { fmtPace } from '../engine/dates'
+import { useState } from 'react'
+import { Icon, Sheet, Stepper, Why, haptic } from '../ui/kit'
+import { EXERCISES, byId } from '../data/exercises'
+import { history } from '../engine/progress'
+import { fmtClock, fmtDate, iso, parseIso, todayLocal } from '../engine/dates'
 import { sessionsFor } from '../engine/plan'
-import type { RunLog, StrengthLog } from '../engine/types'
+import { RACES, best, better, defaultMetrics, fiveKFrom, fmtDelta, fmtValue, isAuto, newEntry, newMetric, parseTime, series, unitOf } from '../engine/metrics'
+import type { RunLog, StrengthLog, TrackedMetric } from '../engine/types'
 import { currentWeek, useStore } from '../store'
 
 export default function Progress() {
-  const { s } = useStore()
+  const { s, d } = useStore()
   const p = s.profile!
   const cw = currentWeek(p)
-  const str = s.logs.filter((l): l is StrengthLog => l.type === 'strength')
-  const runs = s.logs.filter((l): l is RunLog => l.type === 'run')
-  const lifted = useMemo(() => {
-    const ids = new Map<string, number>()
-    for (const l of str) for (const e of l.exercises) if (byId(e.exId).loadType === 'weight') ids.set(e.exId, (ids.get(e.exId) ?? 0) + 1)
-    return [...ids.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id)
-  }, [str])
-  const [sel, setSel] = useState<string | null>(null)
-  const exId = sel ?? lifted[0]
+  const metrics = s.metrics ?? defaultMetrics(p)
+  const setMetrics = (m: TrackedMetric[]) => d({ t: 'metrics', m })
+  const [add, setAdd] = useState(false)
+  const [logFor, setLogFor] = useState<TrackedMetric | null>(null)
+  const [open, setOpen] = useState<TrackedMetric | null>(null)
+
   const planned = sessionsFor(p).length
-  const weeks = Array.from({ length: 6 }, (_, k) => cw - 5 + k).filter((w) => w >= 0)
-
-  if (!s.logs.length) return (
-    <div className="screen">
-      <div className="top"><span className="display d-l">Progress</span></div>
-      <div className="card hero-card stack gap-12" style={{ minHeight: 260, justifyContent: 'center' }}>
-        <div className="lanes"><i /><i /><i /></div>
-        <h2 className="display d-l">Your progress starts with session 1</h2>
-        <p className="muted small">Log one session and you’ll see your loads, your bests and your consistency here.</p>
-      </div>
-    </div>
-  )
-
-  const hist = exId ? history(s.logs, exId) : []
-  const pts = hist.map((h) => Math.max(...h.log.sets.map((x) => e1rm(x.w, x.r))))
-  const tops = hist.map((h) => Math.max(...h.log.sets.map((x) => x.w)))
-  const totalKm = runs.reduce((a, r) => a + r.distanceKm, 0)
-  const easyRuns = runs.filter((r) => r.sessionId !== 'intervals' && r.distanceKm > 0)
-  const avgEasy = easyRuns.length ? easyRuns.reduce((a, r) => a + r.durationSec / r.distanceKm, 0) / easyRuns.length : 0
+  const weekLogs = (w: number) => s.logs.filter((l) => l.week === w)
+  const runKm = (w: number) => weekLogs(w).filter((l): l is RunLog => l.type === 'run').reduce((a, r) => a + r.distanceKm, 0)
+  const sets = (w: number) => weekLogs(w).filter((l): l is StrengthLog => l.type === 'strength').reduce((a, l) => a + l.exercises.reduce((b, e) => b + e.sets.length, 0), 0)
+  const weeks = Array.from({ length: 8 }, (_, k) => cw - 7 + k).filter((w) => w >= 0)
+  const past = weeks.filter((w) => w < cw)
+  const pct = (w: number) => Math.min(1, weekLogs(w).length / planned)
+  const consistency = past.length ? Math.round((past.reduce((a, w) => a + pct(w), 0) / past.length) * 100) : null
+  let streak = 0
+  for (const w of [...past].reverse()) { if (pct(w) >= 0.75) streak++; else break }
 
   return (
     <div className="screen">
       <div className="top"><span className="display d-l">Progress</span></div>
       <div className="stack gap-16 stagger">
-        <div className="stat-grid">
-          <div className="stat"><div className="num lime">{s.logs.length}</div><div className="tiny dim mt-8">Sessions</div></div>
-          <div className="stat"><div className="num">{str.reduce((a, l) => a + l.exercises.reduce((b, e) => b + e.sets.length, 0), 0)}</div><div className="tiny dim mt-8">Sets</div></div>
-          <div className="stat"><div className="num cyan">{p.mode === 'hybrid' ? totalKm.toFixed(0) : (str.reduce((a, l) => a + l.exercises.reduce((b, e) => b + e.sets.reduce((c, x) => c + x.w * x.r, 0), 0), 0) / 1000).toFixed(1)}</div><div className="tiny dim mt-8">{p.mode === 'hybrid' ? 'Km run' : 'Tonnes'}</div></div>
+
+        <div className="stack gap-8">
+          <span className="tiny dim" style={{ paddingLeft: 4 }}>This week</span>
+          <div className="stat-grid">
+            <div className="stat"><div className="num lime">{weekLogs(cw).length}<span className="small muted">/{planned}</span></div><div className="tiny dim mt-8">Sessions</div></div>
+            {p.mode === 'hybrid' && <div className="stat"><div className="num cyan">{runKm(cw).toFixed(1)}</div><div className="tiny dim mt-8">Km run</div></div>}
+            <div className="stat"><div className="num">{sets(cw)}</div><div className="tiny dim mt-8">Sets lifted</div></div>
+            {p.mode !== 'hybrid' && <div className="stat"><div className="num">{consistency ?? '–'}{consistency != null && <span className="small muted">%</span>}</div><div className="tiny dim mt-8">Consistency</div></div>}
+          </div>
         </div>
 
         <div className="card stack gap-12">
-          <div className="row between"><span className="display d-xs">Consistency</span><span className="small muted">sessions per week</span></div>
+          <div className="row between" style={{ alignItems: 'flex-start' }}>
+            <div className="stack gap-4">
+              <span className="display d-xs">Consistency</span>
+              <span className="small muted">{consistency == null ? 'Your first full week sets the baseline.' : streak >= 2 ? `${streak} weeks in a row at 75% or more of your plan.` : `${consistency}% of planned sessions done over ${past.length} week${past.length > 1 ? 's' : ''}.`}</span>
+            </div>
+            {consistency != null && <span className="num lime" style={{ fontSize: 26 }}>{consistency}%</span>}
+          </div>
+          {weeks.some((w) => weekLogs(w).length > 0) && <>
           <div className="bars">
             {weeks.map((w) => {
-              const n = s.logs.filter((l) => l.week === w).length
+              const n = weekLogs(w).length
               return (
                 <div key={w}>
                   <span className="tiny" style={{ color: n >= planned ? 'var(--lime)' : 'var(--gray)' }}>{n}</span>
-                  <div className={`bar ${n >= planned ? 'full' : n ? 'part' : ''}`} style={{ height: `${Math.max(4, (n / planned) * 80)}%` }} />
+                  <div className={`bar ${n >= planned ? 'full' : n ? 'part' : ''}`} style={{ height: `${Math.max(4, Math.min(1, n / planned) * 80)}%` }} />
                   <span className="tiny dim">{w === cw ? 'Now' : `W${w + 1}`}</span>
                 </div>
               )
             })}
           </div>
-        </div>
-
-        {lifted.length > 0 && (
-          <div className="card stack gap-12">
-            <span className="display d-xs">Strength</span>
-            <div className="hscroll">{lifted.map((id) => <button key={id} className={`chip ${id === exId ? 'on' : ''}`} onClick={() => setSel(id)}>{byId(id).name}</button>)}</div>
-            {pts.length > 0 && (
-              <>
-                <div className="row between" style={{ alignItems: 'flex-end' }}>
-                  <div className="stack"><span className="small muted">Estimated max</span><span className="num" style={{ fontSize: 34 }}>{Math.round(pts[pts.length - 1])} <span className="small muted">kg</span></span></div>
-                  {pts.length > 1 && <span className={`chip ${pts[pts.length - 1] >= pts[0] ? 'lime-o' : 'red'}`}>{pts[pts.length - 1] >= pts[0] ? '+' : ''}{(pts[pts.length - 1] - pts[0]).toFixed(1)} kg since start</span>}
-                </div>
-                <LineChart values={pts} />
-                <div className="row between small muted"><span>Top set: {tops[tops.length - 1]} kg</span><span>{pts.length} sessions</span></div>
-              </>
-            )}
-          </div>
-        )}
-
-        {p.mode === 'hybrid' && (
-          <div className="card stack gap-12">
-            <span className="display d-xs">Running</span>
-            <div className="bars" style={{ height: 90 }}>
-              {weeks.map((w) => {
-                const km = runs.filter((r) => r.week === w).reduce((a, r) => a + r.distanceKm, 0)
-                const max = Math.max(1, ...weeks.map((ww) => runs.filter((r) => r.week === ww).reduce((a, r) => a + r.distanceKm, 0)))
-                return (
-                  <div key={w}><span className="tiny" style={{ color: 'var(--cyan)' }}>{km ? km.toFixed(0) : ''}</span><div className="bar" style={{ height: `${Math.max(4, (km / max) * 80)}%`, background: km ? 'var(--cyan)' : undefined }} /><span className="tiny dim">{w === cw ? 'Now' : `W${w + 1}`}</span></div>
-                )
-              })}
+          {p.mode === 'hybrid' && (
+            <div className="stack gap-8" style={{ borderTop: '1px solid var(--stroke)', paddingTop: 12 }}>
+              <div className="row between"><span className="small">Weekly run volume</span><span className="small muted">km</span></div>
+              <div className="bars" style={{ height: 70 }}>
+                {weeks.map((w) => {
+                  const km = runKm(w)
+                  const max = Math.max(1, ...weeks.map(runKm))
+                  return <div key={w}><span className="tiny" style={{ color: 'var(--cyan)' }}>{km ? km.toFixed(0) : ''}</span><div className="bar" style={{ height: `${Math.max(4, (km / max) * 80)}%`, background: km ? 'var(--cyan)' : undefined }} /><span className="tiny dim">{w === cw ? 'Now' : `W${w + 1}`}</span></div>
+                })}
+              </div>
             </div>
-            <div className="row between small"><span className="muted">Average easy pace</span><span className="num">{avgEasy ? `${fmtPace(avgEasy)} /km` : '–'}</span></div>
-          </div>
-        )}
+          )}
+          </>}
+        </div>
 
         <div className="stack gap-8">
-          <span className="display d-s">Best lifts</span>
-          <div className="list">
-            {lifted.slice(0, 6).map((id) => {
-              const h = history(s.logs, id)
-              let best = { w: 0, r: 0, e: 0 }
-              for (const x of h) for (const st of x.log.sets) { const e = e1rm(st.w, st.r); if (e > best.e) best = { w: st.w, r: st.r, e } }
-              return (
-                <div key={id} className="li">
-                  <Icon n="trophy" s={18} />
-                  <span className="grow" style={{ fontWeight: 700 }}>{byId(id).name}</span>
-                  <span className="num">{best.w} kg × {best.r}</span>
-                </div>
-              )
-            })}
+          <div className="row between" style={{ paddingLeft: 4 }}>
+            <div className="stack"><span className="display d-s">Your metrics</span><span className="tiny dim">The numbers you chose to follow</span></div>
           </div>
+          {metrics.map((m) => <MetricCard key={m.id} m={m} all={metrics} onLog={() => setLogFor(m)} onOpen={() => setOpen(m)} />)}
+          <button className="add-metric" onClick={() => { haptic.tap(); setAdd(true) }}><Icon n="plus" s={16} /> Add a metric</button>
         </div>
       </div>
+
+      <Sheet open={add} onClose={() => setAdd(false)}>
+        <AddMetric existing={metrics} onAdd={(m) => { setMetrics([...metrics, m]); setAdd(false); haptic.win() }} />
+      </Sheet>
+      <Sheet open={!!logFor} onClose={() => setLogFor(null)}>
+        {logFor && <LogResult m={logFor} onSave={(v, updatePaces) => {
+          d({ t: 'entry', e: newEntry(logFor.id, iso(todayLocal()), v) })
+          if (!s.metrics) setMetrics(metrics)
+          if (updatePaces && logFor.distanceKm) d({ t: 'patch', p: { fiveK: fiveKFrom(v, logFor.distanceKm) } })
+          haptic.win(); setLogFor(null)
+        }} />}
+      </Sheet>
+      <Sheet open={!!open} onClose={() => setOpen(null)}>
+        {open && <MetricDetail m={open} all={metrics} onRemove={() => { setMetrics(metrics.filter((x) => x.id !== open.id && !(x.kind === 'total' && x.parts?.length === 1 && x.parts[0] === open.id))); setOpen(null) }} />}
+      </Sheet>
     </div>
   )
 }
 
-function LineChart({ values }: { values: number[] }) {
-  const W = 320, H = 110, pad = 8
-  if (values.length < 2) return <div className="small dim">One more session to draw the trend.</div>
-  const min = Math.min(...values) * 0.98, max = Math.max(...values) * 1.02
-  const x = (i: number) => pad + (i / (values.length - 1)) * (W - pad * 2)
-  const y = (v: number) => H - pad - ((v - min) / (max - min || 1)) * (H - pad * 2)
-  const d = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+function MetricCard({ m, all, onLog, onOpen }: { m: TrackedMetric; all: TrackedMetric[]; onLog: () => void; onOpen: () => void }) {
+  const { s } = useStore()
+  const pts = series(m, s, all)
+  const last = pts[pts.length - 1]
+  const first = pts[0]
+  const b = best(m, pts)
+  const delta = last && first && pts.length > 1 ? last.value - first.value : null
+  const good = delta != null && (better(m) === 'up' ? delta > 0 : delta < 0)
+  const sub = m.kind === 'lift' ? (m.measure === 'top' ? 'Heaviest set' : 'Estimated max') : m.kind === 'race' ? `Best ${m.label.replace(' time', '')}` : m.kind === 'z2pace' ? 'Average pace on easy runs in zone 2' : m.kind === 'total' ? `Sum of ${m.parts?.length ?? 0} lifts` : 'Your metric'
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} aria-label="Estimated max trend">
-      <defs>
-        <linearGradient id="lg" x1="0" x2="1"><stop offset="0" stopColor="#E0FBAC" /><stop offset=".5" stopColor="#24C7D6" /><stop offset="1" stopColor="#0099FF" /></linearGradient>
-        <linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#24C7D6" stopOpacity=".25" /><stop offset="1" stopColor="#24C7D6" stopOpacity="0" /></linearGradient>
-      </defs>
-      <path d={`${d} L${x(values.length - 1)},${H} L${x(0)},${H} Z`} fill="url(#fill)" />
-      <path d={d} fill="none" stroke="url(#lg)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      {values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={i === values.length - 1 ? 4.5 : 2.5} fill={i === values.length - 1 ? '#E0FBAC' : '#24C7D6'} />)}
+    <div className="card stack gap-8 metric-card" onClick={onOpen}>
+      <div className="row between" style={{ alignItems: 'flex-start' }}>
+        <div className="stack gap-4">
+          <span style={{ fontWeight: 700 }}>{m.label}</span>
+          <span className="tiny dim">{sub}</span>
+        </div>
+        {isAuto(m) ? <span className="chip">Auto</span> : <button className="chip lime-o" onClick={(e) => { e.stopPropagation(); haptic.tap(); onLog() }}><Icon n="plus" s={10} /> Log</button>}
+      </div>
+      {last ? (
+        <>
+          <div className="row between" style={{ alignItems: 'flex-end' }}>
+            <span className="num" style={{ fontSize: 30 }}>{fmtValue(m, m.kind === 'race' ? b! : last.value)}</span>
+            {delta != null && delta !== 0 && <span className={`chip ${good ? 'lime-o' : 'red'}`}>{fmtDelta(m, delta)} since {fmtDate(parseIso(first.date)).split(' ').slice(1).join(' ')}</span>}
+          </div>
+          {m.kind === 'race' && m.distanceKm && <span className="tiny dim">{fmtClock(b! / m.distanceKm).replace(/^0:/, '')} /km average</span>}
+          {pts.length > 1 && <Spark values={pts.map((x) => x.value)} invert={better(m) === 'down'} />}
+        </>
+      ) : (
+        <span className="small muted">{isAuto(m) ? (m.kind === 'z2pace' ? 'Fills itself after your next easy run.' : 'Fills itself after your next session with this lift.') : 'Log your first result to start the line.'}</span>
+      )}
+    </div>
+  )
+}
+
+function Spark({ values, invert }: { values: number[]; invert?: boolean }) {
+  const W = 320, H = 56, pad = 5
+  const min = Math.min(...values), max = Math.max(...values)
+  const x = (i: number) => pad + (i / (values.length - 1)) * (W - pad * 2)
+  const y = (v: number) => { const t = (v - min) / (max - min || 1); return pad + (invert ? t : 1 - t) * (H - pad * 2) }
+  const dd = values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} aria-hidden>
+      <defs><linearGradient id="sg" x1="0" x2="1"><stop offset="0" stopColor="#E0FBAC" /><stop offset=".5" stopColor="#24C7D6" /><stop offset="1" stopColor="#0099FF" /></linearGradient></defs>
+      <path d={dd} fill="none" stroke="url(#sg)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={x(values.length - 1)} cy={y(values[values.length - 1])} r="4" fill="#E0FBAC" />
     </svg>
+  )
+}
+
+type Preset = { k: string; t: string; s: string; make?: () => Omit<TrackedMetric, 'id'> }
+
+function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: TrackedMetric) => void }) {
+  const { s } = useStore()
+  const [step, setStep] = useState<null | 'lift' | 'total' | 'custom' | 'race'>(null)
+  const [measure, setMeasure] = useState<'e1rm' | 'top'>('e1rm')
+  const [parts, setParts] = useState<string[]>([])
+  const [name, setName] = useState('')
+  const [unit, setUnit] = useState<TrackedMetric['unit']>('kg')
+  const [dir, setDir] = useState<'up' | 'down'>('up')
+  const [raceKm, setRaceKm] = useState<number | null>(15)
+  const has = (pred: (m: TrackedMetric) => boolean) => existing.some(pred)
+
+  if (step === 'lift') {
+    const lifted = new Set(s.logs.flatMap((l) => (l.type === 'strength' ? l.exercises.map((e) => e.exId) : [])))
+    const list = EXERCISES.filter((e) => e.loadType === 'weight').sort((a, b) => Number(lifted.has(b.id)) - Number(lifted.has(a.id)))
+    return (
+      <div className="stack gap-12">
+        <h3 className="display d-m">Which lift?</h3>
+        <div className="seg">
+          <button className={measure === 'e1rm' ? 'on' : ''} onClick={() => setMeasure('e1rm')}>Estimated max</button>
+          <button className={measure === 'top' ? 'on' : ''} onClick={() => setMeasure('top')}>Heaviest set</button>
+        </div>
+        <p className="tiny dim">{measure === 'e1rm' ? 'Estimated 1 rep max from your best set: progress shows even when you train with 8 to 10 reps.' : 'The heaviest weight you moved, whatever the reps.'}</p>
+        <div className="list" style={{ maxHeight: 340, overflowY: 'auto' }}>
+          {list.map((e) => (
+            <button key={e.id} className="li" onClick={() => onAdd(newMetric({ kind: 'lift', label: e.name, exId: e.id, measure }))}>
+              <span className="grow" style={{ fontWeight: 700 }}>{e.name}</span>
+              {lifted.has(e.id) && <span className="chip">{history(s.logs, e.id).length} sessions</span>}
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+  if (step === 'total') {
+    const kgMetrics = existing.filter((m) => unitOf(m) === 'kg' && m.kind !== 'total')
+    return (
+      <div className="stack gap-12">
+        <h3 className="display d-m">Total of lifts</h3>
+        <p className="small muted">Pick the lifts that make your total. A powerlifting total is squat, bench and deadlift. A streetlifting total adds your 4 lifts: add them first as lifts or as your own metrics in kg.</p>
+        {kgMetrics.length < 2 ? <Why tone="warn" icon="warn">Add at least 2 lifts in kg first.</Why> : (
+          <div className="list">
+            {kgMetrics.map((m) => (
+              <button key={m.id} className="li" onClick={() => setParts(parts.includes(m.id) ? parts.filter((x) => x !== m.id) : [...parts, m.id])}>
+                <span className="grow" style={{ fontWeight: 700 }}>{m.label}</span>
+                <span className={`tick-box ${parts.includes(m.id) ? 'on' : ''}`}>{parts.includes(m.id) && <Icon n="check" s={12} w={3} />}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <input className="text-input" placeholder="Name, e.g. Streetlifting total" value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn lime" disabled={parts.length < 2} onClick={() => onAdd(newMetric({ kind: 'total', label: name.trim() || 'Total', parts }))}>Add total</button>
+      </div>
+    )
+  }
+  if (step === 'race') {
+    return (
+      <div className="stack gap-12">
+        <h3 className="display d-m">Other distance</h3>
+        <div className="row between"><span className="muted">Distance (km)</span><div style={{ width: 160 }}><Stepper value={raceKm} step={1} decimals={1} onChange={setRaceKm} /></div></div>
+        <button className="btn lime" disabled={!raceKm} onClick={() => onAdd(newMetric({ kind: 'race', label: `${raceKm} km time`, distanceKm: raceKm! }))}>Add</button>
+      </div>
+    )
+  }
+  if (step === 'custom') {
+    return (
+      <div className="stack gap-12">
+        <h3 className="display d-m">Your own metric</h3>
+        <input className="text-input" placeholder="Name, e.g. Weighted pull-up" value={name} onChange={(e) => setName(e.target.value)} />
+        <span className="small muted">Unit</span>
+        <div className="seg">
+          {(['kg', 'reps', 'time', 'km', 'other'] as const).map((u) => <button key={u} className={unit === u ? 'on' : ''} onClick={() => { setUnit(u); setDir(u === 'time' ? 'down' : 'up') }}>{u}</button>)}
+        </div>
+        <span className="small muted">Progress means</span>
+        <div className="seg">
+          <button className={dir === 'up' ? 'on' : ''} onClick={() => setDir('up')}>Higher is better</button>
+          <button className={dir === 'down' ? 'on' : ''} onClick={() => setDir('down')}>Lower is better</button>
+        </div>
+        <button className="btn lime" disabled={!name.trim()} onClick={() => onAdd(newMetric({ kind: 'custom', label: name.trim(), unit, better: dir }))}>Add metric</button>
+      </div>
+    )
+  }
+
+  const groups: [string, Preset[]][] = [
+    ['Strength', [
+      { k: 'lift', t: 'A lift', s: 'Estimated max or heaviest set, from your sessions' },
+      { k: 'total', t: 'Total of lifts', s: 'Powerlifting or streetlifting total' },
+    ]],
+    ['Running', [
+      ...RACES.filter((r) => !has((m) => m.kind === 'race' && m.distanceKm === r.km)).map((r) => ({ k: `race${r.km}`, t: `${r.label} time`, s: 'Your race or time-trial results', make: () => ({ kind: 'race' as const, label: `${r.label} time`, distanceKm: r.km }) })),
+      ...(!has((m) => m.kind === 'z2pace') ? [{ k: 'z2', t: 'Zone 2 pace', s: 'Your easy pace at the same heart rate. It drops as your base grows.', make: () => ({ kind: 'z2pace' as const, label: 'Zone 2 pace' }) }] : []),
+      { k: 'race', t: 'Other distance', s: 'Any distance you race' },
+    ]],
+    ['Hybrid', [
+      ...(!has((m) => m.label === 'Hyrox time') ? [{ k: 'hyrox', t: 'Hyrox time', s: 'Your race results, Open or Pro', make: () => ({ kind: 'custom' as const, label: 'Hyrox time', unit: 'time' as const, better: 'down' as const }) }] : []),
+    ]],
+    ['Anything else', [{ k: 'custom', t: 'Your own metric', s: 'Weighted pull-up, body weight, plank time…' }]],
+  ]
+  return (
+    <div className="stack gap-12">
+      <span className="eyebrow">Your metrics</span>
+      <h3 className="display d-m">What do you want to follow?</h3>
+      {groups.filter(([, items]) => items.length).map(([g, items]) => (
+        <div key={g} className="stack gap-8">
+          <span className="tiny dim">{g}</span>
+          <div className="list">
+            {items.map((it) => (
+              <button key={it.k} className="li" onClick={() => it.make ? onAdd(newMetric(it.make())) : setStep(it.k as 'lift')}>
+                <div className="grow stack"><span style={{ fontWeight: 700 }}>{it.t}</span><span className="small muted">{it.s}</span></div>
+                <Icon n={it.make ? 'plus' : 'chevron'} s={16} />
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function LogResult({ m, onSave }: { m: TrackedMetric; onSave: (v: number, updatePaces: boolean) => void }) {
+  const { s } = useStore()
+  const u = unitOf(m)
+  const [txt, setTxt] = useState('')
+  const [num, setNum] = useState<number | null>(null)
+  const [upd, setUpd] = useState(true)
+  const v = u === 'time' ? parseTime(txt) : num
+  const hybrid = s.profile?.mode === 'hybrid' && m.kind === 'race' && m.distanceKm
+  return (
+    <div className="stack gap-12">
+      <span className="eyebrow">Log a result · today</span>
+      <h3 className="display d-m">{m.label}</h3>
+      {u === 'time'
+        ? <input className="text-input num" inputMode="numeric" placeholder={m.distanceKm && m.distanceKm > 20 ? 'h:mm:ss, e.g. 1:52:30' : 'mm:ss, e.g. 24:45'} value={txt} onChange={(e) => setTxt(e.target.value)} autoFocus />
+        : <Stepper value={num} step={u === 'kg' ? 2.5 : 1} decimals={1} placeholder={u} onChange={setNum} />}
+      {v && m.distanceKm ? <span className="small muted">{fmtClock(v / m.distanceKm).replace(/^0:/, '')} /km average</span> : null}
+      {hybrid && v ? (
+        <button className="li" style={{ borderRadius: 14, border: '1px solid var(--stroke)' }} onClick={() => setUpd(!upd)}>
+          <div className="grow stack"><span style={{ fontWeight: 700 }}>Update my run paces</span><span className="small muted">Easy, long and interval paces follow your new level (5 km equivalent {fmtClock(fiveKFrom(v, m.distanceKm!))}).</span></div>
+          <span className={`tick-box ${upd ? 'on' : ''}`}>{upd && <Icon n="check" s={12} w={3} />}</span>
+        </button>
+      ) : null}
+      <button className="btn lime" disabled={!v} onClick={() => onSave(v!, !!hybrid && upd)}>Save result</button>
+    </div>
+  )
+}
+
+function MetricDetail({ m, all, onRemove }: { m: TrackedMetric; all: TrackedMetric[]; onRemove: () => void }) {
+  const { s, d } = useStore()
+  const pts = series(m, s, all)
+  const entries = (s.entries ?? []).filter((e) => e.metricId === m.id)
+  return (
+    <div className="stack gap-12">
+      <span className="eyebrow">{isAuto(m) ? 'Filled from your sessions' : 'Your results'}</span>
+      <h3 className="display d-m">{m.label}</h3>
+      {m.kind === 'lift' && m.exId && <p className="small muted">{byId(m.exId).name}: {m.measure === 'top' ? 'heaviest set of each session.' : 'estimated 1 rep max from the best set of each session.'}</p>}
+      {pts.length ? (
+        <div className="list" style={{ maxHeight: 300, overflowY: 'auto' }}>
+          {[...pts].reverse().map((x, i) => {
+            const e = entries.find((en) => en.date === x.date && en.value === x.value)
+            return (
+              <div key={i} className="li">
+                <span className="grow small muted">{fmtDate(parseIso(x.date))}</span>
+                <span className="num">{fmtValue(m, x.value)}</span>
+                {e && <button className="icon-btn" style={{ width: 30, height: 30 }} aria-label="Delete" onClick={() => d({ t: 'entryDel', id: e.id })}><Icon n="close" s={12} /></button>}
+              </div>
+            )
+          })}
+        </div>
+      ) : <p className="small muted">No data yet.</p>}
+      <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={onRemove}>Stop following this metric</button>
+    </div>
   )
 }

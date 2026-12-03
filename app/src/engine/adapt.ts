@@ -1,0 +1,39 @@
+// Readiness check-in: the member says how they feel, the session adapts with explicit rules.
+import { runPlan } from './plan'
+import type { PlannedSession, Profile, Readiness } from './types'
+
+export const READINESS: { k: Readiness; label: string; sub: string }[] = [
+  { k: 'ready', label: 'Ready', sub: 'Slept well, legs feel normal' },
+  { k: 'tired', label: 'Tired', sub: 'Short night, stress or heavy legs' },
+  { k: 'sore', label: 'Sore or in pain', sub: 'Aching muscles or a joint that hurts' },
+]
+
+export function adapt(p: Profile, s: PlannedSession, r: Readiness): PlannedSession {
+  if (r === 'ready') return { ...s, readiness: r, adjustNote: undefined }
+  if (s.kind === 'strength') {
+    const exercises = s.exercises.map((e) => ({ ...e, hold: true, sets: r === 'tired' ? Math.max(2, e.sets - 1) : e.sets }))
+    const adjustNote = r === 'tired'
+      ? 'Lighter day: one set less per exercise and no load increase. Training tired still counts; chasing records does not.'
+      : 'Loads stay where they are today. Swap any move that hurts with the ⇄ button. Sharp or joint pain: skip that move and tell us next session.'
+    return { ...s, exercises, readiness: r, adjustNote, durationMin: Math.round(s.durationMin * (r === 'tired' ? 0.8 : 1)) }
+  }
+  const run = s.run!
+  if (run.type === 'intervals') {
+    const easy = runPlan(p, 'easy', s.week)
+    return {
+      ...s, title: 'Easy run', run: { ...easy, summary: `${easy.totalMin} min easy` }, durationMin: easy.totalMin, readiness: r,
+      adjustNote: r === 'tired'
+        ? 'Intervals swapped for an easy run in zone 2. Hard efforts on a tired body add fatigue, not speed. The intervals come back next week.'
+        : 'Intervals swapped for an easy run in zone 2. If a pain changes how you run, stop and rest: one run missed costs nothing.',
+    }
+  }
+  const k = 0.75
+  const mins = Math.round(run.totalMin * k)
+  return {
+    ...s, durationMin: mins, readiness: r,
+    run: { ...run, totalMin: mins, distanceKm: Math.round(run.distanceKm * k * 10) / 10, summary: run.summary.replace(/^\d+/, String(mins)), steps: run.steps.map((st) => ({ ...st, durationSec: st.durationSec ? Math.round(st.durationSec * k) : st.durationSec })) },
+    adjustNote: r === 'tired'
+      ? `Shortened to ${mins} min, same zone 2. On tired days your heart rate runs higher: let the pace drop to stay in zone.`
+      : `Shortened to ${mins} min. If a pain changes how you run, stop and walk home: one run missed costs nothing.`,
+  }
+}

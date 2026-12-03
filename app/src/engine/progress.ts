@@ -80,6 +80,9 @@ export function suggest(p: Profile, logs: Log[], pe: PlannedExercise, week: numb
     const w = roundTo(lastW * 0.9, ex.increment)
     return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'deload', why: `Deload: ${kg(w)} is 90% of your ${kg(lastW)}, with one set less. Week 5 lets your body absorb 4 weeks of work.` }
   }
+  if (allAtMax && rpe <= 8.5 && pe.hold) {
+    return { weight: lastW, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Lighter day: you earned +${ex.increment} kg, but you said you feel off today. Same ${kg(lastW)}, the increase waits for your next session.` }
+  }
   if (allAtMax && rpe <= 8.5) {
     const w = lastW + ex.increment
     return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `+${ex.increment} kg: you hit ${atW.length} × ${pe.repMax} at ${kg(lastW)} last time, at RPE ${rpe}. Time to go heavier.` }

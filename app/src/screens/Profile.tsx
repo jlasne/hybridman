@@ -5,12 +5,14 @@ import { DAY_SHORT, fmtClock, fmtPace } from '../engine/dates'
 import type { AppState, Experience, Mode, Profile as P } from '../engine/types'
 import { buildDemo, currentWeek, useStore } from '../store'
 import { HowItWorks } from './Plan'
+import { HrSetupForm, ZoneTable } from '../ui/HrZones'
+import { METHOD_LABEL, hrMethod } from '../engine/hr'
 
 export default function Profile() {
   const { s, d } = useStore()
   const p = s.profile!
   const w = currentWeek(p)
-  const [sheet, setSheet] = useState<null | 'rules' | 'connect' | 'reset' | 'demo'>(null)
+  const [sheet, setSheet] = useState<null | 'rules' | 'connect' | 'reset' | 'demo' | 'hr'>(null)
   const [connectKey, setConnectKey] = useState<keyof AppState['connections']>('garmin')
 
   // Changing the week shape clears this week's adjustments
@@ -64,6 +66,17 @@ export default function Profile() {
           </div>
         </Section>
 
+        {p.mode === 'hybrid' && (
+          <Section t="Heart rate">
+            <button className="li" onClick={() => setSheet('hr')}>
+              <Icon n="heart" s={18} />
+              <div className="grow stack"><span style={{ fontWeight: 700 }}>Heart-rate zones</span><span className="small muted">{hrMethod(p.hr) ? METHOD_LABEL[hrMethod(p.hr)!].name : 'Not set: easy runs use the talk test'}</span></div>
+              <span className={`chip ${hrMethod(p.hr) === 'lthr' ? 'on' : hrMethod(p.hr) === 'reserve' ? 'cyan' : ''}`}>{hrMethod(p.hr) ? METHOD_LABEL[hrMethod(p.hr)!].accuracy.split(',')[0] : 'Set up'}</span>
+            </button>
+            {hrMethod(p.hr) && <div style={{ padding: '4px 12px 12px' }}><ZoneTable hr={p.hr} highlight={2} /></div>}
+          </Section>
+        )}
+
         <Section t="Connections">
           {CONN.map(([k, name, sub]) => (
             <button key={k} className="li" onClick={() => { setConnectKey(k); setSheet('connect') }}>
@@ -82,6 +95,7 @@ export default function Profile() {
         <p className="center tiny dim">Hybridman: Muscles &amp; Miles · V1 beta · Method PHYSIQUE by Diogo</p>
       </div>
 
+      <Sheet open={sheet === 'hr'} onClose={() => setSheet(null)}><HrSetupForm value={p.hr} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
       <Sheet open={sheet === 'rules'} onClose={() => setSheet(null)}><HowItWorks /></Sheet>
       <Sheet open={sheet === 'connect'} onClose={() => setSheet(null)}>
         <div className="stack gap-12">

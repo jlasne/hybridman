@@ -97,6 +97,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       <div className="player-body stack gap-12">
         {isDeload(session.week) ? <Why tone="lime" icon="moon"><b>Deload week.</b> 90% loads, one set less. 4 weeks of build need one week to turn into progress.</Why>
           : <Why>{session.why}</Why>}
+        {session.adjustNote && <Why tone="lime" icon="spark">{session.adjustNote}</Why>}
 
         {items.map((x, i) => {
           const ex = byId(x.pe.exId)

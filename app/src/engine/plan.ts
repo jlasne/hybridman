@@ -204,18 +204,21 @@ export function runPlan(p: Profile, id: SessionId, w: number): RunPlan {
     if (beg && !deload) reps -= 1
     if (!deload) reps += Math.min(blk, 2)
     const pace = p5 ? p5 * (deload ? 1.05 : 1) : undefined
-    const steps: RunStep[] = [{ label: 'Warm-up jog', kind: 'warmup', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy' }]
+    const steps: RunStep[] = [{ label: 'Warm-up jog', kind: 'warmup', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy', zone: 2 }]
     for (let i = 0; i < reps; i++) {
-      steps.push({ label: `Rep ${i + 1} of ${reps}`, kind: 'run', distanceM: dist, pace, effort: deload ? 'Smooth, not hard' : 'Hard, 5 km race effort' })
-      if (i < reps - 1) steps.push({ label: 'Recovery jog', kind: 'recover', durationSec: dist >= 1000 ? 150 : 120, effort: 'Walk or slow jog' })
+      steps.push({ label: `Rep ${i + 1} of ${reps}`, kind: 'run', distanceM: dist, pace, effort: deload ? 'Smooth, not hard' : 'Hard, 5 km race effort', zone: deload ? 3 : 4 })
+      if (i < reps - 1) steps.push({ label: 'Recovery jog', kind: 'recover', durationSec: dist >= 1000 ? 150 : 120, effort: 'Walk or slow jog', zone: 1 })
     }
-    steps.push({ label: 'Cool-down jog', kind: 'cooldown', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy' })
+    steps.push({ label: 'Cool-down jog', kind: 'cooldown', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy', zone: 1 })
     const repSec = (dist / 1000) * (pace ?? DEFAULT_PACE * 0.85)
     const totalSec = 1200 + reps * repSec + (reps - 1) * (dist >= 1000 ? 150 : 120)
     const distanceKm = 2 * (600 / (p5 ? p5 * 1.3 : DEFAULT_PACE)) + (reps * dist) / 1000 + ((reps - 1) * 0.25)
     return {
       type: 'intervals', steps, totalMin: Math.round(totalSec / 60), distanceKm: round1(distanceKm),
       summary: `${reps} × ${dist} m`,
+      lead: 'pace', zone: deload ? 3 : 4,
+      goal: deload ? 'Keep the feel of speed while fatigue drops. Run the reps smooth: you should finish feeling you had more.'
+        : 'Raise your speed. Pace rules this run: hit the target on every rep, the last one included. Heart rate lags 30 to 60 s behind effort, so ignore it during reps. Before each new rep, check it has dropped back toward zone 2.',
       paceWhy: deload ? 'Deload week: short reps, run smooth rather than hard. You keep the feel of speed while fatigue drops.'
         : p5 ? `Reps at ${fmtPace(p5)} per km, your 5 km race pace. Hard enough to raise your speed, short enough to recover between reps.` : noPace,
     }
@@ -234,7 +237,11 @@ export function runPlan(p: Profile, id: SessionId, w: number): RunPlan {
     : 'Same duration as last week: you consolidate before the next step.'
   return {
     type: isLong ? 'long' : 'easy',
-    steps: [{ label: isLong ? 'Long run' : 'Easy run', kind: 'run', durationSec: mins * 60, pace, effort: 'Conversational: you can speak full sentences' }],
+    steps: [{ label: isLong ? 'Long run' : 'Easy run', kind: 'run', durationSec: mins * 60, pace, effort: 'Conversational: you can speak full sentences', zone: 2 }],
+    lead: 'hr', zone: 2,
+    goal: isLong
+      ? 'Time on feet. Heart rate rules this run: stay in zone 2 from start to finish. It drifts up in the last third, so slow down or walk a few steps when you pass the top of the zone. The pace is only a guide.'
+      : 'Build your aerobic base without tiring your legs for the next lift. Heart rate rules this run: stay in zone 2, even if it means slowing down or walking up hills. The pace is only a guide, it changes with heat, sleep and fatigue.',
     totalMin: mins,
     distanceKm,
     summary: `${mins} min ${isLong ? 'long run' : 'easy'}`,

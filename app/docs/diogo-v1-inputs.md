@@ -1,6 +1,6 @@
 # Hybridman V1: what we need from Diogo and the team
 
-**tl;dr** The V1 app runs end to end on an Android phone today. Every coaching rule inside is our default. We need Diogo to validate 6 rule sets, film 23 videos and write 12 short messages. The team needs 3 partner accesses. With these, V1 goes from "working beta" to "Diogo's method in an app".
+**tl;dr** The V1 app runs end to end on an Android phone today. Every coaching rule inside is our default. We need Diogo to validate 9 rule sets, film 15 moves plus running and Hyrox clips, and write 12 short messages. The team needs 3 partner accesses. With these, V1 goes from "working beta" to "Diogo's method in an app".
 
 Target: answers within 2 weeks, videos within 6 weeks.
 
@@ -54,29 +54,40 @@ Lower body, Intervals, Upper body, Full body A, Full body B, Long run, Lower bod
 
 **Question:** is this the right order?
 
-## 5. Exercise library (25 moves)
+## 5. Exercise library (51 moves)
 
 For each move we need: rep range, load step, and 3 coaching cues in Diogo's words. Our drafts are in the app now.
 
-Squat: Back Squat, Leg Press, Goblet Squat
-Hinge: Deadlift, Romanian Deadlift, Dumbbell RDL, Leg Curl
-Single leg: Sandbag Walking Lunge, Dumbbell Walking Lunge, Bulgarian Split Squat, Reverse Lunge
-Push: Bench Press, Dumbbell Bench Press, Push-up, Overhead Press, Dumbbell Shoulder Press
-Pull: Barbell Row, Seated Cable Row, One-arm Dumbbell Row, Pull-up, Lat Pulldown, Dumbbell Pullover
-Core and conditioning: Plank, Hanging Knee Raise, Row Erg
+Core moves (used in the plan, 25): Back Squat, Leg Press, Goblet Squat, Deadlift, Romanian Deadlift, Dumbbell RDL, Leg Curl, Sandbag Walking Lunge, Dumbbell Walking Lunge, Bulgarian Split Squat, Reverse Lunge, Bench Press, Dumbbell Bench Press, Push-up, Overhead Press, Dumbbell Shoulder Press, Barbell Row, Seated Cable Row, One-arm Dumbbell Row, Pull-up, Lat Pulldown, Dumbbell Pullover, Plank, Hanging Knee Raise, Row Erg.
 
-**Questions:** moves to add or remove, and which swaps he approves (the app offers swaps by movement pattern and equipment).
+New from the Drive clips (26, in the library and as swaps only): Hack Squat, Trap Bar Deadlift, Leg Extension, Hip Thrust, Calf Raise, Machine Shoulder Press, Incline DB Press, Chest Press Machine, Incline Machine Press, Pec Deck, Cable Fly, Machine Row, Machine Pulldown, Single-arm Pulldown, Lateral Raise, Cable Lateral Raise, Machine Lateral Raise, Rear Delt Fly, DB Curl, Incline DB Curl, Hammer Curl, Preacher Curl, Triceps Pushdown, Skull Crusher, DB Kickback, Overhead Extension.
 
-## 6. Videos (2 of 25 done)
+**Questions:**
+- Which of the 26 new moves enter the session templates (for example, arms and shoulders accessories at the end of upper days)?
+- Which swaps he approves (the app offers swaps by movement pattern and equipment).
 
-Live now: walking lunge (sandbag and dumbbell share it) and row erg. 23 to film.
+## 6. Videos (36 of 51 done)
+
+The team's Drive held 78 clips (legs, back, chest, arms, shoulders, plus 1 promo). We used 34: 33 exercise loops and the promo as the welcome screen background.
+
+Still missing, by priority:
+
+| Gap | Moves | Who it blocks |
+|---|---|---|
+| Barbell basics | Bench Press, Barbell Row, Overhead Press, Deadlift, Romanian Deadlift | Every gym member, these are the main lifts |
+| Home and dumbbell kit | Goblet Squat, Dumbbell RDL, Bulgarian Split Squat, Reverse Lunge, Push-up, Dumbbell Bench, One-arm DB Row, Pullover | Home gym and dumbbell-only members have almost no video today |
+| Core | Plank, Hanging Knee Raise | All members |
+| Running | Running form, 4 drills, strides, 5-min warm-up | Every hybrid member |
+| Hyrox stations | Sled push and pull, wall balls, burpee broad jump, farmers carry, SkiErg, sandbag lunge | The Hyrox goal |
+| Diogo on camera | 30-s intro, 1 tip per session type (6) | Trust and brand |
 
 Spec per video:
-- Vertical 9:16, 1080p, 8 to 15 seconds, loop-ready, no sound needed.
+- Vertical 9:16, 1080p or more, 8 to 15 seconds, loop-ready, no sound needed.
 - 3 clean reps, side view, neutral background.
-- 1 still frame for the thumbnail.
 
-Suggested shoot: 1 session of about 3 hours covers all 23.
+Suggested shoot: 1 session of about 4 hours covers the 15 moves, the running clips and the 6 tips.
+
+**Rights to check:** other gym members and gym brands appear in some clips. We need their consent, or we crop them out.
 
 ## 7. Tone of voice (12 messages)
 
@@ -116,3 +127,36 @@ These show as "Beta" in the app until access is granted.
 - Brand files: logo in vector format, final colours, fonts licence check.
 - Google Play developer account to publish the beta.
 - Privacy policy page (data stays on the phone in V1).
+
+
+## 11. Heart-rate zones (validate)
+
+Each run now shows a heart-rate zone, a pace and a time or distance. One of them leads, with a coach's goal.
+
+- Easy and long runs: heart rate leads, zone 2. Pace is a guide.
+- Intervals: pace leads. Reps target zone 4 (zone 3 in deload weeks), recoveries zone 1.
+- Zones come from the best data the member gives:
+  - Threshold heart rate from a 30-min test (most accurate).
+  - Resting and max heart rate (heart-rate reserve method).
+  - Age only: max = 208 - 0.7 x age, about 10 bpm of error.
+- A disclaimer explains why heart rate moves: heat, sleep, caffeine, drift on long runs, wrist sensors. It is no medical advice.
+
+**Questions:** does Diogo use these zones, or his own? Which test does he prefer?
+
+## 12. "How do you feel today?" (validate)
+
+Before each session the member taps Ready, Tired or Sore. The session adapts:
+
+| Answer | Strength | Intervals | Easy or long run |
+|---|---|---|---|
+| Ready | As planned | As planned | As planned |
+| Tired | 1 set less per move (min 2), no load increase | Swapped for an easy zone 2 run | 25% shorter |
+| Sore | Loads held, swap button suggested | Swapped for an easy zone 2 run | 25% shorter |
+
+**Question:** are these the right rules?
+
+## 13. Progress metrics (validate)
+
+Core: sessions done, consistency over 8 weeks, weekly km, sets lifted. The member then picks what to follow: a lift, a total (powerlifting or streetlifting), a race time (5 km to marathon), zone 2 pace, a Hyrox time, or their own metric. Lifts and zone 2 pace fill themselves from logged sessions. A race result can update the member's run paces.
+
+**Question:** which metrics should be on by default for each profile?

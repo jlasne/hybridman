@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon, Mark, haptic, Why } from '../ui/kit'
 import { DAY_SHORT, DAY_LONG, fmtClock, fmtPace, weekday, todayLocal } from '../engine/dates'
 import { META, weekPlan, sessionsFor } from '../engine/plan'
+import { zoneText } from '../engine/hr'
 import { SETUP_LABEL, type EquipmentSetup } from '../data/exercises'
 import type { Experience, Mode, Profile } from '../engine/types'
 import { newProfileStart, useStore } from '../store'
@@ -19,12 +20,14 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [knowLifts, setKnowLifts] = useState(false)
   const [lifts, setLifts] = useState({ squat: 100, bench: 80, deadlift: 120 })
   const [name, setName] = useState('')
+  const [age, setAge] = useState<number | null>(null)
   const [phase, setPhase] = useState<'steps' | 'build' | 'reveal'>('steps')
 
   const profile: Profile | null = mode && exp && setup ? {
     name: name.trim(), mode, days: [...days].sort(), experience: exp, setup,
     fiveK: mode === 'hybrid' ? fiveK : null,
     baselines: knowLifts ? lifts : {}, startDate: newProfileStart(), firstDay: weekday(todayLocal()), swaps: {},
+    ...(mode === 'hybrid' && age ? { hr: { age } } : {}),
   } : null
 
   const next = () => { haptic.tap(); if (i < STEPS.length - 1) setI(i + 1); else { setPhase('build') } }
@@ -37,7 +40,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   if (i === -1) return (
     <div className="ob" style={{ padding: 0 }}>
       <div className="welcome-bg">
-        <video src="/media/run.mp4" poster="/media/run.jpg" autoPlay muted loop playsInline />
+        <video src="/media/diogo.mp4" poster="/media/diogo.jpg" autoPlay muted loop playsInline />
       </div>
       <div className="stack" style={{ position: 'relative', flex: 1, padding: 'calc(var(--top) + 18px) 22px calc(var(--bottom) + 20px)' }}>
         <div className="row gap-8"><Mark s={34} /><span className="display d-s" style={{ fontWeight: 900 }}>Hybridman</span></div>
@@ -133,6 +136,19 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
                     <Why>Easy runs land at <b>{fmtPace((fiveK / 5) * 1.27)} /km</b>, intervals at <b>{fmtPace(fiveK / 5)} /km</b>.</Why>
                   </>
                 ) : <p className="small muted">No problem: you run by feel until you log a run.</p>}
+              </div>
+            )}
+            {mode === 'hybrid' && (
+              <div className="card stack gap-12">
+                <div className="row between">
+                  <div className="stack"><span className="display d-xs">Your age</span><span className="tiny dim">Sets your heart-rate zones for easy runs</span></div>
+                  <div className="row gap-8">
+                    <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={() => setAge(Math.max(14, (age ?? 31) - 1))}><Icon n="minus" s={16} /></button>
+                    <span className="num" style={{ width: 44, textAlign: 'center', fontSize: 20 }}>{age ?? '–'}</span>
+                    <button className="icon-btn" style={{ width: 34, height: 34 }} onClick={() => setAge(Math.min(80, (age ?? 29) + 1))}><Icon n="plus" s={16} /></button>
+                  </div>
+                </div>
+                {age ? <Why>Zone 2 for easy runs: <b>{zoneText({ age }, 2)}</b>. An estimate: add your resting heart rate later in Profile to make it yours.</Why> : null}
               </div>
             )}
             <div className="card stack gap-12">

@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useReducer, type ReactNode } from
 import { iso, mondayOf, todayLocal, addDays, dateOf, weekIndexOf } from './engine/dates'
 import { weekPlan } from './engine/plan'
 import { suggest } from './engine/progress'
-import type { AppState, Log, Profile, WeekOverride, SessionId, ExerciseLog } from './engine/types'
+import { zones } from './engine/hr'
+import type { AppState, Log, Profile, WeekOverride, SessionId, ExerciseLog, TrackedMetric, MetricEntry } from './engine/types'
 
 const KEY = 'hybridman.v1'
 
@@ -17,6 +18,9 @@ type Action =
   | { t: 'skip'; key: string }
   | { t: 'connect'; k: keyof AppState['connections'] }
   | { t: 'replace'; s: AppState }
+  | { t: 'metrics'; m: TrackedMetric[] }
+  | { t: 'entry'; e: MetricEntry }
+  | { t: 'entryDel'; id: string }
   | { t: 'reset' }
 
 function reducer(s: AppState, a: Action): AppState {
@@ -29,6 +33,9 @@ function reducer(s: AppState, a: Action): AppState {
     case 'skip': return { ...s, skipped: { ...s.skipped, [a.key]: true } }
     case 'connect': return { ...s, connections: { ...s.connections, [a.k]: !s.connections[a.k] } }
     case 'replace': return a.s
+    case 'metrics': return { ...s, metrics: a.m }
+    case 'entry': return { ...s, entries: [...(s.entries ?? []), a.e] }
+    case 'entryDel': return { ...s, entries: (s.entries ?? []).filter((e) => e.id !== a.id) }
     case 'reset': return EMPTY
   }
 }
@@ -81,6 +88,7 @@ export function buildDemo(p: Profile): AppState {
   const start = iso(addDays(mondayOf(today), -21))
   const profile: Profile = { ...p, startDate: start, firstDay: null }
   let logs: Log[] = []
+  const zs = zones(profile.hr)
   const todayW = weekIndexOf(start, today)
   for (let w = 0; w <= todayW; w++) {
     const plan = weekPlan(profile, w, undefined, logs)
@@ -91,7 +99,7 @@ export function buildDemo(p: Profile): AppState {
       if (w === 1 && s.id === 'easy') continue // one honest miss
       const dIso = iso(date)
       if (s.kind === 'run' && s.run) {
-        logs = [...logs, { type: 'run', key: s.key, week: w, sessionId: s.id as SessionId, date: dIso, durationSec: Math.round(s.run.totalMin * 60 * (0.97 + rnd() * 0.06)), distanceKm: Math.round(s.run.distanceKm * (0.96 + rnd() * 0.08) * 10) / 10, rpe: s.run.type === 'intervals' ? 8 : 5 }]
+        logs = [...logs, { type: 'run', key: s.key, week: w, sessionId: s.id as SessionId, date: dIso, durationSec: Math.round(s.run.totalMin * 60 * (0.97 + rnd() * 0.06)), distanceKm: Math.round(s.run.distanceKm * (0.96 + rnd() * 0.08) * 10) / 10, rpe: s.run.type === 'intervals' ? 8 : 5, ...(zs ? { avgHr: s.run.type === 'intervals' ? zs[3].lo + 2 : Math.round((zs[1].lo + zs[1].hi) / 2 + (rnd() * 6 - 3)) } : {}) }]
       } else {
         const exercises: ExerciseLog[] = s.exercises.map((pe) => {
           const sg = suggest(profile, logs, pe, w)
@@ -107,5 +115,9 @@ export function buildDemo(p: Profile): AppState {
       }
     }
   }
-  return { ...EMPTY, profile, logs }
+  // Two 5 km results, 3 weeks apart, so the race metric shows a line
+  const entries = profile.mode === 'hybrid' && profile.fiveK
+    ? [{ id: 'd1', metricId: 'race-5', date: start, value: profile.fiveK + 45 }, { id: 'd2', metricId: 'race-5', date: iso(addDays(today, -2)), value: profile.fiveK }]
+    : []
+  return { ...EMPTY, profile, logs, entries }
 }

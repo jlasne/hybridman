@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { Icon, Ring, Stepper, Why, haptic, useNow } from '../ui/kit'
+import { Icon, Ring, Sheet, Stepper, Why, haptic, useNow } from '../ui/kit'
+import { HrSetupForm, HrWhy } from '../ui/HrZones'
+import { ZONE_INFO, zoneOf, zoneText, zones } from '../engine/hr'
 import { fmtClock, fmtPace, iso, todayLocal } from '../engine/dates'
 import { isDeload } from '../engine/plan'
 import type { PlannedSession, RunLog } from '../engine/types'
@@ -7,8 +9,12 @@ import { useStore } from '../store'
 import { Summary } from './Summary'
 
 export default function RunSession({ session, onClose }: { session: PlannedSession; onClose: () => void }) {
-  const { d } = useStore()
+  const { s, d } = useStore()
+  const p = s.profile!
   const run = session.run!
+  const hasZones = !!zones(p.hr)
+  const [sheet, setSheet] = useState<null | 'zones' | 'why'>(null)
+  const [hr, setHr] = useState<number | null>(null)
   const now = useNow(250)
   const [mode, setMode] = useState<'brief' | 'live' | 'log'>('brief')
   const [idx, setIdx] = useState(0)
@@ -44,7 +50,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
     if (paused) { const gap = Date.now() - paused; setPausedTotal(pausedTotal + gap); setStepStart(stepStart + gap); setPaused(null) } else setPaused(Date.now())
   }
   const save = () => {
-    const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), distanceKm: dist ?? run.distanceKm, rpe }
+    const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), distanceKm: dist ?? run.distanceKm, rpe, ...(hr ? { avgHr: hr } : {}) }
     d({ t: 'log', log }); haptic.win(); setDone(log)
   }
 
@@ -70,13 +76,33 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
               <h2 className="display d-xl mt-8">{run.summary}</h2>
               <p className="muted mt-8">About {run.totalMin} min</p>
             </div>
+            {session.adjustNote && <Why tone="lime" icon="spark">{session.adjustNote}</Why>}
+            <div className="goal-card">
+              <span className="eyebrow">Coach’s goal</span>
+              <p style={{ lineHeight: 1.5 }}>{run.goal}</p>
+            </div>
+            <div className="target-grid">
+              <Target lead={run.lead === 'hr'} label="Heart rate" val={hasZones ? `Zone ${run.zone}` : `Zone ${run.zone}`}
+                sub={hasZones ? zoneText(p.hr, run.zone) : 'Set your zones'} onClick={() => setSheet('zones')} />
+              <Target lead={run.lead === 'pace'} label={run.type === 'intervals' ? 'Rep pace' : 'Pace guide'}
+                val={run.steps.find((x) => x.kind === 'run')?.pace ? `${fmtPace(run.steps.find((x) => x.kind === 'run')!.pace!)}` : 'By feel'} sub={run.lead === 'pace' ? 'per km, every rep' : 'per km, changes with the day'} />
+              <Target label={run.type === 'intervals' ? 'Distance' : 'Time'} val={run.type === 'intervals' ? `${run.distanceKm} km` : `${run.totalMin} min`} sub={run.type === 'intervals' ? `about ${run.totalMin} min` : `about ${run.distanceKm} km`} />
+            </div>
+            {!hasZones && (
+              <button className="card tight row gap-12" style={{ textAlign: 'left', color: 'inherit' }} onClick={() => setSheet('zones')}>
+                <Icon n="heart" s={20} />
+                <span className="grow small"><b>Set your heart-rate zones.</b> <span className="muted">30 seconds. Until then, use the talk test: {ZONE_INFO[run.zone].feel.toLowerCase()}.</span></span>
+                <Icon n="chevron" s={16} />
+              </button>
+            )}
             <Why>{run.paceWhy}</Why>
+            <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => setSheet('why')}>Why your heart rate moves from day to day</button>
             <Why tone="lime" icon="calendar">{session.why}</Why>
             <div className="stack gap-8">
               <span className="display d-s">Steps</span>
               <ul className="step-list">
                 {run.steps.map((st, k) => (
-                  <li key={k}><span className={`step-bar ${st.kind}`} /><div className="grow stack"><span style={{ fontWeight: 700 }}>{st.label}</span><span className="small muted">{st.effort}</span></div>
+                  <li key={k}><span className={`step-bar ${st.kind}`} /><div className="grow stack"><span style={{ fontWeight: 700 }}>{st.label}</span><span className="small muted">{st.zone ? `Zone ${st.zone} · ` : ''}{st.effort}</span></div>
                     <span className="num small">{st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0)}{st.pace ? <span className="dim"> · {fmtPace(st.pace)}</span> : null}</span></li>
                 ))}
               </ul>
@@ -93,9 +119,19 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
                 <span className="small muted">{step.distanceM ? `${step.distanceM} m · target time` : step.durationSec ? 'left' : 'elapsed'}</span>
               </div>
             </Ring>
-            <div className="stack center gap-4">
-              <span className="display d-m">{step.pace ? `${fmtPace(step.pace)} /km` : 'By feel'}</span>
-              <span className="muted small">{step.effort}</span>
+            <div className="stack center gap-8" style={{ alignItems: 'center' }}>
+              {(run.lead === 'hr' && step.kind === 'run') || !step.pace ? (
+                <>
+                  {step.zone && <span className={`zone-pill z${step.zone}`}><Icon n="heart" s={14} /> Zone {step.zone} · {zoneText(p.hr, step.zone)}</span>}
+                  <span className="muted small">{step.pace ? `Pace guide ${fmtPace(step.pace)} /km · ` : ''}{step.effort}</span>
+                </>
+              ) : (
+                <>
+                  <span className="display d-m">{fmtPace(step.pace)} /km</span>
+                  {step.zone && <span className={`zone-pill z${step.zone}`}><Icon n="heart" s={14} /> Zone {step.zone} · {zoneText(p.hr, step.zone)}</span>}
+                  <span className="muted small">{step.effort}</span>
+                </>
+              )}
             </div>
             {run.steps[idx + 1] && <p className="small dim">Next: {run.steps[idx + 1].label}{run.steps[idx + 1].distanceM ? ` · ${run.steps[idx + 1].distanceM} m` : run.steps[idx + 1].durationSec ? ` · ${fmtClock(run.steps[idx + 1].durationSec!)}` : ''}</p>}
           </div>
@@ -109,7 +145,11 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
               <div className="row between"><span className="muted">Distance (km)</span><div style={{ width: 160 }}><Stepper value={dist} step={0.1} decimals={1} onChange={setDist} /></div></div>
               <div className="row between"><span className="muted">Time (min)</span><div style={{ width: 160 }}><Stepper value={mins} step={1} onChange={setMins} /></div></div>
               {dist && mins ? <div className="row between"><span className="muted">Average pace</span><span className="num lime">{fmtPace((mins * 60) / dist)} /km</span></div> : null}
+              <div className="row between"><span className="muted">Avg heart rate <span className="tiny dim">optional</span></span><div style={{ width: 160 }}><Stepper value={hr} step={1} placeholder="bpm" onChange={setHr} /></div></div>
+              {hr && hasZones ? (() => { const z = zoneOf(p.hr, hr)!; const ok = run.lead === 'hr' ? z <= run.zone : true
+                return <div className="row between"><span className="muted">Zone</span><span className={`zone-pill z${z}`}>Zone {z}{run.lead === 'hr' ? (ok ? ' · on target' : ` · above zone ${run.zone}`) : ''}</span></div> })() : null}
             </div>
+            {hr && hasZones && run.lead === 'hr' && zoneOf(p.hr, hr)! > run.zone && <Why tone="warn" icon="warn">Above zone {run.zone} on average. Next time, start slower and walk the hills: the pace will come down by itself as your base grows.</Why>}
             <div className="stack gap-8">
               <span className="small">How did it feel?</span>
               <div className="rpe-row">
@@ -134,6 +174,19 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
         </div>}
         {mode === 'log' && <button className="btn lime" onClick={save}>Save run</button>}
       </div>
+      <Sheet open={sheet === 'zones'} onClose={() => setSheet(null)}><HrSetupForm value={p.hr} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
+      <Sheet open={sheet === 'why'} onClose={() => setSheet(null)}><HrWhy /></Sheet>
     </div>
+  )
+}
+
+function Target({ label, val, sub, lead, onClick }: { label: string; val: string; sub: string; lead?: boolean; onClick?: () => void }) {
+  return (
+    <button className={`target ${lead ? 'lead' : ''}`} onClick={onClick} style={{ textAlign: 'left', color: 'inherit' }}>
+      {lead && <span className="lead-tag">Lead</span>}
+      <span className="tiny dim">{label}</span>
+      <span className="val">{val}</span>
+      <span className="sub">{sub}</span>
+    </button>
   )
 }
