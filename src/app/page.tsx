@@ -74,9 +74,9 @@ export default function Home() {
                   <span className="hero__avatar" aria-hidden="true" />
                   <span>
                     Founded by hybrid coach Diogo.{" "}
-                    <Link className="uline" href="/diogo">
-                      <span>Meet Diogo →</span>
-                    </Link>
+                    <a className="uline" href={COACHING_URL} target="_blank" rel="noopener">
+                      <span>Meet Diogo ↗</span>
+                    </a>
                   </span>
                 </p>
               </div>
@@ -178,7 +178,7 @@ export default function Home() {
                 brings that method to every hybrid athlete.
               </p>
               <div className="coachband__actions">
-                <BtnLink href="/diogo">Meet Diogo</BtnLink>
+                <BtnLink href={COACHING_URL} target="_blank" rel="noopener">Meet Diogo</BtnLink>
                 <a className="uline coachband__url" href={COACHING_URL} target="_blank" rel="noopener">
                   <span>1:1 coaching ↗</span>
                 </a>

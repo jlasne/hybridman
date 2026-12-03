@@ -19,6 +19,13 @@ faq:
     a: "Take your goal time, subtract your station time and your Roxzone time, then divide what is left by 8. The calculator above does it for you."
   - q: "How do I know my station time?"
     a: "Time yourself on each station in training, at race weight. Get it wrong by 80 seconds, and your run pace moves by 10 seconds per km."
+sources:
+  - title: "HYROX: The fitness race (official format)"
+    url: "https://hyrox.com/the-fitness-race/"
+  - title: "HYROX: The history (finish rate)"
+    url: "https://hyrox.com/the-history/"
+  - title: "HYROX rulebook"
+    url: "https://hyrox.com/rulebook/"
 ---
 
 You want a time. To get it, you need 1 number per kilometre.

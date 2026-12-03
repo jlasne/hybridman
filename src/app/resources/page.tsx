@@ -4,6 +4,7 @@ import Interactions from "@/components/Interactions";
 import ResourceCard from "@/components/ResourceCard";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import PageFaq from "@/components/PageFaq";
 import SplitsBand from "@/components/SplitsBand";
 import { CATEGORIES, getResources } from "@/lib/resources";
 
@@ -13,6 +14,14 @@ export const metadata: Metadata = {
   description:
     "Free tools, race comparisons, the HYROX station library and guides for your situation. Everything you need before your next hybrid race.",
 };
+
+const FAQ = [
+  { q: "What are the 8 HYROX stations?", a: "SkiErg, sled push, sled pull, burpee broad jumps, rowing, farmers carry, sandbag lunges and wall balls. You run 1 km before each one." },
+  { q: "What weights does HYROX use?", a: "It depends on your division. Men Open pushes a 152 kg sled, Women Open 102 kg. The full table by division is in our HYROX weights guide." },
+  { q: "Are the tools free?", a: "Yes. The pace calculator, the weights table and the race countdown are free, with no sign-up." },
+  { q: "Where should a beginner start?", a: "Read your first HYROX in 12 weeks, then learn the 8 stations. If you lift more than you run, start with running for lifters." },
+  { q: "HYROX, ATHX or DEKA: which race is for me?", a: "Runners: HYROX or DEKA FIT. Lifters: DEKA STRONG or DEKA MILE. The side-by-side table shows running distance and format for each." },
+];
 
 export default function ResourcesHub() {
   const all = getResources();
@@ -70,6 +79,7 @@ export default function ResourcesHub() {
           </section>
         ))}
 
+        <PageFaq items={FAQ} />
         <SplitsBand />
       </main>
       <SiteFooter base="/" />

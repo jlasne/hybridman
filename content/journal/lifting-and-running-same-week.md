@@ -31,7 +31,7 @@ By rep 2, your legs feel like wet sand.
 
 The run is slow. Thursday's lift feels flat too. You trained hard twice, and both sessions came out half as good.
 
-Nothing was wrong with either session. The order was. The fix is to plan your lifting and your running as 1 week. Here are the 4 rules [a good hybrid coach](/diogo) gives you on day 1.
+Nothing was wrong with either session. The order was. The fix is to plan your lifting and your running as 1 week. Here are the 4 rules [a good hybrid coach](https://www.physiquebydiogo.com/#coach) gives you on day 1.
 
 ## 1. Give your legs 48 hours
 
@@ -91,4 +91,4 @@ A short night. A missed session. A work trip on race week.
 
 Your week will change, and that's fine. Move the hard run first, then fit the rest around it. Keep 48 hours between hard legs and hard runs, and the week still works.
 
-Get 1 training rule like this twice a week in the [free newsletter](/newsletter).
+Get 1 training rule like this twice a week in the [free newsletter](/articles#newsletter).

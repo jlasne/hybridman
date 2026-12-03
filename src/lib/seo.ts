@@ -4,7 +4,7 @@ import { COACHING_URL, INSTAGRAM_URL } from "./links";
 export const SITE = "https://www.hybridman.app";
 export const SITE_NAME = "Hybridman";
 const ORG_ID = `${SITE}/#org`;
-const DIOGO_ID = `${SITE}/diogo#person`;
+const DIOGO_ID = `${SITE}/#diogo`;
 
 export const organizationLd = {
   "@context": "https://schema.org",
@@ -32,7 +32,7 @@ export const websiteLd = {
 export const diogoLd = {
   "@context": "https://schema.org",
   "@type": "ProfilePage",
-  url: `${SITE}/diogo`,
+  url: COACHING_URL.split("?")[0],
   mainEntity: {
     "@type": "Person",
     "@id": DIOGO_ID,
@@ -40,11 +40,13 @@ export const diogoLd = {
     jobTitle: "Hybrid coach",
     description: "Hybrid coach and creator of the PHYSIQUE Hybrid Method®: strength, conditioning, nutrition and recovery in one plan.",
     image: `${SITE}/img/diogo.webp`,
-    url: `${SITE}/diogo`,
+    url: COACHING_URL.split("?")[0],
     sameAs: [INSTAGRAM_URL, COACHING_URL.split("?")[0]],
     knowsAbout: ["HYROX", "Hybrid training", "Strength training", "Running", "Nutrition"],
   },
 };
+
+export const personLd = { "@context": "https://schema.org", ...diogoLd.mainEntity };
 
 export function breadcrumbLd(items: { name: string; path: string }[]) {
   return {

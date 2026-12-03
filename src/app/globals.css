@@ -1407,3 +1407,6 @@ html.lenis, html.lenis body { height: auto; }
 .rnext__desc { font-size: 15px; line-height: 1.45; color: var(--gray); }
 .rnext__arrow { position: absolute; right: 20px; top: 22px; font-size: 20px; color: var(--gray); transition: transform .25s, color .25s; }
 .rnext__item:hover .rnext__arrow { transform: translateX(4px); color: var(--cyan); }
+
+/* Link under the articles FAQ */
+.hubmore { max-width: 1280px; margin: 0 auto; padding: 0 var(--pad-x) 96px; }

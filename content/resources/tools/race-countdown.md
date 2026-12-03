@@ -19,6 +19,11 @@ faq:
     a: "2 weeks before race day. Cut your volume in half, keep 1 short session at race pace and sleep more."
   - q: "What should I do in race week?"
     a: "Short, easy sessions. Sleep, eat as usual and check your division, start time and station weights."
+sources:
+  - title: "HYROX: The history (start waves)"
+    url: "https://hyrox.com/the-history/"
+  - title: "HYROX: Find my race"
+    url: "https://hyrox.com/find-my-race/"
 ---
 
 Race day is a date. Training is a countdown.

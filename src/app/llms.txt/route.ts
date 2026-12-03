@@ -15,7 +15,7 @@ export function GET() {
     "",
     "## Key pages",
     `- [Race calendar](${SITE}/races): upcoming HYROX, ATHX and DEKA races in the US and Europe`,
-    `- [Newsletter](${SITE}/newsletter): 2 free emails a week`,
+    `- [Articles and newsletter](${SITE}/articles): 2 free emails a week`,
     `- [About Diogo](${SITE}/diogo): the coach behind Hybridman`,
     "",
   ];

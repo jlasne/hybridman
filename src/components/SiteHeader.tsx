@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BtnLink } from "./Btn";
+import { COACHING_URL } from "@/lib/links";
 import Logo from "./Logo";
 
 /** `base` is "" on the home page (in-page anchors) and "/" on other pages. */
@@ -19,13 +20,13 @@ export default function SiteHeader({ base = "" }: { base?: string }) {
           <li><Link className="link" href="/articles">Articles</Link></li>
           <li><Link className="link" href="/resources">Guides &amp; tools</Link></li>
           <li><Link className="link" href="/races">Race calendar</Link></li>
-          <li><Link className="link" href="/diogo">About</Link></li>
+          <li><a className="link" href={COACHING_URL} target="_blank" rel="noopener">Coaching ↗</a></li>
           <li className="nav__cta">
-            <BtnLink href="/newsletter">Get the newsletter</BtnLink>
+            <BtnLink href="/articles#newsletter">Get the newsletter</BtnLink>
           </li>
         </ul>
       </nav>
-      <BtnLink href="/newsletter" className="header__cta">Get the newsletter</BtnLink>
+      <BtnLink href="/articles#newsletter" className="header__cta">Get the newsletter</BtnLink>
     </header>
   );
 }

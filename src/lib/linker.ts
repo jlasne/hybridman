@@ -16,8 +16,7 @@ const TERMS: Term[] = [
   { href: "/articles/lifting-and-running-same-week", phrases: ["hard legs and hard runs", "48 hours", "lift and run", "lifting and running", "easy runs"] },
   { href: "/articles/hyrox-athx-deka-which-race", phrases: ["pick your first race", "which race", "3 rules to pick"] },
   { href: "/articles/hybrid-race-calendar-2027", phrases: ["World Championships", "championships", "2027 season", "Hong Kong"] },
-  { href: "/diogo", phrases: ["Diogo"] },
-];
+  ];
 
 const MAX_LINKS = 8;
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

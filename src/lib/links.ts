@@ -2,7 +2,7 @@
 // form directly once physiquebydiogo.com reads it (see docs/physique-apply-link.md).
 export const COACHING_URL = "https://www.physiquebydiogo.com/?apply=1#coach";
 export const INSTAGRAM_URL = "https://www.instagram.com/physiquebydiogo";
-export const CONTACT_EMAIL = "team@physiquebydiogo.com";
+export const CONTACT_EMAIL = "diogo@hybridman.app";
 
 // Newsletter: 2 emails a week. Articles live in /articles, tools and guides in /resources.
 export const SPLITS = {

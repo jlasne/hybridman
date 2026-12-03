@@ -18,6 +18,13 @@ faq:
     a: "Start with 3 easy runs of 20 to 30 minutes a week. Add 10% of total time per week at most. After 4 weeks, add 1 session of 1 km repeats."
   - q: "What is a good first hybrid race for a lifter?"
     a: "DEKA STRONG has 10 zones and no running. DEKA MILE has 1.6 km. HYROX has 8 km of running, so it pays to build your engine first."
+sources:
+  - title: "HYROX: The science of HYROX"
+    url: "https://hyrox.com/the-science-of-hyrox/"
+  - title: "HYROX: The fitness race (official format)"
+    url: "https://hyrox.com/the-fitness-race/"
+  - title: "DEKA by Spartan (official site)"
+    url: "https://www.spartan.com/en/deka"
 ---
 
 You can push a 152 kg sled. Then the 1 km run after it hits, and your legs turn to concrete.

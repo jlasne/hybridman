@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Logo from "./Logo";
-import { CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/links";
+import { COACHING_URL, CONTACT_EMAIL, INSTAGRAM_URL } from "@/lib/links";
 
 const WORDMARK = "HYBRIDMAN".split("");
 const GOOGLE_SOURCE_URL = "https://www.google.com/preferences/source?q=www.hybridman.app";
@@ -29,15 +29,15 @@ const COLS = [
   {
     title: "Newsletter",
     links: [
-      { label: "Get the newsletter", href: "/newsletter" },
-      { label: "What's inside", href: "/newsletter#inside" },
-      { label: "Questions", href: "/newsletter#faq" },
+      { label: "Get the newsletter", href: "/articles#newsletter" },
+      { label: "All articles", href: "/articles" },
+      { label: "Questions", href: "/articles#faq" },
     ],
   },
   {
     title: "About",
     links: [
-      { label: "About Diogo", href: "/diogo" },
+      { label: "Coaching with Diogo", href: COACHING_URL },
       { label: "Contact", href: `mailto:${CONTACT_EMAIL}` },
     ],
   },

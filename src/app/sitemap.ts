@@ -6,7 +6,7 @@ const BASE = "https://www.hybridman.app";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  const fixed = ["/", "/articles", "/resources", "/races", "/newsletter", "/diogo"].map((p) => ({
+  const fixed = ["/", "/articles", "/resources", "/races"].map((p) => ({
     url: `${BASE}${p}`,
     lastModified: now,
     changeFrequency: p === "/" || p === "/articles" || p === "/races" ? ("daily" as const) : ("weekly" as const),

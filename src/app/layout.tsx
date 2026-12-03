@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Archivo, Hanken_Grotesk, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 import JsonLd from "@/components/JsonLd";
-import { organizationLd, websiteLd } from "@/lib/seo";
+import { organizationLd, personLd, websiteLd } from "@/lib/seo";
 
 // Same three families and weights as physiquebydiogo.com
 const display = Archivo({ variable: "--font-archivo", subsets: ["latin"], weight: ["600", "900"] });
@@ -38,7 +38,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={`${display.variable} ${text.variable} ${serif.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: antiFlash }} />
-        <JsonLd data={[organizationLd, websiteLd]} />
+        <JsonLd data={[organizationLd, websiteLd, personLd]} />
       </head>
       <body>{children}</body>
     </html>

@@ -3,6 +3,7 @@ import Interactions from "@/components/Interactions";
 import RaceTimeline from "@/components/RaceTimeline";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
+import PageFaq from "@/components/PageFaq";
 import SplitsBand from "@/components/SplitsBand";
 import { upcoming } from "@/lib/races";
 import JsonLd from "@/components/JsonLd";
@@ -65,6 +66,12 @@ export default function RacesPage() {
           </div>
         </section>
 
+        <PageFaq items={[
+          { q: "How do I sign up for a HYROX race?", a: "Pick your city on the official HYROX site, choose your division and your start wave. Popular cities sell out, so book early." },
+          { q: "How far ahead should I book?", a: "Leave 12 weeks to prepare. Pick a date 12 weeks out or more, then count down with our free race countdown." },
+          { q: "How long does a HYROX race last?", a: "Your whole race takes place in 1 start wave. Waves go off every 10 minutes all day, per HYROX." },
+          { q: "Can I race with a partner?", a: "Yes. HYROX has Doubles and Relay divisions. DEKA and ATHX also run team formats." },
+        ]} />
         <SplitsBand />
       </main>
       <SiteFooter base="/" />

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { COACHING_URL, CONTACT_EMAIL } from "@/lib/links";
 import type { Extras } from "@/lib/extras";
 import { formatDate } from "@/lib/journal";
 
@@ -49,11 +49,11 @@ export function AuthorBox({ reviewedBy }: { reviewedBy: string | null }) {
       <p>
         <b>Written by the Hybridman editorial team.</b>{" "}
         {reviewedBy === "Diogo" ? (
-          <>Reviewed by <Link href="/diogo">Diogo</Link>, hybrid coach and creator of the PHYSIQUE Hybrid Method®.</>
+          <>Reviewed by <a href={COACHING_URL} target="_blank" rel="noopener">Diogo</a>, hybrid coach and creator of the PHYSIQUE Hybrid Method®.</>
         ) : (
-          <>Training guidance follows the method of <Link href="/diogo">Diogo</Link>, hybrid coach.</>
+          <>Training guidance follows the method of <a href={COACHING_URL} target="_blank" rel="noopener">Diogo</a>, hybrid coach.</>
         )}{" "}
-        Spotted an error? <a href="mailto:team@physiquebydiogo.com">Tell us</a>.
+        Spotted an error? <a href={`mailto:${CONTACT_EMAIL}`}>Tell us</a>.
       </p>
     </aside>
   );
