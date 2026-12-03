@@ -51,7 +51,7 @@ export default function LettersIndex() {
               </h1>
               <span className="lhero__rule" aria-hidden="true" data-hero-intro />
               <p className="lhero__lede" data-hero-intro>
-                Lift heavy. Run far. Get 1 science-backed training rule in your inbox, twice a week.
+                A 3-minute read on hybrid training: the latest research, ready-to-use programs, race news and the stories behind the sport. In your inbox twice a week.
               </p>
               <div className="lhero__form" data-hero-intro>
                 <SignupForm />

@@ -1419,7 +1419,7 @@ html.lenis, html.lenis body { height: auto; }
 .lhero__title { font-family: var(--font-display); font-weight: 900; text-transform: uppercase; letter-spacing: -.03em; line-height: .86; font-size: clamp(60px, 11vw, 168px); }
 .lhero__amp { color: transparent; background: linear-gradient(90deg, var(--lime), var(--cyan), var(--blue-2)); -webkit-background-clip: text; background-clip: text; }
 .lhero__rule { display: block; width: 180px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--lime), var(--cyan), var(--blue-2)); }
-.lhero__lede { max-width: 460px; font-size: 19px; line-height: 1.45; color: rgba(255,255,255,.86); }
+.lhero__lede { max-width: 600px; font-size: 19px; line-height: 1.45; color: rgba(255,255,255,.86); }
 .lhero__form { width: 100%; max-width: 500px; text-align: left; }
 .lhero__proof { display: flex; flex-wrap: wrap; gap: 8px; }
 .lhero__proof li { font-size: 14px; padding: 8px 12px; border: 1px solid var(--stroke); border-radius: 8px; background: rgba(0,0,0,.5); color: rgba(255,255,255,.8); }
