@@ -31,6 +31,7 @@ Goal: 1 new article a day on www.hybridman.app, as good as /letters/hybrid-train
 - File: `content/journal/<slug>.md`. Slug: short, lowercase, words joined by hyphens, with the main search term.
 - Frontmatter: copy the fields of the reference article: title, description, date (today), category (Training, Races, Nutrition, Recovery or Gear), cover, level, updated, reviewedBy, keywords (4 to 6 search terms), takeaways (4 to 6, each with a number), faq (3 to 5 questions people type into Google), sources (https only), next.
 - Body: follow docs/voice.md, sections 1 to 6b. Opening scene, numbered sections with 1 action each, 1 to 2 fun facts, a table when it helps, last line leads to another page.
+- Every training letter ends with a "## Try this week" section: 1 session or mini program with sets, reps, distances or paces.
 - Training claims cite a study from the science library with 1 action after each.
 - Links: at least 4 links by hand to existing articles, guides, tools or /races. `next` points to the best follow-up page.
 - Add 2 to 4 phrases for the new article to TERMS in src/lib/linker.ts, so other pages link to it.

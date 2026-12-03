@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 const FAQ = [
   { q: "What is a Hybridman letter?", a: "A short, practical read on HYROX and hybrid training. Every number comes from official race data or a peer-reviewed study, listed at the bottom." },
   { q: "Is the newsletter free?", a: "Yes. 2 emails a week, free, with a 1-click unsubscribe link in each one." },
-  { q: "What's in each email?", a: "1 training rule you can use this week, the next race dates and the 2 best letters of the week. About 3 minutes to read." },
+  { q: "What's in each email?", a: "The latest research in plain words, 1 program to try this week, race news and 1 story from the sport. About 3 minutes to read." },
   { q: "I'm new to hybrid training. Where do I start?", a: "Start with your first HYROX in 12 weeks, then the 8 HYROX stations. Both are free in Guides & tools." },
   { q: "Who writes the letters?", a: "The Hybridman editorial team. Hybridman was founded by hybrid coach Diogo, creator of the PHYSIQUE Hybrid Method®." },
 ];
