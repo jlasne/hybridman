@@ -7,8 +7,8 @@ import ResourceCard from "@/components/ResourceCard";
 import SignupForm from "@/components/SignupForm";
 import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
-import { formatDate, getPost, getPosts } from "@/lib/journal";
-import { getResource, getResources, type ResourceMeta } from "@/lib/resources";
+import { getPosts } from "@/lib/journal";
+import { getResource, type ResourceMeta } from "@/lib/resources";
 
 export const metadata: Metadata = {
   title: { absolute: "Hybridman letters: HYROX and hybrid training, backed by science" },
@@ -31,19 +31,8 @@ const START_HERE = [
   ["tools", "hyrox-pace-calculator"],
 ] as const;
 
-const isStudy = (url: string) => /pubmed\.ncbi|pmc\.ncbi|doi\.org|springer|frontiersin|bmj\.com/.test(url);
-
 export default function LettersIndex() {
   const posts = getPosts();
-  const [latest, ...rest] = posts;
-  const resources = getResources();
-
-  // Data for the proof line, counted from the pages themselves
-  const studies = new Set<string>();
-  for (const p of posts) getPost(p.slug)?.extras.sources.forEach((s) => isStudy(s.url) && studies.add(s.url));
-  for (const r of resources) getResource(r.category, r.slug)?.extras.sources.forEach((s) => isStudy(s.url) && studies.add(s.url));
-  const tools = resources.filter((r) => r.category === "tools").length;
-
   const start = START_HERE.map(([c, s]) => getResource(c, s)).filter(Boolean) as ResourceMeta[];
 
   return (
@@ -58,52 +47,26 @@ export default function LettersIndex() {
             <div className="lhero__copy">
               <p className="serif accent lhero__eyebrow" data-hero-intro>The Hybridman letters</p>
               <h1 className="lhero__title" id="lhero-title" data-hero-intro>
-                Muscles <span className="lhero__amp">&amp;</span> Miles
+                Muscles<br /><span className="lhero__amp">&amp;</span> Miles
               </h1>
               <span className="lhero__rule" aria-hidden="true" data-hero-intro />
               <p className="lhero__lede" data-hero-intro>
-                Build muscle and run further in the same plan. 1 letter a day on HYROX and hybrid training, built on race data
-                and real studies. The best 2 land in your inbox each week.
+                Lift heavy. Run far. Get 1 science-backed training rule in your inbox, twice a week.
               </p>
               <div className="lhero__form" data-hero-intro>
                 <SignupForm />
               </div>
-              <ul className="lhero__proof" data-hero-intro>
-                <li><b>{posts.length}</b> letters</li>
-                <li><b>{studies.size}</b> studies cited</li>
-                <li><b>{tools}</b> free tools</li>
-              </ul>
             </div>
-
-            {latest && (
-              <Link className="lhero__latest" href={`/letters/${latest.slug}`} data-hero-intro>
-                <span className="lhero__art" aria-hidden="true">
-                  {latest.cover && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={latest.cover} alt="" />
-                  )}
-                </span>
-                <span className="lhero__body">
-                  <span className="lhero__tag">Latest letter</span>
-                  <span className="pcard__meta">
-                    <span className="pcard__cat">{latest.category}</span> {formatDate(latest.date)} · {latest.readMinutes} min
-                  </span>
-                  <span className="lhero__ltitle">{latest.title}</span>
-                  <span className="pcard__desc">{latest.description}</span>
-                  <span className="pcard__read">Read it now <span aria-hidden="true">→</span></span>
-                </span>
-              </Link>
-            )}
           </div>
         </section>
 
-        {rest.length > 0 && (
+        {posts.length > 0 && (
           <section className="jlist" aria-labelledby="all-title">
             <div className="rsec__head lhead">
               <h2 className="rsec__title" id="all-title" data-reveal>All letters</h2>
             </div>
             <ul className="jgrid">
-              {rest.map((p) => (
+              {posts.map((p) => (
                 <li key={p.slug} data-reveal>
                   <PostCard post={p} />
                 </li>

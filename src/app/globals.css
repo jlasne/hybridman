@@ -1413,14 +1413,14 @@ html.lenis, html.lenis body { height: auto; }
 
 /* Letters hero (landing page) */
 .lhero { position: relative; overflow: hidden; padding: 0 var(--pad-x); }
-.lhero__grid { position: relative; max-width: 1280px; margin: 0 auto; padding: 168px 0 96px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 56px; align-items: center; min-height: 100svh; }
-.lhero__copy { display: flex; flex-direction: column; align-items: flex-start; gap: 22px; }
+.lhero__grid { position: relative; max-width: 1280px; margin: 0 auto; padding: 168px 0 112px; display: flex; justify-content: center; align-items: center; min-height: 92svh; text-align: center; }
+.lhero__copy { display: flex; flex-direction: column; align-items: center; gap: 24px; }
 .lhero__eyebrow { font-size: 24px; }
-.lhero__title { font-family: var(--font-display); font-weight: 900; text-transform: uppercase; letter-spacing: -.03em; line-height: .86; font-size: clamp(64px, 9.4vw, 150px); }
+.lhero__title { font-family: var(--font-display); font-weight: 900; text-transform: uppercase; letter-spacing: -.03em; line-height: .86; font-size: clamp(60px, 11vw, 168px); }
 .lhero__amp { color: transparent; background: linear-gradient(90deg, var(--lime), var(--cyan), var(--blue-2)); -webkit-background-clip: text; background-clip: text; }
 .lhero__rule { display: block; width: 180px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--lime), var(--cyan), var(--blue-2)); }
-.lhero__lede { max-width: 540px; font-size: 18px; line-height: 1.45; color: rgba(255,255,255,.86); }
-.lhero__form { width: 100%; max-width: 500px; }
+.lhero__lede { max-width: 460px; font-size: 19px; line-height: 1.45; color: rgba(255,255,255,.86); }
+.lhero__form { width: 100%; max-width: 500px; text-align: left; }
 .lhero__proof { display: flex; flex-wrap: wrap; gap: 8px; }
 .lhero__proof li { font-size: 14px; padding: 8px 12px; border: 1px solid var(--stroke); border-radius: 8px; background: rgba(0,0,0,.5); color: rgba(255,255,255,.8); }
 .lhero__proof b { color: #fff; font-weight: 700; }
@@ -1433,6 +1433,7 @@ html.lenis, html.lenis body { height: auto; }
 .lhero__ltitle { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: 26px; line-height: 1.02; }
 .lhead { max-width: 1280px; margin: 0 auto 24px; padding: 0; }
 @media (max-width: 960px) {
-  .lhero__grid { grid-template-columns: 1fr; gap: 40px; padding: 128px 0 64px; min-height: 0; }
+  .lhero__grid { padding: 136px 0 72px; min-height: 0; }
   .lhero__lede { font-size: 16px; }
 }
+.lhero__form .signup__msg { text-align: center; }
