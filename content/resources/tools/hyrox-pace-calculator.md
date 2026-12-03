@@ -5,7 +5,7 @@ updated: "2026-12-03"
 tool: "pace"
 order: 2
 level: "All levels"
-next: "/articles/lifting-and-running-same-week"
+next: "/letters/lifting-and-running-same-week"
 keywords: ["hyrox pace calculator", "hyrox time calculator", "hyrox running pace", "hyrox running pace chart", "what is roxzone"]
 takeaways:
   - "A HYROX time has 3 parts: 8 km of running, 8 stations and the Roxzone."
@@ -54,4 +54,4 @@ The calculator takes your goal time, removes your station time and your Roxzone 
 
 Run your 1 km repeats at this pace, 6 to 8 weeks before race day. Start with 4 repeats and build to 8.
 
-To hold that pace on race day, build the engine first: [run easy 4 runs out of 5](/articles/lifting-and-running-same-week). The result is a target for planning, and your legs on the day decide the rest.
+To hold that pace on race day, build the engine first: [run easy 4 runs out of 5](/letters/lifting-and-running-same-week). The result is a target for planning, and your legs on the day decide the rest.

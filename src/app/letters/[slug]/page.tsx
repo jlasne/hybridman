@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   if (!post) return {};
   return {
     title: post.title,
-    alternates: { canonical: `/articles/${post.slug}` },
+    alternates: { canonical: `/letters/${post.slug}` },
     description: post.description,
     keywords: post.extras.keywords.length ? post.extras.keywords : undefined,
     openGraph: {
@@ -40,7 +40,7 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
   const post = getPost(slug);
   if (!post) notFound();
   const x = post.extras;
-  const path = `/articles/${post.slug}`;
+  const path = `/letters/${post.slug}`;
   const pool = allPages();
   const self = pool.find((p) => p.path === path)!;
   const rel = related(self, pool, 5);
@@ -52,14 +52,14 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
       <Interactions />
       <JsonLd data={[
         articleLd({ path, title: post.title, description: post.description, date: post.date, image: post.cover, section: post.category, extras: x }),
-        breadcrumbLd([{ name: "Home", path: "/" }, { name: "Articles", path: "/articles" }, { name: post.title, path }]),
+        breadcrumbLd([{ name: "Home", path: "/" }, { name: "Letters", path: "/letters" }, { name: post.title, path }]),
         faqLd(x.faq),
       ]} />
       <SiteHeader base="/" />
       <main id="main" className="jpage">
         <article className="post">
           <header className="post__head">
-            <Link className="post__back link" href="/articles" data-hero-intro>← All articles</Link>
+            <Link className="post__back link" href="/letters" data-hero-intro>← All letters</Link>
             <p className="serif accent" data-hero-intro>{post.category}</p>
             {x.level && <span data-hero-intro><LevelTag level={x.level} /></span>}
             <h1 className="post__title" data-hero-intro>{post.title}</h1>

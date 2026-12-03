@@ -95,4 +95,4 @@ A short night. A missed session. A work trip on race week.
 
 Your week will change, and that's fine. Move the hard run first, then fit the rest around it. Keep 48 hours between hard legs and hard runs, and the week still works.
 
-Get 1 training rule like this twice a week in the [free newsletter](/articles#newsletter).
+Get 1 training rule like this twice a week in the [free newsletter](/letters#newsletter).

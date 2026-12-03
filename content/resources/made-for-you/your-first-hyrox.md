@@ -37,7 +37,7 @@ Your first HYROX is 8 km of running and [8 stations](/resources/stations/the-8-h
 
 Count your weeks with the [race countdown](/resources/tools/race-countdown).
 
-- **Weeks 1 to 4, base:** run 2 to 3 times a week, at an [easy, talking pace](/articles/lifting-and-running-same-week). Lift twice a week with full body sessions.
+- **Weeks 1 to 4, base:** run 2 to 3 times a week, at an [easy, talking pace](/letters/lifting-and-running-same-week). Lift twice a week with full body sessions.
 - **Weeks 5 to 10, race prep:** add 1 run with 1 km repeats. After each run, practise 2 or 3 stations. You're training to run on tired legs.
 - **Weeks 11 and 12, taper:** cut your volume in half. Keep 1 short session at race pace.
 
@@ -63,6 +63,6 @@ Then it's 1 km, 1 station, 8 times. Between each run and each station, you cross
 
 - Check your loads: [HYROX weights by division](/resources/tools/hyrox-weights).
 - Pick your date: [race calendar](/races).
-- Not sure HYROX is your race? Read [HYROX, ATHX or DEKA: 3 rules to pick](/articles/hyrox-athx-deka-which-race).
+- Not sure HYROX is your race? Read [HYROX, ATHX or DEKA: 3 rules to pick](/letters/hyrox-athx-deka-which-race).
 
 Your goal for race 1: cross the line and learn your numbers. Race 2 is where you chase a time.

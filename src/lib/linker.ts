@@ -13,10 +13,10 @@ const TERMS: Term[] = [
   { href: "/resources/side-by-side/hyrox-vs-athx-vs-deka", phrases: ["HYROX vs ATHX vs DEKA", "HYROX, ATHX and DEKA", "HYROX, ATHX or DEKA", "DEKA STRONG", "DEKA FIT"] },
   { href: "/resources/made-for-you/your-first-hyrox", phrases: ["your first HYROX", "first HYROX", "first-timers", "first race"] },
   { href: "/resources/made-for-you/lifters-new-to-running", phrases: ["new to running", "from the gym", "live in the gym", "lift more than you run"] },
-  { href: "/articles/lifting-and-running-same-week", phrases: ["hard legs and hard runs", "48 hours", "lift and run", "lifting and running", "easy runs"] },
-  { href: "/articles/hyrox-athx-deka-which-race", phrases: ["pick your first race", "which race", "3 rules to pick"] },
-  { href: "/articles/hybrid-training-science", phrases: ["interference effect", "concurrent training", "cardio kills gains", "kill your gains", "what the research says", "running economy"] },
-  { href: "/articles/hybrid-race-calendar-2027", phrases: ["World Championships", "championships", "2027 season", "Hong Kong"] },
+  { href: "/letters/lifting-and-running-same-week", phrases: ["hard legs and hard runs", "48 hours", "lift and run", "lifting and running", "easy runs"] },
+  { href: "/letters/hyrox-athx-deka-which-race", phrases: ["pick your first race", "which race", "3 rules to pick"] },
+  { href: "/letters/hybrid-training-science", phrases: ["interference effect", "concurrent training", "cardio kills gains", "kill your gains", "what the research says", "running economy"] },
+  { href: "/letters/hybrid-race-calendar-2027", phrases: ["World Championships", "championships", "2027 season", "Hong Kong"] },
   ];
 
 const MAX_LINKS = 8;

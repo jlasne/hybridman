@@ -5,7 +5,7 @@ import type { Linkable } from "./linker";
 /** Every article and guide, in one list, for related links. */
 export function allPages(): Linkable[] {
   const posts = getPosts().map((p) => ({
-    path: `/articles/${p.slug}`,
+    path: `/letters/${p.slug}`,
     title: p.title,
     description: p.description,
     kind: "Article",

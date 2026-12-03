@@ -1,5 +1,5 @@
 ---
-title: "Muscle and endurance at the same time: what 9 studies say"
+title: "Muscle and endurance at the same time: what 10 studies say"
 description: "Does running kill your gains? 45 years of research in plain words: what costs you muscle, what doesn't, and 6 rules to lift and run in the same plan."
 date: "2026-12-03"
 category: "Training"
@@ -34,7 +34,7 @@ sources:
   - title: "Schumann et al. 2022. Compatibility of concurrent aerobic and strength training for skeletal muscle size and function. Sports Medicine"
     url: "https://pubmed.ncbi.nlm.nih.gov/34757594/"
   - title: "Lundberg et al. 2022. The effects of concurrent aerobic and strength training on muscle fiber hypertrophy. Sports Medicine"
-    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9474354/"
+    url: "https://pmc.ncbi.nlm.nih.gov/letters/PMC9474354/"
   - title: "Robineau et al. 2016. Specific training effects of concurrent aerobic and strength exercises depend on recovery duration. Journal of Strength and Conditioning Research"
     url: "https://pubmed.ncbi.nlm.nih.gov/25546450/"
   - title: "Eddens et al. 2018. The role of intra-session exercise sequence in the interference effect. Sports Medicine"
@@ -46,8 +46,8 @@ sources:
   - title: "Morton et al. 2018. Protein supplementation and resistance training gains in muscle mass and strength. British Journal of Sports Medicine"
     url: "https://pubmed.ncbi.nlm.nih.gov/28698222/"
   - title: "Brandt et al. 2025. Acute physiological responses and performance determinants in HYROX. Frontiers in Physiology"
-    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/"
-next: "/articles/lifting-and-running-same-week"
+    url: "https://pmc.ncbi.nlm.nih.gov/letters/PMC11994925/"
+next: "/letters/lifting-and-running-same-week"
 ---
 
 In 1980, a researcher named Robert Hickson split people into 3 groups for 10 weeks.
@@ -96,7 +96,7 @@ Strong legs carry you through that last station. A big engine carries you throug
 ## 6 rules from the research
 
 **1. Leave 6 hours between a lift and a hard run. 24 is better.**
-A 2016 study split 58 rugby players into groups for 7 weeks. Back-to-back sessions gave the smallest gains. 24 hours between them gave the best gains in strength and aerobic fitness. The full week plan is in [48 hours between hard legs and hard runs](/articles/lifting-and-running-same-week).
+A 2016 study split 58 rugby players into groups for 7 weeks. Back-to-back sessions gave the smallest gains. 24 hours between them gave the best gains in strength and aerobic fitness. The full week plan is in [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week).
 
 **2. Same session? Lift first if leg strength is your priority.**
 A 2018 meta-analysis found 6.9% more lower-body strength gains when people lifted before cardio. Another found 4 kg more on the 1-rep max. Order made no difference to muscle size or to aerobic fitness.

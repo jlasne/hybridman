@@ -5,7 +5,7 @@ updated: "2026-12-03"
 tool: "countdown"
 order: 3
 level: "All levels"
-next: "/articles/hyrox-athx-deka-which-race"
+next: "/letters/hyrox-athx-deka-which-race"
 keywords: ["hyrox countdown", "how many weeks to train for hyrox", "hyrox training plan 12 weeks", "hyrox taper", "race countdown"]
 takeaways:
   - "12 weeks is the standard window to prepare for a hybrid race."
@@ -32,7 +32,7 @@ Pick your date above. You'll see how many weeks you have left and the phase you'
 
 ## The 4 phases
 
-- **More than 12 weeks out: build your base.** Muscle and running both progress, [48 hours apart](/articles/lifting-and-running-same-week). This is the time to fix a [weak station](/resources/stations/the-8-hyrox-stations).
+- **More than 12 weeks out: build your base.** Muscle and running both progress, [48 hours apart](/letters/lifting-and-running-same-week). This is the time to fix a [weak station](/resources/stations/the-8-hyrox-stations).
 - **12 to 3 weeks out: race prep.** Running and race-specific work go up. 2 lifting sessions a week hold your strength.
 - **The last 2 weeks: taper.** Cut your volume in half and keep 1 short session at race pace. You arrive fresh.
 - **Race week:** short, easy sessions. Sleep, eat as usual and check your division, start time and [station weights](/resources/tools/hyrox-weights).
@@ -41,6 +41,6 @@ Pick your date above. You'll see how many weeks you have left and the phase you'
 
 ## No date yet?
 
-Find your race in the [race calendar](/races), or see [3 championships and 12 races to plan before June 2027](/articles/hybrid-race-calendar-2027).
+Find your race in the [race calendar](/races), or see [3 championships and 12 races to plan before June 2027](/letters/hybrid-race-calendar-2027).
 
 Pick a date, add it to your calendar, and your countdown starts today.

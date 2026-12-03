@@ -1,7 +1,7 @@
 # Daily article autopilot
 
 Runs once a day from a scheduled task. Approved by Jeremy on 2026-12-03: "programmer la rédaction de tout le content du site en automatique et push tout en ligne".
-Goal: 1 new article a day on www.hybridman.app, as good as /articles/hybrid-training-science.
+Goal: 1 new article a day on www.hybridman.app, as good as /letters/hybrid-training-science.
 
 ## 0. Setup
 
@@ -51,12 +51,12 @@ If a check fails and you cannot fix it, publish nothing and stop with a short no
 
 ## 6. Publish
 
-1. Mark the topic in docs/article-backlog.md: add "· published: /articles/<slug>" at the end of its line.
+1. Mark the topic in docs/article-backlog.md: add "· published: /letters/<slug>" at the end of its line.
 2. Commit with a message like "Article: <title>". End the message with the attribution lines your session gives you.
 3. Push to `claude/tender-brown-xjmcek`.
 4. Deploy to production with the Vercel tool create_deployment: slug `jeremys-projects-10271e92`, skipAutoDetectionConfirmation `1`, requestBody `{name: "hybridman", project: "hybridman", target: "production", gitSource: {type: "github", org: "jlasne", repo: "hybridman", ref: "claude/tender-brown-xjmcek", sha: <the new commit>}}`.
    If the Vercel tool is not available in your session, skip the deploy and say so in your final 2 lines: "pushed, deploy pending". The next deploy ships every pushed article.
-5. Poll https://www.hybridman.app/articles/<slug> every 10 seconds, up to 5 minutes, until it answers 200 with the title.
+5. Poll https://www.hybridman.app/letters/<slug> every 10 seconds, up to 5 minutes, until it answers 200 with the title.
 6. End with 2 lines: the title and the live link.
 
 ## Never

@@ -4,7 +4,7 @@ export const COACHING_URL = "https://www.physiquebydiogo.com/?apply=1#coach";
 export const INSTAGRAM_URL = "https://www.instagram.com/physiquebydiogo";
 export const CONTACT_EMAIL = "diogo@hybridman.app";
 
-// Newsletter: 2 emails a week. Articles live in /articles, tools and guides in /resources.
+// Newsletter: 2 emails a week. Articles live in /letters, tools and guides in /resources.
 export const SPLITS = {
   name: "Newsletter",
   cadence: "2 emails a week",

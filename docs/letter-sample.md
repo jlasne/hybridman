@@ -38,4 +38,4 @@ Reply with your number. I read every reply.
 
 Diogo
 
-P.S. The full plan, with a sample week: [48 hours between hard legs and hard runs](https://www.hybridman.app/articles/lifting-and-running-same-week).
+P.S. The full plan, with a sample week: [48 hours between hard legs and hard runs](https://www.hybridman.app/letters/lifting-and-running-same-week).

@@ -13,7 +13,7 @@ const COLS = [
       { label: "The 8 HYROX stations", href: "/resources/stations/the-8-hyrox-stations" },
       { label: "HYROX weights", href: "/resources/tools/hyrox-weights" },
       { label: "Your first HYROX", href: "/resources/made-for-you/your-first-hyrox" },
-      { label: "All articles", href: "/articles" },
+      { label: "All letters", href: "/letters" },
     ],
   },
   {
@@ -29,9 +29,9 @@ const COLS = [
   {
     title: "Newsletter",
     links: [
-      { label: "Get the newsletter", href: "/articles#newsletter" },
-      { label: "All articles", href: "/articles" },
-      { label: "Questions", href: "/articles#faq" },
+      { label: "Get the newsletter", href: "/letters#newsletter" },
+      { label: "All letters", href: "/letters" },
+      { label: "Questions", href: "/letters#faq" },
     ],
   },
   {

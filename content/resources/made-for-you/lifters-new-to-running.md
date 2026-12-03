@@ -4,7 +4,7 @@ description: "You're strong. The 8 km of running between stations is the new par
 updated: "2026-12-03"
 order: 2
 level: "Beginner"
-next: "/articles/hybrid-race-calendar-2027"
+next: "/letters/hybrid-race-calendar-2027"
 keywords: ["hybrid training for lifters", "running for lifters", "hyrox running training plan", "how to train for hyrox running", "lifting and running"]
 takeaways:
   - "Run 3 times a week, 20 to 30 minutes, at a pace where you can talk."
@@ -50,9 +50,9 @@ Running eats into recovery, and your legs feel it first.
 1. **48 hours between a heavy leg day and a hard run.** Squats on Monday, hard run on Wednesday.
 2. **Keep your heavy lifts, cut 1 set.** Same weights, 1 set less, while your running grows.
 
-The full week, with a sample plan: [48 hours between hard legs and hard runs](/articles/lifting-and-running-same-week).
+The full week, with a sample plan: [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week).
 
-Worried about your gains? A 2022 review of 43 studies found that adding cardio did not reduce muscle size or max strength. The studies, in plain words: [muscle and endurance at the same time](/articles/hybrid-training-science).
+Worried about your gains? A 2022 review of 43 studies found that adding cardio did not reduce muscle size or max strength. The studies, in plain words: [muscle and endurance at the same time](/letters/hybrid-training-science).
 
 ## Week 5: your first hard session
 

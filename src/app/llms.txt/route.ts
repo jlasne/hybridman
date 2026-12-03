@@ -15,7 +15,7 @@ export function GET() {
     "",
     "## Key pages",
     `- [Race calendar](${SITE}/races): upcoming HYROX, ATHX and DEKA races in the US and Europe`,
-    `- [Articles and newsletter](${SITE}/articles): 2 free emails a week`,
+    `- [Letters and newsletter](${SITE}/letters): 2 free emails a week`,
     `- [About Diogo](${SITE}/diogo): the coach behind Hybridman`,
     "",
   ];
@@ -24,6 +24,6 @@ export function GET() {
     if (!items.length) continue;
     lines.push(`## ${c.name}`, ...items.map((r) => `- [${r.title}](${SITE}${resourceHref(r)}): ${r.description}`), "");
   }
-  lines.push("## Articles", ...getPosts().map((p) => `- [${p.title}](${SITE}/articles/${p.slug}): ${p.description}`), "");
+  lines.push("## Letters", ...getPosts().map((p) => `- [${p.title}](${SITE}/letters/${p.slug}): ${p.description}`), "");
   return new Response(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }

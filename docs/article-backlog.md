@@ -1,7 +1,7 @@
 # Article backlog
 
 Approved by Jeremy on 2026-12-03 for the daily autopilot (see docs/autopilot.md).
-When a topic is published, the autopilot adds "· published: /articles/<slug>" at the end of its line.
+When a topic is published, the autopilot adds "· published: /letters/<slug>" at the end of its line.
 Order of work: Science topics first (31 to 36), then 1 to 30 in order.
 
 Built from Google search suggestions (US, 2026-12-03). Keyword tools with volumes were unavailable (Semrush out of units, Ahrefs plan too small).
@@ -44,7 +44,7 @@ Each topic: working title · level · searches it answers.
 30. Knees and lower back: preventing injury in hybrid training · All levels · "hyrox injury prevention", "hyrox knee injury"
 
 ## Science (study-backed, plain words)
-31. Does cardio kill gains? The interference effect explained · All levels · "does cardio kill gains", "interference effect" · published: /articles/hybrid-training-science
+31. Does cardio kill gains? The interference effect explained · All levels · "does cardio kill gains", "interference effect" · published: /letters/hybrid-training-science
 32. Strength training makes you a faster runner: what the studies show · Beginner · "strength training for runners", "running economy"
 33. Protein for hybrid athletes: how much, when, and what the research says · All levels · "protein for hybrid athletes", "how much protein hyrox"
 34. Zone 2 or intervals? What the research says for hybrid athletes · Intermediate · "zone 2 vs hiit", "polarized training"
