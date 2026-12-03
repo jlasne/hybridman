@@ -96,10 +96,14 @@ export default function SiteFooter({ base = "" }: { base?: string }) {
           <p>Founded by Diogo, hybrid coach and creator of the PHYSIQUE Hybrid Method®</p>
           <p>© 2026 Hybridman. All Rights Reserved.</p>
         </div>
-        <div className="wordmark" aria-hidden="true" data-wordmark>
-          {WORDMARK.map((c, i) => (
-            <span key={i}>{c}</span>
-          ))}
+        <div className="sig" aria-hidden="true" data-sig>
+          <div className="wordmark" data-wordmark>
+            {WORDMARK.map((c, i) => (
+              <span key={i}>{c}</span>
+            ))}
+          </div>
+          <span className="sig__rule" data-sig-rule />
+          <span className="sig__tag" data-sig-tag>Muscles &amp; Miles</span>
         </div>
       </div>
     </footer>

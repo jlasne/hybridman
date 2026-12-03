@@ -407,6 +407,13 @@ export default function Interactions() {
           stagger: ANIM.wordmark.stagger,
           scrollTrigger: { trigger: "[data-wordmark]", start: "top 95%", once: true },
         });
+
+        // Signature: the gradient line draws left to right, then the tagline fades in
+        if ($("[data-sig]")) {
+          const sig = gsap.timeline({ scrollTrigger: { trigger: "[data-sig]", start: "top 90%", once: true }, delay: 0.35 });
+          sig.from("[data-sig-rule]", { scaleX: 0, duration: 1.2, ease: "power3.inOut" })
+             .from("[data-sig-tag]", { opacity: 0, y: 12, duration: 0.8, ease: "power3.out" }, "-=0.5");
+        }
       });
 
       const refresh = () => ScrollTrigger.refresh();

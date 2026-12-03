@@ -3,7 +3,7 @@ import { Archivo, Hanken_Grotesk, Instrument_Serif } from "next/font/google";
 import "./globals.css";
 
 // Same three families and weights as physiquebydiogo.com
-const display = Archivo({ variable: "--font-archivo", subsets: ["latin"], weight: "600" });
+const display = Archivo({ variable: "--font-archivo", subsets: ["latin"], weight: ["600", "900"] });
 const text = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"], weight: ["400", "700"] });
 const serif = Instrument_Serif({ variable: "--font-instrument", subsets: ["latin"], weight: "400" });
 
