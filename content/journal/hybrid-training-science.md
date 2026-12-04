@@ -87,7 +87,7 @@ So what? The dose matters more than the sport. Most of your runs should be easy,
 
 Here's the part gym talk forgets. Strength training helps your engine.
 
-A 2014 review by Rønnestad and Mujika found that heavy or explosive strength training improves running economy. You use less energy at the same pace.
+A 2014 review by Rønnestad and Mujika found that heavy or explosive strength training improves running economy. You use less energy at the same pace. The full story, with a plan: [strength training makes you a faster runner](/letters/strength-training-for-runners).
 
 For a hybrid race, that matters twice. The first HYROX study, published in 2025, tested 11 athletes. The fastest had a higher VO2max, more endurance training and less body fat. Their heart rate, lactate and effort all peaked on the last station: the wall balls.
 

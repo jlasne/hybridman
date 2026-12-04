@@ -15,7 +15,8 @@ const TERMS: Term[] = [
   { href: "/resources/made-for-you/lifters-new-to-running", phrases: ["new to running", "from the gym", "live in the gym", "lift more than you run"] },
   { href: "/letters/lifting-and-running-same-week", phrases: ["hard legs and hard runs", "48 hours", "lift and run", "lifting and running", "easy runs"] },
   { href: "/letters/hyrox-athx-deka-which-race", phrases: ["pick your first race", "which race", "3 rules to pick"] },
-  { href: "/letters/hybrid-training-science", phrases: ["interference effect", "concurrent training", "cardio kills gains", "kill your gains", "what the research says", "running economy"] },
+  { href: "/letters/hybrid-training-science", phrases: ["interference effect", "concurrent training", "cardio kills gains", "kill your gains", "what the research says"] },
+  { href: "/letters/strength-training-for-runners", phrases: ["strength training for runners", "running economy", "faster runner", "lifting for runners", "half squats"] },
   { href: "/letters/hybrid-race-calendar-2027", phrases: ["World Championships", "championships", "2027 season", "Hong Kong"] },
   ];
 
