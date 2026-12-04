@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { SETUP_LABEL } from './data/exercises'
 import { RACE_LABEL } from './engine/coach'
-import type { AppState } from './engine/types'
+import { weeklyTime } from './engine/onboarding'
+import type { AppState, CoachHistory, Profile, Source } from './engine/types'
 import { currentWeek } from './store'
 
 interface ReceptionPlugin {
@@ -42,27 +43,53 @@ export function useSupportUnread(): number {
   return n
 }
 
-const PRIORITY: Record<string, string> = { strength: 'Strength first', balanced: 'Balanced', run: 'Running first' }
-const EXPERIENCE: Record<string, string> = { beginner: 'Under 1 year', intermediate: '1 to 3 years', advanced: '3 years and more' }
+// Values stay stable: support automations match on them (up to 4 rules each).
+const TRAINING: Record<string, string> = { strength: 'Hybrid, strength first', balanced: 'Hybrid, balanced', run: 'Hybrid, running first' }
+const EXPERIENCE: Record<string, string> = { beginner: 'New', intermediate: 'Regular', advanced: 'Advanced' }
+const FROM: Record<string, string> = { lifts: ' (from lifts)', coach: ' (from coach answer)', default: ' (default)', profile: ' (set in Profile)' }
+const COACHED: Record<CoachHistory, string> = { coach: 'Personal coach', program: 'App or program', self: 'Self-coached', new: 'New to training' }
+const HEARD: Record<Source, string> = {
+  instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', diogo: 'Trains with Diogo',
+  friend: 'Friend or training partner', gym: 'Gym, box or race', store: 'Play Store search', other: 'Other',
+}
 
-/** User details the support team sees next to each chat. Names go through identify only. */
+// weeklyTime() builds 3 plan weeks: computed once per profile object.
+let timeFor: Profile | null = null
+let timeLabel = ''
+function weeklyLabel(p: Profile): string {
+  if (p !== timeFor) { timeFor = p; timeLabel = `About ${weeklyTime(p).label}` }
+  return timeLabel
+}
+
+/** User details the support team sees next to each chat. Names go through identify only.
+ *  No lift numbers or run times: fitness data stays on the phone until the founder approves sending it.
+ *  Reception keeps 20 entries at most (more empties the whole dictionary), keys 1 to 64 chars, values 512. */
 function metadataOf(s: AppState): Record<string, string> {
   const p = s.profile!
+  const su = p.signup
   const last = s.logs.reduce((a, l) => (l.date > a ? l.date : a), '')
   const m: Record<string, string> = {
-    Training: p.mode === 'hybrid' ? 'Strength + running' : 'Strength only',
+    Training: p.mode === 'hybrid' ? TRAINING[p.priority ?? 'balanced'] : 'Strength only',
     'Days per week': String(p.days.length),
-    Experience: EXPERIENCE[p.experience] ?? p.experience,
+    'Weekly time': weeklyLabel(p),
     Equipment: SETUP_LABEL[p.setup],
-    'Program week': String(currentWeek(p) + 1),
-    'Signed up': p.startDate,
-    'Sessions logged': String(s.logs.length),
+    Experience: (EXPERIENCE[p.experience] ?? p.experience) + (su ? FROM[su.experienceFrom] ?? '' : ''),
   }
-  if (p.mode === 'hybrid') m.Priority = PRIORITY[p.priority ?? 'balanced']
-  if (last) m['Last session'] = last
+  if (su) {
+    m['Coached before'] = COACHED[su.coach]
+    m['Heard from'] = su.source == null ? 'Skipped' : su.source === 'other' && su.sourceText ? `Other: ${su.sourceText}` : HEARD[su.source]
+  }
   if (p.race) m['Target race'] = `${RACE_LABEL[p.race.kind]} on ${p.race.date}`
+  m['Program week'] = String(currentWeek(p) + 1)
+  m['Signed up'] = su?.at ?? p.startDate // v1.4 profiles keep the Monday of their first week, the only date they have
+  m['Sessions logged'] = String(s.logs.length)
+  if (last) m['Last session'] = last
   if (p.focus?.length) m.Focus = p.focus.map((f) => f.label).join(', ')
-  return m
+  if (su) m.Onboarding = `v${su.v}`
+  return Object.fromEntries(Object.entries(m)
+    .filter(([k, v]) => k.length >= 1 && k.length <= 64 && v !== '')
+    .map(([k, v]) => [k, v.slice(0, 512)])
+    .slice(0, 20))
 }
 
 let lastName: string | null | undefined

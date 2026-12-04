@@ -21,6 +21,43 @@ export interface Profile {
   runBase?: boolean // false = cannot run 30 min non-stop yet: run-walk until graduation
   deloads?: { w: number; why: string }[] // deload weeks brought forward by the fatigue check
   focus?: FocusTarget[] // up to 2 starred metrics that shape the sessions
+  signup?: Signup // onboarding answers that do not drive the plan (segments, attribution)
+  projection?: Projection[] // the week-12 estimate shown in onboarding: 1 or 2 panels
+  maxes?: Record<string, MaxEntry> // exercise id -> the heaviest recent set the member entered; suggest() sets first loads from it
+  maxSkip?: Record<string, true> // "I don't know": the session finds the weight, never asked again
+}
+
+/** A recent hard set, as entered (not a tested max). e1rm() turns it into an estimated max. */
+export interface MaxEntry { w: number; r: number; date: string }
+
+export type CoachHistory = 'coach' | 'program' | 'self' | 'new'
+export type Source = 'instagram' | 'tiktok' | 'youtube' | 'diogo' | 'friend' | 'gym' | 'store' | 'other'
+export type LiftKey = 'squat' | 'bench' | 'deadlift'
+
+/** Onboarding v2 answers kept for segments and support. */
+export interface Signup {
+  v: 2 // onboarding version
+  at: string // ISO sign-up date
+  coach: CoachHistory
+  source: Source | null // null = skipped
+  sourceText?: string // "Other", 24 chars max
+  experienceFrom: 'coach' | 'lifts' | 'default' | 'profile' // how the level was inferred; 'profile' = picked by the member in Profile
+  weeklyMin: number // weeklyTime().weeklyMin at sign-up
+}
+
+/** One panel of the onboarding gap graph: today vs week 12. */
+export interface Projection {
+  side: 'muscles' | 'miles'
+  kind: 'lift' | 'fiveK' | 'nonstop' | 'runMin' | 'sessions'
+  label: string // "Squat, estimated max"
+  exId?: string // 'back-squat' | 'deadlift' | 'bench' for kind 'lift'
+  start: number // kg, seconds, minutes or count
+  target: number // week-12 value
+  low?: number // band, estimates only
+  high?: number
+  monthly?: number // rate used, after the priority factor
+  estimate: boolean // false = plan data
+  made: string // ISO date
 }
 
 /** A starred metric, resolved to what the plan can train more. */
@@ -148,7 +185,7 @@ export interface AppState {
   logs: Log[]
   weeks: Record<number, WeekOverride>
   skipped: Record<string, true>
-  connections: { health: boolean; garmin: boolean; strava: boolean }
+  connections?: { health: boolean; garmin: boolean; strava: boolean } // legacy: no integration ships yet; kept so old saves and backups load
   metrics?: TrackedMetric[] // the member's own progress metrics
   entries?: MetricEntry[] // manual results (race times, PRs, custom)
   dismissed?: Record<string, true> // cards the member closed (weekly recap...)

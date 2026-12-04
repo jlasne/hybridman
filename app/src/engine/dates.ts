@@ -22,6 +22,9 @@ export function parseIso(s: string): Date {
 
 export const weekday = (d: Date) => (d.getDay() + 6) % 7 // Monday = 0
 
+/** "Full body A" -> "full body A": mid-sentence, the variant letter stays. */
+export const lc = (t: string) => t.charAt(0).toLowerCase() + t.slice(1)
+
 export function mondayOf(d: Date): Date {
   const m = new Date(d)
   m.setHours(0, 0, 0, 0)

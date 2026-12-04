@@ -7,7 +7,9 @@ import type { AppState, Log, Profile, WeekOverride, SessionId, ExerciseLog, Trac
 
 const KEY = 'hybridman.v1'
 
-const EMPTY: AppState = { version: 1, profile: null, logs: [], weeks: {}, skipped: {}, connections: { health: false, garmin: false, strava: false } }
+// Old saves may still hold `connections` (Health Connect, Garmin, Strava toggles from v1). Nothing reads it now; it
+// stays optional in AppState so those saves and backups load unchanged.
+const EMPTY: AppState = { version: 1, profile: null, logs: [], weeks: {}, skipped: {} }
 
 type Action =
   | { t: 'profile'; p: Profile }
@@ -16,7 +18,6 @@ type Action =
   | { t: 'week'; w: number; ov: WeekOverride }
   | { t: 'seen'; w: number }
   | { t: 'skip'; key: string }
-  | { t: 'connect'; k: keyof AppState['connections'] }
   | { t: 'replace'; s: AppState }
   | { t: 'metrics'; m: TrackedMetric[] }
   | { t: 'entry'; e: MetricEntry }
@@ -33,7 +34,6 @@ function reducer(s: AppState, a: Action): AppState {
     case 'week': return { ...s, weeks: { ...s.weeks, [a.w]: a.ov } }
     case 'seen': return s.weeks[a.w] ? { ...s, weeks: { ...s.weeks, [a.w]: { ...s.weeks[a.w], seen: true } } } : s
     case 'skip': return { ...s, skipped: { ...s.skipped, [a.key]: true } }
-    case 'connect': return { ...s, connections: { ...s.connections, [a.k]: !s.connections[a.k] } }
     case 'replace': return a.s
     case 'metrics': return { ...s, metrics: a.m }
     case 'entry': return { ...s, entries: [...(s.entries ?? []), a.e] }
@@ -74,6 +74,14 @@ export function currentWeek(p: Profile): number {
 
 export function newProfileStart(): string {
   return iso(mondayOf(todayLocal()))
+}
+
+/** Dev mode shows tools for demos and screenshots (the demo history loader in Profile).
+ *  On in `npm run dev` (import.meta.env.DEV), or on any build after running
+ *  `localStorage.setItem('hybridman.dev', '1')` in the web inspector; remove the key to turn it off. */
+export function devMode(): boolean {
+  if (import.meta.env.DEV) return true
+  try { return localStorage.getItem('hybridman.dev') === '1' } catch { return false }
 }
 
 // ---------- Demo history: 3 weeks of realistic training, built with the real engine ----------

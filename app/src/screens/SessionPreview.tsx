@@ -1,7 +1,8 @@
-import { Icon, Why, Gloss } from '../ui/kit'
+import { Icon, Why, Gloss, haptic } from '../ui/kit'
 import { CoachNotes } from '../ui/CoachNotes'
 import { byId } from '../data/exercises'
-import { suggest, TAG_LABEL } from '../engine/progress'
+import { maxesToAsk, suggest, TAG_LABEL } from '../engine/progress'
+import { sessionFocus } from '../engine/plan'
 import { DAY_LONG, fmtClock, fmtPace } from '../engine/dates'
 import type { PlannedSession } from '../engine/types'
 import { useStore } from '../store'
@@ -11,11 +12,14 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
   const p = s.profile!
   const log = s.logs.find((l) => l.key === sess.key)
   const done = !!log
+  const ask = done ? [] : maxesToAsk(p, s.logs, sess)
   return (
     <div className="stack gap-12">
       <span className="eyebrow">{sess.day != null ? DAY_LONG[sess.day] : 'Not scheduled'} · {sess.durationMin} min</span>
       <h3 className="display d-l">{sess.title}</h3>
+      {!done && <span className="small muted" style={{ marginTop: -4 }}>{sessionFocus(sess)}</span>}
       <Why>{sess.why}</Why>
+      {ask.length > 0 && <p className="small muted">Before you start, {ask.length > 1 ? `${ask.length} questions set your start weights` : '1 question sets your start weight'} on {ask.map((id) => byId(id).name).join(' and ')}.</p>}
       {!done && <CoachNotes notes={sess.notes} />}
       {log ? (
         <>
@@ -68,7 +72,7 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
           </ul>
         </>
       )}
-      {onStart && !done && <button className="btn lime mt-8" onClick={onStart}><Icon n="play" s={16} /> {startLabel ?? 'Start session'}</button>}
+      {onStart && !done && <button className="btn lime mt-8" onClick={() => { haptic.hit(); onStart() }}><Icon n="play" s={16} /> {startLabel ?? 'Start session'}</button>}
       {done && <div className="chip on" style={{ alignSelf: 'flex-start' }}><Icon n="check" s={12} w={3} /> Done</div>}
     </div>
   )

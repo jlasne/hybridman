@@ -1,6 +1,7 @@
 // Starred metrics: turn a metric the member follows into extra training, and say what changes.
 import { EXERCISES, SETUP_EQUIPMENT, available, byId } from '../data/exercises'
 import { FOCUS_MAX, META, enduranceRun, focusHost, sessionsFor, plannedExercises } from './plan'
+import { lc } from './dates'
 import type { FocusTarget, Profile, TrackedMetric } from './types'
 
 export { FOCUS_MAX }
@@ -31,7 +32,7 @@ export function focusEffect(t: FocusTarget, p: Profile): string[] {
   if (t.kind === 'run') {
     if (t.run === 'speed') return ['Intervals get 1 extra rep.', 'In a busy week, intervals are the last session dropped.']
     const id = enduranceRun(p)
-    return [`Your ${META[id].title.toLowerCase()} gets 10% longer.`, `In a busy week, the ${META[id].title.toLowerCase()} is the last session dropped.`]
+    return [`Your ${lc(META[id].title)} gets 10% longer.`, `In a busy week, the ${lc(META[id].title)} is the last session dropped.`]
   }
   const ids = sessionsFor(p).filter((id) => META[id].kind === 'strength')
   return t.exIds.map((exId) => {

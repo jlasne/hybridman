@@ -1,8 +1,8 @@
 # Hybridman coaching engine: what the app decides, and why
 
-Version 1.3, 3 December 2026. Owner: product team. To validate: Diogo.
+Version 1.5, 4 December 2026. Owner: product team. To validate: Diogo.
 
-**tl;dr** The app coaches with fixed, readable rules. No AI decides a load or a run. The member does 3 things: says how they feel, ticks their sets, ends the session. Everything else adapts on its own and explains itself in one sentence. Each rule below lists its trigger, its effect, the reason behind it and the numbers we chose. All numbers are our defaults until Diogo validates them. Each rule has a scenario test (`npm run test:coach`, 43 tests).
+**tl;dr** The app coaches with fixed, readable rules. No AI decides a load or a run. The member does 3 things: says how they feel, ticks their sets, ends the session. Everything else adapts on its own and explains itself in one sentence. Each rule below lists its trigger, its effect, the reason behind it and the numbers we chose. All numbers are our defaults until Diogo validates them. Each rule has a scenario test (`npm run test:coach`, 94 tests).
 
 ---
 
@@ -50,15 +50,17 @@ How to read each rule: **Trigger** (what the app sees) → **Action** (what chan
 | **Two misses before stepping back** (new) | Reps under the range at the same weight in 2 sessions in a row | −5% | One bad day is noise. Two is a signal. Before: one bad day dropped the load |
 | One miss | First session under the range | Same weight, target the bottom of the range | Gives the member a second chance |
 | **Warm-up sets** (new) | Main lift at 30 kg or more | 60 kg+: 40% × 5, 60% × 3, 80% × 1. Under 60 kg: 50% × 8, 75% × 3. Not logged | Prepares joints and nervous system, low fatigue (Fradkin et al., 2010) |
-| **Blocks alternate** (new) | Lifters past year 1 | Odd blocks: main lift 4 to 6 reps (was 6 to 8), 3 min rest. Even blocks: 6 to 10 reps | Periodized programmes beat non-periodized ones for strength (Williams et al., 2017) |
-| **Load re-based on a new rep range** (new) | First session of a block with a different range | New load = estimated max (Epley) converted to the new top reps, × 0.97 | No guessing when reps change |
+| **Blocks alternate** (new) | Lifters past year 1 | Odd blocks: main lift 4 to 6 reps (was 6 to 8), 3 min rest. Even blocks: main lift 6 to 8 reps, 2.5 min rest. The hinge day (lower body B) sits 1 rep lower: 5 to 7, and 3 to 5 in a strength block | Periodized programmes beat non-periodized ones for strength (Williams et al., 2017) |
+| **Load re-based on a new rep range** (new) | First session of a block with a different range | New load = estimated max (Epley) converted to the new top reps, × 0.97. In a deload week, −10%, and the why line names that final weight (1.5) | No guessing when reps change |
 | **Accessory rotation** (new) | New block | Accessory slots switch between the 2 best moves for the member's kit. Main lifts never rotate | Variety keeps progress going, main lifts stay comparable (Kassiano et al., 2022) |
 | Readiness: Tired | Check-in before the session | 1 set less per move (min 2), no load increase | Training tired still counts; chasing records does not |
 | Readiness: Sore | Check-in | Loads held, swap suggested | Avoid loading a sore area |
 | **First session, beginner** (1.3.1) | No history, no known max, under 1 year of lifting | Start weight filled in: empty bar (20 kg, 40 kg for deadlifts), 8 kg dumbbells (4 kg on isolation moves), 20 kg on machines. Add weight set by set until 2 or 3 reps are left | A blank weight field stops beginners. A light start is safe and the next sessions adjust |
-| First session, 1 year and more | No history, no known max | Member picks a weight they could lift 2 or 3 more times. Said in plain words, no RPE | Experienced lifters know their numbers |
+| First session, 1 year and more | No history, no known max, "I don't know" answered | Member picks a weight they could lift 2 or 3 more times. Said in plain words, no RPE | Experienced lifters know their numbers |
+| **Start weight question** (1.5) | Strength session, main lift with no logged set, no max of its own and no barbell max that maps to it, member past year 1 | 1 question in the check-in, before "How do you feel today?": the heaviest recent set, in kg (step 2.5, the dumbbell step per hand) and reps (1, 3, 5 or 8). "I don't know: find it in the session" keeps the row above and is never asked again. 2 lifts per check-in at most. Accessories are never asked | One set calibrates an accessory. A main lift started blind costs a session |
+| **Start weight from a known number** (1.5) | First session on a lift with a known number | Order: the member's own set on that lift, then an onboarding max through its ratio, then a set on the barbell lift through the same ratio. Load = estimated max (Epley) converted to the top of the range, × 0.92: about 3 reps left. Example: 100 kg × 5 gives 85 kg × 8, or 90 kg × 6 in a strength block. Deload −10%, a painful zone −20%. The why line names the set and the weight shown, no RPE | A recent set is a number most lifters know. A tested 1-rep max is rare |
 
-**Numbers to validate:** load steps, RPE thresholds, warm-up percentages, rep ranges per block, the 0.97 safety factor.
+**Numbers to validate:** load steps, RPE thresholds, warm-up percentages, rep ranges per block, the 0.97 safety factor, the 0.92 start factor, the ratios between lifts (leg press 1.8 × squat, RDL 0.7 × deadlift, overhead press 0.62 × bench, and so on).
 
 ---
 
@@ -167,6 +169,8 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 | Session notes | Any adjustment | Shown on the session preview, the workout and the run brief |
 | **Focus metrics** (1.4) | Member stars up to 2 metrics in Progress | Starred lift: goes first in every session that has it, +1 set. Starred move missing from the plan: 2 sets at the end of the first session of its body region. 5 km time: intervals +1 rep. Longer distances and zone 2 pace: long run (or easy run) +10% time. A starred run is the last session dropped in a busy week. Extra lifting capped at 10% of the week's sets (min 2). Paused on deload, comeback and race weeks. Shown before confirming, and as a note on each session |
 | **Your numbers today** (1.4) | End of a session | Every followed metric the session moved, against the previous value |
+| **Program line** (1.5) | Always: Today (under the greeting, tap for the full line), Plan (above the week), Profile and the first week | A name and one line built from the plan's own numbers (`program()` in plan.ts). Strength only: Strength foundation (beginners), Volume block, Strength block. Hybrid: Balanced hybrid, Strength first, Running first; then the race names: race block (2 to 8 weeks out, not for strength first), taper (1 week out), race week. A deload week keeps the name and shows the deload sets and run minutes. The week's events (early deload, comeback, race countdown, the week after a race, starred metrics) stay separate |
+| **Session line** (1.5) | Session preview and today's session | One line per session: the main lift and its sets and reps, or the run's minutes in zone 2, the interval reps, the run-walk stage |
 
 ---
 
@@ -175,6 +179,7 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 | Moment | Taps | Required |
 |---|---|---|
 | Before the session | Ready / Tired / Sore | Yes, 1 tap |
+| Before the first session on a main lift | Heaviest recent set (kg and reps), or "I don't know" | Once per lift, 2 lifts per check-in at most |
 | Each set | Tick, change weight or reps if needed | Yes |
 | After each exercise | Effort (reps left) | Yes, 1 tap |
 | After a run | Time, distance, effort, optional heart rate | Prefilled |
@@ -210,9 +215,11 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 |---|---|
 | Coaching rules (comeback, fatigue, pain, run-walk, learned paces, race) | `src/engine/coach.ts` |
 | Plan, priorities, blocks, weekly cap, race week, notes | `src/engine/plan.ts` |
-| Load suggestions, warm-up, two-miss rule | `src/engine/progress.ts` |
+| Load suggestions, warm-up, two-miss rule, start weights (`knownMax`, `maxesToAsk`) | `src/engine/progress.ts` |
+| Program line, session line | `src/engine/plan.ts` (`program`, `sessionFocus`) |
+| Start weight question | `src/ui/MaxAsk.tsx`, shown in the check-in sheet (`src/App.tsx`) |
 | Readiness check-in | `src/engine/adapt.ts` |
-| Scenario tests (43) | `tests/coach.test.ts`, run `npm run test:coach` |
+| Scenario tests (94) | `tests/coach.test.ts`, run `npm run test:coach` |
 
 ---
 
@@ -233,6 +240,7 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 
 ## Changelog
 
+- **1.5 (4 Dec 2026)**: each program shows its name and one line with its numbers (Today, Plan); one line per session; start weights from the member's heaviest recent set, asked once per main lift in the check-in; deload texts name the weight shown; block notes give the session's real rep range (6 to 8, not 6 to 10); the glossary underlines only "your focus".
 - **1.4 (4 Dec 2026)**: focus metrics, metric changes on the session summary, training-day reminders, backup file, glossary, session history and performance explorer.
 - **1.3.1 (4 Dec 2026)**: session on the sign-up day, gentle short first week, beginner start weights, strength-only notes never mention running.
 - **1.3 (3 Dec 2026)**: priority and race, comeback, early deload, pain, weekly run cap, learned paces, interval tuning, run-walk, warm-up sets, two-miss rule, block periodization, accessory rotation, accessories, travel week, weekly recap.

@@ -1,16 +1,31 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { GLOSSARY, type Term } from '../data/glossary'
+import { useBack } from '../back'
 
+// Haptics by how often the action happens: the rarer the moment, the stronger the buzz.
+// Each one is a safe no-op where the device or the web has no vibration.
 export const haptic = {
+  /** Lightest. Answers, chips, toggles, tabs, RPE, stepper + and -: many times a session. */
+  pick: () => Haptics.selectionStart().then(() => Haptics.selectionChanged()).then(() => Haptics.selectionEnd()).catch(() => {}),
+  /** Rows, back, links, a sheet opening, a set logged. */
   tap: () => Haptics.impact({ style: ImpactStyle.Light }).catch(() => {}),
+  /** The lime button (start, continue), rest over. */
   hit: () => Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}),
+  /** Session saved, plan built, check-in done, backup saved. */
   win: () => Haptics.notification({ type: NotificationType.Success }).catch(() => {}),
+  /** Rare: a week done, a 5-week block done, a new best. */
+  big: () => Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {}),
+  /** Something blocked: fewer than 2 days picked, a missing weight, pain reported. */
+  warn: () => Haptics.notification({ type: NotificationType.Warning }).catch(() => {}),
 }
 
-type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | 'dumbbell' | 'run' | 'check' | 'close' | 'back' | 'info' | 'swap' | 'play' | 'pause' | 'plus' | 'minus' | 'chevron' | 'bolt' | 'trophy' | 'clock' | 'flame' | 'search' | 'link' | 'moon' | 'warn' | 'video' | 'skip' | 'calendar' | 'heart' | 'spark' | 'home' | 'star' | 'share' | 'chat'
+export type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | 'dumbbell' | 'run' | 'check' | 'close' | 'back' | 'info' | 'swap' | 'play' | 'pause' | 'plus' | 'minus' | 'chevron' | 'bolt' | 'trophy' | 'clock' | 'flame' | 'search' | 'link' | 'moon' | 'warn' | 'video' | 'skip' | 'calendar' | 'heart' | 'spark' | 'home' | 'star' | 'share' | 'chat' | 'camera' | 'download' | 'upload'
 
 const P: Record<IconName, ReactNode> = {
+  camera: <><path d="M4 8.5A1.5 1.5 0 015.5 7h2.3l1.5-2h5.4l1.5 2h2.3A1.5 1.5 0 0120 8.5v9a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 17.5z" /><circle cx="12" cy="12.8" r="3.3" /></>,
+  download: <><path d="M12 4v11" /><path d="M7.5 10.5L12 15l4.5-4.5" /><path d="M5 19.5h14" /></>,
+  upload: <><path d="M12 15V4" /><path d="M7.5 8.5L12 4l4.5 4.5" /><path d="M5 19.5h14" /></>,
   chat: <path d="M5 5.5h14a1.5 1.5 0 011.5 1.5v9a1.5 1.5 0 01-1.5 1.5H10l-4.5 3.5V17.5H5A1.5 1.5 0 013.5 16V7A1.5 1.5 0 015 5.5z" />,
   share: <><path d="M12 15V4" /><path d="M7.5 8.5L12 4l4.5 4.5" /><path d="M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5" /></>,
   star: <path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.8l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />,
@@ -129,11 +144,13 @@ function TermLink({ t, label }: { t: Term; label: string }) {
 }
 
 export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+  useBack(open, onClose) // Android Back and Escape close the sheet on top
   if (!open) return null
   return (
     <>
-      <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog">
+      {/* The sheet renders inline: its clicks stop here, so they never reach a card that holds it (Today's hero) */}
+      <div className="scrim" onClick={(e) => { e.stopPropagation(); onClose() }} />
+      <div className="sheet" role="dialog" onClick={(e) => e.stopPropagation()}>
         <div className="grabber" />
         {children}
       </div>
@@ -141,12 +158,15 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
   )
 }
 
-export function Toast({ msg, onDone }: { msg: ReactNode; onDone: () => void }) {
+/** A 2.6 s message. The icon says what kind: `trophy` for a new best, `warn` for a blocked action. */
+export function Toast({ msg, onDone, icon = 'check' }: { msg: ReactNode; onDone: () => void; icon?: IconName }) {
+  // The timer restarts only for a new message: a parent that re-renders every second keeps its 2.6 s
+  const done = useEffectEvent(onDone)
   useEffect(() => {
-    const t = setTimeout(onDone, 2600)
+    const t = setTimeout(() => done(), 2600)
     return () => clearTimeout(t)
-  }, [msg, onDone])
-  return <div className="toast"><Icon n="trophy" s={18} w={2.2} />{msg}</div>
+  }, [msg])
+  return <div className="toast" role={icon === 'warn' ? 'alert' : 'status'}><Icon n={icon} s={18} w={2.2} />{msg}</div>
 }
 
 export function Ring({ pct, size = 56, stroke = 5, color = 'var(--lime)', children }: { pct: number; size?: number; stroke?: number; color?: string; children?: ReactNode }) {
@@ -175,7 +195,7 @@ export function useNow(ms = 1000) {
 export function Stepper({ value, onChange, step, placeholder, decimals = 0 }: { value: number | null; onChange: (v: number | null) => void; step: number; placeholder?: string; decimals?: number }) {
   const [txt, setTxt] = useState(value == null ? '' : String(+value.toFixed(decimals)))
   useEffect(() => { setTxt(value == null ? '' : String(+value.toFixed(decimals))) }, [value, decimals])
-  const bump = (d: number) => { haptic.tap(); onChange(Math.max(0, +(((value ?? 0) + d).toFixed(2)))) }
+  const bump = (d: number) => { haptic.pick(); onChange(Math.max(0, +(((value ?? 0) + d).toFixed(2)))) }
   return (
     <div className="stepper">
       <button onClick={() => bump(-step)} aria-label="decrease">−</button>

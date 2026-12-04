@@ -4,8 +4,9 @@ import { SETUP_LABEL, type EquipmentSetup } from '../data/exercises'
 import { DAY_SHORT, fmtClock, fmtPace } from '../engine/dates'
 import type { AppState, Experience, Mode, Priority, Profile as P, RaceKind } from '../engine/types'
 import { RACE_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
+import { isDeload, program } from '../engine/plan'
 import { addDays, iso, todayLocal } from '../engine/dates'
-import { buildDemo, currentWeek, useStore } from '../store'
+import { buildDemo, currentWeek, devMode, useStore } from '../store'
 import { HowItWorks } from './Plan'
 import { HrSetupForm, ZoneTable } from '../ui/HrZones'
 import { METHOD_LABEL, hrMethod } from '../engine/hr'
@@ -15,31 +16,43 @@ import { fmtDate, parseIso } from '../engine/dates'
 
 export const COACH_URL = 'https://www.physiquebydiogo.com/?apply=1#coach'
 
+// The app version, read from package.json at build time: Vite inlines the "version" field.
+// The glob form keeps TypeScript out of JSON imports. Bump "version" in package.json for each release.
+const APP_VERSION = Object.values(import.meta.glob<string>('../../package.json', { eager: true, import: 'version' }))[0] ?? ''
+
+const EXP_LABEL: Record<Experience, string> = { beginner: 'New', intermediate: 'Regular', advanced: 'Advanced' }
+
 export default function Profile() {
   const { s, d } = useStore()
   const p = s.profile!
   const w = currentWeek(p)
-  const [sheet, setSheet] = useState<null | 'rules' | 'connect' | 'reset' | 'demo' | 'hr' | 'glossary' | 'restore'>(null)
-  const [msg, setMsg] = useState<string | null>(null)
+  const [sheet, setSheet] = useState<null | 'rules' | 'reset' | 'demo' | 'hr' | 'glossary' | 'restore'>(null)
+  const [remMsg, setRemMsg] = useState<string | null>(null)
+  const [restoreErr, setRestoreErr] = useState<string | null>(null)
   const [restore, setRestore] = useState<AppState | null>(null)
+  const [dayWarn, setDayWarn] = useState(false)
+  const [set5k, setSet5k] = useState(false) // "I know it" tapped: the slider shows, nothing saved until it moves
   const fileRef = useRef<HTMLInputElement>(null)
   const rem = s.reminders ?? DEFAULT_REMINDERS
   const setRem = async (x: Partial<typeof rem>) => {
-    haptic.tap()
-    if (x.on && !(await askReminderPermission())) { setMsg('Notifications are blocked for Hybridman. Allow them in your phone settings, then try again.'); return }
-    setMsg(null); d({ t: 'set', patch: { reminders: { ...rem, ...x } } })
+    haptic.pick()
+    if (x.on && !(await askReminderPermission())) { setRemMsg('Notifications are off for Hybridman. Turn them on in your phone settings, then try again.'); return }
+    setRemMsg(null); d({ t: 'set', patch: { reminders: { ...rem, ...x } } })
   }
   const backupAge = daysSince(s.lastBackup)
-  const [connectKey, setConnectKey] = useState<keyof AppState['connections']>('garmin')
+  const dev = devMode()
 
   // Changing the week shape clears this week's adjustments
-  const patch = (x: Partial<P>) => { haptic.tap(); d({ t: 'patch', p: x }); d({ t: 'week', w, ov: { assign: {}, note: '', seen: true } }) }
-
-  const CONN: [keyof AppState['connections'], string, string][] = [
-    ['health', 'Health Connect', 'Workouts and heart rate on Android'],
-    ['garmin', 'Garmin', 'Runs import, sessions to your watch'],
-    ['strava', 'Strava', 'Runs import, sessions shared'],
-  ]
+  const patch = (x: Partial<P>) => { haptic.pick(); d({ t: 'patch', p: x }); d({ t: 'week', w, ov: { assign: {}, note: '', seen: true } }) }
+  const toggleDay = (k: number) => {
+    const days = p.days.includes(k) ? p.days.filter((x) => x !== k) : [...p.days, k]
+    if (days.length < 2 || days.length > 6) { haptic.warn(); setDayWarn(true); return }
+    setDayWarn(false); patch({ days: days.sort() })
+  }
+  // The program in one line, from the same source as Today and Plan. A build week of this block, without a race
+  // or an early deload, so the line describes the choice above it, not this week's event.
+  const programLine = (x: Partial<P>) => program({ ...p, ...x, race: null, deloads: [] }, isDeload(w) ? w - 1 : w, s.logs).line
+  const prio = p.priority ?? 'balanced'
 
   return (
     <div className="screen">
@@ -67,27 +80,39 @@ export default function Profile() {
           <div className="stack gap-12" style={{ padding: 16 }}>
             <span className="small muted">What you train</span>
             <div className="seg">
-              {(['strength', 'hybrid'] as Mode[]).map((m) => <button key={m} className={p.mode === m ? 'on' : ''} onClick={() => patch({ mode: m, fiveK: m === 'hybrid' ? p.fiveK ?? 1650 : p.fiveK })}>{m === 'strength' ? 'Strength only' : 'Strength + run'}</button>)}
+              {(['strength', 'hybrid'] as Mode[]).map((m) => <button key={m} className={p.mode === m ? 'on' : ''} onClick={() => patch({ mode: m })}>{m === 'strength' ? 'Strength only' : 'Strength + running'}</button>)}
             </div>
             <span className="small muted mt-8">Training days</span>
             <div className="days">
-              {DAY_SHORT.map((dn, k) => <button key={k} className={`day-btn ${p.days.includes(k) ? 'on' : ''}`} style={{ height: 44 }} onClick={() => {
-                const days = p.days.includes(k) ? p.days.filter((x) => x !== k) : [...p.days, k]
-                if (days.length >= 2 && days.length <= 6) patch({ days: days.sort() })
-              }}>{dn.slice(0, 2)}</button>)}
+              {DAY_SHORT.map((dn, k) => <button key={k} className={`day-btn ${p.days.includes(k) ? 'on' : ''}`} style={{ height: 44 }} onClick={() => toggleDay(k)}>{dn.slice(0, 2)}</button>)}
             </div>
+            {dayWarn && <span className="small" role="status">Pick 2 to 6 days.</span>}
             <span className="small muted mt-8">Lifting experience</span>
             <div className="seg">
-              {(['beginner', 'intermediate', 'advanced'] as Experience[]).map((x) => <button key={x} className={p.experience === x ? 'on' : ''} onClick={() => patch({ experience: x })}>{x === 'beginner' ? '< 1 yr' : x === 'intermediate' ? '1–3 yrs' : '3+ yrs'}</button>)}
+              {(['beginner', 'intermediate', 'advanced'] as Experience[]).map((x) => <button key={x} className={p.experience === x ? 'on' : ''} onClick={() => patch({ experience: x, ...(p.signup ? { signup: { ...p.signup, experienceFrom: 'profile' as const } } : {}) })}>{EXP_LABEL[x]}</button>)}
             </div>
+            {p.mode === 'strength' && <span className="small muted">{programLine({})}</span>}
             <span className="small muted mt-8">Equipment</span>
             <div className="seg">
               {(['gym', 'home', 'dumbbells'] as EquipmentSetup[]).map((x) => <button key={x} className={p.setup === x ? 'on' : ''} onClick={() => patch({ setup: x })}>{SETUP_LABEL[x]}</button>)}
             </div>
             {p.mode === 'hybrid' && (
               <>
-                <div className="row between mt-8"><span className="small muted">5 km time</span><span className="num">{p.fiveK ? `${fmtClock(p.fiveK)} · ${fmtPace(p.fiveK / 5)}/km` : 'By feel'}</span></div>
-                <input className="slider" type="range" min={900} max={2700} step={15} value={p.fiveK ?? 1650} onChange={(e) => d({ t: 'patch', p: { fiveK: +e.target.value } })} />
+                <div className="row between mt-8">
+                  <span className="small muted">Recent 5 km time</span>
+                  {p.fiveK != null
+                    ? <button className="chip" onClick={() => { haptic.pick(); setSet5k(false); d({ t: 'patch', p: { fiveK: null } }) }}>I don’t know it</button>
+                    : !set5k && <button className="chip" onClick={() => { haptic.pick(); setSet5k(true) }}>I know it</button>}
+                </div>
+                {p.fiveK != null || set5k ? (
+                  <>
+                    <div className="row between">
+                      <span className="num n-s">{p.fiveK != null ? fmtClock(p.fiveK) : 'Slide to set'}</span>
+                      {p.fiveK != null && <span className="small muted">{fmtPace(p.fiveK / 5)} /km</span>}
+                    </div>
+                    <input className="slider" type="range" min={900} max={2700} step={15} value={p.fiveK ?? 1650} aria-label="5 km time" aria-valuetext={p.fiveK != null ? fmtClock(p.fiveK) : 'Not set'} style={{ ['--p' as string]: ((p.fiveK ?? 1650) - 900) / 1800 }} onChange={(e) => d({ t: 'patch', p: { fiveK: +e.target.value } })} />
+                  </>
+                ) : <span className="small muted">Your runs go by feel. Add a recent time to get your paces in min per km.</span>}
               </>
             )}
           </div>
@@ -98,12 +123,12 @@ export default function Profile() {
             <div className="stack gap-12" style={{ padding: 16 }}>
               <span className="small muted">What matters most right now</span>
               <div className="seg">
-                {(['strength', 'balanced', 'run'] as Priority[]).map((x) => <button key={x} className={(p.priority ?? 'balanced') === x ? 'on' : ''} onClick={() => patch({ priority: x })}>{x === 'strength' ? 'Strength' : x === 'balanced' ? 'Balanced' : 'Running'}</button>)}
+                {(['strength', 'balanced', 'run'] as Priority[]).map((x) => <button key={x} className={prio === x ? 'on' : ''} onClick={() => patch({ priority: x })}>{x === 'strength' ? 'Strength' : x === 'balanced' ? 'Balanced' : 'Running'}</button>)}
               </div>
-              <span className="small dim">{(p.priority ?? 'balanced') === 'strength' ? 'Runs stay short and easy, legs recover for heavy lifting.' : (p.priority ?? 'balanced') === 'run' ? 'More running, lifting at maintenance: about a third less volume keeps your strength.' : 'Lifting and running grow together, at a steady pace.'}</span>
+              <span className="small muted">{programLine({ priority: prio })}</span>
               <div className="row between mt-8">
                 <span className="small muted">Target race</span>
-                {p.race ? <button className="chip" onClick={() => patch({ race: null })}>Remove</button> : <button className="chip on" onClick={() => patch({ race: { kind: '10k', date: iso(addDays(todayLocal(), 70)) } })}>Add a race</button>}
+                {p.race ? <button className="chip" onClick={() => patch({ race: null })}>Remove</button> : <button className="chip cyan" onClick={() => patch({ race: { kind: '10k', date: iso(addDays(todayLocal(), 70)) } })}>Add a race</button>}
               </div>
               {p.race && (
                 <>
@@ -128,7 +153,7 @@ export default function Profile() {
 
         {p.mode === 'hybrid' && (
           <Section t="Heart rate">
-            <button className="li" onClick={() => setSheet('hr')}>
+            <button className="li" onClick={() => { haptic.tap(); setSheet('hr') }}>
               <Icon n="heart" s={18} />
               <div className="grow stack"><span style={{ fontWeight: 700 }}>Heart-rate zones</span><span className="small muted">{hrMethod(p.hr) ? METHOD_LABEL[hrMethod(p.hr)!].name : 'Not set: easy runs use the talk test'}</span></div>
               <span className={`chip ${hrMethod(p.hr) === 'lthr' ? 'on' : hrMethod(p.hr) === 'reserve' ? 'cyan' : ''}`}>{hrMethod(p.hr) ? METHOD_LABEL[hrMethod(p.hr)!].accuracy.split(',')[0] : 'Set up'}</span>
@@ -137,66 +162,59 @@ export default function Profile() {
           </Section>
         )}
 
-        <Section t="Reminders">
-          <button className="li" onClick={() => setRem({ on: !rem.on })}>
-            <Icon n="calendar" s={18} />
-            <div className="grow stack"><span style={{ fontWeight: 700 }}>Training-day reminder</span><span className="small muted">{native ? 'One notification on the morning of each session.' : 'Works in the phone app.'}</span></div>
-            <span className={`toggle ${rem.on ? 'on' : ''}`} />
-          </button>
-          {rem.on && (
-            <>
-              <div className="li">
-                <Icon n="clock" s={18} />
-                <span className="grow" style={{ fontWeight: 700 }}>Time</span>
-                <div className="row gap-8">
-                  <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => setRem({ hour: (rem.hour + 23) % 24 })}><Icon n="minus" s={14} /></button>
-                  <span className="num" style={{ width: 54, textAlign: 'center' }}>{String(rem.hour).padStart(2, '0')}:{String(rem.minute).padStart(2, '0')}</span>
-                  <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => setRem({ hour: (rem.hour + 1) % 24 })}><Icon n="plus" s={14} /></button>
+        {/* Reminders are local notifications: the phone app only. The web build has no way to send them. */}
+        {native && (
+          <Section t="Reminders">
+            <button className="li" onClick={() => setRem({ on: !rem.on })}>
+              <Icon n="calendar" s={18} />
+              <div className="grow stack"><span style={{ fontWeight: 700 }}>Training-day reminder</span><span className="small muted">One notification on the morning of each session.</span></div>
+              <span className={`toggle ${rem.on ? 'on' : ''}`} />
+            </button>
+            {rem.on && (
+              <>
+                <div className="li">
+                  <Icon n="clock" s={18} />
+                  <span className="grow" style={{ fontWeight: 700 }}>Time</span>
+                  <div className="row gap-8">
+                    <button className="icon-btn" style={{ width: 44, height: 44 }} aria-label="1 hour earlier" onClick={() => setRem({ hour: (rem.hour + 23) % 24 })}><Icon n="minus" s={14} /></button>
+                    <span className="num" style={{ width: 54, textAlign: 'center' }}>{String(rem.hour).padStart(2, '0')}:{String(rem.minute).padStart(2, '0')}</span>
+                    <button className="icon-btn" style={{ width: 44, height: 44 }} aria-label="1 hour later" onClick={() => setRem({ hour: (rem.hour + 1) % 24 })}><Icon n="plus" s={14} /></button>
+                  </div>
                 </div>
-              </div>
-              <button className="li" onClick={() => setRem({ weekly: !rem.weekly })}>
-                <Icon n="plan" s={18} />
-                <div className="grow stack"><span style={{ fontWeight: 700 }}>Sunday evening preview</span><span className="small muted">Your sessions for the week ahead, at 19:00.</span></div>
-                <span className={`toggle ${rem.weekly ? 'on' : ''}`} />
-              </button>
-            </>
-          )}
-          {msg && <p className="small" style={{ padding: '4px 16px 12px', color: '#ffb4ad' }}>{msg}</p>}
-        </Section>
+                <button className="li" onClick={() => setRem({ weekly: !rem.weekly })}>
+                  <Icon n="plan" s={18} />
+                  <div className="grow stack"><span style={{ fontWeight: 700 }}>Sunday evening preview</span><span className="small muted">Your sessions for the week ahead, at 19:00.</span></div>
+                  <span className={`toggle ${rem.weekly ? 'on' : ''}`} />
+                </button>
+              </>
+            )}
+            {remMsg && <p className="small" role="status" style={{ padding: '4px 0 12px' }}>{remMsg}</p>}
+          </Section>
+        )}
 
         <Section t="Your data">
           <div className="stack gap-8" style={{ padding: 16 }}>
             <span className="small muted">Your plan and history are saved on this phone only. Save a backup file to keep them if you change or reset your phone.</span>
             <span className="small">{s.lastBackup ? `Last backup: ${fmtDate(parseIso(s.lastBackup))}${backupAge && backupAge > 30 ? `, ${backupAge} days ago` : ''}.` : 'No backup yet.'}</span>
           </div>
-          <button className="li" onClick={async () => { haptic.tap(); if (await saveBackup(s)) d({ t: 'set', patch: { lastBackup: iso(todayLocal()) } }) }}><Icon n="check" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Save a backup</span><Icon n="chevron" s={16} /></button>
-          <button className="li" onClick={() => { haptic.tap(); fileRef.current?.click() }}><Icon n="back" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Restore from a backup</span><Icon n="chevron" s={16} /></button>
+          <button className="li" onClick={async () => { haptic.tap(); if (await saveBackup(s)) { haptic.win(); d({ t: 'set', patch: { lastBackup: iso(todayLocal()) } }) } }}><Icon n="download" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Save a backup</span><Icon n="chevron" s={16} /></button>
+          <button className="li" onClick={() => { haptic.tap(); fileRef.current?.click() }}><Icon n="upload" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Restore from a backup</span><Icon n="chevron" s={16} /></button>
           <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={async (e) => {
             const f = e.target.files?.[0]; e.target.value = ''
             if (!f) return
             const r = await readBackup(f)
-            if (r.error) { setMsg(r.error); setRestore(null) } else { setMsg(null); setRestore(r.state!) }
+            if (r.error) { setRestoreErr(r.error); setRestore(null) } else { setRestoreErr(null); setRestore(r.state!) }
             setSheet('restore')
           }} />
         </Section>
 
-        <Section t="Connections">
-          {CONN.map(([k, name, sub]) => (
-            <button key={k} className="li" onClick={() => { setConnectKey(k); setSheet('connect') }}>
-              <Icon n="link" s={18} />
-              <div className="grow stack"><span style={{ fontWeight: 700 }}>{name}</span><span className="small muted">{sub}</span></div>
-              <span className={`chip ${s.connections[k] ? 'on' : ''}`}>{s.connections[k] ? 'On' : 'Beta'}</span>
-            </button>
-          ))}
-        </Section>
-
         <Section t="About">
-          <button className="li" onClick={() => setSheet('rules')}><Icon n="info" s={18} /><span className="grow" style={{ fontWeight: 700 }}>How your plan works</span><Icon n="chevron" s={16} /></button>
-          <button className="li" onClick={() => setSheet('glossary')}><Icon n="library" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Glossary</span><Icon n="chevron" s={16} /></button>
-          <button className="li" onClick={() => setSheet('demo')}><Icon n="spark" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Load 3 weeks of demo training</span><Icon n="chevron" s={16} /></button>
-          <button className="li" onClick={() => setSheet('reset')}><Icon n="close" s={18} /><span className="grow" style={{ fontWeight: 700, color: 'var(--red)' }}>Start over</span></button>
+          <button className="li" onClick={() => { haptic.tap(); setSheet('rules') }}><Icon n="info" s={18} /><span className="grow" style={{ fontWeight: 700 }}>How your plan works</span><Icon n="chevron" s={16} /></button>
+          <button className="li" onClick={() => { haptic.tap(); setSheet('glossary') }}><Icon n="library" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Glossary</span><Icon n="chevron" s={16} /></button>
+          {dev && <button className="li" onClick={() => { haptic.tap(); setSheet('demo') }}><Icon n="spark" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Load 3 weeks of demo training</span><span className="chip">Dev</span></button>}
+          <button className="li" onClick={() => { haptic.tap(); setSheet('reset') }}><Icon n="close" s={18} /><span className="grow" style={{ fontWeight: 700, color: 'var(--red)' }}>Start over</span></button>
         </Section>
-        <p className="center tiny dim">Hybridman: Muscles &amp; Miles · V1 beta · Method PHYSIQUE by Diogo</p>
+        <p className="center tiny dim"><span style={{ whiteSpace: 'nowrap' }}>Hybridman: Muscles &amp; Miles</span> · <span style={{ whiteSpace: 'nowrap' }}>Method PHYSIQUE by Diogo</span>{APP_VERSION && APP_VERSION !== '0.0.0' ? <><br />v{APP_VERSION}</> : null}</p>
       </div>
 
       <Sheet open={sheet === 'hr'} onClose={() => setSheet(null)}><HrSetupForm value={p.hr} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
@@ -219,29 +237,24 @@ export default function Profile() {
               <p className="small muted">This backup holds {restore.logs.length} logged session{restore.logs.length > 1 ? 's' : ''}{restore.profile?.name ? ` for ${restore.profile.name}` : ''}. It replaces everything on this phone.</p>
               <button className="btn lime" onClick={() => { d({ t: 'replace', s: restore }); haptic.win(); setSheet(null); setRestore(null) }}>Restore this backup</button>
             </>
-          ) : <p className="small" style={{ color: '#ffb4ad' }}>{msg}</p>}
+          ) : <p className="small">{restoreErr}</p>}
         </div>
       </Sheet>
-      <Sheet open={sheet === 'connect'} onClose={() => setSheet(null)}>
-        <div className="stack gap-12">
-          <span className="eyebrow">Coming with the beta</span>
-          <h3 className="display d-m">{CONN.find((c) => c[0] === connectKey)?.[1]}</h3>
-          <p className="small muted">This link needs partner access that we are requesting now. Once live, runs import automatically and each workout counts once, even if it reaches us from two sources.</p>
-          <button className="btn" onClick={() => { d({ t: 'connect', k: connectKey }); setSheet(null) }}>{s.connections[connectKey] ? 'Turn off' : 'Notify me when it’s live'}</button>
-        </div>
-      </Sheet>
-      <Sheet open={sheet === 'demo'} onClose={() => setSheet(null)}>
-        <div className="stack gap-12">
-          <h3 className="display d-m">Load demo training?</h3>
-          <p className="small muted">Replaces your history with 3 weeks of sample sessions, built by the real engine. Useful to see progress charts and load explanations right away.</p>
-          <button className="btn lime" onClick={() => { d({ t: 'replace', s: buildDemo(p) }); haptic.win(); setSheet(null) }}>Load demo</button>
-        </div>
-      </Sheet>
+      {dev && (
+        <Sheet open={sheet === 'demo'} onClose={() => setSheet(null)}>
+          <div className="stack gap-12">
+            <span className="eyebrow">Dev mode</span>
+            <h3 className="display d-m">Load demo training?</h3>
+            <p className="small muted">Replaces your history with 3 weeks of sample sessions, built by the real engine. There is no undo: save a backup first to keep your own.</p>
+            <button className="btn lime" onClick={() => { d({ t: 'replace', s: buildDemo(p) }); haptic.win(); setSheet(null) }}>Load demo</button>
+          </div>
+        </Sheet>
+      )}
       <Sheet open={sheet === 'reset'} onClose={() => setSheet(null)}>
         <div className="stack gap-12">
           <h3 className="display d-m">Start over?</h3>
           <p className="small muted">Deletes your plan and every logged session on this phone.</p>
-          <button className="btn" style={{ color: 'var(--red)' }} onClick={() => { d({ t: 'reset' }); setSheet(null) }}>Delete everything</button>
+          <button className="btn" style={{ color: 'var(--red)' }} onClick={() => { haptic.tap(); d({ t: 'reset' }); setSheet(null) }}>Delete everything</button>
         </div>
       </Sheet>
     </div>

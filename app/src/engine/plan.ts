@@ -1,6 +1,6 @@
 // Plan engine. Every rule here is a default suggestion that Diogo validates.
 import { alternatives, available, byId, candidatesFor, pickFor, SETUP_EQUIPMENT, type EquipmentSetup, type Exercise, type Pattern } from '../data/exercises'
-import { DAY_LONG, fmtPace } from './dates'
+import { DAY_LONG, fmtPace, lc } from './dates'
 import { activePain, comeback, intervalTune, learnedEasyPace, RACE_LABEL, RACE_LONG_BONUS, RACE_LONG_CAP, raceDay, refDate, RUN_STRESS, stressOf, WALK_STAGES, walkStage, weeksToRace, zoneLabel, type Comeback } from './coach'
 import { zones } from './hr'
 import type { BodyZone, CoachNote, Log, PlannedExercise, PlannedSession, Priority, Profile, RunLog, RunPlan, RunStep, SessionId, WeekOverride } from './types'
@@ -190,7 +190,7 @@ export function assign(ids: SessionId[], days: number[], fixed: (SessionId | nul
 function why(id: SessionId, week: (SessionId | null)[], day: number): string {
   const prev = week[(day + 6) % 7]
   const next = week[(day + 1) % 7]
-  const t = (x: SessionId) => META[x].title.toLowerCase()
+  const t = (x: SessionId) => lc(META[x].title)
   if (id === 'easy') {
     if (legLoad(prev)) return `Easy run the day after ${t(prev!)}: low effort keeps blood moving and helps your legs recover.`
     return 'Easy run: builds your aerobic base at a pace you can talk at, without taxing tomorrow.'
@@ -242,6 +242,23 @@ function choose(s: Slot, eq: ReturnType<typeof eqOf>, w: number): Exercise {
   return c[blockNum(w) % 2]
 }
 
+/** Sets per move: 4 on main lifts (3 for beginners), 3 on the rest. Maintenance: 3 and 2.
+ *  A deload week, comeback week 1 and the 2 race weeks each take 1 set off, 2 at least. */
+function setsFor(p: Profile, w: number, main: boolean, comebackWeek1 = false): number {
+  let sets = main ? (p.experience === 'beginner' ? 3 : 4) : 3
+  if (maintenance(p, w)) sets = main ? 3 : 2
+  if (deloadWeek(p, w)) sets = Math.max(2, sets - 1)
+  if (comebackWeek1) sets = Math.max(2, sets - 1)
+  const wtr = weeksToRace(p, w)
+  if (wtr === 0 || wtr === 1) sets = Math.max(2, sets - 1)
+  return sets
+}
+
+/** Rep range of a weighted move: the slot's range. Main lifts drop 2 reps in a strength block (3 to 5 at least). */
+function weightRange(p: Profile, w: number, s: Slot): [number, number] {
+  return s.main && blockKind(p, w) === 'strength' ? [Math.max(3, s.repMin - 2), Math.max(5, s.repMax - 2)] : [s.repMin, s.repMax]
+}
+
 function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], setup?: EquipmentSetup): PlannedExercise[] {
   const maint = maintenance(p, w)
   const slots = (TEMPLATES[id] ?? []).filter((s) => !s.acc || (!maint && priorityOf(p) !== 'run'))
@@ -264,13 +281,8 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
       if (alt) { painSwap = { from: ex.id, zone: hit }; ex = alt } else painKeep = hit
     }
     used.add(ex.id)
-    let range: [number, number] = ex.loadType === 'weight' ? [s.repMin, s.repMax] : OWN_RANGE[ex.id] ?? [8, 15]
-    if (s.main && heavy && ex.loadType === 'weight') range = [Math.max(3, s.repMin - 2), Math.max(5, s.repMax - 2)]
-    let sets = s.main ? (p.experience === 'beginner' ? 3 : 4) : 3
-    if (maint) sets = s.main ? 3 : 2
-    if (deload) sets = Math.max(2, sets - 1)
-    if (cb?.week === 0) sets = Math.max(2, sets - 1)
-    if (wtr === 0 || wtr === 1) sets = Math.max(2, sets - 1)
+    const range: [number, number] = ex.loadType === 'weight' ? weightRange(p, w, s) : OWN_RANGE[ex.id] ?? [8, 15]
+    const sets = setsFor(p, w, !!s.main, cb?.week === 0)
     const rest = s.main ? (heavy ? 180 : 150) : ex.compound ? 120 : 60
     return {
       slot, exId: ex.id, sets, repMin: range[0], repMax: range[1], rest, main: !!s.main, deload,
@@ -365,7 +377,7 @@ export function baseMins(p: Profile, id: 'easy' | 'long', w: number): number {
   const wtr = weeksToRace(p, w)
   if (isLong && p.race && wtr != null && wtr >= 2 && wtr <= 10 && pr !== 'strength') {
     const ramp = Math.min(1, (11 - wtr) / 6) // the long run grows as the race gets closer
-    m = Math.min(RACE_LONG_CAP[p.race.kind], m + r5(RACE_LONG_BONUS[p.race.kind] * ramp))
+    m = Math.min(RACE_LONG_CAP[p.race.kind], m + Math.round((RACE_LONG_BONUS[p.race.kind] * ramp) / 5) * 5) // 5 km: no bonus; r5's 10-min floor would add 10
   }
   return m
 }
@@ -402,7 +414,7 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   let paceK = 1
   const tune = deload ? null : intervalTune(logs.filter((l) => l.week < w))
   if (tune) { reps += tune.reps; paceK = tune.paceK; notes.push({ k: 'tune', text: tune.why }) }
-  if (wtr === 1) { reps -= 1; notes.push({ k: 'taper', text: 'Race next week: one rep less, same pace. You stay sharp without adding fatigue.' }) }
+  if (wtr === 1) { reps -= 1; notes.push({ k: 'taper', text: 'Race next week: 1 fewer rep, same pace. You stay sharp without adding fatigue.' }) }
   if (wtr === 0) { reps = Math.ceil(reps / 2); dist = Math.min(dist, 400); notes.push({ k: 'taper', text: 'Race week: a few short reps to stay sharp. Nothing here should feel hard.' }) }
   if (focus) { reps += 1; notes.push({ k: 'focus', text: `Your focus, ${focus}: 1 extra rep. You starred it in Progress.` }) }
   reps = Math.max(2, reps)
@@ -467,8 +479,8 @@ function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deloa
     steps: [{ label: isLong ? 'Long run' : 'Easy run', kind: 'run', durationSec: mins * 60, pace, effort: 'Conversational: you can speak full sentences', zone: 2 }],
     lead: 'hr', zone: 2, notes,
     goal: isLong
-      ? 'Time on feet. Heart rate rules this run: stay in zone 2 from start to finish. It drifts up in the last third, so slow down or walk a few steps when you pass the top of the zone. The pace is only a guide.'
-      : 'Build your aerobic base without tiring your legs for the next lift. Heart rate rules this run: stay in zone 2, even if it means slowing down or walking up hills. The pace is only a guide, it changes with heat, sleep and fatigue.',
+      ? 'Time on feet. Heart rate rules this run: stay in zone 2 from start to finish. It drifts up in the last third, so slow down or walk a few steps when you pass the top of the zone. The pace is a guide.'
+      : 'Build your aerobic base without tiring your legs for the next lift. Heart rate rules this run: stay in zone 2, even if it means slowing down or walking up hills. The pace is a guide. It changes with heat, sleep and fatigue.',
     totalMin: mins, distanceKm,
     summary: `${mins} min ${isLong ? 'long run' : 'easy'}`,
     paceWhy: `${paceText} ${volume}`.trim(),
@@ -573,22 +585,25 @@ export function weekPlan(p: Profile, w: number, ov: WeekOverride | undefined, lo
     const run = m.kind === 'run' ? runPlan(p, id, w, logs, id === 'intervals' ? {} : opts) : undefined
     const durationMin = run ? run.totalMin : Math.round((5 * 60 + exercises.reduce((s, e) => s + e.sets * (40 + e.rest), 0)) / 60 / 5) * 5
     const notes: CoachNote[] = []
-    if (deload) notes.push({ k: 'deload', text: early ? `Deload brought forward: ${early.why}. Lighter week now, so the next block starts fresh.` : m.kind === 'run' ? 'Deload week: shorter runs, same easy effort.' : 'Deload week: 90% loads, one set less. 4 weeks of build need one week to turn into progress.' })
+    if (deload) notes.push({ k: 'deload', text: early ? `Deload brought forward: ${early.why}. Lighter week now, so the next block starts fresh.` : m.kind === 'run' ? 'Deload week: shorter runs, same easy effort.' : 'Deload week: 90% loads, 1 fewer set. 4 weeks of build need one week to turn into progress.' })
     if (m.kind === 'strength') {
       const ret = exercises.find((e) => e.ret)?.ret
-      if (ret) notes.push({ k: 'return', text: `Comeback week ${ret.week + 1} of ${ret.weeks} after ${ret.gap} days off: loads start at ${Math.round(ret.factor * 100)}% of what you lifted before${ret.week === 0 ? ', one set less' : ''}. They climb back about 10% a week.` })
+      if (ret) notes.push({ k: 'return', text: `Comeback week ${ret.week + 1} of ${ret.weeks} after ${ret.gap} days off: loads start at ${Math.round(ret.factor * 100)}% of what you lifted before${ret.week === 0 ? ', 1 fewer set' : ''}. They climb back about 10% a week.` })
       for (const e of exercises) {
         if (e.painSwap) notes.push({ k: 'pain', text: `Your ${zoneLabel(e.painSwap.zone)} hurt recently: ${byId(e.painSwap.from).name} becomes ${byId(e.exId).name}. Back to normal after 2 pain-free sessions.` })
         else if (e.pain) notes.push({ k: 'pain', text: `Your ${zoneLabel(e.pain)} hurt recently: ${byId(e.exId).name} stays, 20% lighter, pain-free range only.` })
       }
-      if (wtr === 1 || wtr === 0) notes.push({ k: 'taper', text: `${wtr === 0 ? 'Race this week' : 'Race next week'}: one set less, no load increase. Strength holds while your legs freshen up.` })
+      if (wtr === 1 || wtr === 0) notes.push({ k: 'taper', text: `${wtr === 0 ? 'Race this week' : 'Race next week'}: 1 fewer set, loads stay the same. Strength holds while your legs freshen up.` })
       for (const e of exercises.filter((x) => x.focus)) {
         const f = p.focus?.find((x) => x.kind === 'lift' && x.exIds.includes(e.exId))
         const who = f && f.label !== byId(e.exId).name ? `Your focus, ${f.label}: ${byId(e.exId).name}` : `Your focus: ${byId(e.exId).name}`
         notes.push({ k: 'focus', text: e.focus === 'first' ? `${who} goes first, with 1 extra set. You starred it in Progress.` : `${who}, 2 extra sets at the end. You starred it in Progress.` })
       }
       if (setup !== p.setup) notes.push({ k: 'travel', text: 'Travel week: the dumbbell version of your session. Your usual moves come back next week.' })
-      if (blockWeek(w) === 0 && exercises.some((e) => e.main) && p.experience !== 'beginner') notes.push({ k: 'block', text: blockKind(p, w) === 'strength' ? 'New block, strength focus: 4 to 6 reps on the main lift, heavier loads, 3 min rest. Some accessory moves change too.' : 'New block, volume focus: 6 to 10 reps, more total work. Some accessory moves change to keep progress going.' })
+      const lead = exercises.find((e) => e.main)
+      // choose() rotates only the slots with 2 options for the kit; the first block has nothing to rotate from
+      const acc = blockNum(w) > 0 ? ' Accessory moves switch when your kit has 2 options. Main lifts stay the same.' : ''
+      if (blockWeek(w) === 0 && lead && p.experience !== 'beginner') notes.push({ k: 'block', text: blockKind(p, w) === 'strength' ? `New block: heavier main lift, ${lead.repMin} to ${lead.repMax} reps, 3 min rest.${acc}` : `New block: ${lead.repMin} to ${lead.repMax} reps on the main lift, more total work.${acc}` })
     }
     if (run?.notes) notes.push(...run.notes)
     const title = run?.walk != null ? 'Run-walk' : run && run.type !== id && id === 'intervals' ? 'Easy run' : m.title
@@ -599,19 +614,99 @@ export function weekPlan(p: Profile, w: number, ov: WeekOverride | undefined, lo
   }).sort((x, y) => (x.day ?? 9) - (y.day ?? 9))
 }
 
-/** Week-level coaching headline: what this week is about and why. */
+// ---------- Program: what the member is training for, in one line ----------
+export interface Program { name: string; line: string }
+
+/** The program this week in a name and one line, with the numbers of the rules above.
+ *  One copy source for Today, Plan, Profile and the first week. Week events (early deload, comeback,
+ *  race countdown, starred metrics) stay in weekFocus. Pass the logs when known: run-walk depends on them. */
+export function program(p: Profile, w: number, logs: Log[] = []): Program {
+  const hybrid = p.mode === 'hybrid', beg = p.experience === 'beginner', heavy = blockKind(p, w) === 'strength'
+  const pr = priorityOf(p), wtr = weeksToRace(p, w)
+  const race = hybrid && p.race ? RACE_LABEL[p.race.kind] : null
+  const runs = sessionsFor(p).filter((id) => META[id].kind === 'run')
+  // every main lift of the week: the deadlift on Lower body B runs 1 rep lower than the squat
+  const ranges = strengthIds(p).flatMap((id) => (TEMPLATES[id] ?? []).filter((s) => s.main)).map((s) => weightRange(p, w, s))
+  const [lo, hi] = ranges.length ? [Math.min(...ranges.map((r) => r[0])), Math.max(...ranges.map((r) => r[1]))] : [6, 8]
+  const mainSets = setsFor(p, w, true), restSets = setsFor(p, w, false)
+  const lifts = `${mainSets} sets of ${lo} to ${hi} reps`
+  const holds = `Lifting holds: ${mainSets} sets on main lifts, ${restSets} on the rest.`
+  const walk = runs.length > 0 && walkStage(p, logs) != null
+  const raceBlock = race != null && pr !== 'strength' && wtr != null && wtr >= 2 && wtr <= 8
+
+  const name = !hybrid ? (beg ? 'Strength foundation' : heavy ? 'Strength block' : 'Volume block')
+    : race && wtr === 0 ? `${race} race week`
+    : race && wtr === 1 ? `${race} taper`
+    : raceBlock ? `${race} race block`
+    : pr === 'strength' ? 'Strength first' : pr === 'run' ? 'Running first' : 'Balanced hybrid'
+
+  // Run minutes come from the week's own sessions, so the line matches what Today and Plan show
+  let wk: PlannedSession[] | null = null
+  const planned = () => (wk ??= weekPlan(p, w, undefined, logs))
+  const runMin = (id: SessionId) => planned().find((s) => s.id === id)?.run?.totalMin ?? runPlan(p, id, w, logs).totalMin
+  const span = (xs: number[]) => (Math.min(...xs) === Math.max(...xs) ? `${xs[0]} min` : `${Math.min(...xs)} to ${Math.max(...xs)} min`)
+  if (race && wtr === 0) {
+    const rm = planned().filter((s) => s.kind === 'run' && s.day != null && s.run).map((s) => s.run!.totalMin)
+    return { name, line: `Race on ${DAY_LONG[raceDay(p)!]}. ${walk ? 'Runs stay run-walk, ' : rm.length ? `Runs of ${span(rm)}, ` : ''}${mainSets} sets on main lifts. Legs rest in the 3 days before.` }
+  }
+  if (race && wtr === 1) return { name, line: `Race next week: ${walk ? 'runs stay run-walk' : 'easy and long runs 30% shorter'}, ${mainSets} sets on main lifts, loads stay the same. You arrive fresh.` }
+  if (deloadWeek(p, w)) {
+    const run = walk ? 'run-walk as usual' : [runs.includes('easy') ? `easy runs ${runMin('easy')} min` : '', runs.includes('long') ? `long run ${runMin('long')} min` : ''].filter(Boolean).join(', ')
+    return { name, line: `Deload week: ${mainSets} sets on main lifts at 90% of your loads${run ? `, ${run}` : ''}. Fatigue drops, so the next block starts fresh.` }
+  }
+  if (!hybrid) {
+    return {
+      name, line: beg ? `Main lifts: ${lifts}. The weight goes up once every set reaches the top of its range.`
+        : heavy ? `Main lifts: ${lifts}, 3 min rest. Heavier loads turn the muscle you built into max strength.`
+        : `Main lifts: ${lifts}, 2.5 min rest. More total work builds muscle for your next strength block.`,
+    }
+  }
+  if (raceBlock) {
+    const long = runs.includes('long') && !walk ? runMin('long') : 0
+    return { name, line: `Race in ${wtr} weeks.${long ? ` Long run this week: ${long} min.` : ''} ${holds}` }
+  }
+  const walkLine = walk ? 'Your runs are run-walk until you run 30 min non-stop.' : null
+  if (pr === 'strength') return { name, line: `Main lifts: ${lifts}.${runs.length ? ` ${walkLine ?? 'Easy runs stay at 35 min or less, so your legs recover for heavy lifts.'}` : ''}` }
+  const more = [runs.includes('easy') ? 'easy runs 5 min longer' : '', runs.includes('long') ? 'long runs 10 min longer' : ''].filter(Boolean).join(', ')
+  const moreLine = more ? `${more.charAt(0).toUpperCase()}${more.slice(1)} than balanced.` : ''
+  if (pr === 'run') return { name, line: `${runs.length && (walkLine ?? moreLine) ? `${walkLine ?? moreLine} ` : ''}${holds}` }
+  // ENG-7: the next lighter week from this week, not a fixed "week 5"; intervals change shape rather than grow
+  const light = Array.from({ length: 2 * BLOCK_LEN }, (_, k) => w + k).find((x) => deloadWeek(p, x)) ?? w + BLOCK_LEN - blockWeek(w) - 1
+  const grows = [runs.includes('easy') ? 'easy' : '', runs.includes('long') ? 'long' : ''].filter(Boolean).join(' and ')
+  const build = `${grows ? `${grows.charAt(0).toUpperCase()}${grows.slice(1)} runs get longer until week ${light}.` : 'Interval sets change each week.'} Every run gets lighter in week ${light + 1}.`
+  return { name, line: `Main lifts: ${lifts}.${runs.length ? ` ${walkLine ?? build}` : ''}` }
+}
+
+/** One line per session: what it trains, in numbers. Shown under the session title. */
+export function sessionFocus(s: PlannedSession): string {
+  const r = s.run
+  if (r) {
+    if (r.walk != null) return `Run-walk stage ${r.walk + 1} of ${WALK_STAGES.length}: builds up to 30 min of running non-stop.`
+    if (r.type === 'intervals') return s.deload ? `Speed, deload week: ${r.summary}, 5% slower than your 5 km pace.` : `Speed: ${r.summary} at your 5 km race pace.`
+    return `${r.type === 'long' ? 'Endurance' : 'Aerobic base'}: ${r.totalMin} min in zone 2.`
+  }
+  const m = s.exercises.find((e) => e.main) ?? s.exercises[0]
+  if (!m) return ''
+  const ex = byId(m.exId)
+  return `Main lift: ${ex.name}, ${m.sets} sets of ${m.repMin} to ${m.repMax}${ex.loadType === 'time' ? ' s' : ' reps'}.`
+}
+
+/** Week-level events: what is different this week, and why. The program itself is program(). */
 export function weekFocus(p: Profile, w: number, logs: Log[]): string[] {
   const out: string[] = []
   const wtr = weeksToRace(p, w)
   const cb = comeback(p, logs, w)
   const early = earlyDeload(p, w)
   if (early) out.push(`Deload brought forward: ${early.why} in the last 10 days. A lighter week now protects the next 4.`)
-  if (p.race && wtr != null && wtr >= 0) out.push(wtr === 0 ? `Race week: ${RACE_LABEL[p.race.kind]} on ${DAY_LONG[raceDay(p)!]}. Short and sharp, arrive fresh.` : wtr <= 2 ? `${RACE_LABEL[p.race.kind]} in ${wtr} week${wtr > 1 ? 's' : ''}: taper starts next week.` : wtr <= 8 ? `${RACE_LABEL[p.race.kind]} in ${wtr} weeks: race block. The long run grows, lifting holds at maintenance.` : `${RACE_LABEL[p.race.kind]} in ${wtr} weeks.`)
+  // Race week, taper and race block are in the program's name: only the countdown and the week after show here
+  if (p.mode === 'hybrid' && p.race && wtr != null) {
+    const race = RACE_LABEL[p.race.kind]
+    if (wtr === -1) out.push('Week after your race: 40% less running, all easy, no intervals. Normal training returns next week.')
+    else if (wtr >= 2 && priorityOf(p) === 'strength') out.push(`${race} in ${wtr} weeks. Your plan stays strength first until the 2-week taper.`)
+    else if (wtr > 8) out.push(`${race} in ${wtr} weeks. The race block starts in ${wtr - 8} week${wtr - 8 > 1 ? 's' : ''}.`)
+  }
   if (cb) out.push(`Comeback week ${cb.week + 1} of ${cb.weeks}: ${cb.gap} days off, so loads and run time restart lower and climb back fast.`)
-  if (!cb && maintenance(p, w) && !(wtr != null && wtr >= 0 && wtr <= 8)) out.push('Running first: lifting runs at maintenance, about a third less volume. Strength holds while endurance grows.')
-  if (p.mode === 'hybrid' && priorityOf(p) === 'strength') out.push('Strength first: runs stay short and easy, so your legs recover for heavy lifting.')
   if (p.focus?.length) out.push(focusActive(p, w, logs) ? `Your focus: ${p.focus.map((f) => f.label).join(' and ')}. A little more work on ${p.focus.length > 1 ? 'them' : 'it'} this week, set in Progress.` : `Your focus, ${p.focus.map((f) => f.label).join(' and ')}, pauses this week: recovery comes first.`)
-  if (p.experience !== 'beginner' && blockWeek(w) === 0) out.push(blockKind(p, w) === 'strength' ? 'Strength block: heavier main lifts, 4 to 6 reps.' : 'Volume block: 6 to 10 reps, more total work.')
   return out
 }
 
@@ -653,6 +748,13 @@ export function reconcile(p: Profile, w: number, todayIdx: number, ov: WeekOverr
   const left = freeDays.length
   const reason = left === 0
     ? 'No training days left this week. Fresh start on Monday.'
-    : `${left} training day${left > 1 ? 's' : ''} left this week, so ${keep.slice(0, 2).map((id) => META[id].title.toLowerCase()).join(' and ')} come${keep.length > 1 ? '' : 's'} first.`
+    : `${left} training day${left > 1 ? 's' : ''} left this week, so ${keep.slice(0, 2).map((id) => lc(META[id].title)).join(' and ')} come${keep.length > 1 ? '' : 's'} first.`
   return { ...ov, assign: newAssign, note: `${parts.join(' ')} ${reason} No catch-up: stacking sessions raises injury risk more than it builds fitness.`, seen: false }
+}
+
+/** True when logging this session completes its week: the rare moment that earns the strong haptic. */
+export function completesWeek(p: Profile, logs: Log[], session: PlannedSession): boolean {
+  const ids = new Set(logs.filter((l) => l.week === session.week && l.key !== session.key).map((l) => l.sessionId))
+  ids.add(session.id)
+  return ids.size >= sessionsFor(p).length
 }

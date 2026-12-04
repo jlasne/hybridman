@@ -1,0 +1,201 @@
+// Onboarding v2 helpers: level inference, weekly time, and the 12-week gap graph.
+// Every number comes from the plan engine or from a stated rate. Rates and thresholds are
+// our defaults, to validate with Diogo (spec: onboarding v2, sections 3 to 5).
+import { WALK_STAGES, weeksToRace, raceDay } from './coach'
+import { META, maintenance, sessionsFor, weekPlan } from './plan'
+import { addDays, iso, parseIso, todayLocal } from './dates'
+import type { CoachHistory, Experience, LiftKey, Profile, Projection } from './types'
+
+export const LIFTS: LiftKey[] = ['squat', 'bench', 'deadlift']
+/** The exercise the plan uses for each onboarding lift, at ratio 1 (barbell versions). */
+export const LIFT_EX: Record<LiftKey, string> = { squat: 'back-squat', bench: 'bench', deadlift: 'deadlift' }
+export const LIFT_NAME: Record<LiftKey, string> = { squat: 'Squat', bench: 'Bench press', deadlift: 'Deadlift' }
+/** Moves whose first load comes from that lift (progress.ts BASE_MAP), the exact one first. */
+export const LIFT_FAMILY: Record<LiftKey, string[]> = {
+  squat: ['back-squat', 'leg-press', 'goblet-squat'],
+  bench: ['bench', 'db-bench', 'ohp', 'db-press', 'barbell-row'],
+  deadlift: ['deadlift', 'rdl', 'db-rdl'],
+}
+
+// ---------- 1. Experience, inferred (replaces "How long have you been lifting?") ----------
+// The engine only tells 'beginner' apart from the rest, so a wrong guess costs little.
+const FLOOR: Record<LiftKey, number> = { squat: 60, bench: 40, deadlift: 70 } // estimated max, kg
+const HIGH: Record<LiftKey, number> = { squat: 140, bench: 110, deadlift: 180 }
+
+export function inferExperience(coach: CoachHistory, b: Profile['baselines']): { experience: Experience; from: 'coach' | 'lifts' | 'default' } {
+  if (coach === 'new') return { experience: 'beginner', from: 'coach' }
+  const given = LIFTS.filter((k) => b[k])
+  if (given.length && given.every((k) => b[k]! < FLOOR[k])) return { experience: 'beginner', from: 'lifts' }
+  if (given.filter((k) => b[k]! >= HIGH[k]).length >= 2) return { experience: 'advanced', from: 'lifts' }
+  return { experience: 'intermediate', from: given.length ? 'lifts' : 'default' }
+}
+
+// ---------- 2. Time to set aside ----------
+export interface WeeklyTime { weeklyMin: number; label: string; n: number; min: number; max: number }
+
+/** "About 3 hours a week": the average of 3 full build weeks, from the engine's own session durations. */
+export function weeklyTime(p: Profile): WeeklyTime {
+  const q = { ...p, firstDay: null } // full weeks, no partial sign-up week
+  const weeks = [1, 2, 3].map((w) => weekPlan(q, w, undefined, []).filter((s) => s.day != null))
+  const totals = weeks.map((ss) => ss.reduce((a, s) => a + s.durationMin, 0))
+  const avg = totals.reduce((a, b) => a + b, 0) / 3 // build weeks only (week 5 is the deload)
+  const all = weeks.flat().map((s) => s.durationMin)
+  return { weeklyMin: Math.round(avg), label: hoursLabel(avg), n: weeks[0].length, min: Math.min(...all), max: Math.max(...all) }
+}
+
+/** Half-hours, 1 hour minimum: 175 min -> "3 hours", 157 min -> "2.5 hours". */
+export function hoursLabel(min: number): string {
+  const h = Math.max(2, Math.round(min / 30)) / 2
+  return `${h} hour${h === 1 ? '' : 's'}`
+}
+
+export const runsPerWeek = (p: Profile) => sessionsFor(p).filter((id) => META[id].kind === 'run').length
+
+/** Weeks of run-walk to 30 min non-stop: 8 stages, 2 comfortable runs each. */
+export const weeksToNonStop = (p: Profile) => Math.ceil((WALK_STAGES.length * 2) / Math.max(1, runsPerWeek(p)))
+/** The slower path the graph shades: 3 runs a stage. */
+export const weeksToNonStopSlow = (p: Profile) => Math.ceil((WALK_STAGES.length * 3) / Math.max(1, runsPerWeek(p)))
+
+/** Whole weeks from today to the race day (0 = this week). */
+export function weeksAway(date: string, today = todayLocal()): number {
+  return Math.max(0, Math.round((parseIso(date).getTime() - today.getTime()) / (7 * 86400000)))
+}
+
+// ---------- 3. The 12-week gap graph ----------
+export const HORIZON = 12
+
+/** One panel: the stored projection plus what the graph draws. t is in weeks, 0 = today, 12 = end of week 12. */
+export interface Panel extends Projection {
+  points: { t: number; v: number }[]
+  lowPts?: { t: number; v: number }[]
+  highPts?: { t: number; v: number }[]
+  better: 'up' | 'down' // a 5 km time improves downward
+  held?: boolean // running first: lifting holds, the line stays flat
+  endLabel?: string // plan-data panels: what the end of the line means
+}
+
+const LIFT_RATE: Record<Experience, number> = { beginner: 0.08, intermediate: 0.025, advanced: 0.01 } // per month
+const LIFT_F = { strength: 0.9, balanced: 0.75, run: 0 } as const // priority factor, hybrid
+const RUN_F = { strength: 0, balanced: 0.8, run: 1 } as const
+
+/** Monthly 5 km gain by level, read from the 5 km time only. */
+export const fiveKRate = (sec: number) => (sec >= 1800 ? 0.03 : sec >= 1320 ? 0.015 : 0.005)
+
+/** Diminishing gains: fast early, slower later, 1 at week 12. */
+const curve = (t: number) => (1 - Math.exp(-t / 8)) / (1 - Math.exp(-HORIZON / 8))
+const r2_5 = (x: number) => Math.round(x / 2.5) * 2.5
+const r5 = (x: number) => Math.round(x / 5) * 5
+const STEPS = Array.from({ length: HORIZON * 4 + 1 }, (_, i) => i / 4)
+
+/** The race week (0-based plan week) when it falls inside the 12 weeks, else null. */
+export function raceWeek(p: Profile): number | null {
+  const r = weeksToRace(p, 0)
+  return r != null && r >= 0 && r < HORIZON ? r : null
+}
+
+/** Progress stops over the 2 taper weeks and after race week. */
+function frozen(p: Profile): (t: number) => number {
+  const R = raceWeek(p)
+  return R == null ? (t) => t : (t) => Math.min(t, Math.max(0, R - 1))
+}
+
+/** Lifting weeks that build: race-block maintenance weeks and the 2 taper weeks add nothing (the plan says "Lifting holds" there). */
+function liftClock(p: Profile): (t: number) => number {
+  const g = Array.from({ length: HORIZON }, (_, w) => { const r = weeksToRace(p, w); return maintenance(p, w) || r === 0 || r === 1 ? 0 : 1 })
+  return (t) => g.reduce((a: number, x, w) => a + x * Math.min(1, Math.max(0, t - w)), 0)
+}
+
+function estimatePanel(p: Profile, o: { side: Projection['side']; kind: 'lift' | 'fiveK'; label: string; exId?: string; v0: number; rate: number; better: 'up' | 'down'; round: (x: number) => number }): Panel {
+  const te = o.kind === 'lift' ? liftClock(p) : frozen(p)
+  const sign = o.better === 'up' ? 1 : -1
+  // v12 = v0 x (1 + rate)^3 over 3 months; the band uses half and 1.5 times the rate
+  const at = (k: number) => (t: number) => o.v0 + (o.v0 * Math.pow(1 + sign * k * o.rate, 3) - o.v0) * curve(te(t))
+  const line = at(1), lo = at(0.5), hi = at(1.5)
+  const pts = (f: (t: number) => number) => STEPS.map((t) => ({ t, v: f(t) }))
+  const raw = line(HORIZON), r = o.round(raw)
+  const target = (r - o.v0) * (raw - o.v0) > 0 ? r : o.v0 // rounding never turns a gain into a loss
+  const k = Math.abs(raw - o.v0) < 1e-9 ? 0 : (target - o.v0) / (raw - o.v0) // the line ends on the rounded target
+  const band = [lo(HORIZON), hi(HORIZON)].sort((a, b) => a - b)
+  return {
+    side: o.side, kind: o.kind, label: o.label, ...(o.exId ? { exId: o.exId } : {}),
+    start: o.v0, target, low: o.round(band[0]), high: o.round(band[1]), monthly: o.rate, estimate: true, made: iso(todayLocal()),
+    points: pts((t) => o.v0 + (line(t) - o.v0) * k), lowPts: pts(lo), highPts: pts(hi), better: o.better,
+  }
+}
+
+function heldPanel(lift: LiftKey, v0: number): Panel {
+  return {
+    side: 'muscles', kind: 'lift', label: `${LIFT_NAME[lift]}, estimated max`, exId: LIFT_EX[lift],
+    start: v0, target: v0, low: r2_5(v0 * 0.97), high: r2_5(v0 * 1.02), monthly: 0, estimate: true, made: iso(todayLocal()),
+    points: STEPS.map((t) => ({ t, v: v0 })), lowPts: STEPS.map((t) => ({ t, v: v0 * 0.97 })), highPts: STEPS.map((t) => ({ t, v: v0 * 1.02 })),
+    better: 'up', held: true,
+  }
+}
+
+/** Plan data: what the plan schedules, week by week (w = 0 to 11). */
+function plan12(p: Profile, full = false) {
+  const q = full ? { ...p, firstDay: null } : p
+  return Array.from({ length: HORIZON }, (_, w) => weekPlan(q, w, undefined, []).filter((s) => s.day != null))
+}
+
+function sessionsPanel(p: Profile): Panel {
+  let n = 0
+  const pts = [{ t: 0, v: 0 }]
+  plan12(p).forEach((ss, w) => { n += ss.filter((s) => s.kind === 'strength').length; pts.push({ t: w + 1, v: n }) })
+  return { side: 'muscles', kind: 'sessions', label: 'Lifting sessions', start: 0, target: n, estimate: false, made: iso(todayLocal()), points: pts, better: 'up', endLabel: `${n} lifting sessions in 12 weeks` }
+}
+
+function runMinPanel(p: Profile): Panel {
+  const mins = plan12(p, true).map((ss) => ss.filter((s) => s.kind === 'run').reduce((a, s) => a + s.durationMin, 0))
+  const pts = mins.map((v, w) => ({ t: w + 0.5, v }))
+  return { side: 'miles', kind: 'runMin', label: 'Running minutes a week', start: mins[0], target: mins[HORIZON - 1], estimate: false, made: iso(todayLocal()), points: pts, better: 'up', endLabel: `${mins[0]} to ${Math.max(...mins)} min of running a week` }
+}
+
+/** Run-walk: the longest run without stopping grows one stage every 2 comfortable runs. */
+function nonStopPanel(p: Profile): Panel {
+  const rpw = Math.max(1, runsPerWeek(p))
+  const val = (stage: number) => (stage >= WALK_STAGES.length ? 30 : WALK_STAGES[stage][0] / 60)
+  const pts = Array.from({ length: HORIZON + 1 }, (_, t) => ({ t, v: val(Math.min(WALK_STAGES.length, Math.floor((t * rpw) / 2))) }))
+  const lowPts = Array.from({ length: HORIZON + 1 }, (_, t) => ({ t, v: val(Math.min(WALK_STAGES.length, Math.floor((t * rpw) / 3))) }))
+  const W = weeksToNonStop(p), W2 = weeksToNonStopSlow(p)
+  const end = pts[HORIZON].v
+  return {
+    side: 'miles', kind: 'nonstop', label: 'Longest run without stopping', start: pts[0].v, target: end, low: lowPts[HORIZON].v, high: end,
+    estimate: false, made: iso(todayLocal()), points: pts, lowPts, better: 'up',
+    endLabel: W <= HORIZON ? `30 min non-stop in ${W} to ${W2} weeks` : `${+end.toFixed(1)} min by week 12, 30 min non-stop in ${W} to ${W2} weeks`,
+  }
+}
+
+/** The member's lift for the graph: squat, then deadlift, then bench. */
+export const graphLift = (p: Profile): LiftKey | null => (['squat', 'deadlift', 'bench'] as LiftKey[]).find((k) => p.baselines[k]) ?? null
+
+/** 1 panel for strength only, 2 for hybrid: Muscles (white) and Miles (cyan). */
+export function projection(p: Profile): Panel[] {
+  const out: Panel[] = []
+  const pr = p.mode === 'hybrid' ? p.priority ?? 'balanced' : 'strength'
+  const lift = graphLift(p)
+  if (lift) {
+    const v0 = p.baselines[lift]!
+    const f = p.mode === 'strength' ? 1 : LIFT_F[pr]
+    out.push(f === 0 ? heldPanel(lift, v0)
+      : estimatePanel(p, { side: 'muscles', kind: 'lift', label: `${LIFT_NAME[lift]}, estimated max`, exId: LIFT_EX[lift], v0, rate: LIFT_RATE[p.experience] * f, better: 'up', round: r2_5 }))
+  } else out.push(sessionsPanel(p))
+  if (p.mode === 'hybrid') {
+    if (p.runBase === false) out.push(nonStopPanel(p))
+    else if (p.fiveK && RUN_F[pr] > 0) out.push(estimatePanel(p, { side: 'miles', kind: 'fiveK', label: '5 km time', v0: p.fiveK, rate: fiveKRate(p.fiveK) * RUN_F[pr], better: 'down', round: r5 }))
+    else out.push(runMinPanel(p))
+  }
+  return out
+}
+
+/** What the profile keeps: the numbers, not the drawing. */
+export const toStored = (ps: Panel[]): Projection[] => ps.map(({ points: _p, lowPts: _l, highPts: _h, better: _b, held: _x, endLabel: _e, ...rest }) => rest)
+
+/** The race marker: day offset from today's Monday, as weeks (t). */
+export function raceT(p: Profile): number | null {
+  const R = raceWeek(p)
+  return R == null ? null : R + ((raceDay(p) ?? 0) + 0.5) / 7
+}
+
+/** The first sign-up date of week 0, for the reveal strip. */
+export const dayDate = (startIso: string, d: number) => addDays(parseIso(startIso), d)

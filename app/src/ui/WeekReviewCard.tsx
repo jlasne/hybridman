@@ -28,7 +28,7 @@ export function WeekReviewCard({ r, onClose, compact }: { r: WeekReview; onClose
           ))}
         </div>
       )}
-      {r.next && !compact && <p className="small muted" style={{ lineHeight: 1.45 }}>This week: {r.next}</p>}
+      {r.next && !compact && <div className="stack gap-4"><span className="eyebrow meta">This week</span><p className="small muted" style={{ lineHeight: 1.45 }}>{r.next}</p></div>}
     </div>
   )
 }

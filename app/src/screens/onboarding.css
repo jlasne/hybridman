@@ -1,0 +1,370 @@
+/* Onboarding v2. Rules: docs/design-language.md (one lime element per screen, rows on hairlines, chosen answer =
+   cyan ring, still light that moves only between steps, transform and opacity only, reduced motion lands at once).
+   Every value has a local fallback so this file stands alone while the global tokens move. */
+.obx {
+  --ln-lime: var(--lime, #E0FBAC); --ln-cyan: var(--cyan, #24C7D6); --ln-blue: var(--blue, #0099FF); --ln-white: #FFFFFF;
+  --o-hair: rgba(255, 255, 255, .10); --o-hair2: rgba(255, 255, 255, .14);
+  --o-ink2: #D4D4D4; --o-muted: #959595; --o-dim: #858585; --o-blue-ink: #7CC8FF;
+  --o-well: #121212; --o-well2: #1A1A1A;
+  --o-lime-dk: #C5DD97; --o-lime-off: rgba(224, 251, 172, .14); --o-cyan-tint: rgba(36, 199, 214, .08);
+  --o-out: cubic-bezier(.16, 1, .3, 1); --o-ios: cubic-bezier(.32, .72, 0, 1); --o-sink: cubic-bezier(.2, .8, .4, 1); --o-bounce: cubic-bezier(.34, 1.56, .64, 1);
+  /* springs: the global tokens (styles.css), linear() curves on Chrome 113+ and cubic fallbacks before it.
+     A bare linear() here would drop every animation that uses it on an older WebView. */
+  --o-spring-press: var(--spring-press, cubic-bezier(.3, 1.4, .5, 1));
+  --o-spring-pop: var(--spring-pop, cubic-bezier(.34, 1.56, .64, 1));
+  --o-spring-bar: var(--spring-bar, cubic-bezier(.16, 1, .3, 1));
+  --gut: 18px;
+  position: fixed; inset: 0; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column;
+  background: #000; color: #fff; font-family: var(--text, 'Hanken Grotesk', system-ui, sans-serif);
+}
+@media (max-width: 369px) { .obx { --gut: 16px; } }
+.obx button { -webkit-tap-highlight-color: transparent; }
+
+/* ---------- Background: black, 3 glows that follow the path and warm up step by step */
+.obx-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #000; }
+.obx-bg i { position: absolute; inset: 0; will-change: transform, opacity; transition: opacity 1200ms var(--o-ios), transform 1200ms var(--o-ios); }
+.obx-bg .g-lime { background: radial-gradient(120% 50% at 20% -10%, rgba(224, 251, 172, .26), rgba(224, 251, 172, 0) 70%); transform: translate3d(calc((var(--k, 0) - .5) * 160px), 0, 0); }
+.obx-bg .g-blue { background: radial-gradient(80% 40% at 110% 105%, rgba(0, 153, 255, .28), rgba(0, 153, 255, 0) 70%); transform: translate3d(0, calc(var(--k, 0) * -48px), 0); }
+.obx-bg .g-white { background: radial-gradient(80% 40% at 110% 105%, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 70%); transform: translate3d(0, calc(var(--k, 0) * -48px), 0); }
+.obx-bg .g-cyan { background: radial-gradient(50% 30% at 105% 55%, rgba(36, 199, 214, .08), rgba(36, 199, 214, 0) 70%); transform: translate3d(0, calc(var(--k, 0) * -24px), 0); }
+
+/* ---------- Video: the welcome and the build only, 600 ms cross-fade */
+.obx-video { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; background: #000; transition: opacity 600ms linear; }
+.obx-video.on { opacity: 1; }
+.obx-video video, .obx-video img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.obx-video.dim video, .obx-video.dim img { opacity: .42; }
+.obx-video::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .3) 0%, rgba(0, 0, 0, .1) 30%, rgba(0, 0, 0, .85) 62%, #000 84%); }
+.obx-video.dim::after { background: linear-gradient(180deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, .2) 28%, rgba(0, 0, 0, .8) 58%, #000 82%); }
+
+/* ---------- Header: back circle and the three lanes */
+.obx-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 16px; height: 48px; margin: calc(var(--top, 0px) + 8px) var(--gut) 0; }
+.obx-back { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .06); color: #fff; transition: scale 700ms var(--o-spring-press); }
+.obx-back:active { scale: .92; transition: scale 90ms var(--o-sink); }
+.obx-lanes { position: relative; flex: 1; display: grid; gap: 2px; }
+.obx-lanes i { position: relative; display: block; height: 2px; border-radius: 1px; overflow: hidden; background: rgba(255, 255, 255, .08); }
+.obx-lanes i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--c); transform-origin: 0 50%; transform: scaleX(var(--k, 0)); transition: transform 767ms var(--o-spring-bar); }
+.obx-lanes i:nth-child(1) { --c: var(--ln-lime); }
+.obx-lanes i:nth-child(2) { --c: var(--ln-cyan); }
+.obx-lanes i:nth-child(3) { --c: var(--ln-blue); }
+.obx-lanes.bwd i::after { transition: transform 380ms cubic-bezier(.33, 1, .68, 1); }
+.obx-lanes .glint { position: absolute; left: 0; top: -3px; bottom: -3px; width: calc(var(--k, 0) * 100%); overflow: hidden; pointer-events: none; }
+.obx-lanes .glint::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, .85) 88%, rgba(255, 255, 255, 0)); opacity: 0; transform: translateX(-100%); animation: obxGlint 620ms cubic-bezier(.45, 0, .55, 1) 420ms; }
+@keyframes obxGlint { 25% { opacity: .9; } to { opacity: 0; transform: translateX(0); } }
+
+/* ---------- Body: content enters from the side she travels to, line by line */
+.obx-body {
+  position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column;
+  padding: 28px var(--gut) 28px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
+}
+.obx-body::-webkit-scrollbar { display: none; }
+.obx .in { --dx: calc(24px + 12px * min(1, max(0, var(--i, 0) - 2))); animation: obxIn 440ms var(--o-out) both; animation-delay: calc(110ms + var(--i, 0) * 36ms); }
+.obx .back .in { --dx: -24px; animation-duration: 340ms; animation-delay: calc(100ms + var(--i, 0) * 20ms); }
+@keyframes obxIn { from { opacity: 0; translate: var(--dx) 0; } }
+.obx-body.out, .obx-welcome.out, .obx-build.out { opacity: 0; translate: -24px 0; transition: opacity 160ms linear, translate 200ms var(--o-ios); }
+.obx-body.back.out, .obx-welcome.back.out { translate: 24px 0; }
+
+.obx-eyebrow { font: 700 11px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--ln-cyan); }
+.obx-coach { margin-top: 12px; padding: 1px 0 1px 12px; box-shadow: inset 2px 0 0 var(--ln-cyan); font: italic 400 20px/1.25 var(--serif, Georgia, serif); color: var(--o-ink2); text-wrap: pretty; }
+.obx-title { margin-top: 10px; font: 600 min(36px, 9.2vw)/.96 var(--display); text-transform: uppercase; letter-spacing: -.005em; text-wrap: balance; }
+.obx-title em, .obx-title .serif { font: italic 400 1.12em/.8 var(--serif, Georgia, serif); text-transform: none; letter-spacing: 0; }
+.obx-sub { margin-top: 12px; font: 400 17px/1.45 var(--text); color: var(--o-muted); text-wrap: pretty; }
+.obx-note { margin-top: 10px; font: 400 14px/1.45 var(--text); color: var(--o-muted); text-wrap: pretty; }
+.obx-note b { color: #fff; font-weight: 700; }
+.obx-note.warn { color: #fff; }
+.obx-why { margin-top: 12px; padding: 2px 0 2px 12px; box-shadow: inset 2px 0 0 var(--ln-cyan); font: 400 14.5px/1.45 var(--text); color: var(--o-ink2); text-wrap: pretty; }
+.obx-why b { color: #fff; font-weight: 700; }
+.obx-cap { margin-top: 8px; font: 400 13px/1.4 var(--text); color: var(--o-muted); text-wrap: pretty; }
+.obx-cap.center { text-align: center; }
+.obx .u { margin-left: 5px; font: 400 15px/1 var(--text); letter-spacing: 0; text-transform: none; color: var(--o-muted); }
+.obx .num { font-family: var(--display); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+
+/* ---------- Footer: the lime button, the cyan link */
+.obx-foot { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: 8px var(--gut) calc(var(--bottom, 0px) + 14px); }
+.obx-foot.empty { padding: 0 0 calc(var(--bottom, 0px) + 8px); }
+.obx-btn {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; justify-content: center; gap: 8px; flex: none;
+  width: 100%; height: 56px; padding: 0 22px; border-radius: 16px; background: var(--ln-lime); color: #000;
+  font: 600 15px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+  box-shadow: 0 14px 30px -18px rgba(224, 251, 172, .55);
+  transition: scale 700ms var(--o-spring-press), background-color 200ms linear, color 200ms linear, box-shadow 200ms linear;
+}
+.obx-btn:active { scale: .98; transition: scale 90ms var(--o-sink); }
+.obx-btn.off { background: var(--o-lime-off); color: var(--o-lime-dk); box-shadow: none; }
+.obx-btn.white { background: #fff; color: #000; box-shadow: 0 16px 34px -20px rgba(255, 255, 255, .5); }
+.obx-btn.shine::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(36, 199, 214, .35) 45%, rgba(0, 153, 255, .25) 60%, rgba(255, 255, 255, 0)); transform: translateX(-130%) skewX(-14deg); animation: obxSheen 1000ms var(--o-ios) 1800ms; pointer-events: none; }
+@keyframes obxSheen { to { transform: translateX(330%) skewX(-14deg); } }
+.obx-link { flex: none; height: 44px; color: var(--ln-cyan); font: 700 15px/1 var(--text); transition: opacity 140ms linear; }
+.obx-link:active { opacity: .6; }
+.obx-textlink { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 10px 0; color: var(--ln-cyan); font: 700 14px/1 var(--text); }
+.obx-textlink.sm { font-size: 13px; padding: 8px 0; }
+
+/* ---------- Answers: rows on hairlines; the chosen one gets the only shape, a cyan ring */
+.obx-rows { margin-top: 24px; display: flex; flex-direction: column; }
+.obx-row {
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px;
+  padding: 11px 14px 11px 10px; border-radius: 18px; text-align: left; color: #fff;
+  transition: opacity 200ms linear, scale 700ms var(--o-spring-press);
+}
+.obx-row.compact { min-height: 58px; }
+.obx-row + .obx-row::before { content: ""; position: absolute; left: 68px; right: 14px; top: 0; height: .5px; background: var(--o-hair); transition: opacity 180ms linear; }
+.obx-row.on::before, .obx-row.on + .obx-row::before { opacity: 0; }
+.obx-row::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--o-cyan-tint); box-shadow: inset 0 0 0 1.5px var(--ln-cyan); opacity: 0; transition: opacity 180ms linear; }
+.obx-row.on::after { opacity: 1; }
+.obx-row.picked::after { animation: obxRing 783ms var(--o-spring-pop); }
+@keyframes obxRing { from { scale: .98; } }
+.obx-row:active { scale: .985; transition: scale 90ms var(--o-sink); }
+.obx-row .ico { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: #fff; }
+.obx-row .ico::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 14px; background: var(--lane, #fff); opacity: .18; transform: translate(2px, 2px); }
+.obx-row .ico svg { position: relative; }
+.obx-row .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.obx-row .t { font: 700 17px/1.25 var(--text); }
+.obx-row .s { font: 400 13.5px/1.35 var(--text); color: var(--o-muted); text-wrap: pretty; }
+.obx-row .tick { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--o-hair2); color: #000; transition: box-shadow 140ms linear; }
+.obx-row .tick::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ln-cyan); opacity: 0; transform: scale(.4); transition: opacity 140ms linear, transform 320ms var(--o-bounce); }
+.obx-row .tick svg { position: relative; opacity: 0; transform: scale(.4); transition: opacity 160ms linear, transform 320ms var(--o-bounce); }
+.obx-row .tick::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--ln-cyan); opacity: 0; pointer-events: none; }
+.obx-row.on .tick { box-shadow: none; }
+.obx-row.on .tick::before, .obx-row.on .tick svg { opacity: 1; transform: none; }
+.obx-row.picked .tick::after { animation: obxBurst 480ms cubic-bezier(.2, .7, .3, 1); }
+@keyframes obxBurst { from { transform: scale(1); opacity: .55; } to { transform: scale(2.2); opacity: 0; } }
+.obx-rows.is-picked { pointer-events: none; }
+.obx-rows.is-picked .obx-row:not(.on) { opacity: .4; }
+
+/* ---------- Chips: small choices (yes / not yet, reps, the calendar toggle) */
+.obx-chips { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.obx-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; height: 44px; min-width: 72px; padding: 0 16px;
+  border-radius: 22px; box-shadow: inset 0 0 0 1px var(--o-hair2); color: var(--o-ink2); font: 700 14px/1 var(--text); white-space: nowrap;
+  transition: background-color 180ms linear, color 180ms linear, box-shadow 180ms linear, scale 700ms var(--o-spring-press);
+}
+.obx-chip:active { scale: .95; transition: scale 90ms var(--o-sink); }
+.obx-chip.on { background: var(--ln-cyan); color: #000; box-shadow: none; }
+.obx-chip.sm { position: relative; height: 36px; min-width: 0; padding: 0 12px; border-radius: 18px; font-size: 13px; }
+.obx-chip.sm::after { content: ""; position: absolute; inset: -4px 0; } /* 44 px tap target */
+
+/* Source: wrapped pills, chosen = cyan ring */
+.obx-chipset { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 10px; }
+.obx-pill {
+  position: relative; display: inline-flex; align-items: center; gap: 9px; height: 50px; padding: 0 18px 0 15px; border-radius: 25px;
+  box-shadow: inset 0 0 0 1px var(--o-hair2); color: #fff; font: 700 15px/1 var(--text); white-space: nowrap;
+  transition: opacity 200ms linear, background-color 180ms linear, box-shadow 180ms linear, scale 700ms var(--o-spring-press);
+}
+.obx-pill svg { color: var(--ln-cyan); }
+.obx-pill:active { scale: .96; transition: scale 90ms var(--o-sink); }
+.obx-pill.on { background: var(--o-cyan-tint); box-shadow: inset 0 0 0 1.5px var(--ln-cyan); }
+.obx .obx-pill.picked { animation: obxPick 320ms ease-out; }
+@keyframes obxPick { 30% { scale: .975; } 65% { scale: 1.012; } }
+.obx-chipset.is-picked { pointer-events: none; }
+.obx-chipset.is-picked .obx-pill:not(.on) { opacity: .4; }
+
+/* ---------- Inputs */
+.obx-input {
+  margin-top: 26px; width: 100%; height: 60px; padding: 0 18px; border: 0; border-radius: 16px; outline: none;
+  background: var(--o-well); box-shadow: inset 0 0 0 1px var(--o-hair2); color: #fff; font: 600 21px/1 var(--text);
+  transition: box-shadow 180ms linear;
+}
+.obx-input:focus { box-shadow: inset 0 0 0 1.5px var(--ln-cyan); }
+.obx-input::placeholder { color: var(--o-dim); font-weight: 400; }
+.obx-chipset + .obx-input { margin-top: 16px; }
+
+/* ---------- Race date */
+.obx-date { margin-top: 18px; padding-top: 16px; box-shadow: inset 0 .5px 0 var(--o-hair); }
+.obx-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.obx-field .lbl { font: 700 17px/1.2 var(--text); }
+.obx-field input { height: 48px; padding: 0 14px; border: 0; border-radius: 14px; outline: none; background: var(--o-well); box-shadow: inset 0 0 0 1px var(--o-hair2); color: #fff; font: 600 16px/1 var(--text); color-scheme: dark; }
+.obx-field input:focus { box-shadow: inset 0 0 0 1.5px var(--ln-cyan); }
+
+/* ---------- Days: 7 circles, a session preview under each picked day, the time to set aside */
+.obx-days { margin-top: 28px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.obx-day { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; }
+.obx-day .dc {
+  display: grid; place-items: center; width: 44px; max-width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px dotted rgba(255, 255, 255, .28);
+  font: 600 11.5px/1 var(--display); letter-spacing: .01em; text-transform: uppercase; color: var(--o-muted);
+  transition: background-color 180ms linear, border-color 180ms linear, color 180ms linear, scale 700ms var(--o-spring-press);
+}
+.obx-day:active .dc { scale: .92; transition: scale 90ms var(--o-sink); }
+.obx-day.on .dc { background: var(--ln-cyan); border-color: var(--ln-cyan); color: #000; }
+.obx-day .prev { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 34px; }
+.obx-day .pi { display: grid; place-items: center; animation: obxPop 783ms var(--o-spring-pop) both; }
+.obx-day .pi.strength { color: #fff; }
+.obx-day .pi.run { color: var(--ln-cyan); }
+.obx-day .pl { font: 700 10px/1 var(--text); color: var(--o-muted); white-space: nowrap; animation: obxFade 300ms linear 120ms both; }
+.obx-time { margin-top: 22px; padding-top: 22px; box-shadow: inset 0 .5px 0 var(--o-hair); }
+.obx-time .big { display: flex; align-items: baseline; flex-wrap: wrap; }
+.obx-time .big .num { font-size: 32px; line-height: 1; text-transform: none; }
+.obx-time .lbl { display: block; margin-top: 4px; font: 400 13px/1.3 var(--text); color: var(--o-muted); }
+.obx-time .cap { margin-top: 12px; font: 400 15px/1.45 var(--text); color: var(--o-ink2); }
+
+/* ---------- Numbers */
+.obx-block { margin-top: 22px; padding-top: 18px; box-shadow: inset 0 .5px 0 var(--o-hair); }
+.obx-block .q { font: 700 17px/1.3 var(--text); }
+.obx-block .qrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; text-align: left; color: #fff; }
+.obx-block .qrow .q { flex: 1; }
+.obx-block .chev { display: grid; place-items: center; width: 32px; height: 32px; color: var(--o-muted); transform: rotate(90deg); transition: transform 320ms var(--o-out); }
+.obx-block .chev.open { transform: rotate(-90deg); }
+.obx-bignum { margin-top: 12px; display: flex; align-items: baseline; justify-content: space-between; }
+.obx-bignum .num { font-size: 56px; line-height: .95; }
+.obx-slider { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 36px; margin-top: 6px; background: transparent; outline: none; }
+.obx-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ln-lime), var(--ln-cyan), var(--ln-blue)) 0 0 / var(--p, 50%) 100% no-repeat, var(--o-well2); }
+.obx-slider::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ln-lime), var(--ln-cyan), var(--ln-blue)) 0 0 / var(--p, 50%) 100% no-repeat, var(--o-well2); }
+.obx-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -13px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .6); }
+.obx-slider::-moz-range-thumb { width: 32px; height: 32px; border: 0; border-radius: 50%; background: #fff; }
+.obx-lifts { margin-top: 4px; }
+.obx-lift { padding: 12px 0; }
+.obx-lift + .obx-lift { box-shadow: inset 0 .5px 0 var(--o-hair); }
+.obx-lift .lhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+.obx-lift .nm { font: 700 17px/1.2 var(--text); }
+.obx-lift .read { font: 400 13.5px/1.3 var(--text); color: var(--o-muted); text-align: right; }
+.obx-lift .read b { color: #fff; font-weight: 700; }
+.obx-lift .ctl { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; animation: obxIn 440ms var(--o-out) both; --dx: 0px; }
+.obx-step { display: flex; align-items: center; gap: 8px; }
+.obx-step button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--o-hair2); color: #fff; transition: scale 700ms var(--o-spring-press); }
+.obx-step button:active { scale: .9; transition: scale 90ms var(--o-sink); }
+.obx-step .val { min-width: 92px; display: flex; align-items: baseline; justify-content: center; }
+.obx-step .val .num { font-size: 28px; line-height: 1; }
+.obx-lift .reps { display: flex; gap: 6px; }
+
+/* ---------- The 12-week gap graph */
+.obx-panel { margin-top: 22px; --d: 450ms; }
+.obx-panel + .obx-panel { padding-top: 18px; box-shadow: inset 0 .5px 0 var(--o-hair); }
+.obx-panel .ph { display: flex; flex-direction: column; gap: 6px; }
+.obx-panel .side { font: 700 11px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--c); }
+.obx-panel .hl { font: 600 24px/1.05 var(--display); text-transform: uppercase; }
+.obx-panel .hl b { font-weight: 600; color: var(--c); }
+.obx-panel .hl .u { font-size: 14px; }
+.obx-x { position: relative; display: inline-block; text-decoration: none; color: rgba(255, 255, 255, .6); }
+.obx-x::after { content: ""; position: absolute; left: -3px; right: -3px; top: 46%; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .6); transform-origin: 0 50%; transform: rotate(-5deg) scaleX(0); animation: obxStrike 320ms cubic-bezier(.6, .05, .3, 1) 600ms forwards; }
+@keyframes obxStrike { to { transform: rotate(-5deg) scaleX(1); } }
+.obx-panel .chart { display: block; width: 100%; height: auto; margin-top: 10px; overflow: visible; }
+.chart .vh { stroke: rgba(255, 255, 255, .04); stroke-width: 1; }
+.chart .axis { stroke: var(--o-hair2); stroke-width: 1; }
+.chart .tick { stroke: var(--o-hair2); stroke-width: 1; }
+.chart .tick.dl { stroke: var(--ln-blue); stroke-width: 2; }
+.chart .today { stroke: rgba(255, 255, 255, .18); stroke-width: 1; stroke-dasharray: 3 4; }
+.chart .band { fill: var(--c); opacity: .1; animation: obxBand 600ms linear both; animation-delay: calc(var(--d) + 1200ms); }
+@keyframes obxBand { from { opacity: 0; } to { opacity: .1; } }
+.chart .ln { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.chart .ln.dot { stroke-width: 3.2; stroke-dasharray: .1 6.5; }
+.chart .wipe { transform-box: view-box; transform-origin: 0 0; animation: obxWipe 1500ms cubic-bezier(.45, .05, .25, 1) both; animation-delay: var(--d); }
+@keyframes obxWipe { from { transform: scaleX(0); } }
+.chart .pt.start { fill: #fff; }
+.chart .pt.end { fill: var(--c); stroke: #000; stroke-width: 2; }
+.chart .halo { fill: var(--c); opacity: .22; }
+.chart .pt, .chart .halo { transform-box: fill-box; transform-origin: center; animation: obxPop 783ms var(--o-spring-pop) both; }
+.chart .pt.start { animation-delay: var(--d); }
+.chart .pt.end, .chart .halo { animation-delay: calc(var(--d) + 1450ms); }
+.chart .lab { font: 400 11px var(--text); fill: var(--o-muted); }
+.chart .lab.dl { fill: var(--o-blue-ink); }
+.chart .race line { stroke: rgba(255, 255, 255, .4); stroke-width: 1; stroke-dasharray: 2 3; }
+.chart .race .tr { display: grid; place-items: center; width: 18px; height: 18px; color: #fff; }
+
+/* ---------- W. Welcome: the coach's correction, "an Iron" struck, "a Hybrid" written above */
+.obx-welcome, .obx-build { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: calc(var(--top, 0px) + 18px) 22px calc(var(--bottom, 0px) + 20px); }
+.obx-welcome .grow, .obx-build .grow { flex: 1; }
+.obx-brand { display: flex; align-items: center; gap: 8px; font: 900 18px/1 var(--display); letter-spacing: .02em; text-transform: uppercase; }
+.obx-hero { margin-top: 14px; font: 900 min(52px, 12.2vw)/.9 var(--display); letter-spacing: -.01em; text-transform: uppercase; } /* "AN IRONMAN" fits the gutters */
+.obx-hero .fix { display: block; margin-top: .78em; white-space: nowrap; }
+.obx-hero .iron { position: relative; display: inline-block; }
+.obx-hero .was { animation: obxWas 360ms linear 1000ms forwards; }
+@keyframes obxWas { to { opacity: .5; } }
+.obx-hero .strike { position: absolute; left: 0; top: .24em; width: 104%; height: .42em; overflow: visible; rotate: -2deg; }
+.obx-hero .strike path { fill: none; stroke: var(--ln-lime); stroke-width: 5.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: obxDraw 380ms cubic-bezier(.6, .05, .3, 1) 900ms forwards; }
+@keyframes obxDraw { to { stroke-dashoffset: 0; } }
+.obx-hero .hyb { position: absolute; left: -1%; bottom: 86%; white-space: nowrap; color: var(--ln-lime); font: 900 min(40px, 9.4vw)/1 var(--display); rotate: -4deg; transform-origin: 0 100%; opacity: 0; animation: obxPopIn 783ms var(--o-spring-pop) 1300ms both; }
+.obx-hero .hyb .a { text-transform: none; }
+@keyframes obxPopIn { from { opacity: 0; scale: .6; } 25% { opacity: 1; } to { opacity: 1; scale: 1; } }
+.obx-l1 { margin-top: 20px; font: 600 20px/1.3 var(--text); }
+.obx-l2 { margin-top: 4px; font: italic 400 24px/1.2 var(--serif, Georgia, serif); }
+.obx-welcome .obx-btn { margin-top: 26px; }
+
+/* ---------- B. Build: the percent, the lanes, the plan's lines checking off */
+.obx-build { justify-content: flex-end; padding-bottom: calc(var(--bottom, 0px) + 34px); }
+.obx-pct { display: flex; align-items: baseline; }
+.obx-pct .num { font-size: 88px; line-height: .9; }
+.obx-pct .u { font: 600 30px/1 var(--display); color: var(--o-muted); }
+.obx-build .obx-title { margin-top: 8px; min-height: 1em; }
+.obx-lanes.big { flex: none; margin-top: 18px; gap: 3px; }
+.obx-lanes.big i { height: 3px; }
+.obx-lanes.big i::after { transition: none; }
+.obx-checks { margin-top: 22px; display: flex; flex-direction: column; gap: 14px; }
+.obx-checks li { display: flex; align-items: flex-start; gap: 12px; font: 400 15px/1.4 var(--text); color: var(--o-muted); transition: color 260ms linear; }
+.obx-checks li b { font-weight: 700; color: var(--o-ink2); transition: color 260ms linear; }
+.obx-checks .cc { position: relative; flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-top: -1px; border-radius: 50%; border: 2px dotted rgba(212, 212, 212, .5); color: transparent; }
+.obx-checks li.done { color: #fff; }
+.obx-checks li.done b { color: #fff; }
+.obx-checks li.done .cc { border: 0; background: var(--ln-cyan); color: #000; animation: obxPop 783ms var(--o-spring-pop); }
+
+/* ---------- R. Reveal */
+.obx-reveal { padding-top: calc(var(--top, 0px) + 30px); }
+.obx-reveal .obx-title { position: relative; font-size: min(40px, 10vw); }
+.obx-reveal .sparks { position: absolute; left: 30%; top: 30%; width: 0; height: 0; pointer-events: none; }
+.obx-reveal .sparks i { position: absolute; left: -7px; top: -7px; color: var(--ln-cyan); opacity: 0; animation: obxSpark 700ms var(--o-out) 260ms both; }
+.obx-reveal .sparks i:nth-child(even) { color: #fff; }
+@keyframes obxSpark { 0% { opacity: 0; transform: rotate(var(--a)) translateX(10px) scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(96px) scale(1); } }
+.obx-rule { display: grid; gap: 3px; width: 56px; margin-top: 18px; }
+.obx-rule i { display: block; height: 3px; border-radius: 2px; transform-origin: 0 50%; animation: obxGrow 600ms var(--o-out) 380ms both; }
+.obx-rule i:nth-child(1) { background: var(--ln-lime); }
+.obx-rule i:nth-child(2) { background: var(--ln-cyan); animation-delay: 440ms; }
+.obx-rule i:nth-child(3) { background: var(--ln-blue); animation-delay: 500ms; }
+@keyframes obxGrow { from { transform: scaleX(0); } }
+.obx-seg { margin-top: 22px; display: flex; gap: 8px; }
+.obx-strip { margin-top: 18px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.obx-strip .sd { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0; color: #fff; }
+.obx-strip .sd:disabled { color: #fff; cursor: default; }
+.obx-strip .sd .w { font: 700 11px/1 var(--text); letter-spacing: .04em; color: var(--o-muted); }
+.obx-strip .sd.today .w { color: #fff; }
+.obx-strip .sd .n { font-size: 20px; line-height: 1; }
+.obx-strip .sd .c { display: grid; place-items: center; width: 38px; max-width: 100%; aspect-ratio: 1; border-radius: 50%; animation: obxPop 783ms var(--o-spring-pop) both; animation-delay: calc(420ms + var(--j, 0) * 60ms); }
+.obx-strip .sd .c.strength { border: 2px dotted rgba(255, 255, 255, .55); color: #fff; }
+.obx-strip .sd .c.run { border: 2px dotted rgba(36, 199, 214, .65); color: var(--ln-cyan); }
+.obx-strip .sd .c.free::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--ln-blue); }
+.obx-strip .sd.today .c { border: 2px solid #fff; }
+.obx-strip .sd.past { opacity: .3; }
+.obx-grid { margin-top: 16px; }
+.obx-grid .gh, .obx-grid .gr { display: grid; grid-template-columns: 26px repeat(7, minmax(0, 1fr)) 56px; align-items: center; height: 22px; }
+.obx-grid .gh span { font: 700 10px/1 var(--text); color: var(--o-dim); text-align: center; }
+.obx-grid .gr { animation: obxFade 300ms linear both; animation-delay: calc(200ms + var(--j, 0) * 30ms); }
+.obx-grid .wk { font-size: 12px; color: var(--o-muted); }
+.obx-grid .gd { justify-self: center; display: grid; place-items: center; width: 10px; height: 10px; border-radius: 50%; }
+.obx-grid .gd.strength { background: #fff; }
+.obx-grid .gd.run { background: var(--ln-cyan); }
+.obx-grid .gd.free { box-shadow: inset 0 0 0 1px var(--o-hair2); }
+.obx-grid .gd.race { width: 18px; height: 18px; color: #fff; }
+.obx-grid .gd.past { opacity: .3; }
+.obx-grid .gr.dl .gd { opacity: .4; } /* the week number stays readable: the blue tag marks the row */
+.obx-grid .gr.dl .gd.race { opacity: 1; }
+.obx-grid .tag { font: 700 10px/1 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--o-blue-ink); text-align: right; }
+.obx-today { margin-top: 24px; padding: 18px 18px 20px; border-radius: 20px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 .5px var(--o-hair2); scroll-margin: 80px; }
+.obx-today .tt { margin-top: 8px; font: 600 28px/1 var(--display); text-transform: uppercase; }
+.obx-today ul { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.obx-today li { display: flex; align-items: center; gap: 10px; font: 400 15px/1.35 var(--text); color: var(--o-ink2); }
+.obx .k { flex: none; display: grid; place-items: center; }
+.obx .k.strength { color: #fff; }
+.obx .k.run { color: var(--ln-cyan); }
+.obx-today .why { margin-top: 16px; font: italic 400 20px/1.3 var(--serif, Georgia, serif); color: #fff; text-wrap: pretty; }
+.obx-list { margin-top: 10px; }
+.obx-list .li { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 12px 0; scroll-margin: 80px; }
+.obx-list .li + .li { box-shadow: inset 0 .5px 0 var(--o-hair); }
+.obx-list .dd { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 34px; }
+.obx-list .dd .w { font: 700 10px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; color: var(--o-muted); }
+.obx-list .dd .num { font-size: 18px; line-height: 1; }
+.obx-list .tt { flex: 1; min-width: 0; font: 600 17px/1.1 var(--display); text-transform: uppercase; }
+.obx-list .mm { flex: none; font: 400 13px/1 var(--text); color: var(--o-muted); }
+.obx-remind { margin-top: 18px; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 0; text-align: left; color: #fff; box-shadow: inset 0 .5px 0 var(--o-hair), inset 0 -.5px 0 var(--o-hair); }
+.obx-remind .txt { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.obx-remind .t { font: 700 16px/1.25 var(--text); }
+.obx-remind .s { font: 400 13px/1.35 var(--text); color: var(--o-muted); }
+.obx-switch { position: relative; flex: none; width: 50px; height: 30px; border-radius: 15px; background: var(--o-well2); box-shadow: inset 0 0 0 1px var(--o-hair2); transition: background-color 200ms linear, box-shadow 200ms linear; }
+.obx-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 320ms var(--o-bounce); }
+.obx-switch.on { background: var(--ln-cyan); box-shadow: none; }
+.obx-switch.on::after { transform: translateX(20px); }
+
+@keyframes obxPop { from { opacity: 0; scale: .6; } 20% { opacity: 1; } to { opacity: 1; scale: 1; } }
+@keyframes obxFade { from { opacity: 0; } }
+
+/* Reduced motion: everything lands at once, the videos keep their poster */
+@media (prefers-reduced-motion: reduce) {
+  .obx *, .obx *::before, .obx *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+}

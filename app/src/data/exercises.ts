@@ -164,3 +164,8 @@ export function alternatives(ex: Exercise, eq: Equipment[]): { ex: Exercise; ok:
   const more = same.length < 3 && rel ? EXERCISES.filter((e) => e.pattern === rel && e.id !== ex.id).slice(0, 3 - same.length) : []
   return [...same, ...more].map((e) => ({ ex: e, ok: available(e, eq) }))
 }
+
+/** Moves loaded with 1 dumbbell held in both hands: the weight is the whole dumbbell. */
+const ONE_DUMBBELL = ['goblet-squat', 'db-pullover', 'overhead-extension']
+/** Dumbbell moves logged per hand: 2 dumbbells, or 1 arm at a time. */
+export const isPerHand = (ex: Exercise) => ex.equipment.includes('dumbbell') && !ex.equipment.includes('barbell') && !ONE_DUMBBELL.includes(ex.id)

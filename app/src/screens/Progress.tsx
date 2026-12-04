@@ -11,6 +11,7 @@ import Performance from './Performance'
 import { pastReviews, VERDICT_LABEL } from '../engine/review'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
 import { currentWeek, useStore } from '../store'
+import { useBack } from '../back'
 
 export default function Progress() {
   const { s, d } = useStore()
@@ -27,7 +28,7 @@ export default function Progress() {
   const reviews = pastReviews(s, cw)
   const focusIds = (p.focus ?? []).map((f) => f.metricId)
   const setFocus = (ids: string[], ms = metrics) => d({ t: 'patch', p: { focus: ids.flatMap((id) => { const m = ms.find((x) => x.id === id); const f = m && focusOf(m, ms, p); return f ? [f] : [] }).slice(0, FOCUS_MAX) } })
-  const toggleStar = (m: TrackedMetric) => { haptic.tap(); if (focusIds.includes(m.id)) setFocus(focusIds.filter((x) => x !== m.id)); else setStar(m) }
+  const toggleStar = (m: TrackedMetric) => { haptic.pick(); if (focusIds.includes(m.id)) setFocus(focusIds.filter((x) => x !== m.id)); else setStar(m) }
 
   const plannedIn = (w: number) => weekPlan(p, w, s.weeks[w], s.logs).filter((x) => x.day != null).length || sessionsFor(p).length
   const planned = plannedIn(cw)
@@ -94,7 +95,7 @@ export default function Progress() {
         </div>
 
         <button className="card row gap-12 press" style={{ textAlign: 'left', color: 'inherit' }} onClick={() => { haptic.tap(); setPerf(true) }}>
-          <div className="sess-badge str" style={{ width: 40, height: 40 }}><Icon n="progress" s={19} /></div>
+          <div className="sess-badge done" style={{ width: 40, height: 40 }}><Icon n="progress" s={19} /></div>
           <div className="grow stack"><span style={{ fontWeight: 700 }}>Your performance</span><span className="small muted">{p.mode === 'hybrid' ? 'Every exercise, heart-rate zone and distance over time' : 'Every exercise over time: max, heaviest set, volume'}</span></div>
           <Icon n="chevron" s={16} />
         </button>
@@ -160,7 +161,7 @@ function MetricCard({ m, all, starred, onStar, onLog, onOpen }: { m: TrackedMetr
   const good = delta != null && (better(m) === 'up' ? delta > 0 : delta < 0)
   const sub = m.kind === 'lift' ? (m.measure === 'top' ? 'Heaviest set' : 'Estimated max') : m.kind === 'race' ? `Best ${m.label.replace(' time', '')}` : m.kind === 'z2pace' ? 'Average pace on easy runs in zone 2' : m.kind === 'total' ? `Sum of ${m.parts?.length ?? 0} lifts` : 'Your metric'
   return (
-    <div className={`card stack gap-8 metric-card ${starred ? 'focus-on' : ''}`} onClick={onOpen}>
+    <div className={`card stack gap-8 metric-card ${starred ? 'focus-on' : ''}`} onClick={() => { haptic.tap(); onOpen() }}>
       <div className="row between" style={{ alignItems: 'flex-start' }}>
         <div className="stack gap-4">
           <span style={{ fontWeight: 700 }}>{m.label}</span>
@@ -215,6 +216,8 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
   const [dir, setDir] = useState<'up' | 'down'>('up')
   const [raceKm, setRaceKm] = useState<number | null>(15)
   const has = (pred: (m: TrackedMetric) => boolean) => existing.some(pred)
+  // Android Back inside the sheet: back to the list of metric types first, then the sheet closes
+  useBack(step !== null, () => setStep(null))
 
   if (step === 'lift') {
     const lifted = new Set(s.logs.flatMap((l) => (l.type === 'strength' ? l.exercises.map((e) => e.exId) : [])))
@@ -223,8 +226,8 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
       <div className="stack gap-12">
         <h3 className="display d-m">Which lift?</h3>
         <div className="seg">
-          <button className={measure === 'e1rm' ? 'on' : ''} onClick={() => setMeasure('e1rm')}>Estimated max</button>
-          <button className={measure === 'top' ? 'on' : ''} onClick={() => setMeasure('top')}>Heaviest set</button>
+          <button className={measure === 'e1rm' ? 'on' : ''} onClick={() => { haptic.pick(); setMeasure('e1rm') }}>Estimated max</button>
+          <button className={measure === 'top' ? 'on' : ''} onClick={() => { haptic.pick(); setMeasure('top') }}>Heaviest set</button>
         </div>
         <p className="tiny dim">{measure === 'e1rm' ? 'Estimated 1 rep max from your best set: progress shows even when you train with 8 to 10 reps.' : 'The heaviest weight you moved, whatever the reps.'}</p>
         <div className="list" style={{ maxHeight: 340, overflowY: 'auto' }}>
@@ -247,7 +250,7 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
         {kgMetrics.length < 2 ? <Why tone="warn" icon="warn">Add at least 2 lifts in kg first.</Why> : (
           <div className="list">
             {kgMetrics.map((m) => (
-              <button key={m.id} className="li" onClick={() => setParts(parts.includes(m.id) ? parts.filter((x) => x !== m.id) : [...parts, m.id])}>
+              <button key={m.id} className="li" onClick={() => { haptic.pick(); setParts(parts.includes(m.id) ? parts.filter((x) => x !== m.id) : [...parts, m.id]) }}>
                 <span className="grow" style={{ fontWeight: 700 }}>{m.label}</span>
                 <span className={`tick-box ${parts.includes(m.id) ? 'on' : ''}`}>{parts.includes(m.id) && <Icon n="check" s={12} w={3} />}</span>
               </button>
@@ -275,12 +278,12 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
         <input className="text-input" placeholder="Name, e.g. Weighted pull-up" value={name} onChange={(e) => setName(e.target.value)} />
         <span className="small muted">Unit</span>
         <div className="seg">
-          {(['kg', 'reps', 'time', 'km', 'other'] as const).map((u) => <button key={u} className={unit === u ? 'on' : ''} onClick={() => { setUnit(u); setDir(u === 'time' ? 'down' : 'up') }}>{u}</button>)}
+          {(['kg', 'reps', 'time', 'km', 'other'] as const).map((u) => <button key={u} className={unit === u ? 'on' : ''} onClick={() => { haptic.pick(); setUnit(u); setDir(u === 'time' ? 'down' : 'up') }}>{u}</button>)}
         </div>
         <span className="small muted">Progress means</span>
         <div className="seg">
-          <button className={dir === 'up' ? 'on' : ''} onClick={() => setDir('up')}>Higher is better</button>
-          <button className={dir === 'down' ? 'on' : ''} onClick={() => setDir('down')}>Lower is better</button>
+          <button className={dir === 'up' ? 'on' : ''} onClick={() => { haptic.pick(); setDir('up') }}>Higher is better</button>
+          <button className={dir === 'down' ? 'on' : ''} onClick={() => { haptic.pick(); setDir('down') }}>Lower is better</button>
         </div>
         <button className="btn lime" disabled={!name.trim()} onClick={() => onAdd(newMetric({ kind: 'custom', label: name.trim(), unit, better: dir, ...(guessExercise(name) ? { linkEx: guessExercise(name)! } : {}) }))}>Add metric</button>
         {guessExercise(name) && <p className="tiny dim">Linked to {byId(guessExercise(name)!).name}: star it later to train it more.</p>}
@@ -341,7 +344,7 @@ function LogResult({ m, onSave }: { m: TrackedMetric; onSave: (v: number, update
         : <Stepper value={num} step={u === 'kg' ? 2.5 : 1} decimals={1} placeholder={u} onChange={setNum} />}
       {v && m.distanceKm ? <span className="small muted">{fmtClock(v / m.distanceKm).replace(/^0:/, '')} /km average</span> : null}
       {hybrid && v ? (
-        <button className="li" style={{ borderRadius: 14, border: '1px solid var(--stroke)' }} onClick={() => setUpd(!upd)}>
+        <button className="li" style={{ borderRadius: 14, border: '1px solid var(--stroke)' }} onClick={() => { haptic.pick(); setUpd(!upd) }}>
           <div className="grow stack"><span style={{ fontWeight: 700 }}>Update my run paces</span><span className="small muted">Easy, long and interval paces follow your new level (5 km equivalent {fmtClock(fiveKFrom(v, m.distanceKm!))}).</span></div>
           <span className={`tick-box ${upd ? 'on' : ''}`}>{upd && <Icon n="check" s={12} w={3} />}</span>
         </button>

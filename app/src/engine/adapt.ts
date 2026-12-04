@@ -13,7 +13,7 @@ export function adapt(p: Profile, s: PlannedSession, r: Readiness, logs: Log[] =
   if (s.kind === 'strength') {
     const exercises = s.exercises.map((e) => ({ ...e, hold: true, sets: r === 'tired' ? Math.max(2, e.sets - 1) : e.sets }))
     const adjustNote = r === 'tired'
-      ? 'Lighter day: one set less per exercise and no load increase. Training tired still counts; chasing records does not.'
+      ? 'Lighter day: 1 fewer set per exercise and no load increase. Training tired still counts; chasing records does not.'
       : 'Loads stay where they are today. Swap any move that hurts with the ⇄ button. Sharp or joint pain: skip that move and tell us next session.'
     return { ...s, exercises, readiness: r, adjustNote, durationMin: Math.round(s.durationMin * (r === 'tired' ? 0.8 : 1)) }
   }

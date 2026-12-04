@@ -1,6 +1,6 @@
 // Weekly review: the few points that matter about a finished week, and whether the member is on track.
 // Computed from the logs, so the history of past reviews always exists without being stored.
-import { weekPlan, weekFocus } from './plan'
+import { program, weekPlan, weekFocus } from './plan'
 import { better, defaultMetrics, fmtDelta, series } from './metrics'
 import { dateOf, iso } from './dates'
 import type { AppState, TrackedMetric } from './types'
@@ -60,7 +60,9 @@ export function weekReview(s: AppState, w: number): WeekReview | null {
     return [{ label: m.label, text: `${fmtDelta(m, delta)}`, focus: focusIds.includes(m.id), gain: Math.abs(delta) / Math.max(Math.abs(prev), 1) }]
   }).sort((a, b) => Number(b.focus) - Number(a.focus) || b.gain - a.gain).slice(0, 2).map(({ label, text, focus }) => ({ label, text, focus }))
 
-  const next = weekFocus(p, w + 1, s.logs)[0] ?? null
+  // What changes next week: a week event first, else the program line when it differs from this week's
+  const nextLine = program(p, w + 1, s.logs).line
+  const next = weekFocus(p, w + 1, s.logs)[0] ?? (nextLine !== program(p, w, s.logs).line ? nextLine : null)
   return { week: w, done, planned, km: Math.round(km * 10) / 10, verdict, headline, wins, next }
 }
 

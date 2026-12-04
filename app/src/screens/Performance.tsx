@@ -8,6 +8,7 @@ import { ZONE_INFO, zoneText } from '../engine/hr'
 import { distanceBests, liftSeries, loggedExercises, runsWithoutHr, zonePaces, type LiftMeasure } from '../engine/perf'
 import { exportCsv } from '../native'
 import { useStore } from '../store'
+import { useBack } from '../back'
 
 type View = 'lifts' | 'zones' | 'distances'
 type Period = 28 | 91 | 365 | 0
@@ -22,15 +23,18 @@ export default function Performance({ onClose }: { onClose: () => void }) {
   const [view, setView] = useState<View>('lifts')
   const [period, setPeriod] = useState<Period>(91)
   const [ex, setEx] = useState<string | null>(null)
+  // Header back and Android Back: the exercise first, then the list, then Progress
+  const back = () => (ex ? setEx(null) : onClose())
+  useBack(true, back)
   const views: [View, string][] = p.mode === 'hybrid' ? [['lifts', 'Exercises'], ['zones', 'Heart rate'], ['distances', 'Distances']] : [['lifts', 'Exercises']]
   return (
     <div className="player">
       <div className="player-top">
-        <button className="icon-btn" onClick={() => (ex ? setEx(null) : onClose())} aria-label="Back"><Icon n="back" s={18} /></button>
+        <button className="icon-btn" onClick={() => { haptic.tap(); back() }} aria-label="Back"><Icon n="back" s={18} /></button>
         <span className="display d-s">{ex ? byId(ex).name : 'Your performance'}</span>
       </div>
       <div className="player-body stack gap-16">
-        {!ex && views.length > 1 && <div className="seg">{views.map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => { haptic.tap(); setView(k) }}>{l}</button>)}</div>}
+        {!ex && views.length > 1 && <div className="seg">{views.map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => { haptic.pick(); setView(k) }}>{l}</button>)}</div>}
         {(ex || view !== 'lifts') && <Periods v={period} set={setPeriod} />}
         {ex ? <LiftDetail exId={ex} period={period} /> : view === 'lifts' ? <Lifts onOpen={setEx} /> : view === 'zones' ? <Zones period={period} /> : <Distances period={period} />}
       </div>
@@ -39,7 +43,7 @@ export default function Performance({ onClose }: { onClose: () => void }) {
 }
 
 function Periods({ v, set }: { v: Period; set: (p: Period) => void }) {
-  return <div className="hscroll">{PERIODS.map(([k, l]) => <button key={k} className={`chip ${v === k ? 'on' : ''}`} onClick={() => { haptic.tap(); set(k) }}>{l}</button>)}</div>
+  return <div className="hscroll">{PERIODS.map(([k, l]) => <button key={k} className={`chip ${v === k ? 'on' : ''}`} onClick={() => { haptic.pick(); set(k) }}>{l}</button>)}</div>
 }
 
 /** Line chart with its scale: lowest and highest value, first and last date. */
@@ -82,7 +86,7 @@ function Stats({ pts, fmt, fmtD, lowerIsBetter }: { pts: Pt[]; fmt: (v: number) 
     <div className="stat-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
       <div className="stat"><div className="num" style={{ fontSize: 18 }}>{fmt(last)}</div><div className="tiny dim mt-8">Last</div></div>
       <div className="stat"><div className="num lime" style={{ fontSize: 18 }}>{fmt(best)}</div><div className="tiny dim mt-8">Best</div></div>
-      <div className="stat"><div className={`num ${ch === 0 || pts.length < 2 ? '' : good ? 'lime' : 'red'}`} style={{ fontSize: 18 }}>{pts.length < 2 || ch === 0 ? '=' : `${ch > 0 ? '+' : '−'}${fmtD(Math.abs(ch))}`}</div><div className="tiny dim mt-8">{pts.length < 2 || ch === 0 ? 'Change' : `${good ? 'Better' : 'Lower'} by ${pct}%`}</div></div>
+      <div className="stat"><div className={`num ${ch === 0 || pts.length < 2 ? '' : good ? '' : 'dim'}`} style={{ fontSize: 18 }}>{pts.length < 2 || ch === 0 ? '=' : `${ch > 0 ? '+' : '−'}${fmtD(Math.abs(ch))}`}</div><div className="tiny dim mt-8">{pts.length < 2 || ch === 0 ? 'Change' : `${good ? 'Better' : 'Lower'} by ${pct}%`}</div></div>
     </div>
   )
 }
@@ -110,8 +114,8 @@ function Lifts({ onOpen }: { onOpen: (id: string) => void }) {
     <>
       <div className="search"><Icon n="search" s={18} /><input placeholder={`Search ${all.length} exercises`} value={q} onChange={(e) => setQ(e.target.value)} /></div>
       {pats.length > 1 && <div className="hscroll">
-        <button className={`chip ${!pat ? 'on' : ''}`} onClick={() => setPat(null)}>All</button>
-        {pats.map((k) => <button key={k} className={`chip ${pat === k ? 'on' : ''}`} onClick={() => setPat(k)}>{PATTERN_LABEL[k]}</button>)}
+        <button className={`chip ${!pat ? 'on' : ''}`} onClick={() => { haptic.pick(); setPat(null) }}>All</button>
+        {pats.map((k) => <button key={k} className={`chip ${pat === k ? 'on' : ''}`} onClick={() => { haptic.pick(); setPat(k) }}>{PATTERN_LABEL[k]}</button>)}
       </div>}
       <div className="list">
         {list.map(({ exId, sessions, last }) => {
@@ -127,7 +131,7 @@ function Lifts({ onOpen }: { onOpen: (id: string) => void }) {
               </div>
               <div className="stack" style={{ alignItems: 'flex-end' }}>
                 <span className="num small">{v(pts[pts.length - 1])}{w ? ' kg' : byId(exId).loadType === 'time' ? ' s' : ' reps'}</span>
-                {ch !== 0 && <span className={`tiny ${ch > 0 ? 'lime' : 'dim'}`}>{ch > 0 ? '+' : '−'}{+Math.abs(ch).toFixed(1)}{w ? ' kg' : byId(exId).loadType === 'time' ? ' s' : ''} since start</span>}
+                {ch !== 0 && <span className={`small ${ch > 0 ? 'lime' : 'dim'}`}>{ch > 0 ? '+' : '−'}{+Math.abs(ch).toFixed(1)}{w ? ' kg' : byId(exId).loadType === 'time' ? ' s' : ' reps'} since start</span>}
               </div>
               <Icon n="chevron" s={14} />
             </button>
@@ -158,7 +162,7 @@ function LiftDetail({ exId, period }: { exId: string; period: Period }) {
   }
   return (
     <>
-      {opts.length > 1 && <div className="seg">{opts.map(([k, l]) => <button key={k} className={m === k ? 'on' : ''} onClick={() => { haptic.tap(); setM(k) }}>{l}</button>)}</div>}
+      {opts.length > 1 && <div className="seg">{opts.map(([k, l]) => <button key={k} className={m === k ? 'on' : ''} onClick={() => { haptic.pick(); setM(k) }}>{l}</button>)}</div>}
       <p className="tiny dim">{help[m]}</p>
       <Stats pts={pts} fmt={fmt} fmtD={fmt} />
       <div className="card"><Chart pts={pts} fmt={fmt} /></div>
@@ -194,8 +198,8 @@ function Zones({ period }: { period: Period }) {
   const fmtD = (v: number) => (m === 'pace' ? `${fmtClock(v)} /km` : m === 'bpm' ? `${Math.round(v)} bpm` : `${+v.toFixed(1)} km`)
   return (
     <>
-      <div className="hscroll">{data.map((z) => <button key={z.zone} className={`chip ${cur.zone === z.zone ? 'on' : ''}`} onClick={() => { haptic.tap(); setZone(z.zone) }}>Z{z.zone} · {ZONE_INFO[z.zone].name}</button>)}</div>
-      <div className="seg">{([['pace', 'Pace'], ['bpm', 'Heart rate'], ['km', 'Distance']] as [ZoneMeasure, string][]).map(([k, l]) => <button key={k} className={m === k ? 'on' : ''} onClick={() => { haptic.tap(); setM(k) }}>{l}</button>)}</div>
+      <div className="hscroll">{data.map((z) => <button key={z.zone} className={`chip ${cur.zone === z.zone ? 'on' : ''}`} onClick={() => { haptic.pick(); setZone(z.zone) }}>Z{z.zone} · {ZONE_INFO[z.zone].name}</button>)}</div>
+      <div className="seg">{([['pace', 'Pace'], ['bpm', 'Heart rate'], ['km', 'Distance']] as [ZoneMeasure, string][]).map(([k, l]) => <button key={k} className={m === k ? 'on' : ''} onClick={() => { haptic.pick(); setM(k) }}>{l}</button>)}</div>
       <p className="tiny dim">Zone {cur.zone}: {zoneText(p.hr, cur.zone)}. {m === 'pace' ? 'A faster pace in the same zone means your fitness is growing.' : m === 'bpm' ? 'Average heart rate of each run in this zone.' : 'Distance of each run in this zone.'}</p>
       <Stats pts={pts} fmt={fmt} fmtD={fmtD} lowerIsBetter={m === 'pace'} />
       <div className="card"><Chart pts={pts} fmt={fmt} lowerIsBetter={m === 'pace'} /></div>
@@ -225,7 +229,7 @@ function Distances({ period }: { period: Period }) {
   const pts = rows.map((x) => ({ date: x.date, value: x.time }))
   return (
     <>
-      <div className="hscroll">{data.map((d) => <button key={d.km} className={`chip ${cur.km === d.km ? 'on' : ''}`} onClick={() => { haptic.tap(); setKm(d.km) }}>{d.label} · {d.points.length}</button>)}</div>
+      <div className="hscroll">{data.map((d) => <button key={d.km} className={`chip ${cur.km === d.km ? 'on' : ''}`} onClick={() => { haptic.pick(); setKm(d.km) }}>{d.label} · {d.points.length}</button>)}</div>
       <p className="tiny dim">Runs within 10% of {cur.label} count, with the time scaled to the exact distance. Race results count too.</p>
       <Stats pts={pts} fmt={fmtClock} fmtD={fmtClock} lowerIsBetter />
       <div className="card"><Chart pts={pts} fmt={fmtClock} lowerIsBetter /></div>

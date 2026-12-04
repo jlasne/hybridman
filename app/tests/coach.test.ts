@@ -1,9 +1,11 @@
 // Scenario tests for the coaching engine. Run: npm run test:coach
 // Each test is one rule from docs/coaching-engine.md, checked with simulated history.
-import { weekPlan, runPlan, plannedExercises, sessionsFor, baseMins, deloadWeek, reconcile } from '../src/engine/plan'
+import { weekPlan, runPlan, plannedExercises, sessionsFor, baseMins, deloadWeek, reconcile, program, weekFocus, sessionFocus } from '../src/engine/plan'
 import { guessExercise } from '../src/engine/focus'
-import { suggest, warmupFor } from '../src/engine/progress'
-import { comeback, fatigue, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain } from '../src/engine/coach'
+import { suggest, warmupFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
+import { GLOSSARY } from '../src/data/glossary'
+import { comeback, fatigue, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain, weeksToRace } from '../src/engine/coach'
+import { projection } from '../src/engine/onboarding'
 import { iso, addDays, mondayOf, todayLocal, weekIndexOf, dateOf } from '../src/engine/dates'
 import type { Profile, Log, StrengthLog, RunLog } from '../src/engine/types'
 
@@ -198,6 +200,103 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const id = sessionsFor(endu).includes('long') ? 'long' : 'easy'
   ok('focus zone 2: the endurance run is about 10% longer', runPlan(endu, id, F, []).totalMin > runPlan(base, id, F, []).totalMin, [runPlan(endu, id, F, []).totalMin, runPlan(base, id, F, []).totalMin])
   ok('custom metric name finds its exercise', guessExercise('Weighted pull-ups') === 'pull-up' && guessExercise('Body weight') === null, [guessExercise('Weighted pull-ups'), guessExercise('Body weight')])
+}
+// 18. Each program says what it trains, with the numbers the engine uses
+{
+  const V = 12, S = 5, D = 4 // volume block (block 3, week 3), strength block (block 2, week 1), deload (block 1, week 5)
+  const str: Profile = { ...base, mode: 'strength', fiveK: null }
+  const dose = (q: Profile, w: number, id: 'lower' | 'full_a' = 'lower') => { const m = plannedExercises(q, id, w, [])[0]; return `${m.sets} sets of ${m.repMin} to ${m.repMax} reps` }
+  const vol = program(str, V)
+  ok('strength only, volume block: name and the range of every main lift (deadlift 5 to 7)', vol.name === 'Volume block' && vol.line.includes('4 sets of 5 to 8 reps') && vol.line.includes('2.5 min rest'), vol)
+  const hv = program(str, S)
+  ok('strength only, strength block: 4 sets of 3 to 6 reps, 3 min rest', hv.name === 'Strength block' && hv.line.includes('4 sets of 3 to 6 reps') && hv.line.includes('3 min rest'), hv)
+  const beg = program({ ...str, experience: 'beginner' }, S)
+  ok('strength only, beginner: 3 sets of 5 to 8 reps, no strength block', beg.name === 'Strength foundation' && beg.line.includes('3 sets of 5 to 8 reps') && beg.line.includes('top of its range'), beg)
+  const dl = program(str, D)
+  ok('deload week: same name, deload line with the deload sets', dl.name === 'Volume block' && dl.line.startsWith('Deload week') && dl.line.includes(`${plannedExercises(str, 'lower', D, [])[0].sets} sets on main lifts at 90%`) && !/run/i.test(dl.line), dl)
+  const bal = program(base, V)
+  ok('balanced: name and main-lift dose from the plan', bal.name === 'Balanced hybrid' && bal.line.includes(dose(base, V)) && bal.line.includes('lighter in week 15'), bal)
+  const sf: Profile = { ...base, priority: 'strength' }
+  const sfp = program(sf, V)
+  ok('strength first: easy runs at 35 min or less, as planned', sfp.name === 'Strength first' && sfp.line.includes(dose(sf, V)) && sfp.line.includes('35 min') && baseMins(sf, 'easy', V) <= 35, sfp)
+  const rf: Profile = { ...base, priority: 'run' }
+  const rfp = program(rf, V), fa = plannedExercises(rf, 'full_a', V, [])
+  ok('running first: +5 and +10 min, lifting at maintenance sets from the plan', rfp.name === 'Running first' && rfp.line.includes(`${fa[0].sets} sets on main lifts, ${fa[1].sets} on the rest`) && baseMins(rf, 'easy', V) - baseMins(base, 'easy', V) === 5 && baseMins(rf, 'long', V) - baseMins(base, 'long', V) === 10, rfp)
+  const wk = (n: number) => dIso(V + n, 6) // a Sunday race, n weeks after week V
+  const rb: Profile = { ...base, days: [0, 1, 2, 3, 5], race: { kind: 'half', date: wk(6) } }
+  const rbp = program(rb, V)
+  ok('race in 6 weeks, balanced: race block, long run bonus, maintenance', rbp.name === 'Half marathon race block' && rbp.line.includes('Race in 6 weeks') && rbp.line.includes(`Long run this week: ${runPlan(rb, 'long', V, []).totalMin} min`) && rbp.line.includes(`${plannedExercises(rb, 'lower', V, [])[0].sets} sets on main lifts`), rbp)
+  const sfr: Profile = { ...sf, race: { kind: 'half', date: wk(6) } }
+  ok('race in 6 weeks, strength first: name stays, the countdown is a week event', program(sfr, V).name === 'Strength first' && weekFocus(sfr, V, []).some((x) => x.includes('in 6 weeks')), [program(sfr, V), weekFocus(sfr, V, [])])
+  const tp = program({ ...rb, race: { kind: 'half', date: wk(1) } }, V)
+  ok('race next week: taper, 30% shorter runs, sets from the plan', tp.name === 'Half marathon taper' && tp.line.includes('30% shorter') && tp.line.includes(`${plannedExercises({ ...rb, race: { kind: 'half', date: wk(1) } }, 'lower', V, [])[0].sets} sets on main lifts`), tp)
+  const rw = program({ ...rb, race: { kind: 'half', date: wk(0) } }, V)
+  ok('race week: race day named, no leg session in the 3 days before', rw.name === 'Half marathon race week' && rw.line.startsWith('Race on Sunday') && rw.line.includes('3 days before'), rw)
+  ok('race week and race block: no duplicate countdown in the week events', !weekFocus({ ...rb, race: { kind: 'half', date: wk(0) } }, V, []).some((x) => /Half marathon/.test(x)) && !weekFocus(rb, V, []).some((x) => /Half marathon/.test(x)))
+  ok('week events no longer repeat the priority or the block', !weekFocus(sf, V, []).some((x) => /Strength first|block/i.test(x)) && !weekFocus(rf, 10, []).some((x) => /Running first|block/i.test(x)))
+  const walk = program({ ...base, runBase: false }, V)
+  ok('run-walk member: the program says run-walk, not run minutes', walk.line.includes('run-walk') && !walk.line.includes('lighter in week'), walk)
+  const all = [vol, hv, beg, dl, bal, sfp, rfp, rbp, tp, rw, walk]
+  ok('program lines: no em dash, under 30 words a sentence, no "focus"', all.every((x) => !/\u2014|focus/i.test(x.line) && x.line.split(/[.:] /).every((t) => t.split(' ').length < 30)), all.map((x) => x.line))
+  const focusTerm = GLOSSARY.find((t) => t.k === 'focus')!
+  const blockNote = weekPlan(base, 10, undefined, []).flatMap((x) => x.notes ?? []).find((n) => n.k === 'block')
+  ok('glossary: "focus" only underlines "your focus", never a block note', !!blockNote && !focusTerm.match.test(blockNote.text) && focusTerm.match.test('Your focus: Bench Press.'), blockNote)
+  const heavyNote = weekPlan(base, 5, undefined, []).find((x) => x.id === 'lower')!.notes!.find((n) => n.k === 'block')
+  ok('block notes: the main lift range of that session (6 to 8, then 4 to 6)', !!blockNote && blockNote.text.includes('6 to 8 reps') && !!heavyNote && heavyNote.text.includes('4 to 6 reps'), [blockNote, heavyNote])
+  const sess = weekPlan(base, V, undefined, [])
+  ok('session line: main lift dose, and minutes in zone 2 for runs', sessionFocus(sess.find((x) => x.id === 'lower')!).includes(dose(base, V)) && /min in zone 2/.test(sessionFocus(sess.find((x) => x.id === 'easy')!)), sess.map(sessionFocus))
+}
+// 19. Start weights from the member's own heaviest recent set
+{
+  const F = 12 // volume block, 6 to 8 reps
+  const me: Profile = { ...base, baselines: {}, maxes: { 'back-squat': { w: 100, r: 5, date: dIso(F, 0) } } }
+  const x = pe(me, F, [])
+  const sg = suggest(me, [], x, F)
+  ok('100 kg x 5 on back squat: start at 85 kg x 8 (estimated max 116.7, about 3 reps left)', sg.tag === 'start' && sg.weight === 85 && sg.weight === startFrom(e1rm(100, 5), x, 5) && sg.reps === 8, sg)
+  ok('start-weight text names the set, in plain words', sg.why.includes('100 kg × 5') && sg.why.includes('85 kg') && !/RPE/.test(sg.why), sg.why)
+  const hv = suggest(me, [], pe(me, 5, []), 5)
+  ok('same set in a strength block: 90 kg x 6', hv.weight === 90 && hv.reps === 6, hv)
+  const dl = suggest(me, [], pe(me, 4, []), 4)
+  ok('deload week: 10% lighter, and the text names the weight shown', dl.weight === 75 && dl.why.startsWith(`Starting at ${dl.weight} kg`), dl)
+  const both = suggest({ ...me, baselines: { squat: 150 } }, [], x, F)
+  ok('own set on the lift beats an onboarding max', both.weight === 85, both)
+  const old = suggest(me, [sq(F - 1, 0, 120, [8, 8, 8, 8])], x, F)
+  ok('history beats the entered set', old.weight === 125 && old.tag === 'up', old)
+  const re = suggest(base, [sq(3, 0, 100, [8, 8, 8, 8])], pe(base, 9, []), 9)
+  ok('block change in a deload week: the text names the weight shown', re.tag === 'start' && re.why.includes(`: ${re.weight} kg comes from`), re)
+  ok('a bench set feeds the overhead press through its ratio', Math.round(knownMax({ ...base, baselines: {}, maxes: { bench: { w: 100, r: 5, date: '' } } }, 'ohp')!.orm) === Math.round(e1rm(100, 5) * 0.62))
+}
+// 20. Which lifts get the question
+{
+  const F = 12
+  const blank: Profile = { ...base, mode: 'strength', fiveK: null, baselines: {} }
+  const wk = (q: Profile) => weekPlan(q, F, undefined, [])
+  const lower = (q: Profile) => wk(q).find((x) => x.id === 'lower')!
+  ok('no history, no max: back squat is asked', JSON.stringify(maxesToAsk(blank, [], lower(blank))) === '["back-squat"]', maxesToAsk(blank, [], lower(blank)))
+  ok('"I don\'t know" is never asked again', maxesToAsk({ ...blank, maxSkip: { 'back-squat': true } }, [], lower(blank)).length === 0)
+  ok('beginners keep the light start: no question', maxesToAsk({ ...blank, experience: 'beginner' }, [], lower(blank)).length === 0)
+  ok('a squat max from onboarding: no question', maxesToAsk({ ...blank, baselines: { squat: 120 } }, [], lower(blank)).length === 0)
+  ok('a logged squat: no question', maxesToAsk(blank, [sq(F - 1, 0, 100, [8, 8, 8, 8])], lower(blank)).length === 0)
+  const ub = wk(blank).find((x) => x.id === 'upper_b')!
+  ok('overhead press with a bench max: started from its ratio, no question', maxesToAsk({ ...blank, baselines: { bench: 90 } }, [], ub).length === 0 && maxesToAsk(blank, [], ub).length === 1, ub.exercises[0].exId)
+  ok('run sessions: no question', maxesToAsk(base, [], weekPlan({ ...base, baselines: {} }, F, undefined, []).find((x) => x.kind === 'run')!).length === 0)
+  const two = { ...lower(blank), exercises: [...lower(blank).exercises, { ...ub.exercises[0], main: true }, { ...plannedExercises(blank, 'upper', F, [])[0], main: true }] }
+  ok('2 questions per check-in at most', maxesToAsk(blank, [], two).length === 2, maxesToAsk(blank, [], two))
+}
+// 21. The 12-week graph follows the plan
+{
+  const mon = iso(mondayOf(today))
+  const g = (q: Profile) => projection({ ...q, startDate: mon, firstDay: null })[0]
+  const noRace = g({ ...base, baselines: { squat: 100 } })
+  const race11 = g({ ...base, baselines: { squat: 100 }, race: { kind: 'half', date: iso(addDays(mondayOf(today), 10 * 7 + 6)) } })
+  ok('graph: race-block maintenance weeks add no lift gain', race11.target < noRace.target, [race11.target, noRace.target])
+  ok('graph: the line ends on the rounded target', noRace.points[noRace.points.length - 1].v === noRace.target && noRace.points.every((q, i, a) => !i || q.v >= a[i - 1].v - 1e-9), noRace.points.slice(-3))
+}
+// 22. Race rules
+{
+  const L = (k: '5k' | '10k' | null) => baseMins(k ? { ...base, race: { kind: k, date: dIso(6, 6) } } : base, 'long', 1) // week 2, base long run 50 min
+  ok('race bonus: 5 km leaves the long run unchanged, 10 km adds 5 min at most', L('5k') === L(null) && L('10k') - L(null) <= 5 && L('10k') > L(null), [L(null), L('5k'), L('10k')])
+  ok('strength only: a leftover race is ignored', weeksToRace({ ...base, mode: 'strength', race: { kind: '10k', date: dIso(W + 1, 6) } }, W) === null)
 }
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exitCode = 1

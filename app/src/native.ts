@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-import { addDays, iso, parseIso, todayLocal, weekIndexOf, weekday } from './engine/dates'
+import { addDays, iso, lc, parseIso, todayLocal, weekIndexOf, weekday } from './engine/dates'
 import { weekPlan } from './engine/plan'
 import type { AppState, Reminders } from './engine/types'
 import { refreshSupportPush } from './support'
@@ -50,12 +50,12 @@ export async function scheduleReminders(s: AppState): Promise<void> {
       const sess = planOf(w).filter((x) => x.day === wd && !done.has(x.key))
       if (sess.length && at > now) {
         const x = sess[0]
-        out.push({ id: id * 10 + 1, title: `Today: ${x.title.toLowerCase()}`, body: `${x.kind === 'run' && x.run ? x.run.summary + ' · ' : ''}${x.durationMin} min. Open Hybridman to see your session.`, schedule: { at, allowWhileIdle: true }, smallIcon: 'ic_stat_hybridman', iconColor: '#E0FBAC' })
+        out.push({ id: id * 10 + 1, title: `Today: ${lc(x.title)}`, body: `${x.kind === 'run' && x.run ? x.run.summary + ' · ' : ''}${x.durationMin} min. Open Hybridman to see your session.`, schedule: { at, allowWhileIdle: true }, smallIcon: 'ic_stat_hybridman', iconColor: '#E0FBAC' })
       }
       if (r.weekly && wd === 6) {
         const next = planOf(w + 1).filter((x) => x.day != null)
         const evening = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 19, 0)
-        if (next.length && evening > now) out.push({ id: id * 10 + 2, title: 'Your week ahead', body: `${next.length} sessions: ${next.map((x) => x.title.toLowerCase()).join(', ')}.`, schedule: { at: evening, allowWhileIdle: true }, smallIcon: 'ic_stat_hybridman', iconColor: '#E0FBAC' })
+        if (next.length && evening > now) out.push({ id: id * 10 + 2, title: 'Your week ahead', body: `${next.length} sessions: ${next.map((x) => lc(x.title)).join(', ')}.`, schedule: { at: evening, allowWhileIdle: true }, smallIcon: 'ic_stat_hybridman', iconColor: '#E0FBAC' })
       }
     }
     if (out.length) await LocalNotifications.schedule({ notifications: out })

@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow, Gloss } from '../ui/kit'
-import { alternatives, byId, SETUP_EQUIPMENT, PATTERN_LABEL } from '../data/exercises'
+import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow, Gloss, type IconName } from '../ui/kit'
+import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL } from '../data/exercises'
 import { bestE1rm, e1rm, history, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
-import { plannedExercises } from '../engine/plan'
+import { completesWeek, plannedExercises, sessionFocus } from '../engine/plan'
 import { CoachNotes } from '../ui/CoachNotes'
 import { fmtClock, iso, todayLocal } from '../engine/dates'
 import type { PlannedExercise, PlannedSession, StrengthLog } from '../engine/types'
 import { useStore } from '../store'
 import { ExerciseDetail } from './Library'
 import { Summary } from './Summary'
+import { useBack } from '../back'
 
 interface Row { w: number | null; r: number; done: boolean }
 interface ExState { pe: PlannedExercise; sg: Suggestion; rows: Row[]; rpe: number | null }
@@ -26,7 +27,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const now = useNow(1000)
   const [items, setItems] = useState<ExState[]>(() => session.exercises.map((pe) => initEx(pe, suggest(p, s.logs, pe, session.week))))
   const [rest, setRest] = useState<{ until: number; total: number } | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<{ msg: string; icon: IconName } | null>(null)
   const [swapFor, setSwapFor] = useState<number | null>(null)
   const [infoFor, setInfoFor] = useState<string | null>(null)
   const [plates, setPlates] = useState<number | null>(null)
@@ -40,7 +41,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const restLeft = rest ? Math.max(0, Math.ceil((rest.until - now) / 1000)) : 0
 
   useEffect(() => {
-    if (rest && restLeft === 0) { haptic.win(); setRest(null) }
+    if (rest && restLeft === 0) { haptic.hit(); setRest(null) } // rest over: back to the bar
   }, [rest, restLeft])
 
   const update = (i: number, fn: (x: ExState) => ExState) => setItems((xs) => xs.map((x, k) => (k === i ? fn(x) : x)))
@@ -49,19 +50,18 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     const x = items[i]
     const row = x.rows[j]
     const ex = byId(x.pe.exId)
-    if (!row.done && ex.loadType === 'weight' && (row.w == null || row.w <= 0)) { setToast('Enter a weight first'); return }
+    if (!row.done && ex.loadType === 'weight' && (row.w == null || row.w <= 0)) { haptic.warn(); setToast({ msg: 'Enter a weight first', icon: 'warn' }); return }
     const nowDone = !row.done
     update(i, (y) => ({ ...y, rows: y.rows.map((r, k) => (k === j ? { ...r, done: nowDone } : r)) }))
     if (!nowDone) return
-    haptic.hit()
-    if (ex.loadType === 'weight' && row.w) {
-      const e = e1rm(row.w, row.r)
-      if (bests[x.pe.exId] > 0 && e > bests[x.pe.exId] + 0.01 && !prs.current.has(x.pe.exId)) {
-        prs.current.add(x.pe.exId)
-        haptic.win()
-        setToast(`New best · ${ex.name} ${row.w} kg × ${row.r}`)
-      }
-    }
+    // One haptic per tap: a logged set is light, a new best is the rare heavy one
+    const w = row.w ?? 0
+    const best = ex.loadType === 'weight' && w > 0 && bests[x.pe.exId] > 0 && e1rm(w, row.r) > bests[x.pe.exId] + 0.01 && !prs.current.has(x.pe.exId)
+    if (best) {
+      prs.current.add(x.pe.exId)
+      haptic.big()
+      setToast({ msg: `New best · ${ex.name} ${w} kg × ${row.r}`, icon: 'trophy' })
+    } else haptic.tap()
     const isLast = x.rows.filter((r) => r.done).length + 1 >= x.rows.length
     if (!isLast) setRest({ until: Date.now() + x.pe.rest * 1000, total: x.pe.rest })
     else setRest(null)
@@ -75,9 +75,13 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       exercises: items.filter((x) => x.rows.some((r) => r.done)).map((x) => ({ exId: x.pe.exId, rpe: x.rpe ?? 8, sets: x.rows.filter((r) => r.done).map((r) => ({ w: r.w ?? 0, r: r.r, done: true })) })),
     }
     d({ t: 'log', log })
-    haptic.win()
+    if (completesWeek(s.profile!, s.logs, session)) haptic.big(); else haptic.win()
     setDone(log)
   }
+
+  // Close and Android Back: logged sets are never lost without a question. On the summary, Back is Done.
+  const leave = () => (done || !doneSets ? onClose() : setConfirmExit(true))
+  useBack(true, leave)
 
   if (done) return <Summary log={done} session={session} prs={[...prs.current]} onClose={onClose} />
 
@@ -85,7 +89,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   return (
     <div className="player">
       <div className="player-top">
-        <button className="icon-btn" onClick={() => (doneSets ? setConfirmExit(true) : onClose())} aria-label="Close"><Icon n="close" s={18} /></button>
+        <button className="icon-btn" onClick={() => { haptic.tap(); leave() }} aria-label="Close"><Icon n="close" s={18} /></button>
         <div className="grow stack gap-4">
           <span className="display d-s">{session.title}</span>
           <div className="progress-line"><i style={{ width: `${(doneSets / Math.max(1, totalSets)) * 100}%` }} /></div>
@@ -97,6 +101,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       </div>
 
       <div className="player-body stack gap-12">
+        <p className="small muted">{sessionFocus(session)}</p>
         <Why>{session.why}</Why>
         <CoachNotes notes={session.notes} />
         {session.adjustNote && <Why tone="lime" icon="spark">{session.adjustNote}</Why>}
@@ -108,24 +113,24 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
           return (
             <div key={x.pe.slot} className={`ex-card ${allDone ? 'complete' : ''}`}>
               <div className="ex-head">
-                <button className="ex-thumb" onClick={() => setInfoFor(ex.id)} aria-label="How to">
+                <button className="ex-thumb" onClick={() => { haptic.tap(); setInfoFor(ex.id) }} aria-label="How to">
                   {ex.poster ? <img src={ex.poster} alt="" /> : <Icon n="dumbbell" />}
                 </button>
                 <div className="grow stack gap-4">
                   <span className="display d-s" style={{ lineHeight: 1.05 }}>{ex.name}</span>
                   <span className="small muted">{x.sg.sets} × {x.pe.repMin}–{x.pe.repMax} {unit} · {x.pe.rest}s rest</span>
                 </div>
-                <button className="icon-btn" style={{ width: 36, height: 36 }} onClick={() => setSwapFor(i)} aria-label="Swap exercise"><Icon n="swap" s={17} /></button>
+                <button className="icon-btn" style={{ width: 36, height: 36 }} onClick={() => { haptic.tap(); setSwapFor(i) }} aria-label="Swap exercise"><Icon n="swap" s={17} /></button>
               </div>
               <div style={{ padding: '0 14px 10px' }}>
                 <div className="row gap-8" style={{ marginBottom: 8 }}>
                   <span className={`chip ${x.sg.tag === 'up' ? 'lime-o' : x.sg.tag === 'down' ? 'red' : x.sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{TAG_LABEL[x.sg.tag]}</span>
-                  {ex.loadType === 'weight' && ex.equipment.includes('barbell') && x.rows[0].w ? <button className="chip" onClick={() => setPlates(x.rows[0].w)}>Plates</button> : null}
+                  {ex.loadType === 'weight' && ex.equipment.includes('barbell') && x.rows[0].w ? <button className="chip" onClick={() => { haptic.tap(); setPlates(x.rows[0].w) }}>Plates</button> : null}
                 </div>
-                <p className="small" style={{ color: '#cfe9ec', lineHeight: 1.45 }}><Gloss text={x.sg.why} /></p>
-                {x.sg.warmup?.length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>Warm-up first</span> <span className="muted">· {x.sg.warmup.map((u) => `${u.w} kg × ${u.r}`).join(' · ')} · not logged</span></p> : null}
+                <p className="small ex-why"><Gloss text={x.sg.why} /></p>
+                {x.sg.warmup?.length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>Warm-up, not logged:</span> <span className="muted">{x.sg.warmup.map((u) => `${u.w} kg × ${u.r}`).join(' · ')}</span></p> : null}
               </div>
-              <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? (ex.equipment.includes('dumbbell') && !ex.equipment.includes('barbell') ? 'kg / hand' : 'kg') : ''}</span><span>{unit}</span><span /></div>
+              <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? (isPerHand(ex) ? 'kg / hand' : 'kg') : ''}</span><span>{unit}</span><span /></div>
               {x.rows.map((r, j) => (
                 <div key={j} className={`set-grid set-row ${r.done ? 'done' : ''}`}>
                   <span className="set-n">{j + 1}</span>
@@ -144,7 +149,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                   <span className="small" style={{ paddingTop: 10 }}>How hard was your last set? <span className="dim">Reps left in the tank</span></span>
                   <div className="rpe-row">
                     {RPE_OPTS.map(([v, l]) => (
-                      <button key={v} className={`rpe ${x.rpe === v ? 'on' : ''}`} onClick={() => { haptic.tap(); update(i, (y) => ({ ...y, rpe: v })) }}>{v}<small>{l}</small></button>
+                      <button key={v} className={`rpe ${x.rpe === v ? 'on' : ''}`} onClick={() => { haptic.pick(); update(i, (y) => ({ ...y, rpe: v })) }}>{v}<small>{l}</small></button>
                     ))}
                   </div>
                 </div>
@@ -161,8 +166,8 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
             <span className="display d-xs">Rest</span>
             <span className="small muted">Next set when the ring closes</span>
           </div>
-          <button className="chip" onClick={() => setRest({ ...rest, until: rest.until + 15000, total: rest.total + 15 })}>+15s</button>
-          <button className="chip on" onClick={() => setRest(null)}>Skip</button>
+          <button className="chip" onClick={() => { haptic.pick(); setRest({ ...rest, until: rest.until + 15000, total: rest.total + 15 }) }}>+15s</button>
+          <button className="chip on" onClick={() => { haptic.pick(); setRest(null) }}>Skip</button>
         </div>
       )}
 
@@ -172,7 +177,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
         </button>
       </div>
 
-      {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
+      {toast && <Toast msg={toast.msg} icon={toast.icon} onDone={() => setToast(null)} />}
 
       <Sheet open={swapFor != null} onClose={() => setSwapFor(null)}>
         {swapEx && (
@@ -207,7 +212,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       <Sheet open={confirmExit} onClose={() => setConfirmExit(false)}>
         <div className="stack gap-12">
           <h3 className="display d-m">Leave this session?</h3>
-          <p className="muted small">{doneSets} sets logged. Save them, or discard the session.</p>
+          <p className="muted small">{doneSets} {doneSets === 1 ? 'set' : 'sets'} logged. Save {doneSets === 1 ? 'it' : 'them'}, or discard the session.</p>
           <button className="btn lime" onClick={finish}>Save and finish</button>
           <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={onClose}>Discard</button>
         </div>

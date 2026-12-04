@@ -144,7 +144,7 @@ export function intervalTune(logs: Log[]): { paceK: number; reps: number; why: s
   const iv = logs.filter((l): l is RunLog => l.type === 'run' && l.sessionId === 'intervals' && l.stage == null).sort((a, b) => a.date.localeCompare(b.date))
   const last = iv[iv.length - 1]
   if (!last) return null
-  if (last.rpe >= 9.5) return { paceK: 1, reps: -1, why: 'Your last intervals felt maximal: one rep less, same pace. Finishing every rep at the target builds more speed than failing the last one.' }
+  if (last.rpe >= 9.5) return { paceK: 1, reps: -1, why: 'Your last intervals felt maximal: 1 fewer rep, same pace. Finishing every rep at the target builds more speed than failing the last one.' }
   const two = iv.slice(-2)
   if (two.length === 2 && two.every((l) => l.rpe <= 6.5)) return { paceK: 0.985, reps: 0, why: 'Your last 2 interval sessions felt 6/10 or easier: reps 1.5% faster. Log a 5 km result to reset every pace.' }
   return null
@@ -157,7 +157,8 @@ export const RACE_LONG_CAP: Record<RaceKind, number> = { '5k': 60, '10k': 75, ha
 
 /** Weeks from week w to the race week (0 = race week, -1 = week after). null without a race. */
 export function weeksToRace(p: Profile, w: number): number | null {
-  if (!p.race?.date) return null
+  // Races belong to hybrid plans: a strength-only member who switched mode keeps the date for later, unused
+  if (p.mode !== 'hybrid' || !p.race?.date) return null
   return weekIndexOf(p.startDate, parseIso(p.race.date)) - w
 }
 export const raceDay = (p: Profile) => (p.race ? (parseIso(p.race.date).getDay() + 6) % 7 : null)
