@@ -34,7 +34,7 @@ sources:
   - title: "Schumann et al. 2022. Compatibility of concurrent aerobic and strength training for skeletal muscle size and function. Sports Medicine"
     url: "https://pubmed.ncbi.nlm.nih.gov/34757594/"
   - title: "Lundberg et al. 2022. The effects of concurrent aerobic and strength training on muscle fiber hypertrophy. Sports Medicine"
-    url: "https://pmc.ncbi.nlm.nih.gov/letters/PMC9474354/"
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC9474354/"
   - title: "Robineau et al. 2016. Specific training effects of concurrent aerobic and strength exercises depend on recovery duration. Journal of Strength and Conditioning Research"
     url: "https://pubmed.ncbi.nlm.nih.gov/25546450/"
   - title: "Eddens et al. 2018. The role of intra-session exercise sequence in the interference effect. Sports Medicine"
@@ -46,7 +46,7 @@ sources:
   - title: "Morton et al. 2018. Protein supplementation and resistance training gains in muscle mass and strength. British Journal of Sports Medicine"
     url: "https://pubmed.ncbi.nlm.nih.gov/28698222/"
   - title: "Brandt et al. 2025. Acute physiological responses and performance determinants in HYROX. Frontiers in Physiology"
-    url: "https://pmc.ncbi.nlm.nih.gov/letters/PMC11994925/"
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/"
 next: "/letters/lifting-and-running-same-week"
 ---
 
