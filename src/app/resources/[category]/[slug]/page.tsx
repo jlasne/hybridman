@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   return {
     title: r.title, description: r.description, alternates: { canonical: `/resources/${r.category}/${r.slug}` },
     keywords: r.extras.keywords.length ? r.extras.keywords : undefined,
-    openGraph: { title: r.title, description: r.description, type: "article", modifiedTime: r.updated },
+    openGraph: { title: r.title, description: r.description, type: "article", modifiedTime: r.updated, images: ["/opengraph-image.png"] },
   };
 }
 

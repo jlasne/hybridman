@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   // Old names, kept working for anyone who saved a link
   async redirects() {
     return [
-      { source: "/", destination: "/letters", permanent: false },
+      { source: "/", destination: "/letters", permanent: true },
       { source: "/articles", destination: "/letters", permanent: true },
       { source: "/articles/:slug", destination: "/letters/:slug", permanent: true },
       { source: "/journal", destination: "/letters", permanent: true },
