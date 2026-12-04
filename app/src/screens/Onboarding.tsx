@@ -16,14 +16,14 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [days, setDays] = useState<number[]>([0, 1, 3, 5])
   const [exp, setExp] = useState<Experience | null>(null)
   const [setup, setSetup] = useState<EquipmentSetup | null>(null)
-  const [fiveK, setFiveK] = useState<number | null>(1650)
+  const [fiveK, setFiveK] = useState<number | null>(null)
   const [knowLifts, setKnowLifts] = useState(false)
   const [lifts, setLifts] = useState({ squat: 100, bench: 80, deadlift: 120 })
   const [name, setName] = useState('')
   const [age, setAge] = useState<number | null>(null)
   const [focus, setFocus] = useState<Priority | null>(null)
   const [canRun, setCanRun] = useState(true)
-  const STEPS = ALL_STEPS.filter((x) => x !== 'focus' || mode === 'hybrid')
+  const STEPS = ALL_STEPS.filter((x) => x !== 'focus' || mode !== 'strength')
   const [phase, setPhase] = useState<'steps' | 'build' | 'reveal'>('steps')
 
   const profile: Profile | null = mode && exp && setup ? {
@@ -123,7 +123,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
           <div className="stack gap-12 stagger">
             <Title k="Where do you train?" s="Every exercise fits your equipment. No machine you don’t have." />
             {(['gym', 'home', 'dumbbells'] as EquipmentSetup[]).map((k) => (
-              <Choice key={k} on={setup === k} icon={k === 'gym' ? 'dumbbell' : k === 'home' ? 'today' : 'dumbbell'} t={SETUP_LABEL[k]}
+              <Choice key={k} on={setup === k} icon={k === 'home' ? 'home' : 'dumbbell'} t={SETUP_LABEL[k]}
                 s={k === 'gym' ? 'Barbells, machines, cables, rower.' : k === 'home' ? 'Barbell, rack, bench, dumbbells, pull-up bar.' : 'A pair of dumbbells and a bench.'}
                 onClick={() => pick(setSetup, k)} />
             ))}
@@ -147,7 +147,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
               <div className="card stack gap-12">
                 <div className="row between">
                   <span className="display d-xs">Recent 5 km time</span>
-                  <button className={`chip ${fiveK == null ? 'on' : ''}`} onClick={() => setFiveK(fiveK == null ? 1650 : null)}>I don’t know</button>
+                  <button className="chip" onClick={() => setFiveK(fiveK == null ? 1650 : null)}>{fiveK == null ? 'I know it' : 'I don’t know'}</button>
                 </div>
                 {fiveK != null ? (
                   <>
@@ -220,7 +220,7 @@ function Title({ k, s }: { k: string; s: string }) {
   )
 }
 
-function Choice({ on, icon, t, s, onClick }: { on: boolean; icon: 'dumbbell' | 'run' | 'spark' | 'bolt' | 'flame' | 'today'; t: string; s: string; onClick: () => void }) {
+function Choice({ on, icon, t, s, onClick }: { on: boolean; icon: 'dumbbell' | 'run' | 'spark' | 'bolt' | 'flame' | 'home'; t: string; s: string; onClick: () => void }) {
   return (
     <button className={`choice ${on ? 'on' : ''}`} onClick={onClick}>
       <span className="ico"><Icon n={icon} /></span>
@@ -280,7 +280,7 @@ function Reveal({ p, onGo }: { p: Profile; onGo: (now: boolean) => void }) {
               </div>
             ))}
           </div>
-          <p className="small dim">{plan.length < sessionsFor(p).length ? `${plan.length} sessions left this week, your full ${sessionsFor(p).length} start Monday. ` : `${plan.length} sessions a week. `}{p.mode === 'hybrid' ? 'Lifting and running share one fatigue budget.' : 'Each muscle trained twice a week.'}</p>
+          <p className="small dim">{plan.length < sessionsFor(p).length ? `${plan.length} session${plan.length > 1 ? 's' : ''} this week, your full ${sessionsFor(p).length} start Monday. ` : `${plan.length} sessions a week. `}{p.mode === 'hybrid' ? 'Lifting and running share one fatigue budget.' : 'Each muscle trained twice a week.'}</p>
         </div>
       </div>
       <div className="ob-foot">

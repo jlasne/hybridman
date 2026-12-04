@@ -55,6 +55,8 @@ How to read each rule: **Trigger** (what the app sees) → **Action** (what chan
 | **Accessory rotation** (new) | New block | Accessory slots switch between the 2 best moves for the member's kit. Main lifts never rotate | Variety keeps progress going, main lifts stay comparable (Kassiano et al., 2022) |
 | Readiness: Tired | Check-in before the session | 1 set less per move (min 2), no load increase | Training tired still counts; chasing records does not |
 | Readiness: Sore | Check-in | Loads held, swap suggested | Avoid loading a sore area |
+| **First session, beginner** (1.3.1) | No history, no known max, under 1 year of lifting | Start weight filled in: empty bar (20 kg, 40 kg for deadlifts), 8 kg dumbbells (4 kg on isolation moves), 20 kg on machines. Add weight set by set until 2 or 3 reps are left | A blank weight field stops beginners. A light start is safe and the next sessions adjust |
+| First session, 1 year and more | No history, no known max | Member picks a weight they could lift 2 or 3 more times. Said in plain words, no RPE | Experienced lifters know their numbers |
 
 **Numbers to validate:** load steps, RPE thresholds, warm-up percentages, rep ranges per block, the 0.97 safety factor.
 
@@ -158,6 +160,8 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 | Rule | Trigger | Action |
 |---|---|---|
 | Missed session | A planned day passes without a log | The week reshuffles onto free days. If it does not fit, the least important session drops. Never 2 sessions in one day |
+| **Sign-up day** (1.3.1) | First week | The sign-up day always gets a session, even if it is not one of the member's days. Week 1 holds at most the weekly session count. Members come to train: A "rest day" on day 1 breaks momentum |
+| **Short first week** (1.3.1) | Sign-up mid-week | Order: lower body, easy run, upper body, then the rest. Intervals come last. The app does not know the member's pace yet. Day 1 must not be a hard session |
 | **Travel week** (new) | 1 tap in Plan: "Away or no gym this week?" | Every session switches to its dumbbell version for that week only |
 | **Weekly recap** (new) | Monday to Wednesday | Card with last week's sessions, km and sets, plus what changes this week and why. Closes in 1 tap |
 | Session notes | Any adjustment | Shown on the session preview, the workout and the run brief |
@@ -227,6 +231,7 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 
 ## Changelog
 
+- **1.3.1 (4 Dec 2026)**: session on the sign-up day, gentle short first week, beginner start weights, strength-only notes never mention running.
 - **1.3 (3 Dec 2026)**: priority and race, comeback, early deload, pain, weekly run cap, learned paces, interval tuning, run-walk, warm-up sets, two-miss rule, block periodization, accessory rotation, accessories, travel week, weekly recap.
 - **1.2**: heart-rate zones, readiness check-in, custom progress metrics.
 - **1.1**: progression, deload, missed-session reshuffle, scheduling rules.

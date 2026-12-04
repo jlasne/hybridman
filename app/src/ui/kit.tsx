@@ -7,9 +7,10 @@ export const haptic = {
   win: () => Haptics.notification({ type: NotificationType.Success }).catch(() => {}),
 }
 
-type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | 'dumbbell' | 'run' | 'check' | 'close' | 'back' | 'info' | 'swap' | 'play' | 'pause' | 'plus' | 'minus' | 'chevron' | 'bolt' | 'trophy' | 'clock' | 'flame' | 'search' | 'link' | 'moon' | 'warn' | 'video' | 'skip' | 'calendar' | 'heart' | 'spark'
+type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | 'dumbbell' | 'run' | 'check' | 'close' | 'back' | 'info' | 'swap' | 'play' | 'pause' | 'plus' | 'minus' | 'chevron' | 'bolt' | 'trophy' | 'clock' | 'flame' | 'search' | 'link' | 'moon' | 'warn' | 'video' | 'skip' | 'calendar' | 'heart' | 'spark' | 'home'
 
 const P: Record<IconName, ReactNode> = {
+  home: <path d="M4 11.5L12 5l8 6.5V20h-5.5v-5h-5v5H4z" />,
   today: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   plan: <><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
   progress: <path d="M4 19V11M10 19V5M16 19v-6M21 19H3" />,

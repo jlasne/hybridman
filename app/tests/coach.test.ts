@@ -146,5 +146,32 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const ids = plan.flatMap((s) => s.exercises.map((e) => e.exId))
   ok('travel week: dumbbell or bodyweight moves only', ids.every((id) => !['back-squat', 'bench', 'rdl', 'deadlift', 'leg-press', 'lat-pulldown', 'cable-row', 'barbell-row', 'ohp', 'pull-up', 'hanging-knee'].includes(id)), ids)
 }
+// 14. First week: the sign-up day always has a session
+{
+  const fri: Profile = { ...base, firstDay: 4, baselines: {} }
+  const plan = weekPlan(fri, 0, undefined, []).filter((s) => s.day != null)
+  ok('sign-up on Friday (days Mon Tue Thu Sat): a session on Friday', plan.some((s) => s.day === 4), plan.map((s) => [s.id, s.day]))
+  ok('sign-up on Friday: 2 sessions in week 1', plan.length === 2, plan.length)
+  ok('short first week: one lift and one easy run, no intervals', plan.some((s) => s.id === 'easy') && !plan.some((s) => s.id === 'intervals'), plan.map((s) => s.id))
+  const mon: Profile = { ...base, days: [1, 3, 5, 6], firstDay: 0 }
+  const pm = weekPlan(mon, 0, undefined, []).filter((s) => s.day != null)
+  ok('sign-up on a Monday off-day: session on Monday, 4 sessions max', pm.some((s) => s.day === 0) && pm.length === 4, pm.map((s) => [s.id, s.day]))
+}
+// 15. Strength-only members never read about runs
+{
+  const st: Profile = { ...base, mode: 'strength', fiveK: null }
+  const txt = weekPlan(st, W, undefined, []).map((s) => s.why).join(' ')
+  ok('strength only: no mention of running in session notes', !/run/i.test(txt), txt)
+}
+// 16. Beginner first session: a light start weight, plain words
+{
+  const beg: Profile = { ...base, experience: 'beginner', baselines: {} }
+  const x = pe(beg, W, [])
+  const sg = suggest(beg, [], x, W)
+  ok('beginner first squat: starts at the empty bar (20 kg)', sg.weight === 20 && sg.tag === 'calibrate', sg)
+  ok('first-session text has no RPE jargon', !/RPE/.test(sg.why), sg.why)
+  const mid = suggest({ ...base, baselines: {} }, [], pe(base, W, []), W)
+  ok('intermediate first squat: picks own weight', mid.weight === null && !/RPE/.test(mid.why), mid)
+}
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exitCode = 1

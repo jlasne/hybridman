@@ -88,7 +88,7 @@ export default function Plan({ onStart }: { onStart: (s: PlannedSession) => void
                       )
                     })}
                   </div>
-                ) : <div className="grow row" style={{ minHeight: 48, borderBottom: '1px dashed #222' }}><span className="small dim">Rest</span></div>}
+                ) : <div className="grow row" style={{ minHeight: 48, borderBottom: '1px dashed #222' }}><span className="small dim">{w === 0 && p.firstDay != null && k < p.firstDay ? 'Before you joined' : 'Rest'}</span></div>}
               </div>
             )
           })}

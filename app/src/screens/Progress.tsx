@@ -3,7 +3,7 @@ import { Icon, Sheet, Stepper, Why, haptic } from '../ui/kit'
 import { EXERCISES, byId } from '../data/exercises'
 import { history } from '../engine/progress'
 import { fmtClock, fmtDate, iso, parseIso, todayLocal } from '../engine/dates'
-import { sessionsFor } from '../engine/plan'
+import { sessionsFor, weekPlan } from '../engine/plan'
 import { RACES, best, better, defaultMetrics, fiveKFrom, fmtDelta, fmtValue, isAuto, newEntry, newMetric, parseTime, series, unitOf } from '../engine/metrics'
 import type { RunLog, StrengthLog, TrackedMetric } from '../engine/types'
 import { currentWeek, useStore } from '../store'
@@ -18,13 +18,14 @@ export default function Progress() {
   const [logFor, setLogFor] = useState<TrackedMetric | null>(null)
   const [open, setOpen] = useState<TrackedMetric | null>(null)
 
-  const planned = sessionsFor(p).length
+  const plannedIn = (w: number) => weekPlan(p, w, s.weeks[w], s.logs).filter((x) => x.day != null).length || sessionsFor(p).length
+  const planned = plannedIn(cw)
   const weekLogs = (w: number) => s.logs.filter((l) => l.week === w)
   const runKm = (w: number) => weekLogs(w).filter((l): l is RunLog => l.type === 'run').reduce((a, r) => a + r.distanceKm, 0)
   const sets = (w: number) => weekLogs(w).filter((l): l is StrengthLog => l.type === 'strength').reduce((a, l) => a + l.exercises.reduce((b, e) => b + e.sets.length, 0), 0)
   const weeks = Array.from({ length: 8 }, (_, k) => cw - 7 + k).filter((w) => w >= 0)
   const past = weeks.filter((w) => w < cw)
-  const pct = (w: number) => Math.min(1, weekLogs(w).length / planned)
+  const pct = (w: number) => Math.min(1, weekLogs(w).length / plannedIn(w))
   const consistency = past.length ? Math.round((past.reduce((a, w) => a + pct(w), 0) / past.length) * 100) : null
   let streak = 0
   for (const w of [...past].reverse()) { if (pct(w) >= 0.75) streak++; else break }
@@ -56,6 +57,7 @@ export default function Progress() {
           <div className="bars">
             {weeks.map((w) => {
               const n = weekLogs(w).length
+              const planned = plannedIn(w)
               return (
                 <div key={w}>
                   <span className="tiny" style={{ color: n >= planned ? 'var(--lime)' : 'var(--gray)' }}>{n}</span>

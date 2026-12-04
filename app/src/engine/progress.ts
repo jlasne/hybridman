@@ -63,6 +63,17 @@ export function suggest(p: Profile, logs: Log[], pe: PlannedExercise, week: numb
   return sg
 }
 
+/** A light, safe first weight for beginners: the empty bar, light dumbbells, a light machine setting. */
+function startWeight(ex: ReturnType<typeof byId>): number {
+  const has = (e: string) => ex.equipment.includes(e as never)
+  if (has('barbell')) return /deadlift/.test(ex.id) ? 40 : 20
+  if (ex.id === 'leg-press') return 40
+  if (has('machine') || has('cable')) return ex.compound ? 20 : 10
+  if (has('sandbag')) return 20
+  if (has('dumbbell')) return ex.id === 'goblet-squat' ? 10 : ex.compound ? 8 : 4
+  return 10
+}
+
 function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Suggestion {
   const ex = byId(pe.exId)
   const hist = history(logs, pe.exId)
@@ -87,7 +98,11 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
       const w = roundTo(orm * base![1] * pct, ex.increment)
       return { weight: deload ? roundTo(w * 0.9, ex.increment) : w, reps: pe.repMax, sets: pe.sets, tag: 'start', why: `Starting at ${kg(w)}: about ${Math.round(pct * base![1] * 100)}% of your ${base![0]} max (${kg(orm)}), so ${pe.repMax} reps should feel like RPE 7.` }
     }
-    return { weight: null, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: pick a weight you could lift for 2 to 3 more reps (RPE 7). The app sets every next load from there.` }
+    if (p.experience === 'beginner') {
+      const w = startWeight(ex)
+      return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: start at ${kg(w)}. If ${pe.repMin} reps feel easy, add weight on the next set. Stop adding when you could still do 2 or 3 more reps. The app sets every next load from there.` }
+    }
+    return { weight: null, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: pick a weight you could lift 2 or 3 more times at the end of each set. The app sets every next load from there.` }
   }
 
   // Comeback after a break: restart from a share of the pre-break load, climb back about 10% a week
@@ -150,5 +165,5 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
 }
 
 export const TAG_LABEL: Record<Tag, string> = {
-  up: 'Load up', hold: 'Hold', reps: 'Add reps', down: 'Step back', calibrate: 'Calibrate', start: 'Start', deload: 'Deload', return: 'Comeback', protect: 'Protect',
+  up: 'Load up', hold: 'Hold', reps: 'Add reps', down: 'Step back', calibrate: 'First time', start: 'Start', deload: 'Deload', return: 'Comeback', protect: 'Protect',
 }

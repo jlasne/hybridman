@@ -206,6 +206,14 @@ function why(id: SessionId, week: (SessionId | null)[], day: number): string {
   if (legLoad(id)) {
     if (next === 'easy') return `${META[id].title} on ${DAY_LONG[day]}, easy run the next day by design: light running speeds up leg recovery.`
     if (prev === 'intervals' || prev === 'long') return `${META[id].title} today: your hard run was yesterday, keep the first sets light until you feel warm.`
+    if (!week.some((x) => x && META[x].kind === 'run')) {
+      // Strength-only week: talk about leg recovery, never about runs
+      let gap = 1
+      while (gap < 7 && !legLoad(week[(day + 7 - gap) % 7])) gap++
+      return gap < 7 && gap >= 2
+        ? `${META[id].title} on ${DAY_LONG[day]}: ${gap} days after your last leg session, so your legs are recovered for heavy work.`
+        : `${META[id].title} on ${DAY_LONG[day]}: your legs are rested and ready for heavy work.`
+    }
     return `${META[id].title} on ${DAY_LONG[day]}: no hard run the day before, so your legs are fresh for heavy work.`
   }
   if (legLoad(prev)) return 'Upper body today: your legs rest from yesterday while you train push and pull.'
@@ -424,9 +432,12 @@ const round1 = (x: number) => Math.round(x * 10) / 10
 export function baseAssign(p: Profile, w = 1): Partial<Record<SessionId, number | null>> {
   const ids = sessionsFor(p)
   // Week 1 can start mid-week: only days from sign-up onward, most important sessions first
-  if (w === 0 && p.firstDay != null && p.firstDay > 0) {
-    const days = p.days.filter((d) => d >= p.firstDay!)
-    const keep = [...ids].sort((a, b) => PRIORITY.indexOf(a) - PRIORITY.indexOf(b)).slice(0, days.length)
+  // The sign-up day always gets a session: members come to train, not to read "rest day"
+  if (w === 0 && p.firstDay != null && (p.firstDay > 0 || !p.days.includes(p.firstDay))) {
+    const later = p.days.filter((d) => d > p.firstDay!)
+    const days = [p.firstDay, ...later].slice(0, ids.length)
+    // A short first week tries both sides gently: easy run before intervals, before the app knows your pace
+    const keep = [...ids].sort((a, b) => FIRST_WEEK.indexOf(a) - FIRST_WEEK.indexOf(b)).slice(0, days.length)
     const out: Partial<Record<SessionId, number | null>> = assign(keep, days)
     for (const id of ids) if (!keep.includes(id)) out[id] = null
     return out
@@ -534,6 +545,7 @@ function weekdayFromIso(s: string): number {
 }
 
 const PRIORITY: SessionId[] = ['lower', 'intervals', 'upper', 'full_a', 'full_b', 'long', 'lower_b', 'upper_b', 'easy']
+const FIRST_WEEK: SessionId[] = ['lower', 'easy', 'upper', 'full_a', 'full_b', 'long', 'lower_b', 'upper_b', 'intervals']
 
 /** Missed-session handling: move what still fits, drop the least important, never stack. */
 export function reconcile(p: Profile, w: number, todayIdx: number, ov: WeekOverride | undefined, logs: Log[], skippedToday: string[]): WeekOverride | null {
