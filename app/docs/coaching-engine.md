@@ -165,6 +165,8 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 | **Travel week** (new) | 1 tap in Plan: "Away or no gym this week?" | Every session switches to its dumbbell version for that week only |
 | **Weekly recap** (new) | Monday to Wednesday | Card with last week's sessions, km and sets, plus what changes this week and why. Closes in 1 tap |
 | Session notes | Any adjustment | Shown on the session preview, the workout and the run brief |
+| **Focus metrics** (1.4) | Member stars up to 2 metrics in Progress | Starred lift: goes first in every session that has it, +1 set. Starred move missing from the plan: 2 sets at the end of the first session of its body region. 5 km time: intervals +1 rep. Longer distances and zone 2 pace: long run (or easy run) +10% time. A starred run is the last session dropped in a busy week. Extra lifting capped at 10% of the week's sets (min 2). Paused on deload, comeback and race weeks. Shown before confirming, and as a note on each session |
+| **Your numbers today** (1.4) | End of a session | Every followed metric the session moved, against the previous value |
 
 ---
 
@@ -231,6 +233,7 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 
 ## Changelog
 
+- **1.4 (4 Dec 2026)**: focus metrics, metric changes on the session summary, training-day reminders, backup file, glossary, session history and performance explorer.
 - **1.3.1 (4 Dec 2026)**: session on the sign-up day, gentle short first week, beginner start weights, strength-only notes never mention running.
 - **1.3 (3 Dec 2026)**: priority and race, comeback, early deload, pain, weekly run cap, learned paces, interval tuning, run-walk, warm-up sets, two-miss rule, block periodization, accessory rotation, accessories, travel week, weekly recap.
 - **1.2**: heart-rate zones, readiness check-in, custom progress metrics.

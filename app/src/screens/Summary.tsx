@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Icon, Why, haptic } from '../ui/kit'
+import { Icon, haptic, Gloss } from '../ui/kit'
 import { byId } from '../data/exercises'
 import { suggest, TAG_LABEL } from '../engine/progress'
 import { deloadWeek, sessionsFor, weekPlan } from '../engine/plan'
@@ -7,6 +7,7 @@ import { ZONES } from '../engine/coach'
 import { fmtClock, fmtPace } from '../engine/dates'
 import type { BodyZone, Log, PlannedSession } from '../engine/types'
 import { useStore } from '../store'
+import { better, defaultMetrics, fmtDelta, fmtValue, series } from '../engine/metrics'
 
 export function Summary({ log, session, prs, onClose }: { log: Log; session: PlannedSession; prs: string[]; onClose: () => void }) {
   const { s, d } = useStore()
@@ -24,6 +25,22 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
   const planned = sessionsFor(p).length
   const nextW = session.week + 1
   const nextSess = weekPlan(p, nextW, s.weeks[nextW], logs).find((x) => x.id === session.id)
+  // Progress feeling: every metric this session moved, against the previous value
+  const all = s.metrics ?? defaultMetrics(p)
+  const focusIds = (p.focus ?? []).map((f) => f.metricId)
+  const moved = all.flatMap((m) => {
+    if (m.kind !== 'lift' && m.kind !== 'z2pace' && m.kind !== 'total') return []
+    const pts = series(m, { ...s, logs }, all)
+    const last = pts[pts.length - 1]
+    if (!last || last.date !== log.date) return []
+    const prev = [...pts].reverse().find((x) => x.date < log.date)
+    return [{ m, value: last.value, delta: prev ? last.value - prev.value : null, focus: focusIds.includes(m.id) }]
+  }).sort((a, b) => Number(b.focus) - Number(a.focus) || Number(b.delta != null && b.delta !== 0) - Number(a.delta != null && a.delta !== 0))
+  // 3 lines at most: new bests first, then starred metrics, then what moved
+  const covered = new Set(moved.map((x) => x.m.exId).filter(Boolean))
+  const extraPrs = prs.filter((id) => !covered.has(id)).slice(0, 2)
+  const shown = moved.slice(0, 3 - extraPrs.length)
+  const [showNext, setShowNext] = useState(false)
 
   return (
     <div className="player">
@@ -46,15 +63,11 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                 <div className="stat"><div className="num">{vol >= 1000 ? `${(vol / 1000).toFixed(1)}t` : `${Math.round(vol)}`}</div><div className="tiny dim mt-8">{vol >= 1000 ? 'Volume' : 'Kg moved'}</div></div>
                 <div className="stat"><div className="num">{sets}</div><div className="tiny dim mt-8">Sets</div></div>
               </div>
-              {prs.length > 0 && (
-                <div className="card glow stack gap-8">
-                  <span className="eyebrow" style={{ color: 'var(--lime)' }}>New bests</span>
-                  {prs.map((id) => <div key={id} className="row gap-8"><Icon n="trophy" s={18} /><span style={{ fontWeight: 700 }}>{byId(id).name}</span></div>)}
-                </div>
-              )}
-              <div className="stack gap-8">
-                <span className="display d-s">Next {session.title.toLowerCase()}</span>
-                <p className="small muted">Built from what you just logged. {deloadWeek(p, nextW) ? 'Next week is your deload.' : ''}</p>
+              {nextPes.length > 0 && <button className="card tight row between press" onClick={() => setShowNext(!showNext)}>
+                <div className="stack" style={{ textAlign: 'left' }}><span style={{ fontWeight: 700 }}>Next {session.title.toLowerCase()}</span><span className="small muted">Built from what you just logged{deloadWeek(p, nextW) ? ', deload week' : ''}</span></div>
+                <span style={{ display: 'flex', transform: showNext ? 'rotate(90deg)' : undefined }}><Icon n="chevron" s={16} /></span>
+              </button>}
+              {showNext && <div className="stack gap-8">
                 <div className="list">
                   {nextPes.map((pe) => {
                     const sg = suggest(p, logs, pe, nextW)
@@ -66,14 +79,14 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                             <span style={{ fontWeight: 700 }}>{ex.name}</span>
                             <span className="num lime" style={{ whiteSpace: 'nowrap' }}>{sg.weight != null ? `${sg.weight} kg` : ''} {sg.sets}×{sg.reps}{ex.loadType === 'time' ? 's' : ''}</span>
                           </div>
-                          <span className="small muted">{sg.why}</span>
+                          <span className="small muted"><Gloss text={sg.why} /></span>
                           <span className={`chip ${sg.tag === 'up' ? 'lime-o' : sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`} style={{ alignSelf: 'flex-start', marginTop: 4 }}>{TAG_LABEL[sg.tag]}</span>
                         </div>
                       </div>
                     )
                   })}
                 </div>
-              </div>
+              </div>}
             </>
           )
         })() : (() => {
@@ -89,12 +102,31 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                 <span className="display d-s">Next {nextSess!.title.toLowerCase()}</span>
                 <div className="card stack gap-8">
                   <span className="num lime" style={{ fontSize: 22 }}>{nr.summary}</span>
-                  <span className="small muted">{nr.paceWhy}</span>
+                  <span className="small muted"><Gloss text={nr.paceWhy} /></span>
                 </div>
               </div>}
             </>
           )
         })()}
+
+        {(shown.length > 0 || extraPrs.length > 0) && (
+          <div className="card stack gap-8">
+            <span className="eyebrow" style={{ color: 'var(--lime)' }}>Your numbers today</span>
+            {extraPrs.map((id) => <div key={id} className="row between gap-8"><span style={{ fontWeight: 700 }}>{byId(id).name}</span><span className="row gap-8 tiny lime"><Icon n="trophy" s={14} /><span>New best</span></span></div>)}
+            {shown.map(({ m, value, delta, focus }) => {
+              const good = delta != null && (better(m) === 'up' ? delta > 0 : delta < 0)
+              return (
+                <div key={m.id} className="row between gap-8">
+                  <div className="stack"><span style={{ fontWeight: 700 }}>{focus ? '★ ' : ''}{m.label}</span><span className="tiny dim">{m.kind === 'z2pace' ? 'Zone 2 pace' : m.kind === 'total' ? 'Total' : 'Estimated max'}</span></div>
+                  <div className="stack" style={{ alignItems: 'flex-end' }}>
+                    <span className="num">{fmtValue(m, value)}</span>
+                    <span className={`tiny ${good ? 'lime' : 'dim'}`}>{delta == null ? 'First value: your baseline' : delta === 0 ? 'Same as last time' : `${fmtDelta(m, delta)} vs last time`}</span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
 
         <div className="card stack gap-12">
           <div className="stack gap-4">
@@ -107,8 +139,6 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
           </div>
           {pain.length > 0 && <p className="small" style={{ color: '#ffb4ad' }}>Noted. Your next sessions swap or lighten the moves that load it. Sharp pain, swelling or pain at rest: see a physio.</p>}
         </div>
-
-        <Why tone="lime" icon="heart">Recovery starts now: protein within 2 hours and 7 to 9 hours of sleep turn this session into progress.</Why>
       </div>
       <div className="player-foot"><button className="btn primary" onClick={onClose}>Done</button></div>
     </div>

@@ -242,7 +242,7 @@ function choose(s: Slot, eq: ReturnType<typeof eqOf>, w: number): Exercise {
   return c[blockNum(w) % 2]
 }
 
-export function plannedExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], setup?: EquipmentSetup): PlannedExercise[] {
+function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], setup?: EquipmentSetup): PlannedExercise[] {
   const maint = maintenance(p, w)
   const slots = (TEMPLATES[id] ?? []).filter((s) => !s.acc || (!maint && priorityOf(p) !== 'run'))
   const eq = eqOf(setup ?? p.setup)
@@ -280,6 +280,73 @@ export function plannedExercises(p: Profile, id: SessionId, w: number, logs: Log
     }
   })
 }
+
+// ---------- Focus: starred metrics ----------
+// A member who follows a number wants to improve it. Starred metrics get a little more work,
+// capped at 10% of the week's sets, so the plan keeps its balance.
+const LOWER: Pattern[] = ['squat', 'hinge', 'lunge', 'quad', 'glute', 'calf']
+export const FOCUS_MAX = 2
+export const FOCUS_SHARE = 0.1
+
+/** Focus bonuses pause when recovery comes first: deload, comeback, race weeks. */
+export function focusActive(p: Profile, w: number, logs: Log[]): boolean {
+  const wtr = weeksToRace(p, w)
+  return !!p.focus?.length && !deloadWeek(p, w) && !comeback(p, logs, w) && wtr !== 0 && wtr !== 1 && wtr !== -1
+}
+const strengthIds = (p: Profile) => sessionsFor(p).filter((id) => META[id].kind === 'strength')
+
+/** The session that hosts a starred move missing from the plan: same body region, first in the week. */
+export function focusHost(p: Profile, ex: Exercise): SessionId | null {
+  const want = LOWER.includes(ex.pattern) ? 'lower' : ex.pattern === 'core' || ex.pattern === 'conditioning' ? null : 'upper'
+  return strengthIds(p).find((id) => want == null || META[id].focus === want || META[id].focus === 'full') ?? null
+}
+
+export interface LiftBonus { first: string[]; finish: string[] }
+export function liftBonuses(p: Profile, w: number, logs: Log[], setup?: EquipmentSetup): Partial<Record<SessionId, LiftBonus>> {
+  const out: Partial<Record<SessionId, LiftBonus>> = {}
+  if (!focusActive(p, w, logs) || !p.focus!.some((f) => f.kind === 'lift')) return out
+  const eq = eqOf(setup ?? p.setup)
+  const pain = activePain(logs, refDate(p, w))
+  const ids = strengthIds(p)
+  const base = Object.fromEntries(ids.map((id) => [id, baseExercises(p, id, w, logs, setup)])) as Record<SessionId, PlannedExercise[]>
+  let budget = Math.max(2, Math.round(ids.reduce((a, id) => a + base[id].reduce((b, e) => b + e.sets, 0), 0) * FOCUS_SHARE))
+  const get = (id: SessionId) => (out[id] ??= { first: [], finish: [] })
+  for (const f of p.focus!) {
+    if (f.kind !== 'lift') continue
+    for (const exId of f.exIds) {
+      const hosts = ids.filter((id) => base[id].some((e) => e.exId === exId))
+      if (hosts.length) {
+        for (const id of hosts) if (budget >= 1 && !get(id).first.includes(exId)) { get(id).first.push(exId); budget-- }
+      } else {
+        const ex = byId(exId), host = focusHost(p, ex)
+        if (host && available(ex, eq) && !stressOf(ex).some((z) => pain.includes(z)) && budget >= 2 && !get(host).finish.includes(exId)) { get(host).finish.push(exId); budget -= 2 }
+      }
+    }
+  }
+  return out
+}
+
+export function plannedExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], setup?: EquipmentSetup): PlannedExercise[] {
+  const base = baseExercises(p, id, w, logs, setup)
+  const b = p.focus?.length && META[id].kind === 'strength' ? liftBonuses(p, w, logs, setup)[id] : undefined
+  if (!b) return base
+  let xs = [...base]
+  for (const exId of [...b.first].reverse()) {
+    const i = xs.findIndex((e) => e.exId === exId)
+    if (i < 0) continue
+    xs = [{ ...xs[i], sets: xs[i].sets + 1, focus: 'first' as const }, ...xs.filter((_, k) => k !== i)]
+  }
+  b.finish.forEach((exId, k) => {
+    const ex = byId(exId)
+    const [repMin, repMax] = ex.loadType === 'weight' ? [6, 10] : OWN_RANGE[exId] ?? [8, 15]
+    xs.push({ slot: `${id}.f${k}`, exId, sets: 2, repMin, repMax, rest: 90, main: false, focus: 'finisher' })
+  })
+  return xs
+}
+
+const runFocus = (p: Profile, w: number, logs: Log[]) => (focusActive(p, w, logs) ? p.focus!.find((f) => f.kind === 'run') : undefined) as Extract<NonNullable<Profile['focus']>[number], { kind: 'run' }> | undefined
+/** The run that a starred endurance metric lengthens: the long run, or the easy run without one. */
+export const enduranceRun = (p: Profile): SessionId => (sessionsFor(p).includes('long') ? 'long' : 'easy')
 
 // ---------- Running ----------
 const DEFAULT_PACE = 390 // 6:30 per km, used only to estimate distance when no 5 km time is known
@@ -319,11 +386,12 @@ export function runPlan(p: Profile, id: SessionId, w: number, logs: Log[] = [], 
     else if (pain.length) { type = 'easy'; notes.push({ k: 'pain', text: `Your ${zoneLabel(pain[0])} hurt recently: intervals become an easy run. Fast running loads joints and tendons the most.` }) }
     else if (wtr === -1) { type = 'easy'; notes.push({ k: 'race', text: 'Week after your race: no intervals. Easy running only while your body recovers.' }) }
   }
-  if (type === 'intervals') return intervalsPlan(p, w, logs, deload, wtr, notes)
-  return easyPlan(p, type, w, logs, deload, cb, pain, wtr, notes, o)
+  const rf = runFocus(p, w, logs)
+  if (type === 'intervals') return intervalsPlan(p, w, logs, deload, wtr, notes, rf?.run === 'speed' ? rf.label : undefined)
+  return easyPlan(p, type, w, logs, deload, cb, pain, wtr, notes, o, rf?.run === 'endurance' && id === enduranceRun(p) ? rf.label : undefined)
 }
 
-function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr: number | null, notes: CoachNote[]): RunPlan {
+function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr: number | null, notes: CoachNote[], focus?: string): RunPlan {
   const bw = blockWeek(w), blk = blockNum(w), beg = p.experience === 'beginner'
   const p5 = p.fiveK ? p.fiveK / 5 : null
   const noPace = 'No 5 km time yet: run by feel. Add one in Profile and every pace becomes exact.'
@@ -336,6 +404,7 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   if (tune) { reps += tune.reps; paceK = tune.paceK; notes.push({ k: 'tune', text: tune.why }) }
   if (wtr === 1) { reps -= 1; notes.push({ k: 'taper', text: 'Race next week: one rep less, same pace. You stay sharp without adding fatigue.' }) }
   if (wtr === 0) { reps = Math.ceil(reps / 2); dist = Math.min(dist, 400); notes.push({ k: 'taper', text: 'Race week: a few short reps to stay sharp. Nothing here should feel hard.' }) }
+  if (focus) { reps += 1; notes.push({ k: 'focus', text: `Your focus, ${focus}: 1 extra rep. You starred it in Progress.` }) }
   reps = Math.max(2, reps)
   const pace = p5 ? p5 * (deload ? 1.05 : 1) * paceK : undefined
   const steps: RunStep[] = [{ label: 'Warm-up jog', kind: 'warmup', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy', zone: 2 }]
@@ -358,7 +427,7 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   }
 }
 
-function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deload: boolean, cb: Comeback | null, pain: BodyZone[], wtr: number | null, notes: CoachNote[], o: RunOpts): RunPlan {
+function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deload: boolean, cb: Comeback | null, pain: BodyZone[], wtr: number | null, notes: CoachNote[], o: RunOpts, focus?: string): RunPlan {
   const isLong = id === 'long'
   const p5 = p.fiveK ? p.fiveK / 5 : null
   const base = baseMins(p, id, w)
@@ -375,6 +444,7 @@ function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deloa
       notes.push({ k: 'hold', text: `Same ${mins} min as last week: ${hot ? 'your heart rate ran above zone 2' : 'an easy run felt hard'} last week. Volume goes up once easy feels easy again.` })
     }
   }
+  if (focus) { mins = r5(mins * 1.1); notes.push({ k: 'focus', text: `Your focus, ${focus}: this run is 10% longer. You starred it in Progress.` }) }
   if (wtr === 1) { mins = r5(mins * 0.7); notes.push({ k: 'taper', text: 'Race next week: run time cut by 30%, effort unchanged. You keep your fitness and arrive fresh.' }) }
   else if (wtr === 0) { mins = isLong ? 20 : r5(mins * 0.5); notes.push({ k: 'taper', text: isLong ? 'Race week: the long run becomes a 20-min shakeout. Legs stay fresh for race day.' : 'Race week: half your usual time, all easy.' }) }
   else if (wtr === -1) { mins = r5(mins * 0.6); notes.push({ k: 'race', text: 'Week after your race: 40% less running, all easy. The race tired you more than it feels.' }) }
@@ -512,6 +582,11 @@ export function weekPlan(p: Profile, w: number, ov: WeekOverride | undefined, lo
         else if (e.pain) notes.push({ k: 'pain', text: `Your ${zoneLabel(e.pain)} hurt recently: ${byId(e.exId).name} stays, 20% lighter, pain-free range only.` })
       }
       if (wtr === 1 || wtr === 0) notes.push({ k: 'taper', text: `${wtr === 0 ? 'Race this week' : 'Race next week'}: one set less, no load increase. Strength holds while your legs freshen up.` })
+      for (const e of exercises.filter((x) => x.focus)) {
+        const f = p.focus?.find((x) => x.kind === 'lift' && x.exIds.includes(e.exId))
+        const who = f && f.label !== byId(e.exId).name ? `Your focus, ${f.label}: ${byId(e.exId).name}` : `Your focus: ${byId(e.exId).name}`
+        notes.push({ k: 'focus', text: e.focus === 'first' ? `${who} goes first, with 1 extra set. You starred it in Progress.` : `${who}, 2 extra sets at the end. You starred it in Progress.` })
+      }
       if (setup !== p.setup) notes.push({ k: 'travel', text: 'Travel week: the dumbbell version of your session. Your usual moves come back next week.' })
       if (blockWeek(w) === 0 && exercises.some((e) => e.main) && p.experience !== 'beginner') notes.push({ k: 'block', text: blockKind(p, w) === 'strength' ? 'New block, strength focus: 4 to 6 reps on the main lift, heavier loads, 3 min rest. Some accessory moves change too.' : 'New block, volume focus: 6 to 10 reps, more total work. Some accessory moves change to keep progress going.' })
     }
@@ -535,6 +610,7 @@ export function weekFocus(p: Profile, w: number, logs: Log[]): string[] {
   if (cb) out.push(`Comeback week ${cb.week + 1} of ${cb.weeks}: ${cb.gap} days off, so loads and run time restart lower and climb back fast.`)
   if (!cb && maintenance(p, w) && !(wtr != null && wtr >= 0 && wtr <= 8)) out.push('Running first: lifting runs at maintenance, about a third less volume. Strength holds while endurance grows.')
   if (p.mode === 'hybrid' && priorityOf(p) === 'strength') out.push('Strength first: runs stay short and easy, so your legs recover for heavy lifting.')
+  if (p.focus?.length) out.push(focusActive(p, w, logs) ? `Your focus: ${p.focus.map((f) => f.label).join(' and ')}. A little more work on ${p.focus.length > 1 ? 'them' : 'it'} this week, set in Progress.` : `Your focus, ${p.focus.map((f) => f.label).join(' and ')}, pauses this week: recovery comes first.`)
   if (p.experience !== 'beginner' && blockWeek(w) === 0) out.push(blockKind(p, w) === 'strength' ? 'Strength block: heavier main lifts, 4 to 6 reps.' : 'Volume block: 6 to 10 reps, more total work.')
   return out
 }
@@ -558,7 +634,10 @@ export function reconcile(p: Profile, w: number, todayIdx: number, ov: WeekOverr
   plan.forEach((s) => { if (done.has(s.id) && s.day != null) fixed[s.day] = s.id })
   const remaining = plan.filter((s) => !done.has(s.id) && s.day != null).map((s) => s.id)
   const freeDays = p.days.filter((d) => d >= firstFree && !fixed[d])
-  const keep = [...remaining].sort((a, b) => PRIORITY.indexOf(a) - PRIORITY.indexOf(b)).slice(0, freeDays.length)
+  const rf = p.focus?.find((f) => f.kind === 'run')
+  const key: SessionId | null = rf?.kind === 'run' ? (rf.run === 'speed' ? 'intervals' : enduranceRun(p)) : null
+  const order = key ? [key, ...PRIORITY.filter((x) => x !== key)] : PRIORITY // a starred run is the last one dropped
+  const keep = [...remaining].sort((a, b) => order.indexOf(a) - order.indexOf(b)).slice(0, freeDays.length)
   const dropped = remaining.filter((id) => !keep.includes(id))
   const placed = assign(keep, freeDays, fixed)
   const newAssign: Partial<Record<SessionId, number | null>> = { ...(ov?.assign ?? {}) }

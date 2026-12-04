@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
+import { GLOSSARY, type Term } from '../data/glossary'
 
 export const haptic = {
   tap: () => Haptics.impact({ style: ImpactStyle.Light }).catch(() => {}),
@@ -7,9 +8,11 @@ export const haptic = {
   win: () => Haptics.notification({ type: NotificationType.Success }).catch(() => {}),
 }
 
-type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | 'dumbbell' | 'run' | 'check' | 'close' | 'back' | 'info' | 'swap' | 'play' | 'pause' | 'plus' | 'minus' | 'chevron' | 'bolt' | 'trophy' | 'clock' | 'flame' | 'search' | 'link' | 'moon' | 'warn' | 'video' | 'skip' | 'calendar' | 'heart' | 'spark' | 'home'
+type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | 'dumbbell' | 'run' | 'check' | 'close' | 'back' | 'info' | 'swap' | 'play' | 'pause' | 'plus' | 'minus' | 'chevron' | 'bolt' | 'trophy' | 'clock' | 'flame' | 'search' | 'link' | 'moon' | 'warn' | 'video' | 'skip' | 'calendar' | 'heart' | 'spark' | 'home' | 'star' | 'share'
 
 const P: Record<IconName, ReactNode> = {
+  share: <><path d="M12 15V4" /><path d="M7.5 8.5L12 4l4.5 4.5" /><path d="M5 13v5a2 2 0 002 2h10a2 2 0 002-2v-5" /></>,
+  star: <path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7L12 16.8l-5.1 2.7 1-5.7-4.1-4 5.7-.8z" />,
   home: <path d="M4 11.5L12 5l8 6.5V20h-5.5v-5h-5v5H4z" />,
   today: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
   plan: <><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
@@ -81,8 +84,46 @@ export function Why({ children, tone, icon = 'info' }: { children: ReactNode; to
   return (
     <div className={`why ${tone ?? ''}`}>
       <Icon n={icon} s={16} w={2} />
-      <div>{children}</div>
+      <div>{typeof children === 'string' ? <Gloss text={children} /> : children}</div>
     </div>
+  )
+}
+
+/** Text with training words underlined: a tap opens a one-line definition. At most 2 words per text. */
+export function Gloss({ text }: { text: string }) {
+  const parts: ReactNode[] = []
+  const used = new Set<string>()
+  let rest = text, n = 0
+  while (n < 2) {
+    let best: { i: number; len: number; t: Term } | null = null
+    for (const t of GLOSSARY) {
+      if (used.has(t.k)) continue
+      const m = t.match.exec(rest)
+      if (m && (!best || m.index < best.i)) best = { i: m.index, len: m[0].length, t }
+    }
+    if (!best) break
+    used.add(best.t.k)
+    parts.push(rest.slice(0, best.i), <TermLink key={best.t.k} t={best.t} label={rest.slice(best.i, best.i + best.len)} />)
+    rest = rest.slice(best.i + best.len)
+    n++
+  }
+  parts.push(rest)
+  return <>{parts}</>
+}
+
+function TermLink({ t, label }: { t: Term; label: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <span className="term" role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); haptic.tap(); setOpen(true) }}>{label}</span>
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <div className="stack gap-8" onClick={(e) => e.stopPropagation()}>
+          <span className="eyebrow">Glossary</span>
+          <h3 className="display d-m">{t.word}</h3>
+          <p className="muted">{t.def}</p>
+        </div>
+      </Sheet>
+    </>
   )
 }
 

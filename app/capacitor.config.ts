@@ -6,7 +6,10 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   backgroundColor: '#000000',
   android: { backgroundColor: '#000000' },
-  plugins: { SystemBars: { style: 'DARK', insetsHandling: 'native' } },
+  plugins: {
+    SystemBars: { style: 'DARK', insetsHandling: 'native' },
+    LocalNotifications: { smallIcon: 'ic_stat_hybridman', iconColor: '#E0FBAC' },
+  },
 }
 
 export default config

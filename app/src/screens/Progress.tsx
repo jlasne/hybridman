@@ -6,6 +6,10 @@ import { fmtClock, fmtDate, iso, parseIso, todayLocal } from '../engine/dates'
 import { sessionsFor, weekPlan } from '../engine/plan'
 import { RACES, best, better, defaultMetrics, fiveKFrom, fmtDelta, fmtValue, isAuto, newEntry, newMetric, parseTime, series, unitOf } from '../engine/metrics'
 import type { RunLog, StrengthLog, TrackedMetric } from '../engine/types'
+import { FOCUS_MAX, focusEffect, focusOf, guessExercise } from '../engine/focus'
+import Performance from './Performance'
+import { pastReviews, VERDICT_LABEL } from '../engine/review'
+import { WeekReviewCard } from '../ui/WeekReviewCard'
 import { currentWeek, useStore } from '../store'
 
 export default function Progress() {
@@ -17,6 +21,13 @@ export default function Progress() {
   const [add, setAdd] = useState(false)
   const [logFor, setLogFor] = useState<TrackedMetric | null>(null)
   const [open, setOpen] = useState<TrackedMetric | null>(null)
+  const [star, setStar] = useState<TrackedMetric | null>(null)
+  const [perf, setPerf] = useState(false)
+  const [rev, setRev] = useState(false)
+  const reviews = pastReviews(s, cw)
+  const focusIds = (p.focus ?? []).map((f) => f.metricId)
+  const setFocus = (ids: string[], ms = metrics) => d({ t: 'patch', p: { focus: ids.flatMap((id) => { const m = ms.find((x) => x.id === id); const f = m && focusOf(m, ms, p); return f ? [f] : [] }).slice(0, FOCUS_MAX) } })
+  const toggleStar = (m: TrackedMetric) => { haptic.tap(); if (focusIds.includes(m.id)) setFocus(focusIds.filter((x) => x !== m.id)); else setStar(m) }
 
   const plannedIn = (w: number) => weekPlan(p, w, s.weeks[w], s.logs).filter((x) => x.day != null).length || sessionsFor(p).length
   const planned = plannedIn(cw)
@@ -82,15 +93,39 @@ export default function Progress() {
           </>}
         </div>
 
+        <button className="card row gap-12 press" style={{ textAlign: 'left', color: 'inherit' }} onClick={() => { haptic.tap(); setPerf(true) }}>
+          <div className="sess-badge str" style={{ width: 40, height: 40 }}><Icon n="progress" s={19} /></div>
+          <div className="grow stack"><span style={{ fontWeight: 700 }}>Your performance</span><span className="small muted">{p.mode === 'hybrid' ? 'Every exercise, heart-rate zone and distance over time' : 'Every exercise over time: max, heaviest set, volume'}</span></div>
+          <Icon n="chevron" s={16} />
+        </button>
+
+        {reviews.length > 0 && (
+          <button className="card row gap-12 press" style={{ textAlign: 'left', color: 'inherit' }} onClick={() => { haptic.tap(); setRev(true) }}>
+            <img className="avatar" src="/media/diogo-avatar.jpg" alt="" style={{ width: 40, height: 40 }} />
+            <div className="grow stack"><span style={{ fontWeight: 700 }}>Your weekly reviews</span><span className="small muted">{reviews.length} week{reviews.length > 1 ? 's' : ''} · last: {VERDICT_LABEL[reviews[0].verdict].toLowerCase()}</span></div>
+            <Icon n="chevron" s={16} />
+          </button>
+        )}
+
         <div className="stack gap-8">
           <div className="row between" style={{ paddingLeft: 4 }}>
-            <div className="stack"><span className="display d-s">Your metrics</span><span className="tiny dim">The numbers you chose to follow</span></div>
+            <div className="stack"><span className="display d-s">Your metrics</span><span className="tiny dim">Star up to {FOCUS_MAX}: starred metrics shape your sessions</span></div>
           </div>
-          {metrics.map((m) => <MetricCard key={m.id} m={m} all={metrics} onLog={() => setLogFor(m)} onOpen={() => setOpen(m)} />)}
+          {metrics.map((m) => <MetricCard key={m.id} m={m} all={metrics} starred={focusIds.includes(m.id)} onStar={() => toggleStar(m)} onLog={() => setLogFor(m)} onOpen={() => setOpen(m)} />)}
           <button className="add-metric" onClick={() => { haptic.tap(); setAdd(true) }}><Icon n="plus" s={16} /> Add a metric</button>
         </div>
       </div>
 
+      {perf && <Performance onClose={() => setPerf(false)} />}
+      <Sheet open={rev} onClose={() => setRev(false)}>
+        <div className="stack gap-12">
+          <span className="eyebrow">Diogo’s method, your numbers</span>
+          <h3 className="display d-m">Your weekly reviews</h3>
+          <div className="stack gap-12" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+            {reviews.map((r) => <WeekReviewCard key={r.week} r={r} compact />)}
+          </div>
+        </div>
+      </Sheet>
       <Sheet open={add} onClose={() => setAdd(false)}>
         <AddMetric existing={metrics} onAdd={(m) => { setMetrics([...metrics, m]); setAdd(false); haptic.win() }} />
       </Sheet>
@@ -103,14 +138,20 @@ export default function Progress() {
         }} />}
       </Sheet>
       <Sheet open={!!open} onClose={() => setOpen(null)}>
-        {open && <MetricDetail m={open} all={metrics} onRemove={() => { setMetrics(metrics.filter((x) => x.id !== open.id && !(x.kind === 'total' && x.parts?.length === 1 && x.parts[0] === open.id))); setOpen(null) }} />}
+        {open && <MetricDetail m={open} all={metrics} onRemove={() => { const rest = metrics.filter((x) => x.id !== open.id && !(x.kind === 'total' && x.parts?.length === 1 && x.parts[0] === open.id)); setMetrics(rest); if (focusIds.includes(open.id)) setFocus(focusIds.filter((x) => x !== open.id), rest); setOpen(null) }} />}
+      </Sheet>
+      <Sheet open={!!star} onClose={() => setStar(null)}>
+        {star && <FocusSheet m={star} all={metrics} full={focusIds.length >= FOCUS_MAX}
+          onLink={(exId) => { const ms = metrics.map((x) => (x.id === star.id ? { ...x, linkEx: exId } : x)); setMetrics(ms); setStar(ms.find((x) => x.id === star.id)!) }}
+          onConfirm={() => { setFocus([...focusIds, star.id]); haptic.win(); setStar(null) }} />}
       </Sheet>
     </div>
   )
 }
 
-function MetricCard({ m, all, onLog, onOpen }: { m: TrackedMetric; all: TrackedMetric[]; onLog: () => void; onOpen: () => void }) {
+function MetricCard({ m, all, starred, onStar, onLog, onOpen }: { m: TrackedMetric; all: TrackedMetric[]; starred: boolean; onStar: () => void; onLog: () => void; onOpen: () => void }) {
   const { s } = useStore()
+  const f = starred && s.profile ? focusOf(m, all, s.profile) : null
   const pts = series(m, s, all)
   const last = pts[pts.length - 1]
   const first = pts[0]
@@ -119,14 +160,18 @@ function MetricCard({ m, all, onLog, onOpen }: { m: TrackedMetric; all: TrackedM
   const good = delta != null && (better(m) === 'up' ? delta > 0 : delta < 0)
   const sub = m.kind === 'lift' ? (m.measure === 'top' ? 'Heaviest set' : 'Estimated max') : m.kind === 'race' ? `Best ${m.label.replace(' time', '')}` : m.kind === 'z2pace' ? 'Average pace on easy runs in zone 2' : m.kind === 'total' ? `Sum of ${m.parts?.length ?? 0} lifts` : 'Your metric'
   return (
-    <div className="card stack gap-8 metric-card" onClick={onOpen}>
+    <div className={`card stack gap-8 metric-card ${starred ? 'focus-on' : ''}`} onClick={onOpen}>
       <div className="row between" style={{ alignItems: 'flex-start' }}>
         <div className="stack gap-4">
           <span style={{ fontWeight: 700 }}>{m.label}</span>
           <span className="tiny dim">{sub}</span>
         </div>
-        {isAuto(m) ? <span className="chip">Auto</span> : <button className="chip lime-o" onClick={(e) => { e.stopPropagation(); haptic.tap(); onLog() }}><Icon n="plus" s={10} /> Log</button>}
+        <div className="row gap-8">
+          {isAuto(m) ? <span className="chip">Auto</span> : <button className="chip lime-o" onClick={(e) => { e.stopPropagation(); haptic.tap(); onLog() }}><Icon n="plus" s={10} /> Log</button>}
+          <button className={`star-btn ${starred ? 'on' : ''}`} aria-label={starred ? 'Remove focus' : 'Focus on this metric'} onClick={(e) => { e.stopPropagation(); onStar() }}><Icon n="star" s={16} /></button>
+        </div>
       </div>
+      {f && s.profile && <span className="tiny lime">Focus · {focusEffect(f, s.profile)[0]}</span>}
       {last ? (
         <>
           <div className="row between" style={{ alignItems: 'flex-end' }}>
@@ -143,7 +188,7 @@ function MetricCard({ m, all, onLog, onOpen }: { m: TrackedMetric; all: TrackedM
   )
 }
 
-function Spark({ values, invert }: { values: number[]; invert?: boolean }) {
+export function Spark({ values, invert }: { values: number[]; invert?: boolean }) {
   const W = 320, H = 56, pad = 5
   const min = Math.min(...values), max = Math.max(...values)
   const x = (i: number) => pad + (i / (values.length - 1)) * (W - pad * 2)
@@ -237,7 +282,8 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
           <button className={dir === 'up' ? 'on' : ''} onClick={() => setDir('up')}>Higher is better</button>
           <button className={dir === 'down' ? 'on' : ''} onClick={() => setDir('down')}>Lower is better</button>
         </div>
-        <button className="btn lime" disabled={!name.trim()} onClick={() => onAdd(newMetric({ kind: 'custom', label: name.trim(), unit, better: dir }))}>Add metric</button>
+        <button className="btn lime" disabled={!name.trim()} onClick={() => onAdd(newMetric({ kind: 'custom', label: name.trim(), unit, better: dir, ...(guessExercise(name) ? { linkEx: guessExercise(name)! } : {}) }))}>Add metric</button>
+        {guessExercise(name) && <p className="tiny dim">Linked to {byId(guessExercise(name)!).name}: star it later to train it more.</p>}
       </div>
     )
   }
@@ -329,6 +375,52 @@ function MetricDetail({ m, all, onRemove }: { m: TrackedMetric; all: TrackedMetr
         </div>
       ) : <p className="small muted">No data yet.</p>}
       <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={onRemove}>Stop following this metric</button>
+    </div>
+  )
+}
+
+function FocusSheet({ m, all, full, onLink, onConfirm }: { m: TrackedMetric; all: TrackedMetric[]; full: boolean; onLink: (exId: string) => void; onConfirm: () => void }) {
+  const { s } = useStore()
+  const p = s.profile!
+  const f = focusOf(m, all, p)
+  if (full) return (
+    <div className="stack gap-12">
+      <span className="eyebrow">Focus</span>
+      <h3 className="display d-m">{FOCUS_MAX} focus metrics max</h3>
+      <p className="small muted">Remove the star from one of your metrics, then pick this one. Two at a time keeps your plan balanced.</p>
+    </div>
+  )
+  if (!f) {
+    if (m.kind === 'custom') {
+      const list = EXERCISES.filter((e) => e.loadType !== 'time' || e.id === 'plank')
+      return (
+        <div className="stack gap-12">
+          <span className="eyebrow">Focus · {m.label}</span>
+          <h3 className="display d-m">Which exercise does it measure?</h3>
+          <p className="small muted">Pick it and your sessions train it more.</p>
+          <div className="list" style={{ maxHeight: 320, overflowY: 'auto' }}>
+            {list.map((e) => <button key={e.id} className="li" onClick={() => { haptic.tap(); onLink(e.id) }}><span className="grow" style={{ fontWeight: 700 }}>{e.name}</span><Icon n="chevron" s={14} /></button>)}
+          </div>
+        </div>
+      )
+    }
+    return (
+      <div className="stack gap-12">
+        <span className="eyebrow">Focus · {m.label}</span>
+        <h3 className="display d-m">Tracked only</h3>
+        <p className="small muted">Your plan has no running, so this metric stays a number to follow. Switch to Strength + running in Profile to train it.</p>
+      </div>
+    )
+  }
+  const lines = focusEffect(f, p)
+  return (
+    <div className="stack gap-12">
+      <span className="eyebrow">Focus · {m.label}</span>
+      <h3 className="display d-m">Train it more</h3>
+      <p className="small muted">A starred metric changes your sessions:</p>
+      <div className="stack gap-8">{lines.map((l, i) => <div key={i} className="row gap-8" style={{ alignItems: 'flex-start' }}><span className="lime"><Icon n="check" s={16} w={3} /></span><span className="small">{l}</span></div>)}</div>
+      <Why icon="info">Extra work stays under 10% of your week, and pauses on deload and race weeks. The rest of your plan stays the same.</Why>
+      <button className="btn lime" onClick={onConfirm}><Icon n="star" s={16} /> Focus on it</button>
     </div>
   )
 }

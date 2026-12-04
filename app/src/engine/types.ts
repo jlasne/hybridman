@@ -20,7 +20,13 @@ export interface Profile {
   race?: Race | null // optional target race
   runBase?: boolean // false = cannot run 30 min non-stop yet: run-walk until graduation
   deloads?: { w: number; why: string }[] // deload weeks brought forward by the fatigue check
+  focus?: FocusTarget[] // up to 2 starred metrics that shape the sessions
 }
+
+/** A starred metric, resolved to what the plan can train more. */
+export type FocusTarget =
+  | { metricId: string; label: string; kind: 'lift'; exIds: string[] }
+  | { metricId: string; label: string; kind: 'run'; run: 'speed' | 'endurance' }
 
 /** Hybrid priority: you can't max strength and endurance at once, so one leads. */
 export type Priority = 'strength' | 'balanced' | 'run'
@@ -51,6 +57,7 @@ export interface PlannedExercise {
   ret?: { factor: number; since: string; week: number; weeks: number; gap: number } // comeback ramp after a break
   pain?: BodyZone // move kept despite a painful zone: lighter, pain-free range
   painSwap?: { from: string; zone: BodyZone } // move swapped away from a painful zone
+  focus?: 'first' | 'finisher' // starred metric: moved first with 1 extra set, or added at the end
 }
 
 export interface RunStep {
@@ -145,7 +152,12 @@ export interface AppState {
   metrics?: TrackedMetric[] // the member's own progress metrics
   entries?: MetricEntry[] // manual results (race times, PRs, custom)
   dismissed?: Record<string, true> // cards the member closed (weekly recap...)
+  reminders?: Reminders
+  lastBackup?: string // ISO date of the last saved backup file
 }
+
+/** Training-day reminders: one notification on session days, one on Sunday evening for the week ahead. */
+export interface Reminders { on: boolean; hour: number; minute: number; weekly: boolean }
 
 export type MetricKind = 'lift' | 'total' | 'race' | 'z2pace' | 'custom'
 export interface TrackedMetric {
@@ -157,6 +169,7 @@ export interface TrackedMetric {
   parts?: string[] // total: ids of other metrics in kg
   distanceKm?: number // race
   unit?: 'kg' | 'reps' | 'time' | 'km' | 'other' // custom
+  linkEx?: string // custom: the exercise it measures, so a focus can train it
   better?: 'up' | 'down'
 }
 export interface MetricEntry { id: string; metricId: string; date: string; value: number }

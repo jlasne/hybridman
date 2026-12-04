@@ -170,7 +170,7 @@ ul { list-style: none; padding: 0; }
 .build-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--lime); color: var(--black); flex: none; }
 
 /* ---------- Tabs ---------- */
-.tabs { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tab-h) + var(--bottom)); padding: 0 8px var(--bottom); display: grid; grid-template-columns: repeat(5, 1fr); background: rgba(0,0,0,.78); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: 1px solid #1f1f1f; z-index: 20; }
+.tabs { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--tab-h) + var(--bottom)); padding: 0 8px var(--bottom); display: grid; grid-template-columns: repeat(4, 1fr); background: rgba(0,0,0,.78); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-top: 1px solid #1f1f1f; z-index: 20; }
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--gray-2); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; transition: color .2s; }
 .tab.on { color: var(--white); }
 .tab.on svg { color: var(--lime); }
@@ -329,3 +329,25 @@ ul { list-style: none; padding: 0; }
 .metric-card:active { transform: scale(.99); }
 .tick-box { width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid #444; display: grid; place-items: center; flex: none; color: #000; }
 .tick-box.on { background: var(--lime); border-color: var(--lime); }
+
+/* Focus star on metric cards */
+.star-btn { width: 30px; height: 30px; border-radius: 99px; border: 1px solid var(--stroke); background: transparent; color: var(--gray); display: grid; place-items: center; }
+.star-btn.on { color: #000; background: var(--lime); border-color: var(--lime); }
+.star-btn.on svg { fill: #000; }
+.metric-card.focus-on { border-color: rgba(224, 251, 172, .45); }
+
+/* Glossary words */
+.term { text-decoration: underline dotted; text-decoration-color: rgba(255,255,255,.45); text-underline-offset: 3px; cursor: pointer; }
+
+/* Coach card */
+.coach-card { display: flex; flex-direction: column; }
+.coach-card img { width: 100%; height: 150px; object-fit: cover; object-position: 60% 15%; display: block; }
+.coach-card a.btn { text-decoration: none; text-align: center; color: #fff; }
+
+.avatar { width: 34px; height: 34px; border-radius: 99px; object-fit: cover; border: 1px solid var(--stroke); }
+
+/* Profile access, top right of Today: becomes the account photo once sign-in exists */
+.me-btn { width: 40px; height: 40px; border-radius: 99px; background: var(--gray-900); border: 1px solid var(--stroke); color: #fff; display: grid; place-items: center; overflow: hidden; }
+.me-btn img { width: 100%; height: 100%; object-fit: cover; }
+
+.player-body .screen { padding-top: 16px; padding-bottom: calc(var(--bottom) + 24px); }

@@ -6,6 +6,10 @@ import { haptic } from '../ui/kit'
 import type { PlannedSession } from '../engine/types'
 import { currentWeek, useStore } from '../store'
 import { SessionPreview } from './SessionPreview'
+import { LogDetail, logSummary } from '../ui/LogDetail'
+import { fmtDate, parseIso } from '../engine/dates'
+import { META } from '../engine/plan'
+import type { Log } from '../engine/types'
 
 export default function Plan({ onStart }: { onStart: (s: PlannedSession) => void }) {
   const { s, d } = useStore()
@@ -14,6 +18,9 @@ export default function Plan({ onStart }: { onStart: (s: PlannedSession) => void
   const [w, setW] = useState(cw)
   const [preview, setPreview] = useState<PlannedSession | null>(null)
   const [rules, setRules] = useState(false)
+  const [logOpen, setLogOpen] = useState<Log | null>(null)
+  const [history, setHistory] = useState(false)
+  const logOf = (key: string) => s.logs.find((l) => l.key === key)
   const plan = useMemo(() => weekPlan(p, w, s.weeks[w], s.logs), [p, w, s.weeks, s.logs])
   const doneKeys = new Set(s.logs.map((l) => l.key))
   const tIdx = weekday(todayLocal())
@@ -33,11 +40,12 @@ export default function Plan({ onStart }: { onStart: (s: PlannedSession) => void
   return (
     <div className="screen">
       <div className="top">
-        <span className="display d-l">Plan</span>
+        <div className="stack"><span className="display d-l">Plan</span><span className="tiny dim">Built on Diogo’s method</span></div>
         <button className="btn sm" onClick={() => setRules(true)}><Icon n="info" s={16} /> How it works</button>
       </div>
 
       <div className="stack gap-16">
+        {s.logs.length > 0 && <button className="card tight row gap-12" style={{ textAlign: 'left', color: 'inherit' }} onClick={() => { haptic.tap(); setHistory(true) }}><Icon n="check" s={18} /><span className="grow small"><b>Your sessions</b> <span className="muted">{s.logs.length} logged: tap to see every set and run</span></span><Icon n="chevron" s={16} /></button>}
         <div className="card stack gap-12">
           <div className="row between">
             <button className="icon-btn" onClick={() => setW(Math.max(0, w - 1))} disabled={w === 0} style={{ opacity: w === 0 ? .3 : 1 }}><Icon n="back" s={18} /></button>
@@ -77,11 +85,11 @@ export default function Plan({ onStart }: { onStart: (s: PlannedSession) => void
                       const done = doneKeys.has(x.key)
                       const missed = !done && (w < cw || (w === cw && k < tIdx))
                       return (
-                        <button key={x.key} className="card tight press stack gap-8" style={{ textAlign: 'left', borderColor: isToday ? '#3a3a3a' : undefined }} onClick={() => setPreview(x)}>
+                        <button key={x.key} className="card tight press stack gap-8" style={{ textAlign: 'left', borderColor: isToday ? '#3a3a3a' : undefined }} onClick={() => { const l = done ? logOf(x.key) : undefined; if (l) setLogOpen(l); else setPreview(x) }}>
                           <div className="row gap-12">
                             <div className={`sess-badge ${x.kind === 'run' ? 'run' : 'str'} ${done ? 'done' : ''}`} style={{ width: 40, height: 40 }}><Icon n={done ? 'check' : x.kind === 'run' ? 'run' : 'dumbbell'} s={19} w={done ? 3 : 1.8} /></div>
-                            <div className="grow stack"><span style={{ fontWeight: 700 }}>{x.title}</span><span className="small muted">{x.kind === 'run' ? x.run!.summary : `${x.exercises.length} exercises`} · {x.durationMin} min</span></div>
-                            {missed ? <span className="chip red">Missed</span> : isToday && !done ? <span className="chip on">Today</span> : null}
+                            <div className="grow stack"><span style={{ fontWeight: 700 }}>{x.title}</span><span className="small muted">{done && logOf(x.key) ? logSummary(logOf(x.key)!) : `${x.kind === 'run' ? x.run!.summary : `${x.exercises.length} exercises`} · ${x.durationMin} min`}</span></div>
+                            {done ? <span className="chip lime-o">See log</span> : missed ? <span className="chip red">Missed</span> : isToday && !done ? <span className="chip on">Today</span> : null}
                           </div>
                           <span className="small dim" style={{ lineHeight: 1.4 }}>{x.why}</span>
                         </button>
@@ -105,6 +113,24 @@ export default function Plan({ onStart }: { onStart: (s: PlannedSession) => void
       </Sheet>
 
       <Sheet open={rules} onClose={() => setRules(false)}><HowItWorks /></Sheet>
+      <Sheet open={!!logOpen} onClose={() => setLogOpen(null)}>{logOpen && <LogDetail log={logOpen} />}</Sheet>
+      <Sheet open={history} onClose={() => setHistory(false)}>
+        <div className="stack gap-12">
+          <span className="eyebrow">History</span>
+          <h3 className="display d-m">Your sessions</h3>
+          {s.logs.length ? (
+            <div className="list" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+              {[...s.logs].sort((a, b) => b.date.localeCompare(a.date)).map((l) => (
+                <button key={l.key} className="li" onClick={() => { setHistory(false); setLogOpen(l) }}>
+                  <div className={`sess-badge ${l.type === 'run' ? 'run' : 'str'} done`} style={{ width: 36, height: 36 }}><Icon n={l.type === 'run' ? 'run' : 'dumbbell'} s={17} /></div>
+                  <div className="grow stack"><span style={{ fontWeight: 700 }}>{META[l.sessionId].title}</span><span className="small muted">{fmtDate(parseIso(l.date))} · {logSummary(l)}</span></div>
+                  <Icon n="chevron" s={14} />
+                </button>
+              ))}
+            </div>
+          ) : <p className="small muted">Your logged sessions show up here.</p>}
+        </div>
+      </Sheet>
     </div>
   )
 }

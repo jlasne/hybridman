@@ -12,11 +12,12 @@ import Plan from './screens/Plan'
 import Progress from './screens/Progress'
 import Library, { ExerciseDetail } from './screens/Library'
 import Profile from './screens/Profile'
+import { scheduleReminders } from './native'
 import Workout from './screens/Workout'
 import RunSession from './screens/RunSession'
 
-type Tab = 'today' | 'plan' | 'progress' | 'library' | 'profile'
-const TABS: [Tab, string][] = [['today', 'Today'], ['plan', 'Plan'], ['progress', 'Progress'], ['library', 'Library'], ['profile', 'Profile']]
+type Tab = 'today' | 'plan' | 'progress' | 'library'
+const TABS: [Tab, string][] = [['today', 'Today'], ['plan', 'Plan'], ['progress', 'Progress'], ['library', 'Library']]
 
 function Shell() {
   const { s } = useStore()
@@ -24,8 +25,15 @@ function Shell() {
   const [active, setActive] = useState<PlannedSession | null>(null)
   const [exOpen, setExOpen] = useState<string | null>(null)
   const [pending, setPending] = useState<PlannedSession | null>(null)
+  const [me, setMe] = useState(false) // profile, opened from the avatar on Today
   // Every session starts with a 3-second check-in: the plan adapts to how the member feels
   const start = (x: PlannedSession) => setPending(x)
+
+  // Reminders follow the plan: rebuilt whenever the week, the logs or the settings change
+  useEffect(() => {
+    const t = setTimeout(() => { scheduleReminders(s) }, 800)
+    return () => clearTimeout(t)
+  }, [s.profile, s.weeks, s.logs, s.reminders]) // eslint-disable-line
 
   useEffect(() => {
     StatusBar.setStyle({ style: Style.Dark }).catch(() => {})
@@ -44,11 +52,10 @@ function Shell() {
   return (
     <div className="app">
       <div className="screen-wrap" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }} key={tab}>
-        {tab === 'today' && <Today onStart={start} />}
+        {tab === 'today' && <Today onStart={start} onProfile={() => { haptic.tap(); setMe(true) }} />}
         {tab === 'plan' && <Plan onStart={start} />}
         {tab === 'progress' && <Progress />}
         {tab === 'library' && <Library onOpen={setExOpen} />}
-        {tab === 'profile' && <Profile />}
       </div>
       <nav className="tabs">
         {TABS.map(([k, label]) => (
@@ -76,6 +83,12 @@ function Shell() {
           </div>
         )}
       </Sheet>
+      {me && (
+        <div className="player">
+          <div className="player-top"><button className="icon-btn" onClick={() => setMe(false)} aria-label="Back"><Icon n="back" s={18} /></button><span className="display d-s">Profile</span></div>
+          <div className="player-body" style={{ padding: 0 }}><Profile /></div>
+        </div>
+      )}
       {exOpen && (
         <div className="player">
           <div className="player-top"><button className="icon-btn" onClick={() => setExOpen(null)}><Icon n="back" s={18} /></button><span className="display d-s">Exercise</span></div>

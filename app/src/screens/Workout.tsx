@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow } from '../ui/kit'
+import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow, Gloss } from '../ui/kit'
 import { alternatives, byId, SETUP_EQUIPMENT, PATTERN_LABEL } from '../data/exercises'
 import { bestE1rm, e1rm, history, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
 import { plannedExercises } from '../engine/plan'
@@ -122,7 +122,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                   <span className={`chip ${x.sg.tag === 'up' ? 'lime-o' : x.sg.tag === 'down' ? 'red' : x.sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{TAG_LABEL[x.sg.tag]}</span>
                   {ex.loadType === 'weight' && ex.equipment.includes('barbell') && x.rows[0].w ? <button className="chip" onClick={() => setPlates(x.rows[0].w)}>Plates</button> : null}
                 </div>
-                <p className="small" style={{ color: '#cfe9ec', lineHeight: 1.45 }}>{x.sg.why}</p>
+                <p className="small" style={{ color: '#cfe9ec', lineHeight: 1.45 }}><Gloss text={x.sg.why} /></p>
                 {x.sg.warmup?.length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>Warm-up first</span> <span className="muted">· {x.sg.warmup.map((u) => `${u.w} kg × ${u.r}`).join(' · ')} · not logged</span></p> : null}
               </div>
               <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? (ex.equipment.includes('dumbbell') && !ex.equipment.includes('barbell') ? 'kg / hand' : 'kg') : ''}</span><span>{unit}</span><span /></div>

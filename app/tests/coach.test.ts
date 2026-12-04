@@ -1,6 +1,7 @@
 // Scenario tests for the coaching engine. Run: npm run test:coach
 // Each test is one rule from docs/coaching-engine.md, checked with simulated history.
-import { weekPlan, runPlan, plannedExercises, sessionsFor, baseMins, deloadWeek } from '../src/engine/plan'
+import { weekPlan, runPlan, plannedExercises, sessionsFor, baseMins, deloadWeek, reconcile } from '../src/engine/plan'
+import { guessExercise } from '../src/engine/focus'
 import { suggest, warmupFor } from '../src/engine/progress'
 import { comeback, fatigue, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain } from '../src/engine/coach'
 import { iso, addDays, mondayOf, todayLocal, weekIndexOf, dateOf } from '../src/engine/dates'
@@ -172,6 +173,31 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   ok('first-session text has no RPE jargon', !/RPE/.test(sg.why), sg.why)
   const mid = suggest({ ...base, baselines: {} }, [], pe(base, W, []), W)
   ok('intermediate first squat: picks own weight', mid.weight === null && !/RPE/.test(mid.why), mid)
+}
+// 17. Starred metrics shape the sessions, within 10% of the week
+{
+  const F = 12 // block 3 week 3: no deload
+  const bench: Profile = { ...base, focus: [{ metricId: 'm1', label: 'Bench Press', kind: 'lift', exIds: ['bench'] }] }
+  const up = plannedExercises(bench, 'upper', F, [])
+  const plain = plannedExercises(base, 'upper', F, [])
+  const b0 = plain.find((e) => e.exId === 'bench')!
+  ok('focus lift: bench goes first', up[0].exId === 'bench' && up[0].focus === 'first', up.map((e) => e.exId))
+  ok('focus lift: 1 extra set', up[0].sets === b0.sets + 1, [up[0].sets, b0.sets])
+  ok('focus lift: a session note explains it', weekPlan(bench, F, undefined, []).find((x) => x.id === 'upper')!.notes!.some((n) => n.k === 'focus'))
+  const pu: Profile = { ...base, focus: [{ metricId: 'm2', label: 'Curls', kind: 'lift', exIds: ['hammer-curl'] }] }
+  const hostSess = sessionsFor(pu).map((id) => plannedExercises(pu, id, F, [])).find((xs) => xs.some((e) => e.focus === 'finisher'))
+  ok('focus on a move missing from the plan: 2 sets at the end', !!hostSess && hostSess[hostSess.length - 1].exId === 'hammer-curl' && hostSess[hostSess.length - 1].sets === 2, hostSess?.map((e) => e.exId))
+  const weekSets = (q: Profile) => sessionsFor(q).filter((id) => !['easy', 'long', 'intervals'].includes(id)).reduce((a, id) => a + plannedExercises(q, id, F, []).reduce((b, e) => b + e.sets, 0), 0)
+  const two: Profile = { ...base, focus: [...bench.focus!, ...pu.focus!] }
+  ok('2 focus metrics: extra work at most 10% of the week', weekSets(two) - weekSets(base) <= Math.max(2, Math.round(weekSets(base) * 0.1)), [weekSets(two), weekSets(base)])
+  ok('focus pauses in a deload week', deloadWeek(bench, 4) && !plannedExercises(bench, 'upper', 4, []).some((e) => e.focus))
+  const fast: Profile = { ...base, focus: [{ metricId: 'r5', label: '5 km time', kind: 'run', run: 'speed' }] }
+  const iv0 = runPlan(base, 'intervals', F, []), iv1 = runPlan(fast, 'intervals', F, [])
+  ok('focus 5 km: intervals get 1 extra rep', iv1.steps.filter((x) => x.kind === 'run').length === iv0.steps.filter((x) => x.kind === 'run').length + 1)
+  const endu: Profile = { ...base, focus: [{ metricId: 'z2', label: 'Zone 2 pace', kind: 'run', run: 'endurance' }] }
+  const id = sessionsFor(endu).includes('long') ? 'long' : 'easy'
+  ok('focus zone 2: the endurance run is about 10% longer', runPlan(endu, id, F, []).totalMin > runPlan(base, id, F, []).totalMin, [runPlan(endu, id, F, []).totalMin, runPlan(base, id, F, []).totalMin])
+  ok('custom metric name finds its exercise', guessExercise('Weighted pull-ups') === 'pull-up' && guessExercise('Body weight') === null, [guessExercise('Weighted pull-ups'), guessExercise('Body weight')])
 }
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exitCode = 1

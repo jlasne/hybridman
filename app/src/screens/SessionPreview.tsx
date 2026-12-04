@@ -1,4 +1,4 @@
-import { Icon, Why } from '../ui/kit'
+import { Icon, Why, Gloss } from '../ui/kit'
 import { CoachNotes } from '../ui/CoachNotes'
 import { byId } from '../data/exercises'
 import { suggest, TAG_LABEL } from '../engine/progress'
@@ -49,7 +49,7 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
                 <div className="grow stack gap-4">
                   <div className="row between gap-8"><span style={{ fontWeight: 700 }}>{ex.name}</span>
                     <span className="num small" style={{ whiteSpace: 'nowrap' }}>{sg.weight != null ? `${sg.weight} kg · ` : ''}{sg.sets}×{sg.reps}{ex.loadType === 'time' ? 's' : ''}</span></div>
-                  <span className="small muted">{sg.why}</span>
+                  <span className="small muted"><Gloss text={sg.why} /></span>
                   <span className={`chip ${sg.tag === 'up' ? 'lime-o' : sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`} style={{ alignSelf: 'flex-start' }}>{TAG_LABEL[sg.tag]}</span>
                 </div>
               </div>
@@ -59,7 +59,7 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
       ) : sess.run && (
         <>
           <div className="card row between"><span className="num lime" style={{ fontSize: 22 }}>{sess.run.summary}</span><span className="muted small">{sess.run.distanceKm} km</span></div>
-          <p className="small muted">{sess.run.paceWhy}</p>
+          <p className="small muted"><Gloss text={sess.run.paceWhy} /></p>
           <ul className="step-list">
             {sess.run.steps.slice(0, 7).map((st, k) => (
               <li key={k}><span className={`step-bar ${st.kind}`} /><span className="grow">{st.label}</span><span className="num small">{st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0)}{st.pace ? <span className="dim"> · {fmtPace(st.pace)}</span> : null}</span></li>

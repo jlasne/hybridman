@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Icon, Ring, Sheet, Stepper, Why, haptic, useNow } from '../ui/kit'
+import { Icon, Ring, Sheet, Stepper, Why, haptic, useNow, Gloss } from '../ui/kit'
 import { HrSetupForm, HrWhy } from '../ui/HrZones'
 import { ZONE_INFO, zoneOf, zoneText, zones } from '../engine/hr'
 import { fmtClock, fmtPace, iso, todayLocal } from '../engine/dates'
@@ -80,7 +80,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
             <CoachNotes notes={session.notes} />
             <div className="goal-card">
               <span className="eyebrow">Coach’s goal</span>
-              <p style={{ lineHeight: 1.5 }}>{run.goal}</p>
+              <p style={{ lineHeight: 1.5 }}><Gloss text={run.goal} /></p>
             </div>
             <div className="target-grid">
               <Target lead={run.lead === 'hr'} label="Heart rate" val={hasZones ? `Zone ${run.zone}` : `Zone ${run.zone}`}

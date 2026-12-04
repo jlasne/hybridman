@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Icon, Mark, Sheet, haptic } from '../ui/kit'
+import { useRef, useState } from 'react'
+import { Icon, Sheet, haptic } from '../ui/kit'
 import { SETUP_LABEL, type EquipmentSetup } from '../data/exercises'
 import { DAY_SHORT, fmtClock, fmtPace } from '../engine/dates'
 import type { AppState, Experience, Mode, Priority, Profile as P, RaceKind } from '../engine/types'
@@ -9,12 +9,27 @@ import { buildDemo, currentWeek, useStore } from '../store'
 import { HowItWorks } from './Plan'
 import { HrSetupForm, ZoneTable } from '../ui/HrZones'
 import { METHOD_LABEL, hrMethod } from '../engine/hr'
+import { DEFAULT_REMINDERS, askReminderPermission, daysSince, native, readBackup, saveBackup } from '../native'
+import { GLOSSARY } from '../data/glossary'
+import { fmtDate, parseIso } from '../engine/dates'
+
+export const COACH_URL = 'https://www.physiquebydiogo.com/?apply=1#coach'
 
 export default function Profile() {
   const { s, d } = useStore()
   const p = s.profile!
   const w = currentWeek(p)
-  const [sheet, setSheet] = useState<null | 'rules' | 'connect' | 'reset' | 'demo' | 'hr'>(null)
+  const [sheet, setSheet] = useState<null | 'rules' | 'connect' | 'reset' | 'demo' | 'hr' | 'glossary' | 'restore'>(null)
+  const [msg, setMsg] = useState<string | null>(null)
+  const [restore, setRestore] = useState<AppState | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const rem = s.reminders ?? DEFAULT_REMINDERS
+  const setRem = async (x: Partial<typeof rem>) => {
+    haptic.tap()
+    if (x.on && !(await askReminderPermission())) { setMsg('Notifications are blocked for Hybridman. Allow them in your phone settings, then try again.'); return }
+    setMsg(null); d({ t: 'set', patch: { reminders: { ...rem, ...x } } })
+  }
+  const backupAge = daysSince(s.lastBackup)
   const [connectKey, setConnectKey] = useState<keyof AppState['connections']>('garmin')
 
   // Changing the week shape clears this week's adjustments
@@ -28,15 +43,25 @@ export default function Profile() {
 
   return (
     <div className="screen">
-      <div className="top"><span className="display d-l">Profile</span></div>
       <div className="stack gap-16 stagger">
         <div className="card glow row gap-12">
-          <Mark s={46} />
+          <div className="me-btn" style={{ width: 52, height: 52 }}><Icon n="profile" s={24} /></div>
           <div className="stack grow">
             <span className="display d-m">{p.name || 'Hybridman'}</span>
             <span className="small muted">{p.mode === 'hybrid' ? 'Strength + running' : 'Strength only'} · {p.days.length} days · {SETUP_LABEL[p.setup]}</span>
           </div>
         </div>
+
+        <Section t="Your coach">
+          <div className="coach-card">
+            <img src="/media/diogo-coach.jpg" alt="Diogo" />
+            <div className="stack gap-8" style={{ padding: 16 }}>
+              <span className="display d-s">Diogo · PHYSIQUE by Diogo</span>
+              <span className="small muted">Your plan follows Diogo’s coaching method: how loads rise, when to deload, how lifting and running share your week. Every rule explains itself in your sessions.</span>
+              <a className="btn" href={COACH_URL} target="_blank" rel="noopener noreferrer" onClick={() => haptic.tap()}>Train 1-to-1 with Diogo</a>
+            </div>
+          </div>
+        </Section>
 
         <Section t="Training">
           <div className="stack gap-12" style={{ padding: 16 }}>
@@ -112,6 +137,49 @@ export default function Profile() {
           </Section>
         )}
 
+        <Section t="Reminders">
+          <button className="li" onClick={() => setRem({ on: !rem.on })}>
+            <Icon n="calendar" s={18} />
+            <div className="grow stack"><span style={{ fontWeight: 700 }}>Training-day reminder</span><span className="small muted">{native ? 'One notification on the morning of each session.' : 'Works in the phone app.'}</span></div>
+            <span className={`toggle ${rem.on ? 'on' : ''}`} />
+          </button>
+          {rem.on && (
+            <>
+              <div className="li">
+                <Icon n="clock" s={18} />
+                <span className="grow" style={{ fontWeight: 700 }}>Time</span>
+                <div className="row gap-8">
+                  <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => setRem({ hour: (rem.hour + 23) % 24 })}><Icon n="minus" s={14} /></button>
+                  <span className="num" style={{ width: 54, textAlign: 'center' }}>{String(rem.hour).padStart(2, '0')}:{String(rem.minute).padStart(2, '0')}</span>
+                  <button className="icon-btn" style={{ width: 32, height: 32 }} onClick={() => setRem({ hour: (rem.hour + 1) % 24 })}><Icon n="plus" s={14} /></button>
+                </div>
+              </div>
+              <button className="li" onClick={() => setRem({ weekly: !rem.weekly })}>
+                <Icon n="plan" s={18} />
+                <div className="grow stack"><span style={{ fontWeight: 700 }}>Sunday evening preview</span><span className="small muted">Your sessions for the week ahead, at 19:00.</span></div>
+                <span className={`toggle ${rem.weekly ? 'on' : ''}`} />
+              </button>
+            </>
+          )}
+          {msg && <p className="small" style={{ padding: '4px 16px 12px', color: '#ffb4ad' }}>{msg}</p>}
+        </Section>
+
+        <Section t="Your data">
+          <div className="stack gap-8" style={{ padding: 16 }}>
+            <span className="small muted">Your plan and history are saved on this phone only. Save a backup file to keep them if you change or reset your phone.</span>
+            <span className="small">{s.lastBackup ? `Last backup: ${fmtDate(parseIso(s.lastBackup))}${backupAge && backupAge > 30 ? `, ${backupAge} days ago` : ''}.` : 'No backup yet.'}</span>
+          </div>
+          <button className="li" onClick={async () => { haptic.tap(); if (await saveBackup(s)) d({ t: 'set', patch: { lastBackup: iso(todayLocal()) } }) }}><Icon n="check" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Save a backup</span><Icon n="chevron" s={16} /></button>
+          <button className="li" onClick={() => { haptic.tap(); fileRef.current?.click() }}><Icon n="back" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Restore from a backup</span><Icon n="chevron" s={16} /></button>
+          <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={async (e) => {
+            const f = e.target.files?.[0]; e.target.value = ''
+            if (!f) return
+            const r = await readBackup(f)
+            if (r.error) { setMsg(r.error); setRestore(null) } else { setMsg(null); setRestore(r.state!) }
+            setSheet('restore')
+          }} />
+        </Section>
+
         <Section t="Connections">
           {CONN.map(([k, name, sub]) => (
             <button key={k} className="li" onClick={() => { setConnectKey(k); setSheet('connect') }}>
@@ -124,6 +192,7 @@ export default function Profile() {
 
         <Section t="About">
           <button className="li" onClick={() => setSheet('rules')}><Icon n="info" s={18} /><span className="grow" style={{ fontWeight: 700 }}>How your plan works</span><Icon n="chevron" s={16} /></button>
+          <button className="li" onClick={() => setSheet('glossary')}><Icon n="library" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Glossary</span><Icon n="chevron" s={16} /></button>
           <button className="li" onClick={() => setSheet('demo')}><Icon n="spark" s={18} /><span className="grow" style={{ fontWeight: 700 }}>Load 3 weeks of demo training</span><Icon n="chevron" s={16} /></button>
           <button className="li" onClick={() => setSheet('reset')}><Icon n="close" s={18} /><span className="grow" style={{ fontWeight: 700, color: 'var(--red)' }}>Start over</span></button>
         </Section>
@@ -132,6 +201,27 @@ export default function Profile() {
 
       <Sheet open={sheet === 'hr'} onClose={() => setSheet(null)}><HrSetupForm value={p.hr} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
       <Sheet open={sheet === 'rules'} onClose={() => setSheet(null)}><HowItWorks /></Sheet>
+      <Sheet open={sheet === 'glossary'} onClose={() => setSheet(null)}>
+        <div className="stack gap-12">
+          <span className="eyebrow">Glossary</span>
+          <h3 className="display d-m">Words in your plan</h3>
+          <div className="stack gap-12" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+            {GLOSSARY.map((t) => <div key={t.k} className="stack gap-4"><span style={{ fontWeight: 700 }}>{t.word}</span><span className="small muted">{t.def}</span></div>)}
+          </div>
+        </div>
+      </Sheet>
+      <Sheet open={sheet === 'restore'} onClose={() => { setSheet(null); setRestore(null) }}>
+        <div className="stack gap-12">
+          <span className="eyebrow">Restore</span>
+          {restore ? (
+            <>
+              <h3 className="display d-m">Replace your data?</h3>
+              <p className="small muted">This backup holds {restore.logs.length} logged session{restore.logs.length > 1 ? 's' : ''}{restore.profile?.name ? ` for ${restore.profile.name}` : ''}. It replaces everything on this phone.</p>
+              <button className="btn lime" onClick={() => { d({ t: 'replace', s: restore }); haptic.win(); setSheet(null); setRestore(null) }}>Restore this backup</button>
+            </>
+          ) : <p className="small" style={{ color: '#ffb4ad' }}>{msg}</p>}
+        </div>
+      </Sheet>
       <Sheet open={sheet === 'connect'} onClose={() => setSheet(null)}>
         <div className="stack gap-12">
           <span className="eyebrow">Coming with the beta</span>

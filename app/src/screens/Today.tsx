@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Icon, Mark, Sheet, Why, haptic } from '../ui/kit'
+import { Icon, Sheet, Why, haptic } from '../ui/kit'
 import { byId } from '../data/exercises'
 import { DAY_LONG, DAY_SHORT, fmtDate, todayLocal, weekday } from '../engine/dates'
-import { blockWeek, deloadWeek, reconcile, weekFocus, weekPlan, BLOCK_LEN } from '../engine/plan'
+import { blockWeek, deloadWeek, reconcile, weekPlan, BLOCK_LEN } from '../engine/plan'
 import { comeback, fatigue, FATIGUE_THRESHOLD, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import type { PlannedSession } from '../engine/types'
 import { currentWeek, useStore } from '../store'
 import { SessionPreview } from './SessionPreview'
+import { askReminderPermission, daysSince, DEFAULT_REMINDERS, native, saveBackup } from '../native'
+import { iso } from '../engine/dates'
+import { weekReview } from '../engine/review'
+import { WeekReviewCard } from '../ui/WeekReviewCard'
 
-export default function Today({ onStart }: { onStart: (s: PlannedSession) => void }) {
+export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSession) => void; onProfile: () => void }) {
   const { s, d } = useStore()
   const p = s.profile!
   const w = currentWeek(p)
@@ -32,11 +36,11 @@ export default function Today({ onStart }: { onStart: (s: PlannedSession) => voi
   }, [w, s.logs.length]) // eslint-disable-line
 
   const plan = useMemo(() => weekPlan(p, w, s.weeks[w], s.logs), [p, w, s.weeks, s.logs])
-  const focus = useMemo(() => weekFocus(p, w, s.logs), [p, w, s.logs])
   const physio = recurringPain(s.logs)
   const recapKey = `recap:${w}`
   const last = s.logs.filter((l) => l.week === w - 1)
-  const showRecap = w > 0 && tIdx <= 2 && last.length > 0 && !s.dismissed?.[recapKey]
+  const review = useMemo(() => (w > 0 ? weekReview(s, w - 1) : null), [s, w])
+  const showRecap = !!review && tIdx <= 2 && (last.length > 0 || review.planned > 0) && !s.dismissed?.[recapKey]
   const doneKeys = new Set(s.logs.map((l) => l.key))
   const today = plan.filter((x) => x.day === tIdx)
   const todo = today.find((x) => !doneKeys.has(x.key))
@@ -49,6 +53,13 @@ export default function Today({ onStart }: { onStart: (s: PlannedSession) => voi
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   const doneCount = plan.filter((x) => doneKeys.has(x.key)).length
   const activeCount = plan.filter((x) => x.day != null || doneKeys.has(x.key)).length
+  // Light prompts, one at a time: reminders after the first session, a backup once a month
+  const askRemind = native && !s.reminders && s.logs.length >= 1 && !s.dismissed?.['remind-ask']
+  const monthKey = `backup:${iso(todayLocal()).slice(0, 7)}`
+  const age = daysSince(s.lastBackup)
+  const askBackup = s.logs.length >= 6 && (age == null || age > 30) && !s.dismissed?.[monthKey]
+  // One message at a time, most important first
+  const prompt = ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
 
   return (
     <div className="screen">
@@ -57,10 +68,15 @@ export default function Today({ onStart }: { onStart: (s: PlannedSession) => voi
           <span className="small muted">{fmtDate(todayLocal())}</span>
           <span className="display d-m">{greet}{p.name ? `, ${p.name}` : ''}</span>
         </div>
-        <Mark s={34} />
+        <button className="me-btn" onClick={onProfile} aria-label="Your profile"><Icon n="profile" s={20} /></button>
       </div>
 
       <div className="stack gap-16 stagger">
+        <div className="stack gap-8">
+          <div className="row between">
+            <span className="small muted">Week {bw + 1} of {BLOCK_LEN}{deloadWeek(p, w) ? ' · deload' : bw === BLOCK_LEN - 2 ? ' · deload next week' : ''}</span>
+            <span className="small muted">{doneCount}/{activeCount} done</span>
+          </div>
         <div className="week-strip">
           {DAY_SHORT.map((dn, k) => {
             const ss = plan.filter((x) => x.day === k)
@@ -77,35 +93,41 @@ export default function Today({ onStart }: { onStart: (s: PlannedSession) => voi
             )
           })}
         </div>
+        </div>
 
-        {ov && !ov.seen && ov.note && (
+        {prompt === 'adjusted' && (
           <div className="card stack gap-12" style={{ borderColor: 'rgba(36,199,214,.35)' }}>
             <div className="row gap-8"><Icon n="calendar" s={18} /><span className="display d-s">Your week, adjusted</span></div>
-            <p className="small" style={{ color: '#cfe9ec', lineHeight: 1.5 }}>{ov.note}</p>
+            <p className="small" style={{ color: '#cfe9ec', lineHeight: 1.5 }}>{ov!.note}</p>
             <button className="btn sm" onClick={() => { haptic.tap(); d({ t: 'seen', w }) }}>Got it</button>
           </div>
         )}
 
-        {physio.length > 0 && <Why tone="warn" icon="warn">Your {physio.map(zoneLabel).join(' and ')} came up in 3 sessions or more over 3 weeks. Book a physio: pain that keeps coming back needs a real check. The plan keeps protecting it meanwhile.</Why>}
+        {prompt === 'physio' && <Why tone="warn" icon="warn">Your {physio.map(zoneLabel).join(' and ')} came up in 3 sessions or more over 3 weeks. Book a physio: pain that keeps coming back needs a real check. The plan keeps protecting it meanwhile.</Why>}
 
-        {showRecap && (
+        {prompt === 'review' && review && <WeekReviewCard r={review} onClose={() => d({ t: 'dismiss', key: recapKey })} />}
+
+        {prompt === 'remind' && (
           <div className="card stack gap-12">
-            <div className="row between"><span className="display d-s">Your week ahead</span><button className="icon-btn" style={{ width: 30, height: 30 }} onClick={() => d({ t: 'dismiss', key: recapKey })} aria-label="Close"><Icon n="close" s={14} /></button></div>
-            <div className="stat-grid">
-              <div className="stat"><div className="num">{last.length}</div><div className="tiny dim mt-8">Sessions last week</div></div>
-              <div className="stat"><div className="num cyan">{last.reduce((a, l) => a + (l.type === 'run' ? l.distanceKm : 0), 0).toFixed(1)}</div><div className="tiny dim mt-8">Km run</div></div>
-              <div className="stat"><div className="num">{last.reduce((a, l) => a + (l.type === 'strength' ? l.exercises.reduce((b, e) => b + e.sets.length, 0) : 0), 0)}</div><div className="tiny dim mt-8">Sets lifted</div></div>
+            <div className="row gap-8"><Icon n="calendar" s={18} /><span className="display d-s">A reminder on training days?</span></div>
+            <p className="small muted">One notification at 8:00 on each training morning. Change the time in your profile.</p>
+            <div className="row gap-8">
+              <button className="btn sm lime" onClick={async () => { haptic.tap(); const ok = await askReminderPermission(); d({ t: 'set', patch: { reminders: { ...DEFAULT_REMINDERS, on: ok } } }) }}>Turn on</button>
+              <button className="btn sm ghost" onClick={() => d({ t: 'dismiss', key: 'remind-ask' })}>Not now</button>
             </div>
-            {(focus.length > 0 || plan.some((x) => x.notes?.length)) && (
-              <div className="stack gap-8">
-                <span className="small muted">What changes this week</span>
-                {[...focus, ...[...new Set(plan.flatMap((x) => x.notes ?? []).filter((n) => n.k !== 'deload' || !focus.length).map((n) => n.text))].slice(0, 3)].map((t, k) => <p key={k} className="small" style={{ lineHeight: 1.45 }}>• {t}</p>)}
-              </div>
-            )}
           </div>
         )}
 
-        {!showRecap && focus.length > 0 && <Why icon="calendar">{focus[0]}</Why>}
+        {prompt === 'backup' && (
+          <div className="card stack gap-12">
+            <div className="row gap-8"><Icon n="check" s={18} /><span className="display d-s">Save a backup</span></div>
+            <p className="small muted">{s.logs.length} sessions, stored on this phone only. A backup file keeps them if you change phone.</p>
+            <div className="row gap-8">
+              <button className="btn sm lime" onClick={async () => { haptic.tap(); if (await saveBackup(s)) d({ t: 'set', patch: { lastBackup: iso(todayLocal()) } }) }}>Save backup</button>
+              <button className="btn sm ghost" onClick={() => d({ t: 'dismiss', key: monthKey })}>Later</button>
+            </div>
+          </div>
+        )}
 
         {todo ? (
           <div className="card hero-card has-media press" onClick={() => setPreview(todo)}>
@@ -137,29 +159,6 @@ export default function Today({ onStart }: { onStart: (s: PlannedSession) => voi
           </div>
         )}
 
-        <div className="card stack gap-12">
-          <div className="row between">
-            <span className="display d-xs">Block {Math.floor(w / BLOCK_LEN) + 1} · week {bw + 1} of {BLOCK_LEN}</span>
-            <span className="small muted">{doneCount}/{activeCount} sessions</span>
-          </div>
-          <div className="block-bar">{Array.from({ length: BLOCK_LEN }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === BLOCK_LEN - 1 ? 'deload' : ''}`} />)}</div>
-          <span className="small muted">{deloadWeek(p, w) ? 'Deload week: lighter loads, shorter runs. You come back stronger next week.' : `Deload in ${BLOCK_LEN - 1 - bw} week${BLOCK_LEN - 1 - bw > 1 ? 's' : ''}: 4 weeks of build, then 1 to absorb it.`}</span>
-        </div>
-
-        {upcoming.length > 0 && (
-          <div className="stack gap-8">
-            <span className="display d-s">Coming up</span>
-            <div className="list">
-              {upcoming.map((x) => (
-                <button key={x.key} className="li" onClick={() => setPreview(x)}>
-                  <div className={`sess-badge ${x.kind === 'run' ? 'run' : 'str'}`}><Icon n={x.kind === 'run' ? 'run' : 'dumbbell'} /></div>
-                  <div className="grow stack"><span style={{ fontWeight: 700 }}>{x.title}</span><span className="small muted">{DAY_LONG[x.day!]} · {x.durationMin} min</span></div>
-                  <Icon n="chevron" s={16} />
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
 
       <Sheet open={!!preview} onClose={() => setPreview(null)}>

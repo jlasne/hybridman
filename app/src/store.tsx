@@ -22,6 +22,7 @@ type Action =
   | { t: 'entry'; e: MetricEntry }
   | { t: 'entryDel'; id: string }
   | { t: 'dismiss'; key: string }
+  | { t: 'set'; patch: Partial<Pick<AppState, 'reminders' | 'lastBackup'>> }
   | { t: 'reset' }
 
 function reducer(s: AppState, a: Action): AppState {
@@ -38,6 +39,7 @@ function reducer(s: AppState, a: Action): AppState {
     case 'entry': return { ...s, entries: [...(s.entries ?? []), a.e] }
     case 'entryDel': return { ...s, entries: (s.entries ?? []).filter((e) => e.id !== a.id) }
     case 'dismiss': return { ...s, dismissed: { ...(s.dismissed ?? {}), [a.key]: true } }
+    case 'set': return { ...s, ...a.patch }
     case 'reset': return EMPTY
   }
 }
