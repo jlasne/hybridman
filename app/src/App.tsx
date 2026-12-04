@@ -13,6 +13,7 @@ import Progress from './screens/Progress'
 import Library, { ExerciseDetail } from './screens/Library'
 import Profile from './screens/Profile'
 import { scheduleReminders } from './native'
+import { syncSupport, useSupportUnread } from './support'
 import Workout from './screens/Workout'
 import RunSession from './screens/RunSession'
 
@@ -26,12 +27,13 @@ function Shell() {
   const [exOpen, setExOpen] = useState<string | null>(null)
   const [pending, setPending] = useState<PlannedSession | null>(null)
   const [me, setMe] = useState(false) // profile, opened from the avatar on Today
+  const unread = useSupportUnread() // support replies: badge on the Today tab, where the Support button is
   // Every session starts with a 3-second check-in: the plan adapts to how the member feels
   const start = (x: PlannedSession) => setPending(x)
 
   // Reminders follow the plan: rebuilt whenever the week, the logs or the settings change
   useEffect(() => {
-    const t = setTimeout(() => { scheduleReminders(s) }, 800)
+    const t = setTimeout(() => { scheduleReminders(s); syncSupport(s) }, 800)
     return () => clearTimeout(t)
   }, [s.profile, s.weeks, s.logs, s.reminders]) // eslint-disable-line
 
@@ -60,7 +62,7 @@ function Shell() {
       <nav className="tabs">
         {TABS.map(([k, label]) => (
           <button key={k} className={`tab ${tab === k ? 'on' : ''}`} onClick={() => { haptic.tap(); setTab(k) }}>
-            <Icon n={k} s={22} />{label}
+            <span className="tab-ico"><Icon n={k} s={22} />{k === 'today' && unread > 0 && <span className="badge">{unread}</span>}</span>{label}
           </button>
         ))}
       </nav>

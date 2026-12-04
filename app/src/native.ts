@@ -7,6 +7,7 @@ import { Share } from '@capacitor/share'
 import { addDays, iso, parseIso, todayLocal, weekIndexOf, weekday } from './engine/dates'
 import { weekPlan } from './engine/plan'
 import type { AppState, Reminders } from './engine/types'
+import { refreshSupportPush } from './support'
 
 export const native = Capacitor.isNativePlatform()
 export const DEFAULT_REMINDERS: Reminders = { on: false, hour: 8, minute: 0, weekly: true }
@@ -19,6 +20,7 @@ export async function askReminderPermission(): Promise<boolean> {
     const cur = await LocalNotifications.checkPermissions()
     if (cur.display === 'granted') return true
     const req = await LocalNotifications.requestPermissions()
+    refreshSupportPush() // support replies use the same permission
     return req.display === 'granted'
   } catch { return false }
 }

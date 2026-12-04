@@ -10,6 +10,7 @@ import { SessionPreview } from './SessionPreview'
 import { askReminderPermission, daysSince, DEFAULT_REMINDERS, native, saveBackup } from '../native'
 import { iso } from '../engine/dates'
 import { weekReview } from '../engine/review'
+import { openSupport, supportAvailable, useSupportUnread } from '../support'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
 
 export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSession) => void; onProfile: () => void }) {
@@ -19,6 +20,7 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
   const tIdx = weekday(todayLocal())
   const [preview, setPreview] = useState<PlannedSession | null>(null)
   const [cantTrain, setCantTrain] = useState(false)
+  const unread = useSupportUnread()
 
   const skippedToday = Object.keys(s.skipped).filter((k) => k.startsWith(`${w}:`))
   useEffect(() => {
@@ -68,7 +70,15 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
           <span className="small muted">{fmtDate(todayLocal())}</span>
           <span className="display d-m">{greet}{p.name ? `, ${p.name}` : ''}</span>
         </div>
-        <button className="me-btn" onClick={onProfile} aria-label="Your profile"><Icon n="profile" s={20} /></button>
+        <div className="row gap-8">
+          {supportAvailable && (
+            <button className="me-btn has-badge" onClick={() => { haptic.tap(); openSupport() }} aria-label={unread > 0 ? `Support, ${unread} unread` : 'Support'}>
+              <Icon n="chat" s={20} />
+              {unread > 0 && <span className="badge">{unread}</span>}
+            </button>
+          )}
+          <button className="me-btn" onClick={onProfile} aria-label="Your profile"><Icon n="profile" s={20} /></button>
+        </div>
       </div>
 
       <div className="stack gap-16 stagger">
