@@ -53,12 +53,13 @@ export function Icon({ n, s = 22, w = 1.8 }: { n: IconName; s?: number; w?: numb
 /** The split H: one solid leg for strength, three lanes for endurance. */
 export function Mark({ s = 36 }: { s?: number }) {
   return (
-    <svg width={s} height={s} viewBox="0 0 64 64" aria-label="Hybridman">
-      <rect x="10" y="12" width="12" height="40" rx="3" fill="#fff" />
-      <rect x="20" y="27" width="18" height="10" fill="#fff" />
-      <rect x="36" y="12" width="4.5" height="40" rx="2.25" fill="#E0FBAC" />
-      <rect x="44" y="12" width="4.5" height="40" rx="2.25" fill="#24C7D6" />
-      <rect x="52" y="12" width="4.5" height="40" rx="2.25" fill="#0099FF" />
+    <svg width={s} height={s} viewBox="-18 -18 136 136" aria-label="Hybridman">
+      {/* Official geometry, same as the site's LogoMark (viewBox 100) */}
+      <rect x="0" y="0" width="31" height="100" rx="4" fill="#fff" />
+      <rect x="29" y="38" width="36" height="24.5" fill="#fff" />
+      <rect x="62" y="0" width="8.5" height="100" rx="4.25" fill="#E0FBAC" />
+      <rect x="76.75" y="0" width="8.5" height="100" rx="4.25" fill="#24C7D6" />
+      <rect x="91.5" y="0" width="8.5" height="100" rx="4.25" fill="#0099FF" />
     </svg>
   )
 }
