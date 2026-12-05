@@ -1,6 +1,6 @@
 /* Paywall (v1.8, screens/Paywall.tsx; samples 01 to 01e). One screen, no scroll at 390 x 844 and 360 x 740: the column
    fills the phone and the foot sits at the bottom. One lime element per step (Continue, See plans, Start my plan).
-   Cyan: the chosen plan, Restore and the skip link. Blue: deload weeks. "Save 33%" stays neutral grey. */
+   Cyan: the chosen plan, Restore and the skip link. Blue: deload weeks. "Save 44%" stays neutral grey. */
 .pw {
   position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; overflow: hidden;
   background-color: var(--bg); background-image: var(--glow-top), var(--glow-low), var(--glow-side); background-repeat: no-repeat;

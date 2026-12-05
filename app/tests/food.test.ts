@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { applyFuel, checkInPatch, deleteWeighInPatch, fuelState, fuelTarget, logPatch, startNutrition, tunePatch, weighDayOf, weighInPatch } from '../src/engine/fuel'
 import {
-  addFoodPatch, dayTotals, entriesOn, entryFrom, favoriteFoods, foodGate, foodMode, journalPatch, lowIntake, parseFoods, parseOff, pausePatch,
+  addFoodPatch, dayTotals, entriesOn, entryFrom, favoriteFoods, foodGate, foodMode, journalPatch, loggedDays, lowIntake, parseFoods, parseOff, pausePatch,
   journalPaused, portionsOf, qtyLabel, recentFoods, searchFoods, usualNow, validBarcode, weekLine, withQty, type FoodTemplate,
 } from '../src/engine/food'
 import { barsHeader, lastWeight, weekBars, weightSummary } from '../src/engine/weight'
@@ -112,6 +112,18 @@ const add = (s: AppState, items: FoodTemplate[], at: string) => applyFuel(s, add
   ok('journal off: no card', lowIntake(off, T) === null)
   const pOnly = applyFuel(low, { nutrition: { showKcal: false } })
   ok('protein only: no card', lowIntake(pOnly, T) === null)
+  // Review L5: protein-only quick adds store kcal 0 and never count as logged calorie days
+  const pq: FoodTemplate = { source: 'quick', ref: 'bar', name: 'Bar', portion: '1 serving', qty: 1, kcal: 0, proteinG: 20 }
+  let pqs = three
+  pqs = add(pqs, [pq], `${day(T, -4)}T12:00`)
+  ok('L5: a protein-only quick add does not make the 4th low day', lowIntake(pqs, T) === null)
+  ok('L5: dayTotals counts it for protein, not for calories', (() => { const t = dayTotals(entriesOn(pqs.nutrition, day(T, -4))); return t.n === 1 && t.kcalN === 0 && t.protein === 20 })())
+  ok('L5: the weekly line skips a protein-only day', weekLine(add(add(s0, [pq], `${day(T, -2)}T12:00`), [{ ...oats, kcal: 2000 }], `${day(T, -1)}T12:00`).nutrition, T, null) === null)
+  // A mixed day (listed food plus a protein-only quick add) misses the quick add's calories: not a calorie day either
+  const mixed = add(add(three, [{ ...oats, kcal: 900 }], `${day(T, -4)}T08:00`), [pq], `${day(T, -4)}T13:00`)
+  ok('L5: a mixed day with a protein-only quick add does not make the 4th low day', lowIntake(mixed, T) === null)
+  ok('L5: loggedDays drops a mixed day for calories, keeps it for protein', (() => { const d = day(T, -4); return !loggedDays(mixed.nutrition, d, d).length && loggedDays(mixed.nutrition, d, d, 'protein')[0]?.protein === 20 + (oats.proteinG ?? 0) })())
+  ok('L5: a quick add with calories still counts', dayTotals([{ ...pq, kcal: 250, id: 'x', at: `${T}T12:00` }]).kcalN === 1)
 }
 // 6. Weekly weigh-ins: opt-in, one per day, the check
 {

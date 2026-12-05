@@ -13,9 +13,9 @@ export interface Product {
   plan: PlanId
   /** Play product: subscription `hybridman_pro`, base plan `yearly` or `monthly` (RevenueCat: hybridman_pro:yearly) */
   productId: string
-  /** The store's own formatted price, local currency: "$239.88" */
+  /** The store's own formatted price, local currency: "$199.00" */
   price: string
-  /** Price in micros (239880000), to compute the monthly equivalent and the saving in the same currency */
+  /** Price in micros (199000000), to compute the monthly equivalent and the saving in the same currency */
   micros: number
   currency: string
   period: 'year' | 'month'
@@ -47,7 +47,7 @@ export interface BillingProvider {
 /** The US display prices the founder set (billing-needs.md). The stub shows them; a real provider replaces them with
  *  the store's localized prices. */
 export const DISPLAY_PRODUCTS: Product[] = [
-  { plan: 'yearly', productId: 'hybridman_pro:yearly', price: '$239.88', micros: 239_880_000, currency: 'USD', period: 'year' },
+  { plan: 'yearly', productId: 'hybridman_pro:yearly', price: '$199.00', micros: 199_000_000, currency: 'USD', period: 'year' },
   { plan: 'monthly', productId: 'hybridman_pro:monthly', price: '$29.99', micros: 29_990_000, currency: 'USD', period: 'month' },
 ]
 
@@ -73,10 +73,10 @@ export function money(micros: number, currency: string): string {
   try { return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(v) } catch { return `${v.toFixed(2)} ${currency}` }
 }
 
-/** The yearly price shown per month, smaller and never lime: "$19.99/mo, billed yearly". */
+/** The yearly price shown per month, smaller and never lime: "$16.58/mo, billed yearly". */
 export const perMonth = (yearly: Product) => money(yearly.micros / 12, yearly.currency)
 
-/** "Save 33%": computed from the 2 store prices, only in the same currency and only when the yearly plan really costs
+/** "Save 44%": computed from the 2 store prices, only in the same currency and only when the yearly plan really costs
  *  less. null hides the badge. */
 export function savePercent(yearly: Product | undefined, monthly: Product | undefined): number | null {
   if (!yearly || !monthly || yearly.currency !== monthly.currency) return null
@@ -85,7 +85,7 @@ export function savePercent(yearly: Product | undefined, monthly: Product | unde
   return Math.floor(((full - yearly.micros) / full) * 100)
 }
 
-/** The fine print's lead, bound to the selected plan: "$239.88 today, then every year until you cancel." */
+/** The fine print's lead, bound to the selected plan: "$199.00 today, then every year until you cancel." */
 export const renewLine = (p: Product) => `${p.price} today, then every ${p.period} until you cancel.`
 
 export const TERMS_URL = 'https://hybridman.app/terms'

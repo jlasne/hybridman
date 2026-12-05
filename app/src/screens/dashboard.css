@@ -67,7 +67,7 @@
 .fuel-why-t { font: 400 14px/1.45 var(--text); color: var(--ink-2); text-wrap: pretty; }
 .fuel-why-t b { color: var(--ink); white-space: nowrap; }
 
-/* The helpline: the French line (a call link), other countries, the emergency numbers. Grey and calm. */
+/* The helpline: the US line first, then the French line (call links), other countries, the crisis and emergency numbers. Grey and calm. */
 .fuel-help { gap: 2px; padding: 16px 16px 4px; }
 .fuel-help > .row { margin-bottom: 6px; }
 .fuel-help .li { text-decoration: none; color: inherit; }

@@ -96,20 +96,27 @@ export const journalPaused = (n: NutritionData | undefined, today: string) => !!
 
 // ---------- Day totals and the weekly line ----------
 export const entriesOn = (n: NutritionData | undefined, date: string) => (n?.foodLog ?? []).filter((e) => dateOfAt(e.at) === date).sort((a, b) => a.at.localeCompare(b.at))
-export function dayTotals(entries: FoodEntry[]): { kcal: number; protein: number; n: number } {
-  return { kcal: entries.reduce((a, e) => a + e.kcal, 0), protein: entries.reduce((a, e) => a + e.proteinG, 0), n: entries.length }
+/** Does an entry count for calories? A protein-only quick add (calorie number off, or calories left empty) stores kcal 0
+ *  with its protein: it never counts as a logged calorie day, so it cannot pull the weekly line or the low-intake card
+ *  down (review L5). Food with protein always has calories, so kcal 0 with protein can only mean "not typed". */
+export const countsKcal = (e: Pick<FoodEntry, 'source' | 'kcal' | 'proteinG'>) => !(e.source === 'quick' && e.kcal === 0 && e.proteinG > 0)
+/** kcalN: the entries that count for calories (countsKcal). */
+export function dayTotals(entries: FoodEntry[]): { kcal: number; protein: number; n: number; kcalN: number } {
+  return { kcal: entries.reduce((a, e) => a + e.kcal, 0), protein: entries.reduce((a, e) => a + e.proteinG, 0), n: entries.length, kcalN: entries.filter(countsKcal).length }
 }
-/** Logged kcal per day, for the days that have at least one entry. */
-export function loggedDays(n: NutritionData | undefined, from: string, to: string): { date: string; kcal: number; protein: number }[] {
-  const by = new Map<string, { kcal: number; protein: number }>()
+/** Logged kcal per day, for the days whose calories are complete: at least one entry, and no protein-only quick add that
+ *  day (countsKcal). A day with a protein-only quick add misses that food's calories, so it never counts as a logged
+ *  calorie day, even next to listed food (review L5). what 'protein': every day with an entry (the protein-only views). */
+export function loggedDays(n: NutritionData | undefined, from: string, to: string, what: 'kcal' | 'protein' = 'kcal'): { date: string; kcal: number; protein: number }[] {
+  const by = new Map<string, { kcal: number; protein: number; gap: boolean }>()
   for (const e of n?.foodLog ?? []) {
     const d = dateOfAt(e.at)
     if (d < from || d > to) continue
-    const x = by.get(d) ?? { kcal: 0, protein: 0 }
-    x.kcal += e.kcal; x.protein += e.proteinG
+    const x = by.get(d) ?? { kcal: 0, protein: 0, gap: false }
+    x.kcal += e.kcal; x.protein += e.proteinG; if (!countsKcal(e)) x.gap = true
     by.set(d, x)
   }
-  return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, x]) => ({ date, ...x }))
+  return [...by.entries()].filter(([, x]) => what === 'protein' || !x.gap).sort(([a], [b]) => a.localeCompare(b)).map(([date, x]) => ({ date, kcal: x.kcal, protein: x.protein }))
 }
 const dayTarget = (n: NutritionData | undefined, date: string) => (n?.foodDays ?? []).find((x) => x.date === date)
 

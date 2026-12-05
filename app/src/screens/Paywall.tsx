@@ -423,7 +423,7 @@ function Plans({ o, s, yearly, monthly, chosen, plan, setPlan, live, note, busy,
         <button className="btn lime" onClick={onBuy} disabled={busy}>{soon ? 'Continue free for now' : 'Start my plan'}</button>
         {live
           ? <p className="pw-fine center"><b>Hybridman needs a subscription.</b> <b>{renewLine(chosen)}</b> Cancel anytime in Google Play: you keep access until the paid period ends. Your training and body data stay on this phone.</p>
-          // Billing is off: no charge line ("$239.88 today") until subscriptions are on sale (review U2)
+          // Billing is off: no charge line ("$199.00 today") until subscriptions are on sale (review U2)
           : <p className="pw-fine center">{soon ? null : <><b>Subscriptions open later.</b> Your plan is free for now. </>}Your training and body data stay on this phone.</p>}
         <div className="pw-links">
           <button onClick={onRestore}>Restore purchases</button>

@@ -60,6 +60,24 @@ const MON = '2026-12-07' // week 1, Monday
   // Review L4: in the app, weigh-ins lift the cap only once weights span 21 days (the fast-loss check can then fire)
   const fresh1 = nutritionTarget(s1.profile!.body, p1, 1, [], [{ date: MON, kg: 88 }], { ...f.st, log: true })
   ok('app: the first weigh-in keeps the 250 cap, with its own line', fresh1.raw!.deficit === 250 && fresh1.raw!.why === 'no-feedback' && fresh1.lines[1].endsWith('until your weigh-ins cover 3 weeks.'), fresh1.lines)
+  // 21-day rule (founder 2026-12-05): feedback once the weekly path is eligible or a weight sits 21+ days before the latest
+  const viaApp = (wi: { date: string; kg: number }[], today: string, extra: NutritionData = {}) => {
+    const s = applyFuel(s1, { nutrition: { log: true, weighIns: wi, weightDate: wi[wi.length - 1].date, ...extra }, body: { ...b1, weightKg: wi[wi.length - 1].kg } })
+    return fuelTarget(s, today)!.target
+  }
+  const first = viaApp([{ date: MON, kg: 88 }], MON)
+  ok('21-day rule: the first weigh-in keeps the 250 cap', first.raw!.deficit === 250 && first.raw!.why === 'no-feedback' && first.lines[1].endsWith('until your weigh-ins cover 3 weeks.'), first.raw)
+  const d20 = viaApp([{ date: MON, kg: 88 }, { date: day(MON, 20), kg: 87.7 }], day(MON, 20))
+  ok('21-day rule: weights 20 days apart still keep the cap', d20.raw!.deficit === 250 && d20.raw!.why === 'no-feedback', d20.raw)
+  const d21 = viaApp([{ date: MON, kg: 88 }, { date: day(MON, 21), kg: 87.6 }], day(MON, 21))
+  ok('21-day rule: a weight 21 days before the latest lifts the cap (up to 500)', d21.raw!.deficit > 250 && d21.raw!.deficit <= 500 && d21.raw!.why === 'pace', d21.raw)
+  const wk6 = [0, 7, 14, 21, 28, 35].map((k) => ({ date: day(MON, k), kg: Math.round((88 - 0.06 * k) * 100) / 100 }))
+  const six = viaApp(wk6, day(MON, 35), { checkIns: [{ date: MON, kg: 88, yes: false }, { date: day(MON, 28), kg: wk6[4].kg, yes: false }] })
+  ok('21-day rule: 6 weekly weigh-ins lift the cap (the weekly path always spans 29+ days)', six.raw!.deficit > 250 && six.raw!.why === 'pace', six.raw)
+  // A stale single weigh-in: the predicted weight assumes the 250 cut, never the lifted one (review finding, 21-day rule)
+  const stale = viaApp([{ date: MON, kg: 88 }], day(MON, 21))
+  const staleDrop = 88 - stale.raw!.kg
+  ok('21-day rule: a stale first weigh-in predicts the weight at the 250 cut', stale.raw!.predicted && Math.abs(staleDrop - (3 * 250 * 7) / 7700) < 0.05, { kg: stale.raw!.kg, drop: staleDrop })
   ok('status: no check-in due', checkInStatus(f.target) === 'none' && checkInDueDate(s1) === '2027-01-04')
 }
 // 5. The 4-week check-in: due after 28 days, missed after 35

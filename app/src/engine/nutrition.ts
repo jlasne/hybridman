@@ -169,11 +169,16 @@ export const FAST_LOSS = 0.01 // 1% of body weight a week (ACSM/AND/DC 2016)
 export const CHECKIN_DAYS = 28, GRACE_DAYS = 7, RESTART_DOCTOR_DAYS = 84
 
 export const NUTRITION_DISCLAIMER = 'Not medical advice. If you have a health condition, talk to a doctor or dietitian before changing how you eat.'
-/** Eating-disorder card. Number and hours checked in Dec 2026 on findahelpline.com: check again before each release. */
+/** Eating-disorder card. US members first (founder, 2026-12-05). ANAD number and hours checked on 2026-12-05 on
+ *  anad.org/get-support/eating-disorders-helpline (closed weekends and US holidays, calls back messages left after
+ *  hours); 988 on 988lifeline.org (24/7). The French line stays second (findahelpline.com, Dec 2026). Check all of them
+ *  again before each release. */
 export const HELPLINE = {
-  france: { name: 'Anorexie Boulimie Info Ecoute', phone: '09 69 325 900', hours: 'Monday, Tuesday, Thursday and Friday, 4 to 6 pm' },
+  us: { name: 'ANAD Eating Disorders Helpline', phone: '1-888-375-7767', hours: 'Monday to Friday, 9 AM to 9 PM CT' },
+  france: { name: 'Anorexie Boulimie Info Ecoute', phone: '09 69 325 900', hours: 'Monday, Tuesday, Thursday and Friday, 4 to 6 PM' },
   other: 'findahelpline.com',
-  emergency: 'In an emergency, call 15 or 112.',
+  emergency: 'Crisis line, 24/7: call or text 988. Emergency: 911 in the US, 112 in Europe.',
+  calls: ['988', '911', '112'],
 }
 
 // ---------- Small helpers ----------
@@ -487,13 +492,18 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   const last = trend[trend.length - 1]
   const sinceLast = daysBetween(last.date, today)
   const fresh = sinceLast <= FRESH_DAYS
-  // st.feedbackSpan (the app sets it, fuel.ts fuelState): feedback counts only once the fast-loss check can fire, meaning a
-  // weight at least 21 days before the latest one, within the last 56 days (weighInCheck's fallback path). Until then the
-  // cut stays at 250 kcal (review L4).
+  // st.feedbackSpan (the app sets it, fuel.ts fuelState): feedback counts only once the fast-loss check can fire, meaning
+  // the weekly path is eligible (6 weekly weigh-ins, 1 or more in each of the last 6 weeks) or a weight at least 21 days
+  // before the latest one, within the last 56 days (weighInCheck's fallback path). Until then the cut stays at 250 kcal,
+  // so the first weigh-in never lifts the cap at once (review L4, founder 2026-12-05). One test covers both: the weekly
+  // path needs a weigh-in 35 to 41 days back and one in the last 7 days, so it always holds weights 29+ days apart.
+  // spanAt(ref): the check as it stood on date ref (today for the cap, the last weigh-in for the weight projection).
   const lastE = entries[entries.length - 1]
-  const checkable = entries.some((e) => daysBetween(e.date, lastE.date) >= 21 && daysBetween(e.date, today) <= 56)
-  const waiting = logOn && fresh && st.feedbackSpan === true && !checkable
+  const spanAt = (ref: string) => entries.some((e) => e.date <= ref && daysBetween(e.date, lastE.date) >= 21 && daysBetween(e.date, ref) <= 56)
+  const gated = st.feedbackSpan === true
+  const waiting = logOn && fresh && gated && !spanAt(today)
   const feedback = logOn && fresh && !waiting
+  const feedbackAtLast = logOn && (!gated || spanAt(lastE.date))
   const startKg = st.goalStartKg ?? (st.goalSet ? entries.find((e) => e.date >= st.goalSet!)?.kg : undefined) ?? b.weightKg
   const goal = adult && !pregnant && !ed && b.goalKg != null && b.goalKg > 0 ? b.goalKg : null
   const goalMode = pickMode(goal, startKg)
@@ -533,7 +543,7 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   const projMode: Direction = modeNow === 'lose' && !lastCheckIn ? 'maintain' : modeNow // no check-in yet: the cut has not started
   const elapsed = Math.floor(sinceLast / 7)
   const predicted = !fresh && projMode !== 'maintain'
-  const kg = predicted ? projectKg(p, projMode, last.trend, weekIndexOf(p.startDate, parseIso(last.date)), elapsed, stopKg, logOn ? 2 : 0) : last.trend
+  const kg = predicted ? projectKg(p, projMode, last.trend, weekIndexOf(p.startDate, parseIso(last.date)), elapsed, stopKg, feedbackAtLast ? 2 : 0) : last.trend
   const reached = modeNow !== 'maintain' && crossed(modeNow, kg, stopKg)
   const direction0: Direction = reached ? 'maintain' : modeNow
 

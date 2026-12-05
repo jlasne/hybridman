@@ -174,9 +174,10 @@ function FoodRows({ onFood, onWeight }: { onFood: () => void; onWeight: () => vo
     : journalPaused(n, todayIso) ? `Paused until ${fmtDay(n!.journal!.pausedUntil!)}`
     : mode === 'kcal' ? `About ${Math.round(tot.kcal / 10) * 10} kcal logged today`
     : `${Math.round(tot.protein)} of ${fuel?.target.proteinG ?? 0} g protein today`
-  // "Next: today" on her weigh-in day until she weighs in (review F7)
+  // "Next: today" on her weigh-in day until she weighs in, then the date a week on, "Monday, Dec 14" (review F7)
   const wd = weighDayOf(n)
-  const nextDay = wd === weekday(todayLocal()) && lastW?.date !== todayIso ? 'today' : DAY_LONG[wd]
+  const isDay = wd === weekday(todayLocal())
+  const nextDay = isDay && lastW?.date !== todayIso ? 'today' : isDay ? `${DAY_LONG[wd]}, ${fmtShort(iso(addDays(todayLocal(), 7)))}` : DAY_LONG[wd]
   const weighSub = !n?.log ? 'One typed weight a week. Your target learns from it.'
     : lastW ? `Last: ${lb ? (Math.round(lastW.kg * LB_PER_KG * 10) / 10).toFixed(1) : lastW.kg.toFixed(1)} ${lb ? 'lb' : 'kg'}, ${fmtShort(lastW.date)}. Next: ${nextDay}.`
     : `Next: ${nextDay === 'today' ? 'today' : `${nextDay} morning`}, before food.`
@@ -224,18 +225,28 @@ function WhySheet({ t, title }: { t: NutritionTarget; title: string }) {
   )
 }
 
-/** The eating-disorder support card (docs/nutrition.md section 3): the French line with a call link, its hours, other
- *  countries, the emergency numbers. Calm and grey like any tile. Also shown with the targets switched off. */
+/** The eating-disorder support card (docs/nutrition.md section 3): the US line first with a call link and its hours,
+ *  then the French line, other countries, the crisis and emergency numbers. Calm and grey like any tile. Also shown
+ *  with the targets switched off. */
 export function Helpline() {
+  const us = HELPLINE.us
   const fr = HELPLINE.france
+  const usTel = `+1${us.phone.replace(/\D/g, '').slice(1)}` // "1-888-375-7767" -> +18883757767
   const tel = `+33${fr.phone.replace(/\s/g, '').slice(1)}` // "09 69 325 900" -> +33969325900
-  const sos = HELPLINE.emergency.match(/\d+/g) ?? []
   return (
     <div className="tile fuel-help">
       <div className="row gap-12">
         <span className="ico-circle sm"><Icon n="chat" s={18} /></span>
         <span className="tile-title grow">Talk to someone</span>
       </div>
+      <a className="li" href={`tel:${usTel}`} onClick={() => haptic.tap()}>
+        <span className="grow stack">
+          <span className="t">{us.name}</span>
+          <span className="fuel-tel">{us.phone}</span>
+          <span className="s">US. {us.hours}.</span>
+        </span>
+        <Icon n="chevron" s={16} />
+      </a>
       <a className="li" href={`tel:${tel}`} onClick={() => haptic.tap()}>
         <span className="grow stack">
           <span className="t">{fr.name}</span>
@@ -253,7 +264,7 @@ export function Helpline() {
       </a>
       <div className="li fuel-sos">
         <span className="grow s">{HELPLINE.emergency}</span>
-        {sos.map((n) => <a key={n} className="chip" href={`tel:${n}`} aria-label={`Call ${n}`} onClick={() => haptic.tap()}>{n}</a>)}
+        {HELPLINE.calls.map((n) => <a key={n} className="chip" href={`tel:${n}`} aria-label={`Call ${n}`} onClick={() => haptic.tap()}>{n}</a>)}
       </div>
     </div>
   )

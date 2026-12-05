@@ -7,7 +7,7 @@ Real billing (RevenueCat on Google Play) plugs in later without touching the scr
 
 - 2 steps after "[name], here's your week": the member's own plan (step 1), then 2 plans (step 2).
 - At app open, once a day at most, a compact step 1 shows while the member has no subscription.
-- Prices: $239.88/year (big) with "$19.99/mo, billed yearly" (small, white), or $29.99/month. No trial.
+- Prices: $199.00/year (big) with "$16.58/mo, billed yearly" (199 / 12, rounded down to the cent) (small, white), or $29.99/month. No trial.
 - "Continue free for now" on every step. Android Back on step 1 does the same. Nobody is blocked.
 - Billing today is a stub: "Start my plan" records the tap as interest and opens the plan.
 - The founder flag hides the paywall entirely.
@@ -47,8 +47,8 @@ Real billing (RevenueCat on Google Play) plugs in later without touching the scr
 ### Step 2: the plans (Google Play rules)
 
 - The billed amount is the big price. The monthly equivalent is smaller and white, never lime.
-- "Save 33%" is computed from the 2 store prices, same currency only, and stays neutral grey.
-- The fine print follows the selected plan: "$239.88 today, then every year until you cancel."
+- "Save 44%" (12 x $29.99 = $359.88 against $199.00, rounded down) is computed from the 2 store prices, same currency only, and stays neutral grey.
+- The fine print follows the selected plan: "$199.00 today, then every year until you cancel."
 - While billing is not live, the fine print starts with "Subscriptions are not on sale yet." instead of
   "Hybridman needs a subscription."
 - Restore purchases, Terms (https://hybridman.app/terms), Privacy (https://hybridman.app/privacy). Placeholder pages.
@@ -81,8 +81,8 @@ From the billing checklist (samples/billing-needs.md), in short:
 
 1. **Accounts:** Google Play Console with a payments profile (bank, tax), a Google Cloud project on the same account,
    a RevenueCat project (free under $2.5K tracked revenue a month, then 1%).
-2. **Products:** subscription `hybridman_pro`, base plans `yearly` (US $239.88) and `monthly` (US $29.99), auto-renewing,
-   no offer (no trial). Review local prices per country: "Save 33%" hides itself where the math differs.
+2. **Products:** subscription `hybridman_pro`, base plans `yearly` (US $199.00) and `monthly` (US $29.99), auto-renewing,
+   no offer (no trial). Review local prices per country: "Save 44%" hides itself where the math differs.
    Play usually needs one AAB with the billing permission on internal testing before products can be created.
 3. **Connections:** a service account JSON key (Play Android Developer API) uploaded to RevenueCat and invited in Play
    Console with financial access (can take up to 36 hours); a Pub/Sub topic for real-time notifications; the RevenueCat
@@ -91,7 +91,7 @@ From the billing checklist (samples/billing-needs.md), in short:
 4. **One key in the app:** the RevenueCat public Android SDK key (`goog_...`). Never the secret key or the JSON key.
 5. **Legal:** live Terms and Privacy pages (the privacy notice adds RevenueCat and Google: a random app user ID and
    purchase records), the Play Data safety form ("Purchase history", service provider), the store listing's first
-   line "Subscription required: $29.99/month or $239.88/year."
+   line "Subscription required: $29.99/month or $199.00/year."
 6. **People who keep access:** the founder, Diogo, partners and testers as Play license testers. Existing v1.7 installs
    meet the paywall the day it stops being skippable, so the list comes before that release.
 

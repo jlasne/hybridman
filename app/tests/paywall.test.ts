@@ -97,14 +97,14 @@ ok('no profile: null', outcome({ version: 1, profile: null, logs: [], weeks: {},
 
 // ---------- Prices (Google Play) ----------
 const [Y, M] = DISPLAY_PRODUCTS
-ok('display prices: $239.88/year and $29.99/month', Y.price === '$239.88' && Y.period === 'year' && M.price === '$29.99' && M.period === 'month')
-ok('per month: $19.99', perMonth(Y) === '$19.99', perMonth(Y))
+ok('display prices: $199.00/year and $29.99/month', Y.price === '$199.00' && Y.micros === 199_000_000 && Y.period === 'year' && M.price === '$29.99' && M.period === 'month')
+ok('per month: $16.58, rounded down', perMonth(Y) === '$16.58', perMonth(Y))
 ok('12 x per month never exceeds the yearly price', Math.floor(Y.micros / 12 / 10_000) * 12 <= Y.micros / 10_000)
-ok('save 33% from the 2 prices', savePercent(Y, M) === 33, savePercent(Y, M))
+ok('save 44% against 12 x $29.99 = $359.88', savePercent(Y, M) === 44, savePercent(Y, M))
 ok('save hidden across currencies', savePercent(Y, { ...M, currency: 'EUR' }) === null)
 const cheapM: Product = { ...M, micros: 15_000_000, price: '$15.00' }
 ok('save hidden when yearly is not cheaper', savePercent(Y, cheapM) === null)
-ok('fine print follows the plan', renewLine(Y) === '$239.88 today, then every year until you cancel.' && renewLine(M) === '$29.99 today, then every month until you cancel.')
+ok('fine print follows the plan', renewLine(Y) === '$199.00 today, then every year until you cancel.' && renewLine(M) === '$29.99 today, then every month until you cancel.')
 ok('money formats euros', money(19_990_000, 'EUR') === '€19.99', money(19_990_000, 'EUR'))
 
 // ---------- Access and the stub ----------

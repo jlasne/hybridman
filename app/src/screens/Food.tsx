@@ -1,5 +1,5 @@
 // Food journal (v1.8, samples 02, 02b, 02c, 02d, 03, 03b, 03c). Opened from the Dashboard's daily fuel card.
-// One screen, no scroll: protein first (the daily number), today's calories alone with the target only in the weekly line,
+// One screen, no scroll: protein first (the daily number), then today's calories against the day's target ("880 of 2,700 kcal"),
 // "Usual now" (one tap adds a usual food with its last portion), the last entries, and the lime "Add food".
 // Add food: offline search over the USDA list (public/data/foods.json, fetched on the first search), Quick add, Recent and
 // Favorites, a portion sheet with household portions and half steps. Barcode scan: built, hidden behind BARCODE_SCAN until
@@ -88,7 +88,7 @@ export default function Food({ onClose }: { onClose: () => void }) {
         <div className="fd-body">
           <h1 className="fd-title">Food <em>{word}</em></h1>
           {mode !== 'kcal' && <ProteinTile t={t} g={tot.protein} isToday={isToday} hidden={mode === 'protein'} />}
-          {mode !== 'protein' && <KcalTile t={t} kcal={tot.kcal} n={tot.n} date={date} kidney={mode === 'kcal'} />}
+          {mode !== 'protein' && <KcalTile t={t} kcal={tot.kcal} n={tot.kcalN} date={date} kidney={mode === 'kcal'} />}
           {usual && (
             <section className="tile fd-list">
               <div className="fd-head"><span className="tile-title">Usual now</span><span className="fd-sub">{usual.label}</span></div>
@@ -174,16 +174,21 @@ function ProteinTile({ t, g, isToday, hidden }: { t: NutritionTarget; g: number;
 function KcalTile({ t, kcal, n, date, kidney }: { t: NutritionTarget; kcal: number; n: number; date: string; kidney: boolean }) {
   const { s } = useStore()
   const target = kidney ? t.maintenance || t.kcal : t.kcal
+  // The day's own target: the one saved that day (past days), else today's (founder 2026-12-05: next to protein, "of")
+  const saved = s.nutrition?.foodDays?.find((x) => x.date === date)
+  const dayT = (kidney ? saved?.maint : saved?.kcal) ?? target
   const wk = weekLine(s.nutrition, date, target)
+  // The weekly line names its own target only when it differs from the day's (an average of other days' targets)
+  const wkT = wk?.target != null && (dayT == null || Math.abs(wk.target - dayT) >= 50) ? wk.target : null
   return (
     <section className="tile fd-kc">
       <div className="fd-kc-top">
-        <span className="fd-sub">Logged {date === iso(todayLocal()) ? 'today' : 'this day'}</span>
-        <span className="fd-kc-n"><span className="fd-sub">about</span> <span className="qty"><span className="num">{n ? about10(kcal) : '0'}</span><span className="u">kcal</span></span></span>
+        <span className="fd-sub">{date === iso(todayLocal()) ? 'Calories today' : 'Calories'}</span>
+        <span className="fd-kc-n"><span className="fd-sub">about</span> <span className="qty"><span className="num">{n ? about10(kcal) : '0'}</span></span> <span className="fd-of">{dayT != null ? `of ${fmtN(Math.round(dayT / 10) * 10)} kcal` : 'kcal'}</span></span>
       </div>
       <p className="fd-sub fd-wk">
-        {wk ? <>{wk.label}{wk.days < wk.span ? `, ${wk.days} days logged` : ''}: about <b>{about10(wk.avg)} kcal</b> a day.{wk.target != null && <> Target: about <b>{fmtN(wk.target)}</b>{kidney ? ', your maintenance' : ''}.</>}</>
-          : <>Your weekly average shows after 2 logged days.{target != null && <> Target: about <b>{fmtN(target)}</b>{kidney ? ', your maintenance' : ''}.</>}</>}
+        {wk ? <>{wk.label}{wk.days < wk.span ? `, ${wk.days} days logged` : ''}: about <b>{about10(wk.avg)} kcal</b> a day.{wkT != null && <> Target those days: about <b>{fmtN(wkT)}</b>.</>}{kidney ? ' Your target is your maintenance.' : ''}</>
+          : <>Your weekly average shows after 2 logged days.{kidney ? ' Your target is your maintenance.' : ''}</>}
         {kidney && <> With kidney disease, no cut. Your doctor or dietitian sets your protein.</>}
       </p>
     </section>
@@ -242,7 +247,7 @@ function Paused({ t, mode }: { t: NutritionTarget; mode: FoodMode }) {
   const mon = (k: number) => { const x = parseIso(todayIso); const m = addDays(x, -((x.getDay() + 6) % 7) - 7 * k); return iso(m) }
   const weeks = [2, 1, 0].map((k) => {
     const from = mon(k), to = iso(addDays(parseIso(from), 6))
-    const days = loggedDays(s.nutrition, from, to < todayIso ? to : todayIso)
+    const days = loggedDays(s.nutrition, from, to < todayIso ? to : todayIso, mode === 'protein' ? 'protein' : 'kcal')
     const v = days.length ? days.reduce((a, x) => a + (mode === 'protein' ? x.protein : x.kcal), 0) / days.length : null
     return { from, days: days.length, v }
   })
@@ -431,8 +436,9 @@ function QuickAdd({ mode, name: name0, scan, onAdd }: { mode: FoodMode; name: st
   const [name, setName] = useState(name0)
   const pv = parseFloat(p.replace(',', '.')), kv = parseFloat(k.replace(',', '.'))
   const okP = Number.isFinite(pv) && pv >= 0 && pv <= 300, okK = Number.isFinite(kv) && kv >= 0 && kv <= 5000
-  // Calories are needed whenever they count: a protein-only entry would log 0 kcal and pull the weekly line down (review L5)
-  const ready = mode === 'protein' ? okP : okK
+  // Calories are needed whenever they count (review L5). A protein-only entry from protein mode stores kcal 0, and its day
+  // then never counts as a logged calorie day (food.ts countsKcal, loggedDays)
+  const ready = mode === 'protein' ? okP && pv > 0 : okK
   const go = () => {
     const nm = name.trim() || 'Quick add'
     onAdd({ source: 'quick', ref: nm.toLowerCase(), name: nm, portion: '1 serving', qty: 1, kcal: okK ? Math.round(kv) : 0, proteinG: okP ? Math.round(pv * 10) / 10 : 0 })
