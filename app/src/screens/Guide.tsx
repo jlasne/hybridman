@@ -77,7 +77,9 @@ function undo(p: Profile, st: GuideStep): Partial<Profile> {
 }
 
 // ---------------------------------------------------------------- the guide
-export default function Guide({ onDone, onExit }: { onDone: () => void; onExit?: () => void }) {
+/** onFinal (paywall v2, docs/paywall.md): a new sign-up's last answer hands over to the sign-up paywall, in place of the
+ *  first-session screen. Without it, the first-session screen shows as before. */
+export default function Guide({ onDone, onExit, onFinal }: { onDone: () => void; onExit?: () => void; onFinal?: () => void }) {
   const { s, d } = useStore()
   const p = s.profile
   const [trail, setTrail] = useState<GuideStep[]>([]) // the steps answered in this visit, in order
@@ -102,8 +104,11 @@ export default function Guide({ onDone, onExit }: { onDone: () => void; onExit?:
   useBack(!!p && canBack, back)
   // Nothing to ask (done before, or a member the guide never gates): straight back
   useEffect(() => { if (p && !step && !final) onDone() }, [p, step, final]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The last answer is saved: the sign-up paywall takes over (App passes onFinal only while it is owed)
+  const handed = useRef(false)
+  useEffect(() => { if (final && onFinal && !handed.current) { handed.current = true; onFinal() } }, [final]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!p || (!step && !final)) return null
+  if (!p || (!step && !final) || (final && onFinal)) return null
 
   /** Saves one answer. make() builds it on the profile as it was before this step (undo), so a revisit replaces it. */
   const answer = (st: GuideStep, make: (b: Profile) => Partial<Profile>) => {

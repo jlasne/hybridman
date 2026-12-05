@@ -1,9 +1,9 @@
 // The paywall's outcome (v1.8, docs/paywall.md): the member's own plan, read from the engine at render time and never
 // stored. Every number is a plan fact (sessions, weeks, deloads, phases, dates), never a promise. Estimates say "about".
 // Three shapes: a race the plan trains for, a target (10, 15 or 20 weeks), or neither (the current 5-week block).
-import { byId } from '../data/exercises'
+import { byId, isPerHand } from '../data/exercises'
 import { RACE_LABEL, TARGET_LABEL, weeksToRace } from './coach'
-import { addDays, dateOf, fmtPace, iso, mondayOf, parseIso, weekIndexOf } from './dates'
+import { addDays, dateOf, fmtClock, fmtPace, iso, mondayOf, parseIso, weekIndexOf } from './dates'
 import { BLOCK_LEN, blockKind, blockNum, deloadWeek, racePhase, weekPlan } from './plan'
 import { knownMax, suggest } from './progress'
 import { targetWeek } from './plan'
@@ -18,8 +18,17 @@ export interface SessionLine { date: string; title: string; kind: 'strength' | '
 /** A later start, run through the same engine: "Start after the holidays, on Jan 4: 9 weeks, 35 sessions". */
 export interface LaterStart { date: string; holidays: boolean; weeks: number; sessions: number; deloads: number; noBuild: boolean }
 
-/** A row of "Your first week, planned" (no race, no target): a main lift with its planned load, or a run with its pace. */
-export interface FirstRow { date: string; kind: 'strength' | 'run'; title: string; sub: string; value: string | null; unit: string | null }
+/** A row of "Your first week, planned": a main lift with its planned load, or a run with its pace. Filled for every shape
+ *  (v1.8 paywall v2: the proof card "Built from your numbers").
+ *  name: the short label ("Back Squat", "Easy run"). best: the member's own number the value came from ("Your best:
+ *  100 kg × 6", "From your 5 km: 25:00"), null when the value does not come from one. reps: "× 6 to 8" under a load.
+ *  perHand: a dumbbell load, per hand. */
+export interface FirstRow {
+  date: string; kind: 'strength' | 'run'; title: string; sub: string; value: string | null; unit: string | null
+  name: string; best: string | null; reps: string | null; perHand: boolean; minutes: number
+  /** the session's own title ("Lower body") */
+  session: string
+}
 
 export interface Outcome {
   name: string
@@ -118,25 +127,39 @@ const reps = (a: number, b: number) => (a === b ? `${a}` : `${a} to ${b}`)
 
 /** "Your first week, planned": up to 3 rows from the next 7 days. A load shows only when the coach computed it from a
  *  number the member gave (a max or a logged set), never the light default a new member gets before the guide. */
-function firstRows(p: Profile, s: AppState, today: string, w0: number): FirstRow[] {
+export function firstRows(p: Profile, s: Pick<AppState, 'weeks' | 'logs'>, today: string, w0 = Math.max(0, weekIndexOf(p.startDate, parseIso(today)))): FirstRow[] {
   const until = iso(addDays(parseIso(today), 6))
   const xs = [...dated(p, s, w0), ...dated(p, s, w0 + 1)].filter((x) => x.date >= today && x.date <= until && !s.logs.some((l) => l.key === x.s.key))
-  return xs.slice(0, 3).map(({ s: ps, date }) => {
+  return xs.slice(0, 3).map(({ s: ps, date }): FirstRow => {
+    const minutes = ps.kind === 'run' && ps.run ? Math.round(ps.run.totalMin) : ps.durationMin
     if (ps.kind === 'run' && ps.run) {
       const step = ps.run.steps.find((st) => st.kind === 'run' && st.pace)
       const title = ps.run.type === 'intervals' ? `Intervals, ${ps.run.summary}` : `${ps.title}, ${Math.round(ps.run.totalMin)} min`
       const sub = ps.run.type === 'intervals' ? (step ? `${step.effort}` : `Zone ${ps.run.zone}`) : (p.fiveK && step ? 'from your 5 km time' : `Zone ${ps.run.zone}, by feel`)
-      return { date, kind: 'run' as const, title, sub, value: step?.pace ? fmtPace(step.pace) : null, unit: step?.pace ? '/km' : null }
+      const paced = !!step?.pace && !!p.fiveK
+      return {
+        date, kind: 'run', title, sub, value: step?.pace ? fmtPace(step.pace) : null, unit: step?.pace ? '/km' : null,
+        name: ps.run.type === 'intervals' ? 'Intervals' : ps.title, best: paced ? `From your 5 km: ${fmtClock(p.fiveK!)}` : null, reps: null, perHand: false, minutes, session: ps.title,
+      }
     }
     const main = ps.exercises.find((e) => e.main) ?? ps.exercises[0]
-    if (!main) return { date, kind: 'strength' as const, title: ps.title, sub: `${ps.exercises.length} moves`, value: null, unit: null }
+    if (!main) return { date, kind: 'strength', title: ps.title, sub: `${ps.exercises.length} moves`, value: null, unit: null, name: ps.title, best: null, reps: null, perHand: false, minutes, session: ps.title }
     const ex = byId(main.exId)
     const km = knownMax(p, main.exId)
     const hasLog = s.logs.some((l) => l.type === 'strength' && l.exercises.some((e) => e.exId === main.exId))
     const sg = km || hasLog ? suggest(p, s.logs, main, ps.week) : null
     const load = sg?.weight && ex.loadType === 'weight' ? sg.weight : null
     const from = km?.direct ? ` · from your ${Math.round(km.orm)} kg max` : ''
-    return { date, kind: 'strength' as const, title: ex.name, sub: `${main.sets} sets of ${reps(main.repMin, main.repMax)}${load ? from : ''}`, value: load != null ? `${+load.toFixed(1)}` : null, unit: load != null ? 'kg' : null }
+    const perHand = isPerHand(ex)
+    const own = p.maxes?.[main.exId]
+    const best = load == null ? null
+      : own && own.w > 0 ? `Your best: ${+own.w.toFixed(1)} kg${perHand ? ' / hand' : ''} × ${own.r}`
+      : km ? `From ${km.from}` : hasLog ? 'From your logged sets' : null
+    return {
+      date, kind: 'strength', title: ex.name, sub: `${main.sets} sets of ${reps(main.repMin, main.repMax)}${load ? from : ''}`,
+      value: load != null ? `${+load.toFixed(1)}` : null, unit: load != null ? 'kg' : null,
+      name: ex.name, best, reps: load != null ? `× ${reps(main.repMin, main.repMax)}` : null, perHand, minutes: ps.durationMin, session: ps.title,
+    }
   })
 }
 
@@ -197,7 +220,7 @@ export function outcome(s: AppState, today: string): Outcome | null {
     name: p.name.trim(), shape, label: a?.label ?? `Block ${blockNum(w0) + 2}`, end, weeks: endWeek - w0 + 1, cells, sessions, pastThisWeek,
     thisWeekTotal: thisWeek.length, perWeek, deloads, blockFrom, taperFrom, hasTaper: !!taperFrom && taperFrom >= iso(mondayOf(parseIso(today))),
     next: nextUp ? sessionLine(nextUp) : null, later, daysLeft: daysBetween(today, end), block: blockNum(w0) + 1, nextBlockReps,
-    first: shape === 'block' ? firstRows(p, s, today, w0) : [],
+    first: firstRows(p, s, today, w0),
   }
 }
 

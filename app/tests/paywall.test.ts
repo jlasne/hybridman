@@ -4,6 +4,7 @@ import { outcome, laterMonday, weeksDays } from '../src/engine/outcome'
 import { DISPLAY_PRODUCTS, hasAccess, money, perMonth, renewLine, savePercent, stubProvider, type Product } from '../src/billing'
 import { weekPlan } from '../src/engine/plan'
 import type { AppState, Profile, StrengthLog } from '../src/engine/types'
+import { afterReveal, builtLine, finePrint, freshSignup, launchWall, PAYWALL_V2_FROM, numbersGiven, openDue, signupWallDue, subLine, timelineNodes, titleParts, type Seg } from '../src/engine/paywallCopy'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { if (cond) pass++; else fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -94,6 +95,80 @@ ok('laterMonday: other months -> next Monday', laterMonday('2027-03-10').date ==
   ok('strength only with a race date: block shape', o.shape === 'block', o.shape)
 }
 ok('no profile: null', outcome({ version: 1, profile: null, logs: [], weeks: {}, skipped: {} }, '2026-12-07') === null)
+
+// ---------- Paywall v2: the proof card, built from the maxes she just typed ----------
+const segs = (x: Seg[]) => x.map((y) => y.t).join('')
+const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 80, r: 6, date: '2026-12-07' }, deadlift: { w: 130, r: 5, date: '2026-12-07' } }
+{
+  const p = sam({ maxes: MAXES, run: '30+', guided: '2026-12-07', firstDay: 0 })
+  const o = outcome(state(p), '2026-12-07')!
+  ok('v2: first rows filled for a race too', o.shape === 'race' && o.first.length > 0 && o.first.length <= 3, o.first)
+  const sq = o.first.find((r) => r.name === 'Back Squat')
+  ok('v2: squat row: her best and the load it sets', !!sq && sq.best === 'Your best: 100 kg × 6' && sq.value != null && sq.unit === 'kg' && /^× \d/.test(sq.reps ?? ''), sq)
+  ok('v2: squat load is below her best set', !!sq && Number(sq.value) < 100 && Number(sq.value) > 50, sq?.value)
+  const run = o.first.find((r) => r.kind === 'run')
+  ok('v2: run row: from her 5 km time', !!run && run.best === 'From your 5 km: 25:00' && /\d:\d\d/.test(run.value ?? ''), run)
+  ok('v2: every row carries its session title and minutes', o.first.every((r) => !!r.session && r.minutes > 0), o.first)
+  ok('v2: numbers given: 3 lifts and a 5 km time', numbersGiven(p).lifts === 3 && numbersGiven(p).fiveK)
+  ok('v2: built line', segs(builtLine(p)) === 'Built from your 3 maxes and your 5 km time.', segs(builtLine(p)))
+  ok('v2: built line, one max', segs(builtLine({ ...p, maxes: { bench: MAXES.bench }, fiveK: null })) === 'Built from your max.')
+  ok('v2: built line, nothing given', segs(builtLine({ ...p, maxes: {}, fiveK: null })) === 'Built from your answers.')
+  ok('v2: built line, "I don\'t know" is not a number', numbersGiven({ ...p, maxes: {}, maxSkip: { 'back-squat': true }, fiveK: null }).lifts === 0)
+  ok('v2: title, race with taper', titleParts(o).lead === 'Sam, trained and tapered by' && titleParts(o).em === 'Mar 6', titleParts(o))
+  ok('v2: title, no name', titleParts({ ...o, name: '' }).lead === 'Trained and tapered by')
+  ok('v2: sub line, race', segs(subLine(o, p)) === '13 weeks, 51 sessions, 2 deloads. Built from your 3 maxes and your 5 km time.', segs(subLine(o, p)))
+  const nodes = timelineNodes(o, '2026-12-07', 'signup', (m) => `${m} min`)
+  ok('v2: race timeline: today, race block, deload, race day', nodes.map((n) => n.when).join() === 'Today,Jan 4,Feb 8,Mar 6' && nodes.map((n) => n.kind).join() === 'now,next,deload,end', nodes.map((n) => [n.when, n.kind]))
+  ok('v2: race timeline: session 1 line', segs(nodes[0].text) === 'Session 1: Lower body, about 60 min', segs(nodes[0].text))
+  ok('v2: race timeline: race day with the taper', segs(nodes[3].text) === 'HYROX race day. Taper from Feb 22.', segs(nodes[3].text))
+  const openNodes = timelineNodes(outcome(state(p), '2026-12-09')!, '2026-12-09', 'open')
+  ok('v2: app open: this week first', segs(openNodes[0].text) === 'This week: 2 of 4 sessions left' && openNodes[0].when === 'Now', segs(openNodes[0].text))
+  ok('v2: never more than 4 nodes', nodes.length <= 4 && openNodes.length <= 4)
+}
+{
+  const p = sam({ race: null, target: { kind: 'heavier', weeks: 10, date: '2027-02-14' }, maxes: MAXES })
+  const o = outcome(state(p), '2026-12-07')!
+  const nodes = timelineNodes(o, '2026-12-07')
+  ok('v2: target title', titleParts(o).lead === `Sam, ${o.sessions} sessions to` && titleParts(o).em === 'Feb 14', titleParts(o))
+  ok('v2: target timeline ends on the target, with the target week before it', nodes[nodes.length - 1].kind === 'end' && segs(nodes[nodes.length - 1].text) === 'Lift heavier target.' && nodes.some((n) => n.key === 'tweek'), nodes.map((n) => [n.when, segs(n.text)]))
+}
+{
+  const p = sam({ race: null, maxes: MAXES })
+  const o = outcome(state(p), '2026-12-07')!
+  const nodes = timelineNodes(o, '2026-12-07')
+  ok('v2: block title', titleParts(o).lead === 'Sam, 20 sessions ready to' && titleParts(o).em === 'Jan 10', titleParts(o))
+  ok('v2: block sub line', segs(subLine(o, p)).startsWith(`${o.weeks} weeks. Built from your 3 maxes`), segs(subLine(o, p)))
+  ok('v2: block timeline: today, deload, block end, block 2', nodes.map((n) => n.when).join() === 'Today,Jan 4,Jan 10,Jan 11', nodes.map((n) => n.when))
+}
+{
+  // Strength only: no run row in the proof card's source rows that carries a pace from a 5 km time
+  const p = sam({ mode: 'strength', priority: undefined, race: null, fiveK: null, maxes: MAXES })
+  const o = outcome(state(p), '2026-12-07')!
+  ok('v2: strength only: lift rows with loads', o.first.length > 0 && o.first.every((r) => r.kind === 'strength') && o.first.some((r) => r.best && r.value), o.first)
+}
+ok('v2: fine print, stub', finePrint(false, true, renewLine(DISPLAY_PRODUCTS[0])) === 'Subscriptions open later. Your plan is free for now.')
+ok('v2: fine print, live and skippable', finePrint(true, true, renewLine(DISPLAY_PRODUCTS[0])) === '$199.00 today, then every year until you cancel. Cancel anytime in Google Play.')
+ok('v2: fine print, live and required', finePrint(true, false, renewLine(DISPLAY_PRODUCTS[1])) === 'Hybridman needs a subscription. $29.99 today, then every month until you cancel. Cancel anytime in Google Play.')
+
+// ---------- Paywall v2: when it shows (the flow) ----------
+ok('flow: after the reveal, the guide comes first when it has questions', afterReveal(true, true) === 'guide' && afterReveal(true, false) === 'guide')
+ok('flow: nothing to ask: the paywall at once, else Today', afterReveal(false, true) === 'wall' && afterReveal(false, false) === 'today')
+ok('flow: the sign-up paywall is owed until it shows once', signupWallDue(true, undefined) && signupWallDue(true, {}) && !signupWallDue(true, { first: '2026-12-07' }))
+ok('flow: never owed with the founder flag or access', !signupWallDue(false, undefined))
+const L = (o: Partial<Parameters<typeof launchWall>[0]>) => launchWall({ profile: true, preview: false, wallDue: true, openDue: true, log: { first: '2026-12-01', shown: '2026-12-01' }, needsSetup: false, fresh: false, skippable: true, ...o })
+ok('flow: launch, existing member: the app-open paywall', L({}) === 'open')
+ok('flow: launch, a new sign-up mid-guide: nothing (hers follows the guide)', L({ log: undefined, needsSetup: true, fresh: true }) === null)
+ok('flow: launch, an old member with the guide still to do: the app-open paywall', L({ log: undefined, needsSetup: true, fresh: false }) === 'open')
+ok('flow: launch, a new sign-up mid-guide once it cannot be skipped: the sign-up version', L({ log: undefined, needsSetup: true, fresh: true, skippable: false }) === 'signup')
+ok('flow: launch, a new sign-up who already saw it: the normal open rule', L({ needsSetup: true, fresh: true }) === 'open' && L({ needsSetup: true, fresh: true, openDue: false }) === null)
+ok('flow: fresh sign-up: onboarded on or after v2, nothing logged', freshSignup({ signup: { v: 3, at: PAYWALL_V2_FROM } as never }, 0) && !freshSignup({ signup: { v: 3, at: PAYWALL_V2_FROM } as never }, 1))
+ok('flow: not fresh: onboarded before v2, or no signup record (old saves)', !freshSignup({ signup: { v: 3, at: '2026-11-20' } as never }, 0) && !freshSignup({}, 0) && !freshSignup(null, 0))
+ok('flow: launch, a member who never saw it and needs no guide: the app-open paywall (old saves)', L({ log: undefined }) === 'open')
+ok('flow: launch, not due today: nothing', L({ openDue: false }) === null && L({ wallDue: false }) === null)
+ok('flow: launch, preview flag: the sign-up version', L({ preview: true, wallDue: false }) === 'signup')
+ok('flow: launch, no profile: nothing', L({ profile: false, preview: true }) === null)
+ok('flow: open cadence while skippable: every 7 days', openDue(undefined, '2026-12-07', true) && !openDue('2026-12-01', '2026-12-07', true) && openDue('2026-11-30', '2026-12-07', true))
+ok('flow: open cadence with real billing: once a day', openDue('2026-12-06', '2026-12-07', false) && !openDue('2026-12-07', '2026-12-07', false))
 
 // ---------- Prices (Google Play) ----------
 const [Y, M] = DISPLAY_PRODUCTS
