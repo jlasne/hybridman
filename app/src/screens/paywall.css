@@ -1,0 +1,146 @@
+/* Paywall (v1.8, screens/Paywall.tsx; samples 01 to 01e). One screen, no scroll at 390 x 844 and 360 x 740: the column
+   fills the phone and the foot sits at the bottom. One lime element per step (Continue, See plans, Start my plan).
+   Cyan: the chosen plan, Restore and the skip link. Blue: deload weeks. "Save 33%" stays neutral grey. */
+.pw {
+  position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; overflow: hidden;
+  background-color: var(--bg); background-image: var(--glow-top), var(--glow-low), var(--glow-side); background-repeat: no-repeat;
+}
+.pw-in {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overflow-x: hidden;
+  padding: calc(var(--top) + 12px) var(--gut) calc(var(--bottom) + 12px);
+  animation: pwIn 420ms var(--ios) backwards;
+}
+.pw-in > * { flex-shrink: 0; }
+@keyframes pwIn { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+
+.pw-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; }
+.pw-sp { width: 40px; }
+.pw-back { background: rgba(255, 255, 255, .06); box-shadow: none; }
+.pw-steps { display: flex; gap: 5px; }
+.pw-steps i { width: 22px; height: 4px; border-radius: 2px; background: var(--card-3); }
+.pw-steps i.on { background: var(--cyan); }
+.pw-restore { min-width: 40px; min-height: 44px; padding: 0; font: 700 13px/1 var(--text); color: var(--cyan); text-align: right; }
+.pw-date { font: 700 13px/1.2 var(--text); color: var(--muted); letter-spacing: .02em; white-space: nowrap; }
+
+.pw-eyebrow { margin-top: 2px; font: 700 11px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
+.pw-h1 { margin: -4px 0 0; font: 700 36px/1 var(--display); font-stretch: var(--wdth-title); text-transform: uppercase; letter-spacing: 0; color: var(--ink); text-wrap: balance; }
+.pw-h1.mt { margin-top: 4px; font-size: 40px; }
+.pw-h1 em { font: italic 400 1.12em/.8 var(--serif); text-transform: none; letter-spacing: 0; }
+.pw-sub { margin: -2px 0 0; font: 400 14px/1.4 var(--text); color: var(--muted); text-wrap: pretty; }
+
+.pw-tile { padding: 14px 16px; gap: 0; }
+.pw-row-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pw-meta { font: 400 12.5px/1.2 var(--text); color: var(--muted); white-space: nowrap; }
+.pw-tag { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 12px; font: 700 11.5px/1 var(--text); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--hair-2); white-space: nowrap; }
+
+/* The timeline: one cell a week. build white, race block cyan, deload blue, taper faded cyan, the end week a ring */
+.pw-tl { display: grid; gap: 3px; margin-top: 12px; }
+.pw-tl.dense { gap: 2px; }
+.pw-tl i { height: 24px; border-radius: 4px; background: rgba(255, 255, 255, .78); display: grid; place-items: center; }
+.pw-tl i.block { background: var(--cyan); }
+.pw-tl i.deload { background: var(--blue); }
+.pw-tl i.taper { background: rgba(36, 199, 214, .45); }
+.pw-tl i.end { background: none; box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); }
+.pw-tl i.now { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--ink); }
+.pw-tl i.end.now { box-shadow: inset 0 0 0 1.5px var(--ink), 0 0 0 2px var(--card), 0 0 0 3.5px var(--ink); }
+.pw-tl-l { position: relative; height: 28px; margin-top: 7px; font: 400 11px/1.25 var(--text); color: var(--muted); }
+.pw-tl-l span { position: absolute; top: 0; white-space: nowrap; }
+.pw-tl-l b { display: block; color: var(--ink); font-weight: 700; }
+
+.pw-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; padding-top: 10px; box-shadow: inset 0 1px 0 var(--line); }
+.pw-nums > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pw-nums .num { font: 700 30px/.9 var(--display); font-stretch: var(--wdth-num-s); color: var(--ink); font-variant-numeric: tabular-nums; }
+.pw-nums .k { font: 400 12px/1.25 var(--text); color: var(--muted); }
+
+.pw-rows { padding: 10px 16px; }
+.pw-wk { display: flex; align-items: center; gap: 12px; }
+.pw-wk .grow { min-width: 0; display: flex; flex-direction: column; }
+.pw-wk + .pw-wk { margin-top: 8px; padding-top: 8px; box-shadow: inset 0 1px 0 var(--line); }
+.pw-wk .tile-title { font-size: 14.5px; }
+.pw-wk .tile-sub { margin-top: 2px; font-size: 12.5px; }
+
+.pw-loss { padding: 11px 14px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-ring); }
+.pw-loss .t { font: 700 14px/1.35 var(--text); color: var(--ink); text-wrap: pretty; }
+.pw-loss .s { margin-top: 3px; font: 400 13px/1.4 var(--text); color: var(--muted); text-wrap: pretty; }
+.pw-loss .s b { color: var(--ink-2); }
+.pw-life { margin: 0; font: 400 14.5px/1.4 var(--text); color: var(--ink-2); text-wrap: pretty; }
+.pw-life b { color: var(--ink); }
+
+/* No race, no target: the first week's planned loads and paces (01d) */
+.pw-load { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; }
+.pw-row-h + .pw-load { margin-top: 4px; }
+.pw-load + .pw-load { box-shadow: inset 0 1px 0 var(--line); }
+.pw-load .grow { min-width: 0; display: flex; flex-direction: column; }
+.pw-load .t { font: 700 14px/1.25 var(--text); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-load .s { margin-top: 2px; font: 400 12px/1.3 var(--text); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-load .v { flex: none; margin-left: auto; text-align: right; font: 700 17px/1 var(--display); font-stretch: var(--wdth-num-s); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pw-load .v small { display: block; margin-top: 4px; font: 400 11.5px/1 var(--text); color: var(--muted); }
+
+.pw-strip { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 14px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-ring); }
+.pw-strip > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pw-strip .v { font: 700 18px/1 var(--display); font-stretch: var(--wdth-num-s); color: var(--ink); font-variant-numeric: tabular-nums; }
+.pw-strip .k { font: 400 11.5px/1.2 var(--text); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-strip .vr { width: 1px; align-self: stretch; background: var(--line); flex: none; }
+
+.pw-gets { display: flex; flex-direction: column; gap: 9px; margin: 2px 0 0; padding: 0; list-style: none; }
+.pw-gets li { display: flex; align-items: flex-start; gap: 12px; font: 400 14px/1.35 var(--text); color: var(--ink-2); text-wrap: pretty; }
+.pw-gets li b { color: var(--ink); }
+.pw-gets .ck { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--card-2); color: var(--cyan); margin-top: -1px; }
+
+.pw-plans { margin-top: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+.pw-plan { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 14px 16px; border-radius: 18px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-ring), inset 0 1px 0 var(--card-hi); text-align: left; color: var(--ink); transition: background-color 160ms linear, box-shadow 160ms linear; }
+.pw-plan:active { scale: .99; }
+.pw-plan.on { background: var(--cyan-mist); box-shadow: inset 0 0 0 2px var(--cyan); }
+.pw-plan .radio { flex: none; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--hair-2); display: grid; place-items: center; }
+.pw-plan.on .radio { background: var(--cyan); box-shadow: none; color: #000; }
+.pw-plan .pn-w { display: flex; flex-direction: column; min-width: 0; }
+.pw-plan .pn { font: 700 16px/1.2 var(--text); color: var(--ink); }
+.pw-plan .pd { margin-top: 3px; font: 400 12.5px/1.3 var(--text); color: var(--muted); white-space: nowrap; }
+.pw-plan .price { margin-left: auto; text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+/* Google Play: the billed amount is the big price; the monthly equivalent is smaller and white, never lime */
+.pw-plan .big { font: 700 26px/1 var(--display); font-stretch: var(--wdth-num-s); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pw-plan .big small { font: 400 13px/1 var(--text); color: var(--muted); margin-left: 2px; }
+.pw-plan .eq { margin-top: 5px; font: 400 12.5px/1.2 var(--text); color: var(--ink-2); white-space: nowrap; }
+.pw-save { position: absolute; top: -10px; left: 52px; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; font: 700 11px/1 var(--text); color: var(--ink); background: var(--card-3); box-shadow: inset 0 0 0 1px var(--hair-2); }
+
+.pw-foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+.pw-foot.tight { margin-top: 0; padding-top: 2px; }
+.pw-fine { margin: 0; font: 400 12px/1.45 var(--text); color: #A3A3A3; text-wrap: pretty; } /* 12 px, 7.6:1 on the ground */
+.pw-fine b { color: var(--ink); font-weight: 700; }
+.pw-fine.center { text-align: center; }
+.pw-note { margin: 0; padding: 8px 12px; border-radius: 12px; background: var(--cyan-mist); font: 400 13px/1.35 var(--text); color: var(--cyan-ink); text-align: center; }
+.pw-skip { align-self: center; min-height: 40px; padding: 0 12px; font: 700 14px/1 var(--text); color: var(--cyan); }
+.pw-skip:active, .pw-restore:active, .pw-links > *:active, .pw-safe button:active { opacity: .6; }
+.pw-links { display: flex; justify-content: center; gap: 18px; }
+.pw-links > * { font: 700 13px/1 var(--text); color: var(--ink-2); padding: 6px 0; text-decoration: underline; text-decoration-color: var(--hair-2); text-underline-offset: 4px; }
+.pw-safe { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 16px; }
+.pw-safe button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font: 700 12.5px/1 var(--text); color: var(--ink-2); padding: 0; }
+
+/* Small phones (360 x 740 and shorter): tighter type and gaps, same content */
+@media (max-height: 780px) {
+  .pw-in { gap: 9px; padding-top: calc(var(--top) + 6px); padding-bottom: calc(var(--bottom) + 8px); }
+  .pw-h1 { font-size: 32px; }
+  .pw-h1.mt { font-size: 34px; margin-top: 0; }
+  .pw-tile { padding: 12px 14px; }
+  .pw-tl { margin-top: 10px; }
+  .pw-tl i { height: 20px; }
+  .pw-nums .num { font-size: 26px; }
+  .pw-loss { padding: 9px 12px; }
+  .pw-loss .t { font-size: 13.5px; }
+  .pw-loss .s { font-size: 13px; }
+  .pw-life { display: none; } /* it repeats the tile's numbers: the first line to go on a short phone */
+  .pw-gets { gap: 7px; }
+  .pw-gets li { font-size: 13px; }
+  .pw-plan { min-height: 58px; padding: 11px 14px; }
+  .pw-plan .big { font-size: 23px; }
+  .pw-plans { gap: 9px; padding-top: 8px; }
+  .pw-fine { font-size: 11.5px; line-height: 1.4; }
+  .btn.lime { height: 52px; }
+  .pw-skip { min-height: 36px; }
+}
+@media (max-width: 369px) {
+  .pw-plan { gap: 10px; padding-left: 12px; padding-right: 12px; }
+  .pw-save { left: 46px; }
+  .pw-strip { padding: 10px 12px; gap: 6px; }
+  .pw-strip .k { font-size: 11px; }
+}

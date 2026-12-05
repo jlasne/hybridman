@@ -1,6 +1,6 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon, Qty, Sheet, Stepper, haptic, type IconName } from '../ui/kit'
-import { HEALTH_LABEL, HEALTH_NONE, bodyPatch, deleteBodyPatch, doctorOkPatch, freezePatch, fuelTarget, healthPatch, migrateFuel, type FuelPatch } from '../engine/fuel'
+import { HEALTH_LABEL, HEALTH_NONE, bodyPatch, checkInDueDate, deleteBodyPatch, doctorOkPatch, freezePatch, fuelTarget, healthPatch, migrateFuel, type FuelPatch } from '../engine/fuel'
 import { type Activity } from '../engine/nutrition'
 import { HealthForm, NutritionNote } from '../ui/HealthForm'
 import { SETUP_LABEL, type EquipmentSetup } from '../data/exercises'
@@ -13,7 +13,9 @@ import { buildDemo, currentWeek, devMode, useStore } from '../store'
 import { HowItWorks } from './Plan'
 import { HrSetupForm, ZoneTable } from '../ui/HrZones'
 import { METHOD_LABEL, hrMethod } from '../engine/hr'
-import { DEFAULT_REMINDERS, askReminderPermission, daysSince, native, readBackup, saveBackup } from '../native'
+import { askReminderPermission, daysSince, mutedChannels, native, notifPermission, readBackup, saveBackup } from '../native'
+import { coachSettings, explain, type Channel } from '../engine/nudge'
+import { ampm, usTimes } from '../ui/coachText'
 import { GLOSSARY } from '../data/glossary'
 import { fmtDate, parseIso } from '../engine/dates'
 import { SAME } from '../engine/target'
@@ -37,7 +39,7 @@ export default function Profile() {
   const p = s.profile!
   const w = currentWeek(p)
   const todayIso = iso(todayLocal())
-  const [sheet, setSheet] = useState<null | 'rules' | 'reset' | 'demo' | 'hr' | 'glossary' | 'restore' | 'health' | 'delbody'>(null)
+  const [sheet, setSheet] = useState<null | 'rules' | 'reset' | 'demo' | 'hr' | 'glossary' | 'restore' | 'health' | 'delbody' | 'coach'>(null)
   const [remMsg, setRemMsg] = useState<string | null>(null)
   const [restoreErr, setRestoreErr] = useState<string | null>(null)
   const [restore, setRestore] = useState<AppState | null>(null)
@@ -49,12 +51,23 @@ export default function Profile() {
   const [seenBody, setSeenBody] = useState(p.body)
   if (p.body !== seenBody) { setSeenBody(p.body); setBd(p.body ?? {}) }
   const fileRef = useRef<HTMLInputElement>(null)
-  const rem = s.reminders ?? DEFAULT_REMINDERS
+  // Coach messages (docs/notifications.md): coachSettings reads old v1.4 reminders too (on stays on, a chosen time stays Fixed)
+  const rem = coachSettings(s.reminders)
   const setRem = async (x: Partial<typeof rem>) => {
     haptic.pick()
     if (x.on && !(await askReminderPermission())) { setRemMsg('Notifications are off for Hybridman. Turn them on in your phone settings, then try again.'); return }
-    setRemMsg(null); d({ t: 'set', patch: { reminders: { ...rem, ...x } } })
+    setRemMsg(null); if (x.on) setPerm('granted'); d({ t: 'set', patch: { reminders: { ...rem, ...x } } })
   }
+  // The phone's side, read without asking: permission and muted channels (status lines under the switch)
+  const [perm, setPerm] = useState<string | null>(null)
+  const [muted, setMuted] = useState<Set<Channel>>(() => new Set())
+  useEffect(() => { notifPermission().then(setPerm); mutedChannels().then(setMuted) }, [])
+  const coach = useMemo(() => (rem.on ? explain(s, new Date(), { permission: perm == null || perm === 'granted', muted }) : null),
+    [s.profile, s.logs, s.weeks, s.skipped, s.reminders, s.nudge?.opens, s.nudge?.starts, s.nudge?.lastOpen, perm, muted, todayIso]) // eslint-disable-line react-hooks/exhaustive-deps
+  const fixedMin = rem.hour * 60 + rem.minute
+  const setFixed = (m: number) => setRem({ hour: Math.floor(m / 60), minute: m % 60 })
+  /** "Mon, Dec 7 · 5:30 PM" for a planned message. */
+  const msgWhen = (day: string, time: string) => { const [h, m] = time.split(':').map(Number); return `${day === todayIso ? 'Today' : fmtDay(day)}, ${ampm(h, m)}` }
   const backupAge = daysSince(s.lastBackup)
   const dev = devMode()
 
@@ -142,7 +155,7 @@ export default function Profile() {
         <div className="stack gap-12 pf-pad">
           <span className="pf-lbl">Lifting experience</span>
           <div className="seg">
-            {(['beginner', 'intermediate', 'advanced'] as Experience[]).map((x) => <button key={x} className={p.experience === x ? 'on' : ''} onClick={() => patch({ experience: x, ...(p.signup ? { signup: { ...p.signup, experienceFrom: 'profile' as const } } : {}) })}>{EXP_LABEL[x]}</button>)}
+            {(['beginner', 'intermediate', 'advanced'] as Experience[]).map((x) => <button key={x} className={p.experience === x ? 'on' : ''} onClick={() => patch({ experience: x, beginnerStart: undefined, ...(p.signup ? { signup: { ...p.signup, experienceFrom: 'profile' as const } } : {}) })}>{EXP_LABEL[x]}</button>)}
           </div>
           <span className="pf-lbl mt-8">Equipment</span>
           <div className="seg">
@@ -258,6 +271,14 @@ export default function Profile() {
                 </div>
               </div>
             )}
+            {/* Spec 8.1: the check-in reminder, only while a check-in cycle runs. Off by default. Sent with Coach messages */}
+            {(native || dev) && rem.on && checkInDueDate(s) && (
+              <button className="li" role="switch" aria-checked={rem.checkins} onClick={() => setRem({ checkins: !rem.checkins })}>
+                <span className="ico-circle sm"><Icon n="calendar" s={18} /></span>
+                <div className="grow stack"><span className="t">Check-in reminder</span><span className="s">A private note when your 4-week check-in is due.</span></div>
+                <span className={`toggle ${rem.checkins ? 'on' : ''}`} />
+              </button>
+            )}
             {fu?.target.needs.includes('doctor-ok') && (
               <button className="li" onClick={() => fuel(doctorOkPatch(todayIso))}>
                 <span className="ico-circle sm"><Icon n="check" s={18} /></span>
@@ -286,32 +307,52 @@ export default function Profile() {
         </Section>
       )}
 
-      {/* Reminders are local notifications: the phone app only. The web build has no way to send them. */}
-      {native && (
-        <Section t="Reminders">
-          <button className="li" onClick={() => setRem({ on: !rem.on })}>
-            <span className="ico-circle sm"><Icon n="calendar" s={18} /></span>
-            <div className="grow stack"><span className="t">Training-day reminder</span><span className="s">One notification on the morning of each session.</span></div>
+      {/* Coach messages are local notifications: the phone app only (dev mode shows the section on the web for previews).
+          3 controls, the second and third only when the first is on (spec 8.1). */}
+      {(native || dev) && (
+        <Section t="Coach messages">
+          <button className="li" role="switch" aria-checked={rem.on} onClick={() => setRem({ on: !rem.on })}>
+            <span className="ico-circle sm"><Icon n="chat" s={18} /></span>
+            <div className="grow stack"><span className="t">Coach messages</span><span className="s">{rem.on ? 'A short note before each session, at your usual time. Rest days stay quiet.' : 'Your plan keeps adapting in the app.'}</span></div>
             <span className={`toggle ${rem.on ? 'on' : ''}`} />
           </button>
           {rem.on && (
             <>
-              <div className="li">
-                <span className="ico-circle sm"><Icon n="clock" s={18} /></span>
-                <span className="grow t">Time</span>
-                <div className="row gap-8">
-                  <button className="icon-btn" style={{ width: 44, height: 44 }} aria-label="1 hour earlier" onClick={() => setRem({ hour: (rem.hour + 23) % 24 })}><Icon n="minus" s={14} /></button>
-                  <span className="num" style={{ width: 54, textAlign: 'center' }}>{String(rem.hour).padStart(2, '0')}:{String(rem.minute).padStart(2, '0')}</span>
-                  <button className="icon-btn" style={{ width: 44, height: 44 }} aria-label="1 hour later" onClick={() => setRem({ hour: (rem.hour + 1) % 24 })}><Icon n="plus" s={14} /></button>
+              <div className="stack gap-12 pf-pad">
+                <span className="pf-lbl">Timing</span>
+                <div className="seg" role="radiogroup" aria-label="Timing">
+                  <button role="radio" aria-checked={rem.timing === 'smart'} className={rem.timing === 'smart' ? 'on' : ''} onClick={() => setRem({ timing: 'smart' })}>Smart</button>
+                  <button role="radio" aria-checked={rem.timing === 'fixed'} className={rem.timing === 'fixed' ? 'on' : ''} onClick={() => setRem({ timing: 'fixed' })}>Fixed time</button>
                 </div>
+                {rem.timing === 'fixed' && (
+                  <div className="row gap-8" style={{ justifyContent: 'space-between' }}>
+                    <span style={{ font: '700 15px/1.25 var(--text)', color: 'var(--ink)' }}>Time</span>
+                    <div className="row gap-8">
+                      <button className="icon-btn" style={{ width: 44, height: 44 }} aria-label="15 minutes earlier" disabled={fixedMin <= 7 * 60} onClick={() => setFixed(Math.max(7 * 60, fixedMin - 15))}><Icon n="minus" s={14} /></button>
+                      <span className="num" style={{ width: 84, textAlign: 'center' }}>{ampm(rem.hour, rem.minute)}</span>
+                      <button className="icon-btn" style={{ width: 44, height: 44 }} aria-label="15 minutes later" disabled={fixedMin >= 21 * 60} onClick={() => setFixed(Math.min(21 * 60, fixedMin + 15))}><Icon n="plus" s={14} /></button>
+                    </div>
+                  </div>
+                )}
+                {coach && <span className="pf-line">{usTimes(rem.weekly ? coach.timing : coach.timing.replace(/\s*Sunday recap at [^.]+\./, ''))}</span>}
+                {coach && rem.timing === 'smart' && coach.habits.filter((h) => h.startsWith('Usual start')).slice(0, 1).map((h) => <span key={h} className="pf-line pf-ink">{usTimes(h)}</span>)}
               </div>
-              <button className="li" onClick={() => setRem({ weekly: !rem.weekly })}>
+              <button className="li" role="switch" aria-checked={rem.weekly} onClick={() => setRem({ weekly: !rem.weekly })}>
                 <span className="ico-circle sm"><Icon n="plan" s={18} /></span>
-                <div className="grow stack"><span className="t">Sunday evening preview</span><span className="s">Your sessions for the week ahead, at 19:00.</span></div>
+                <div className="grow stack"><span className="t">Sunday recap</span><span className="s">Your week and the week ahead, Sundays at 7:00 PM. A Sunday session keeps its own note instead.</span></div>
                 <span className={`toggle ${rem.weekly ? 'on' : ''}`} />
               </button>
+              {coach && coach.next.length > 0 && (
+                <button className="li" onClick={() => { haptic.tap(); setSheet('coach') }}>
+                  <span className="ico-circle sm"><Icon n="clock" s={18} /></span>
+                  <div className="grow stack"><span className="t">Next message: {msgWhen(coach.next[0].day, coach.next[0].time)}</span><span className="s">{coach.next[0].title}</span></div>
+                  <Icon n="chevron" s={16} />
+                </button>
+              )}
             </>
           )}
+          {rem.on && perm && perm !== 'granted' && !remMsg && <p className="pf-line pf-pad" role="status">Notifications are off for Hybridman. Turn them on in your phone settings, then try again.</p>}
+          {rem.on && perm === 'granted' && muted.has('training') && <p className="pf-line pf-pad" role="status">Training messages are muted in your phone settings.</p>}
           {remMsg && <p className="pf-line pf-pad" role="status">{remMsg}</p>}
         </Section>
       )}
@@ -361,6 +402,32 @@ export default function Profile() {
           <p className="small muted">Removes your sex, age, height, weight, goal weight and health answers from this phone. {SAME}</p>
           <button className="btn" style={{ color: 'var(--red)' }} onClick={() => { haptic.tap(); d({ t: 'fuel', patch: deleteBodyPatch(s) }); setBd({}); setSheet(null) }}>Delete my body data</button>
         </div>
+      </Sheet>
+      <Sheet open={sheet === 'coach'} onClose={() => setSheet(null)}>
+        {coach && (
+          <div className="stack gap-16">
+            <div className="stack gap-8">
+              <span className="eyebrow">Coach messages</span>
+              <h3 className="display d-m">What the coach <em>knows</em></h3>
+            </div>
+            <div className="stack gap-8">
+              {rem.timing === 'smart' && coach.habits.map((h) => <span key={h} className="pf-line pf-ink">{usTimes(h)}</span>)}
+              <span className="pf-line">{usTimes(coach.timing)} It reads your app visits and session starts on this phone only.</span>
+            </div>
+            <div className="stack gap-12">
+              <span className="pf-lbl">Next messages</span>
+              {coach.next.slice(0, 3).map((x) => (
+                <div key={x.day + x.time} className="stack gap-4">
+                  <span className="tiny dim">{msgWhen(x.day, x.time)}</span>
+                  <span style={{ font: '700 15px/1.25 var(--text)', color: 'var(--ink)' }}>{x.title}</span>
+                  <span className="pf-line pf-ink">{x.body}</span>
+                  <span className="pf-line">{usTimes(x.why)}</span>
+                </div>
+              ))}
+              <span className="pf-line">The plan updates each time you open the app or log a session, so these can change.</span>
+            </div>
+          </div>
+        )}
       </Sheet>
       <Sheet open={sheet === 'rules'} onClose={() => setSheet(null)}><HowItWorks /></Sheet>
       <Sheet open={sheet === 'glossary'} onClose={() => setSheet(null)}>

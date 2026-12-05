@@ -9,8 +9,10 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:coach": "vite build --ssr tests/coach.test.ts --outDir .test-out --emptyOutDir --logLevel warn && node .test-out/coach.test.js",
-    "test:nutrition": "vite build --ssr tests/nutrition.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/nutrition.test.js && vite build --ssr tests/fuel.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/fuel.test.js",
-    "test": "npm run test:coach && npm run test:nutrition"
+    "test:nutrition": "vite build --ssr tests/nutrition.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/nutrition.test.js && vite build --ssr tests/fuel.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/fuel.test.js && vite build --ssr tests/food.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/food.test.js",
+    "test:nudge": "vite build --ssr tests/nudge.test.ts --outDir .test-out-nudge --emptyOutDir --logLevel warn && TZ=America/New_York node .test-out-nudge/nudge.test.js",
+    "test:paywall": "vite build --ssr tests/paywall.test.ts --outDir .test-out-paywall --emptyOutDir --logLevel warn && node .test-out-paywall/paywall.test.js",
+    "test": "npm run test:coach && npm run test:nutrition && npm run test:nudge && npm run test:paywall"
   },
   "dependencies": {
     "@capacitor/android": "^9.0.0",

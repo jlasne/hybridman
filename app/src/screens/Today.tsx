@@ -8,7 +8,11 @@ import { DAY_LONG, DAY_SHORT, dateOf, fmtDate, fmtDay, fmtDur, fmtShort, iso, to
 import { blockWeek, deloadWeek, program, rampNow, reconcile, weekPlan, BLOCK_LEN } from '../engine/plan'
 import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import { countdown, pendingRace } from '../engine/target'
-import { fuelTarget } from '../engine/fuel'
+import { fuelTarget, weighDayOf } from '../engine/fuel'
+import { foodGate, journalOn, journalPaused } from '../engine/food'
+import { weighedToday } from '../engine/weight'
+import Food from './Food'
+import Weight from './Weight'
 import { firstSession, guideCount, guideSteps, upcomingSessions } from '../engine/guide'
 import { byId } from '../data/exercises'
 import type { Log, PlannedSession, RaceKind } from '../engine/types'
@@ -16,7 +20,7 @@ import type { IconName } from '../ui/kit'
 import { currentWeek, useStore } from '../store'
 import { SessionPreview } from './SessionPreview'
 import { HowItWorks } from './Plan'
-import { askReminderPermission, daysSince, DEFAULT_REMINDERS, native, saveBackup } from '../native'
+import { askReminderPermission, daysSince, DEFAULT_REMINDERS, native, notifPermission, saveBackup } from '../native'
 import { weekReview } from '../engine/review'
 import { openSupport, supportAvailable, useSupportUnread } from '../support'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
@@ -44,7 +48,10 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
   const [preview, setPreview] = useState<PlannedSession | null>(null)
   const [cantTrain, setCantTrain] = useState(false)
   const [progOpen, setProgOpen] = useState<'program' | 'rules' | null>(null)
-  const [noteOpen, setNoteOpen] = useState<'adjusted' | 'physio' | 'review' | null>(null)
+  const [noteOpen, setNoteOpen] = useState<'adjusted' | 'physio' | 'review' | 'remind' | null>(null)
+  // Coach messages on, but Android reset the permission to "ask" (an app unused for months): the prompt comes back
+  const [perm, setPerm] = useState<string | null>(null)
+  useEffect(() => { if (s.reminders?.on) notifPermission().then(setPerm) }, [s.reminders?.on])
   // Android Back inside the program sheet: the rules go back to the program view first, then the sheet closes
   useBack(progOpen === 'rules', () => setProgOpen('program'))
   const unread = useSupportUnread()
@@ -119,9 +126,27 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
   const fu = useMemo(() => fuelTarget(s, todayIso), [s.profile, s.logs, s.nutrition, todayIso]) // eslint-disable-line react-hooks/exhaustive-deps
   const ft = fu?.target
   const fuelRow = ft && !ft.excluded && !ft.kcalHidden && ft.kcal != null && ft.proteinG != null ? { kcal: ft.kcal, g: ft.proteinG } : null
+  // Cyan shortcuts on the fuel line (reviews U5, U6): "+ Food" while the journal runs, "Weigh in" on her weigh-in day only.
+  // Same safety gate as the Dashboard rows (engine/food.ts foodGate). Never lime.
+  const [food, setFood] = useState(false)
+  const [weigh, setWeigh] = useState(false)
+  const nu = s.nutrition
+  const gateOk = !!fuelRow && foodGate(s, todayIso) === 'ok'
+  const foodLink = gateOk && journalOn(nu) && !journalPaused(nu, todayIso)
+  const weighLink = gateOk && nu?.log === true && weighDayOf(nu) === tIdx && !weighedToday(s, todayIso)
 
   // Light prompts, one at a time: reminders after the first session, a backup once a month
-  const askRemind = native && !s.reminders && s.logs.length >= 1 && !s.dismissed?.['remind-ask']
+  const resetKey = `remind-reset:${todayIso.slice(0, 7)}`
+  const askRemind = native && ((!s.reminders && s.logs.length >= 1 && !s.dismissed?.['remind-ask']) || (!!s.reminders?.on && !!perm?.startsWith('prompt') && !s.dismissed?.[resetKey]))
+  const turnOn = async () => {
+    haptic.tap()
+    const ok = await askReminderPermission()
+    if (ok) setPerm('granted')
+    // a first opt-in starts Smart with the Sunday recap; a reset keeps the member's own settings
+    if (!s.reminders?.on) d({ t: 'set', patch: { reminders: { ...DEFAULT_REMINDERS, on: ok } } })
+    setNoteOpen(null)
+  }
+  const closeRemind = () => d({ t: 'dismiss', key: s.reminders?.on ? resetKey : 'remind-ask' })
   const monthKey = `backup:${todayIso.slice(0, 7)}`
   const age = daysSince(s.lastBackup)
   const askBackup = s.logs.length >= 6 && (age == null || age > 30) && !s.dismissed?.[monthKey]
@@ -186,11 +211,17 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
             </button>
           )}
           {fuelRow && (
-            <button className="td-fact" onClick={() => dash('fuel')} aria-label={`Eat about ${fmtN(fuelRow.kcal)} kcal and ${fuelRow.g} g of protein today. Open the Dashboard`}>
-              <Icon n="protein" s={16} />
-              <span className="grow t">Eat about <b>{fmtN(fuelRow.kcal)}</b> kcal · <b>{fuelRow.g}</b> g protein</span>
-              <Icon n="chevron" s={14} />
-            </button>
+            <div className="td-fact td-fuel">
+              <button className="td-fuel-main" onClick={() => dash('fuel')} aria-label={`Eat about ${fmtN(fuelRow.kcal)} kcal and ${fuelRow.g} g of protein today. Open the Dashboard`}>
+                <Icon n="protein" s={16} />
+                {foodLink && weighLink
+                  ? <span className="grow t"><b>{fmtN(fuelRow.kcal)}</b> kcal · <b>{fuelRow.g}</b> g</span>
+                  : <span className="grow t">Eat about <b>{fmtN(fuelRow.kcal)}</b> kcal · <b>{fuelRow.g}</b> g protein</span>}
+                {!foodLink && !weighLink && <Icon n="chevron" s={14} />}
+              </button>
+              {weighLink && <button className="td-link" onClick={() => { haptic.tap(); setWeigh(true) }}>Weigh in</button>}
+              {foodLink && <button className="td-link" onClick={() => { haptic.tap(); setFood(true) }}>+ Food</button>}
+            </div>
           )}
         </div>
 
@@ -207,9 +238,10 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
             onClose={() => { haptic.tap(); d({ t: 'dismiss', key: recapKey }) }} closeLabel="Close the review" />
         )}
         {prompt === 'remind' && (
-          <Banner icon="calendar" t="A reminder on training days?" sub="At 8:00 AM on each session day."
-            act={{ label: 'Turn on', go: async () => { haptic.tap(); const ok = await askReminderPermission(); d({ t: 'set', patch: { reminders: { ...DEFAULT_REMINDERS, on: ok } } }) } }}
-            onClose={() => d({ t: 'dismiss', key: 'remind-ask' })} closeLabel="Not now" />
+          <Banner icon="chat" t={s.reminders?.on ? 'Coach messages are paused' : 'A note before each session?'}
+            sub={s.reminders?.on ? 'Your phone reset the permission.' : 'It lands 45 min before your usual start.'}
+            onOpen={() => { haptic.tap(); setNoteOpen('remind') }}
+            act={{ label: 'Turn on', go: turnOn }} onClose={closeRemind} closeLabel="Not now" />
         )}
         {prompt === 'backup' && (
           <Banner icon="download" t="Save a backup" sub={`${s.logs.length} sessions, on this phone only.`}
@@ -289,6 +321,17 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
             <Why tone="warn" icon="warn">Your {zones} came up in 3 sessions or more over 3 weeks. Pain that keeps coming back needs a real check. The plan keeps protecting it meanwhile.</Why>
           </div>
         )}
+        {noteOpen === 'remind' && (
+          <div className="stack gap-12">
+            <span className="eyebrow">Coach messages</span>
+            <h3 className="display d-m">{s.reminders?.on ? <>Coach messages are <em>paused</em></> : <>A note before each <em>session</em></>}</h3>
+            <p className="lead">{s.reminders?.on
+              ? 'Your phone turned off notifications for Hybridman after a while without use. Turn them back on to get your notes again.'
+              : 'It learns when you usually start and lands 45 min before. Rest days stay quiet. You can change the timing in Profile.'}</p>
+            <button className="btn lime" onClick={turnOn}>Turn on</button>
+            <button className="btn ghost" onClick={() => { haptic.tap(); closeRemind(); setNoteOpen(null) }}>Not now</button>
+          </div>
+        )}
         {noteOpen === 'review' && review && (
           <div className="stack gap-12">
             <WeekReviewCard r={review} />
@@ -319,6 +362,8 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
           </div>
         )}
       </Sheet>
+      {food && <Food onClose={() => setFood(false)} />}
+      {weigh && <Weight focus onClose={() => setWeigh(false)} />}
     </div>
   )
 }

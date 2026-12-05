@@ -21,7 +21,7 @@ import { ADULT_AGE, MODE_BAND, goalAllowed, goalPace } from '../engine/nutrition
 import { HealthChoices, NutritionNote } from '../ui/HealthForm'
 import { CheckInForm } from '../ui/CheckInForm'
 import { DEFAULT_REMINDERS, askReminderPermission, native } from '../native'
-import { newProfileStart, useStore } from '../store'
+import { devMode, newProfileStart, useStore } from '../store'
 import './onboarding.css'
 
 type Scr = 'welcome' | 'goal' | 'coach' | 'setup' | 'days' | 'race' | 'target' | 'graph'
@@ -195,7 +195,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     if (checkIn && f.includes('checkin')) s0 = applyFuel(s0, checkInPatch(s0, checkIn, today))
     const p = s0.profile!
     d({ t: 'profile', p, n: s0.nutrition })
-    // The profile action resets the rest of the state: reminders go after it
+    // The profile action resets the rest of the state (and records the sign-up visit): coach messages go after it
     if (remind) askReminderPermission().then((ok) => d({ t: 'set', patch: { reminders: { ...DEFAULT_REMINDERS, on: ok } } }))
     onDone(false, p)
   }
@@ -1031,11 +1031,12 @@ function Reveal({ leaving, p, remind, setRemind, onGo }: Common & { p: Profile; 
         </ol>
         {/* The rows above are this week; from next week the runs grow, so the total is said as next week's */}
         <p className="obx-then in" style={I(8)}>From next week: <b>{plural(wt.n, 'session')}</b>, about <b>{wt.label}</b> a week.</p>
-        {/* Reminders are phone notifications: the web build has no way to send them (same rule as Profile) */}
-        {native && (
+        {/* Coach messages are phone notifications: the web build has no way to send them (same rule as Profile; dev mode
+            shows the switch for previews). On: Smart timing and the Sunday recap (native.ts DEFAULT_REMINDERS). */}
+        {(native || devMode()) && (
           <>
             <button className="obx-remind in" style={I(9)} role="switch" aria-checked={remind} onClick={toggle}>
-              <span className="txt"><span className="t">Remind me on training days</span><span className="s">8:00 AM on each session day</span></span>
+              <span className="txt"><span className="t">Coach messages on training days</span><span className="s">A short note 45 min before you usually train. We learn your time.</span></span>
               <span className={`obx-switch ${remind ? 'on' : ''}`} />
             </button>
             {msg && <p className="obx-note warn">{msg}</p>}

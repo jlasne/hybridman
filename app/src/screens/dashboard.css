@@ -118,3 +118,16 @@
 .dash-mrow .tile-sub { margin-top: 2px; }
 .dash-mrow .tile-sub b { color: var(--ink); font-weight: 700; }
 .dash-mrow .chip, .dash-mrow .star-btn { flex: none; }
+
+/* ---------- v1.8: the food journal and weigh-in rows inside the daily fuel card (ui/FuelCard.tsx FoodRows) ---------- */
+.fuel-rows { display: flex; flex-direction: column; margin-top: -4px; }
+.fuel .fuel-rows .li.fuel-whyrow { gap: 12px; margin-top: 0; }
+.fuel .fuel-rows .li .s { margin-top: 2px; font: 400 12.5px/1.35 var(--text); color: var(--muted); text-wrap: pretty; }
+.fuel .fuel-rows .li > .ico-circle { color: var(--ink); }
+.fuel-rows + .li.fuel-whyrow { margin-top: -14px; }
+/* The weight tile on the Dashboard (Progress.tsx WeightTile) */
+.dash-weight { gap: 10px; text-align: left; }
+.dash-weight > * { align-self: stretch; width: 100%; }   /* full-width header: the chevron sits on the right (review U21) */
+.dash-weight .tile-title { white-space: nowrap; }
+.dash-weight .qty { --q: 30px; }
+.dash-weight svg { display: block; width: 100%; }

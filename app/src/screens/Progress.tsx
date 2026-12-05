@@ -21,6 +21,12 @@ import Performance from './Performance'
 import { pastReviews, VERDICT_LABEL } from '../engine/review'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
 import { FuelCard } from '../ui/FuelCard'
+import Food from './Food'
+import Weight from './Weight'
+import { foodMode, weighGate } from '../engine/food'
+import { fuelTarget } from '../engine/fuel'
+import { barsHeader, weightSummary } from '../engine/weight'
+import { LB_PER_KG, unitsOf } from '../engine/units'
 import { currentWeek, useStore } from '../store'
 import { useBack } from '../back'
 import './dashboard.css'
@@ -45,6 +51,8 @@ export default function Progress({ onProfile }: { onProfile: () => void }) {
   const [open, setOpen] = useState<TrackedMetric | null>(null)
   const [star, setStar] = useState<TrackedMetric | null>(null)
   const [perf, setPerf] = useState(false)
+  const [food, setFood] = useState(false) // v1.8: the food journal (screens/Food.tsx)
+  const [weight, setWeight] = useState(false) // v1.8: the weekly weigh-ins (screens/Weight.tsx)
   const [rev, setRev] = useState(false)
   const [dateFor, setDateFor] = useState<RaceKind | null>(null)
   const reviews = pastReviews(s, cw)
@@ -72,7 +80,8 @@ export default function Progress({ onProfile }: { onProfile: () => void }) {
         {p.target && <TargetTile s={s} p={p} cw={cw} />}
         {/* The daily calorie and protein target (ui/FuelCard.tsx, engine/fuel.ts), under the countdown and the target.
             Its button takes the lime only when "Add the date" is not on screen. Body numbers stay on the phone. */}
-        <FuelCard lime={!pend} onProfile={onProfile} />
+        <FuelCard lime={!pend} onProfile={onProfile} onFood={() => setFood(true)} onWeight={() => setWeight(true)} />
+        <WeightTile s={s} onOpen={() => { haptic.tap(); setWeight(true) }} />
 
         <span className="dash-h">Your stats</span>
         <StatTiles s={s} p={p} cw={cw} plannedIn={plannedIn} upcoming={upcoming} />
@@ -139,6 +148,8 @@ export default function Progress({ onProfile }: { onProfile: () => void }) {
       </div>
 
       {perf && <Performance onClose={() => setPerf(false)} />}
+      {food && <Food onClose={() => setFood(false)} />}
+      {weight && <Weight onClose={() => setWeight(false)} />}
       <Sheet open={!!dateFor} onClose={() => setDateFor(null)}>
         {dateFor && <RaceDateSheet p={p} kind={dateFor} cw={cw} onSave={(date) => {
           d({ t: 'patch', p: { race: { kind: dateFor, date }, plannedRace: undefined } })
@@ -694,5 +705,41 @@ function FocusSheet({ m, all, full, onLink, onConfirm }: { m: TrackedMetric; all
       <Why icon="info">Extra work stays under 10% of your week, and pauses on deload and race weeks. The rest of your plan stays the same.</Why>
       <button className="btn lime" onClick={onConfirm}><Icon n="star" s={16} /> Focus on it</button>
     </div>
+  )
+}
+
+/** v1.8, the weight and deficit tile: the trend and, with a goal, the last 4 weeks from the scale. Shown once weekly
+ *  weigh-ins are on and 2 weigh-ins exist; hidden whenever the journal's gate is closed (engine/food.ts weighGate).
+ *  Numbers in white and grey: no "ahead", "behind", red or green. Opens the weigh-in screen. */
+function WeightTile({ s, onOpen }: { s: AppState; onOpen: () => void }) {
+  const today = iso(todayLocal())
+  const sum = useMemo(() => weightSummary(s, today), [s.profile, s.nutrition, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const head = useMemo(() => barsHeader(s, today), [s.profile, s.nutrition, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!s.nutrition?.log || weighGate(s, today) !== 'ok' || sum.points.length < 2 || !sum.last) return null
+  const lb = unitsOf(s.profile).weight === 'lb'
+  const U = lb ? 'lb' : 'kg'
+  const show = (kg: number) => (Math.round((lb ? kg * LB_PER_KG : kg) * 10) / 10).toFixed(1)
+  const ch = sum.change ?? 0
+  const pts = sum.points.slice(-10)
+  const lo = Math.min(...pts.map((x) => x.trend)), hi = Math.max(...pts.map((x) => x.trend))
+  const W = 120, H = 36
+  const path = pts.map((x, i) => `${i ? 'L' : 'M'}${((i / Math.max(1, pts.length - 1)) * W).toFixed(1)},${(4 + (1 - (x.trend - lo) / Math.max(0.1, hi - lo)) * (H - 8)).toFixed(1)}`).join(' ')
+  const t = fuelTarget(s, today)
+  const kcalOk = !!t && foodMode(t.target) !== 'protein' && foodMode(t.target) != null
+  return (
+    <button type="button" className="tile dash-weight dash-link" onClick={onOpen}>
+      <div className="row between gap-12">
+        <span className="tile-title">Weight trend</span>
+        <Icon n="chevron" s={16} />
+      </div>
+      <div className="row between gap-12" style={{ alignItems: 'flex-end' }}>
+        <div className="stack gap-4">
+          <Qty v={show(sum.last.trend)} u={U} />
+          <span className="tile-sub">{show(Math.abs(ch))} {U} {ch > 0 ? 'up' : 'down'} since {fmtShort(sum.since!)}</span>
+        </div>
+        <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} style={{ width: W }} aria-hidden><path d={path} fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </div>
+      {head && kcalOk && <span className="tile-sub">From your scale, last 4 weeks: about {Math.abs(head.scale).toLocaleString('en-US')} kcal a day {(head.scale >= 0) === (head.dir === 'lose') ? 'under' : 'above'} maintenance.{head.plan != null ? ` Plan: ${head.plan.toLocaleString('en-US')}.` : ''}</span>}
+    </button>
   )
 }

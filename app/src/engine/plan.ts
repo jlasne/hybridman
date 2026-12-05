@@ -13,7 +13,8 @@ export function planFor(p: Profile, w: number): Profile {
   const r = p.retarget
   if (!r || w >= r.from) return p
   const b = r.before
-  return { ...p, mode: b.mode, days: b.days, priority: b.priority ?? undefined, race: b.race, target: b.target ?? undefined }
+  // custom (v1.8 Programs): a record saved before it has none, and neither did the plan then
+  return { ...p, mode: b.mode, days: b.days, priority: b.priority ?? undefined, race: b.race, target: b.target ?? undefined, custom: b.custom }
 }
 
 /** A week that does not count as a ramp step: a deload, the race week, the taper week or the week after the race. */
@@ -127,6 +128,8 @@ const OWN_RANGE: Record<string, [number, number]> = {
 
 // Hybrid split per priority. Running and lifting share one recovery budget: when one grows, the other holds.
 export function sessionsFor(p: Profile): SessionId[] {
+  const own = customSessions(p)
+  if (own) return own
   const n = Math.min(6, Math.max(1, p.days.length))
   if (p.mode === 'strength') {
     const m: Record<number, SessionId[]> = {
@@ -155,6 +158,68 @@ export function sessionsFor(p: Profile): SessionId[] {
     },
   }
   return m[priorityOf(p)][n]
+}
+
+// ---------- Build your own (v1.8 Programs, engine/programs.ts) ----------
+// The member picks the session types, pins a session to a day and removes optional moves. The coach keeps everything
+// else: loads, sets, rep ranges, deloads, run minutes and paces, the taper, pain swaps.
+
+/** The session types she chose (Profile.custom.sessions), when valid: known ids, each once, runs only in hybrid mode.
+ *  More sessions than training days: the most important ones stay (the missed-session order). null = the engine's split. */
+export function customSessions(p: Profile): SessionId[] | null {
+  const xs = p.custom?.sessions
+  if (!Array.isArray(xs) || !xs.length) return null
+  const ok = xs.filter((id, i) => Object.hasOwn(META, id) && xs.indexOf(id) === i && (p.mode === 'hybrid' || META[id].kind === 'strength'))
+  if (!ok.length) return null
+  const n = Math.min(6, Math.max(1, p.days.length))
+  let out = ok.length <= n ? ok : [...ok].sort((a, b) => PRIORITY.indexOf(a) - PRIORITY.indexOf(b)).slice(0, n)
+  // A saved list is never trusted past the recovery budget (review L6): the least important sessions go first
+  const budget = recoveryBudget(p)
+  while (out.length > 1 && weekCost(out) > budget) { const drop = [...out].sort((a, b) => PRIORITY.indexOf(b) - PRIORITY.indexOf(a))[0]; out = out.filter((x) => x !== drop) }
+  return out
+}
+
+/** Pinned sessions of week ids (Profile.custom.pins), on days she trains, one session a day. */
+export function pinsOf(p: Profile, ids: SessionId[] = sessionsFor(p)): Partial<Record<SessionId, number>> {
+  const out: Partial<Record<SessionId, number>> = {}
+  const used = new Set<number>()
+  for (const id of ids) {
+    const d = p.custom?.pins?.[id]
+    if (typeof d === 'number' && p.days.includes(d) && !used.has(d)) { out[id] = d; used.add(d) }
+  }
+  return out
+}
+
+/** A move can be removed only when it is not a main lift: main lifts can be swapped, never removed. */
+export const dropAllowed = (e: Pick<PlannedExercise, 'main' | 'focus'>) => !e.main && e.focus !== 'finisher'
+
+/** Recovery cost of one session, our default to validate with Diogo: heavy legs and intervals 3, upper body and the long
+ *  run 2, an easy run 1. */
+export const SESSION_COST: Record<SessionId, number> = { lower: 3, lower_b: 3, full_a: 3, full_b: 3, intervals: 3, upper: 2, upper_b: 2, long: 2, easy: 1 }
+export const weekCost = (ids: SessionId[]) => ids.reduce((a, id) => a + SESSION_COST[id], 0)
+
+/** The recovery budget on n training days: the heaviest week the coach itself builds on n days at her level, across
+ *  strength only and, for a hybrid member, the 3 hybrid priorities. A week she builds may add or change sessions up to it, never past it. */
+export function recoveryBudget(p: Profile, n = p.days.length): number {
+  const days = [0, 1, 2, 3, 4, 5, 6].slice(0, Math.min(6, Math.max(1, n)))
+  const q = (x: Partial<Profile>): Profile => ({ ...p, ...x, days, custom: undefined })
+  const opts = [q({ mode: 'strength' }), ...(p.mode === 'hybrid' ? (['strength', 'balanced', 'run'] as Priority[]).map((pr) => q({ mode: 'hybrid', priority: pr })) : [])]
+  return Math.max(...opts.map((x) => weekCost(sessionsFor(x))))
+}
+
+/** A recovery rule a week breaks: legs 2 days in a row, intervals the day after legs, legs the day after a long run.
+ *  The week repeats, so Sunday is followed by Monday. Pins may break them: the screen warns in blue, never blocks. */
+export interface Clash { day: number; prev: SessionId; id: SessionId; rule: 'legs' | 'intervals' | 'long' }
+export function weekClashes(week: (SessionId | null)[]): Clash[] {
+  const out: Clash[] = []
+  for (let d = 0; d < 7; d++) {
+    const prev = week[(d + 6) % 7], id = week[d]
+    if (!prev || !id) continue
+    if (legLoad(prev) && legLoad(id)) out.push({ day: d, prev, id, rule: 'legs' })
+    else if (legLoad(prev) && id === 'intervals') out.push({ day: d, prev, id, rule: 'intervals' })
+    else if (prev === 'long' && legLoad(id)) out.push({ day: d, prev, id, rule: 'long' })
+  }
+  return out
 }
 
 // ---------- Scheduling ----------
@@ -297,7 +362,9 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
   const wtr = weeksToRace(p, w)
   const heavy = blockKind(p, w) === 'strength'
   const used = new Set<string>()
-  return slots.map((s, i) => {
+  const drops = p.custom?.drops ?? []
+  // Build your own: removed moves go, main lifts never (the slot index stays the template's, so keys hold)
+  return slots.map((s, i) => ({ s, i })).filter(({ s, i }) => s.main || !drops.includes(`${id}.${i}`)).map(({ s, i }) => {
     const slot = `${id}.${i}`
     const swapped = p.swaps[slot] ? byId(p.swaps[slot]) : null
     let ex = swapped && available(swapped, eq) ? swapped : choose(s, eq, w)
@@ -679,7 +746,12 @@ export function baseAssign(p: Profile, w = 1): Partial<Record<SessionId, number 
     for (const id of ids) if (!keep.includes(id)) out[id] = null
     return out
   }
-  return assign(ids, p.days)
+  // Build your own: pinned sessions keep their day, the rest are placed around them with the same recovery rules
+  const pins = pinsOf(p, ids)
+  if (!Object.keys(pins).length) return assign(ids, p.days)
+  const fixed: (SessionId | null)[] = Array(7).fill(null)
+  for (const [id, d] of Object.entries(pins) as [SessionId, number][]) fixed[d] = id
+  return { ...assign(ids.filter((id) => pins[id] == null), p.days.filter((d) => !fixed[d]), fixed), ...pins }
 }
 
 /** Weekly run-time guard: at most 10% above the highest weekly run time of the last 2 weeks.

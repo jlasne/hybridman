@@ -1,0 +1,43 @@
+/* Performance, one exercise (v1.8, samples 07-lift-graph and 07b-pullup-graph). Strength is white: this block filled,
+   the last block as an outline, the start number hollow, the best ringed. Deloads are blue ticks. No lime: the screen
+   has no next action. Bars start at 0. */
+.pf-title { margin: 2px 0 2px; font: 700 34px/.92 var(--display); font-stretch: var(--wdth-title); letter-spacing: 0; text-transform: uppercase; }
+.pf-title .serif { font-size: 1.12em; line-height: .8; }
+@media (max-width: 369px) { .pf-title { font-size: 30px; } }
+.pf-sub { font: 400 14px/1.35 var(--text); color: var(--muted); }
+.pf-sub b { color: var(--ink); font-weight: 700; }
+.pf-sub.sm { font-size: 12.5px; }
+.pf-delta { flex: none; max-width: 58%; text-align: right; font: 700 14px/1.25 var(--text); color: var(--ink); }
+.pf-chart { display: block; width: 100%; overflow: visible; }
+.pf-chart text { font: 400 10.5px var(--text); fill: var(--muted); }
+.pf-chart text.strong { fill: var(--ink); font-weight: 700; }
+.pf-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 400 12px/1.25 var(--text); color: var(--muted); }
+.pf-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.pf-legend i { flex: none; display: inline-block; }
+.pf-lg-fill { width: 9px; height: 9px; border-radius: 2px; background: var(--ink); }
+.pf-lg-out { width: 9px; height: 9px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px #8A8F96; }
+.pf-lg-dot { width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.pf-lg-blue { width: 10px; height: 4px; border-radius: 2px; background: var(--blue); }
+.pf-pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.pf-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 16px; }
+.pf-stats > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pf-stats .qty { --q: 26px; }
+.pf-stats .qty .u { white-space: nowrap; }
+.pf-stats.three { grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; }
+.pf-stats.three .qty { --q: 22px; }
+.pf-stats .pf-next { white-space: nowrap; }
+.pf-stats .pf-all { align-self: flex-start; padding: 0; color: var(--cyan-ink); font-weight: 700; text-align: left; }
+.li.pf-row { min-height: 48px; padding: 10px 0; }
+
+/* Review U8: a lift screen fits without scrolling. Tighter tiles on shorter phones (chart heights: Performance.tsx chartH) */
+@media (max-height: 860px) {
+  .pf-lift > .tile { padding: 13px 14px; }
+  .pf-lift .pf-title { margin-bottom: -2px; }
+}
+@media (max-height: 780px) {
+  .pf-lift { gap: 10px; }
+  .pf-lift > .tile { padding: 11px 13px; }
+  .pf-lift .pf-delta { white-space: nowrap; max-width: none; font-size: 13px; }
+  .pf-lift .pf-title { font-size: 26px; }
+  .pf-lift .pf-legend.mt-8, .pf-lift .pf-sub.mt-8 { margin-top: 4px; }
+}

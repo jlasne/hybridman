@@ -20,7 +20,8 @@ export const RAMP_FLOOR = 0.5 // a ramp starts at half the new plan at least
 export const RAMP_MAX_WEEKS = 3
 
 /** The settings that shape the plan. JSON keeps null, so a missing priority, race or target stays missing. */
-export const shapeOf = (p: Profile): PlanShape => ({ mode: p.mode, days: [...p.days].sort((a, b) => a - b), priority: p.priority ?? null, race: p.race ?? null, target: p.target ?? null })
+export const shapeOf = (p: Profile): PlanShape => ({ mode: p.mode, days: [...p.days].sort((a, b) => a - b), priority: p.priority ?? null, race: p.race ?? null, target: p.target ?? null,
+  ...(p.custom ? { custom: p.custom } : {}) }) // v1.8 Programs: only when set, so older records compare the same
 const sameShape = (a: PlanShape, b: PlanShape) => JSON.stringify(a) === JSON.stringify(b)
 
 /** The ramp from ref (last trained week) to target (the new plan's week). null when the target is at most 20% above ref.
@@ -128,7 +129,7 @@ export function retarget(s: { profile: Profile; logs: Log[] }, change: Partial<P
   const left = [...beforeShape.days, ...nextShape.days].some((x) => x >= tw)
   const canStartToday = !trained && left
   const from = when === 'next' || !canStartToday ? cur + 1 : cur
-  const nowP: Profile = { ...p, mode: beforeShape.mode, days: beforeShape.days, priority: beforeShape.priority ?? undefined, race: beforeShape.race, target: beforeShape.target ?? undefined, retarget: undefined }
+  const nowP: Profile = { ...p, mode: beforeShape.mode, days: beforeShape.days, priority: beforeShape.priority ?? undefined, race: beforeShape.race, target: beforeShape.target ?? undefined, custom: beforeShape.custom, retarget: undefined }
   const w = compareWeek(nowP, next, from)
   const before = weekNumbers(nowP, w)
   const after = weekNumbers(next, w)

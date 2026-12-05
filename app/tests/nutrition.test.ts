@@ -49,7 +49,7 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
   ok('ex1: card lines', JSON.stringify(t.lines) === JSON.stringify([
     'Your body needs about 3,150 kcal a day, your training included.',
     'Eating 450 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle.', // v1.8: 3,150 - 2,700 shown
-    '195 g of protein a day (2.2 g per kg). This is a starting estimate: your weigh-ins fine-tune it from week 4.',
+    '195 g of protein a day (2.2 g per kg). This is a starting estimate: your weekly weigh-ins fine-tune it from week 6.',
   ]), t.lines)
   ok('ex1: why sheet adds up from rounded parts (2,900 + 250 = 3,150)', t.base === 2900 && t.exerciseKcalPerDay === 250 && t.maintenance === 3150 && t.why.some((x) => x.includes('2,900')) && t.why.some((x) => x.includes('250 kcal a day, this week')), t.why)
   ok('ex1: no floor shown anywhere', ![...t.lines, ...t.why, t.rangeLine ?? ''].some((x) => x.includes('2,557') || x.includes('2,550')))

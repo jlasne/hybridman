@@ -24,3 +24,5 @@ dist-ssr
 *.sw?
 .test-out
 .test-out-nutrition
+.test-out-nudge
+.test-out-paywall

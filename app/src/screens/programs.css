@@ -1,0 +1,125 @@
+/* Programs by goal (v1.8, Programs.tsx; samples 05, 06, 06b). Tiles on card grey, the current program in cyan, no lime
+   but the one main action (the detail's "Use this program", a sheet's "Done" or "Confirm change"). */
+.prg-top { justify-content: space-between; box-shadow: none; }
+.prg-bar-t { flex: 1; text-align: center; font: 600 15px/1.2 var(--text); color: var(--muted); }
+.prg-bar-r { flex: none; min-width: 40px; text-align: right; }
+.prg-link { background: none; border: 0; padding: 0; min-height: 44px; color: var(--cyan); font: 700 15px/1.2 var(--text); }
+.prg-body { padding-top: 4px; }
+.prg-h { margin-bottom: 14px; }
+.prg-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.prg-chips .chip:not(.on) { background: var(--card); box-shadow: inset 0 0 0 1px var(--card-ring); }
+
+/* 05: the grid */
+.prg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.prg-tile { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 112px; padding: 14px; border-radius: var(--r-card); background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--card-ring), inset 0 1px 0 var(--card-hi); text-align: left; color: var(--ink); transition: scale 90ms var(--sink); }
+.prg-tile:active { scale: .98; background: var(--card-2); }
+.prg-tile.cur { background: var(--cyan-mist); box-shadow: inset 0 0 0 2px var(--cyan); }
+.prg-tile-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 4px; }
+.prg-cur { pointer-events: none; }
+.prg-tile-nm { font: 700 15px/1.2 var(--text); color: var(--ink); }
+.prg-tile-ds { font: 400 12.5px/1.3 var(--text); color: var(--muted); }
+.prg-tile-ds b { color: var(--ink-2); font-weight: 700; }
+.prg-build { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 12px; padding: 14px 16px; border-radius: var(--r-card); background: none;
+  box-shadow: inset 0 0 0 1.5px var(--hair-2); text-align: left; color: var(--ink); }
+.prg-build > svg:last-child { flex: none; color: var(--faint); }
+.prg-build:active { background: var(--card); }
+
+/* 06: the detail */
+.prg-detail { display: flex; flex-direction: column; gap: 10px; padding-bottom: calc(var(--bottom) + 132px); }
+.prg-detail .prg-h { margin-bottom: 0; }
+.prg-sub { font: 400 14px/1.4 var(--text); color: var(--muted); margin-top: -2px; }
+.prg-label { font: 700 11px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.prg-meta { font: 400 13px/1.3 var(--text); color: var(--muted); text-align: right; }
+.prg-meta b { color: var(--ink); font-weight: 700; }
+.prg-days { padding: 14px 16px; gap: 12px; }
+.prg-dpick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.prg-dpick button { display: grid; place-items: center; height: 40px; border-radius: 12px; background: var(--card-2); font: 700 13px/1 var(--text); color: var(--muted); }
+.prg-dpick button.on { background: var(--cyan); color: #000; }
+.prg-dpick button:active { scale: .94; }
+.prg-race { flex-direction: row; align-items: center; gap: 10px; padding: 10px 16px; }
+.prg-race input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border-radius: 12px; border: 0; background: var(--card-2); color: var(--ink); font: 600 14px/1 var(--text); color-scheme: dark; }
+.prg-week { padding: 4px 16px 6px; }
+.prg-week-h { padding: 10px 0 2px; }
+.prg-sr { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 4px 0; background: none; color: var(--ink); text-align: left; }
+.prg-sr + .prg-sr { box-shadow: inset 0 1px 0 var(--line); }
+.prg-sr > svg:last-child { flex: none; color: var(--faint); }
+.prg-sr:active { opacity: .7; }
+.prg-dy { flex: none; width: 34px; font: 700 11px/1.2 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.prg-st { font: 700 14.5px/1.25 var(--text); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prg-ss { margin-left: auto; flex: none; font: 400 12.5px/1.3 var(--text); color: var(--muted); white-space: nowrap; }
+.prg-pin { display: inline-block; vertical-align: -1px; margin-left: 5px; color: var(--cyan-ink); }
+.prg-add .prg-dy, .prg-add .prg-st { color: var(--cyan); }
+.prg-clash { margin: 2px 0 8px; padding-left: 12px; box-shadow: inset 2px 0 0 var(--blue); font: 400 13px/1.4 var(--text); color: var(--blue-ink); }
+.prg-note { font: 400 13px/1.4 var(--text); color: var(--muted); }
+.prg-goal { display: flex; flex-direction: column; gap: 8px; }
+.prg-goal .prg-chips { margin-bottom: 0; }
+.prg-why { margin-top: 2px; }
+.prg-foot { text-align: center; }
+.prg-fine { margin-top: 8px; font: 400 12.5px/1.35 var(--text); color: var(--muted); }
+
+/* 06b: a session's moves (in a sheet: tiles step up to card-2, buttons to card-3) */
+.prg-sheet .display.d-m { line-height: 1; }
+.prg-sh-h { align-items: baseline; }
+.prg-sh-h .prg-link { flex: none; min-height: 0; }
+.prg-meta-l { margin-top: -6px; font: 400 14px/1.3 var(--text); color: var(--muted); }
+.prg-list { display: flex; flex-direction: column; }
+.prg-mv { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 6px 0; background: none; color: var(--ink); text-align: left; }
+.prg-mv + .prg-mv { box-shadow: inset 0 1px 0 var(--line); }
+.prg-mv .t { display: flex; align-items: center; gap: 8px; font: 700 14px/1.25 var(--text); color: var(--ink); }
+.prg-mv .s { margin-top: 2px; font: 400 12.5px/1.3 var(--text); color: var(--muted); }
+.prg-mv > svg:last-child { flex: none; color: var(--faint); }
+.prg-mv.off .t { color: var(--dim); text-decoration: line-through; text-decoration-color: var(--faint); }
+.prg-mv:disabled { opacity: 1; }
+.prg-mv:disabled .t { color: var(--dim); }
+.prg-mv .ico-circle { background: var(--card-3); }
+.prg-mini { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--card-3); color: var(--ink-2); }
+.prg-mini:active { scale: .92; }
+.prg-lock { gap: 4px; height: 22px; padding: 0 8px; }
+.prg-pinrow { box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+.prg-remove { align-self: flex-start; min-height: 40px; }
+
+/* Program > Plan: the row that opens the library */
+.prog-programs { flex-direction: row; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; }
+.prog-programs .tile-sub { margin-top: 2px; }
+
+/* Goal on top: the 4 chips hold one row down to 360 px */
+.prg-goal .chip { padding: 0 11px; font-size: 13px; }
+.prg-goal .prg-chips { gap: 6px; flex-wrap: nowrap; }
+
+@media (max-width: 369px) {
+  .prg-tile { min-height: 104px; padding: 12px; }
+  .prg-goal .chip { padding: 0 9px; font-size: 12.5px; }
+}
+/* Small phones (360 x 740): the detail fits above the lime button */
+@media (max-height: 760px) {
+  .prg-detail { gap: 8px; }
+  .prg-detail .prg-h { font-size: 28px; }
+  .prg-days { padding: 12px 16px; gap: 10px; }
+  .prg-dpick button { height: 36px; }
+  .prg-sr { min-height: 44px; padding: 2px 0; }
+  .prg-week-h { padding: 8px 0 0; }
+  .prg-sub { font-size: 13.5px; }
+  .prg-foot { padding-top: 20px; }
+  .prg-fine { margin-top: 6px; font-size: 12px; }
+  /* a pin warning takes the coach line's place on small phones */
+  .prg-detail:has(.prg-clash) .prg-why { display: none; }
+}
+
+/* Review U7: the library fits without scrolling (sample 05). Shorter tiles on phones under 860 px tall; under 760 px the
+   tile icons go and the "Current" chip sits in the corner. */
+@media (max-height: 860px) {
+  .prg-h { margin-bottom: 8px; }
+  .prg-chips { margin-bottom: 10px; }
+  .prg-grid { gap: 8px; }
+  .prg-tile { min-height: 0; gap: 3px; padding: 10px 12px; }
+  .prg-tile-top { margin-bottom: 0; }
+  .prg-tile .ico-circle.sm { width: 28px; height: 28px; }
+  .prg-build { margin-top: 8px; padding: 9px 14px; }
+}
+@media (max-height: 760px) {
+  .prg-tile-top { position: absolute; top: 9px; right: 9px; margin: 0; }
+  .prg-tile .ico-circle.sm { display: none; }
+  .prg-tile.cur .prg-tile-nm { padding-right: 64px; }
+  .prg-tile { padding: 11px 12px; }
+}

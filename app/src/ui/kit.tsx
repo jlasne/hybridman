@@ -3,7 +3,7 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { GLOSSARY, type Term } from '../data/glossary'
 import type { Icon as PhIcon, IconWeight } from '@phosphor-icons/react'
 import {
-  AppStoreLogoIcon, ArrowsLeftRightIcon, BarbellIcon, BatteryChargingIcon, BooksIcon, BuildingsIcon, CakeIcon, CalendarBlankIcon, CameraIcon, CaretLeftIcon,
+  AppStoreLogoIcon, ArrowCounterClockwiseIcon, ArrowsLeftRightIcon, BarcodeIcon, ForkKnifeIcon, TrashIcon, BarbellIcon, BatteryChargingIcon, BooksIcon, BuildingsIcon, CakeIcon, CalendarBlankIcon, CameraIcon, CaretLeftIcon,
   CaretRightIcon, ChartBarIcon, ChatCircleIcon, CheckIcon, DotsThreeIcon, DownloadSimpleIcon, EggIcon, EnvelopeSimpleIcon, FireIcon,
   FlagCheckeredIcon, FlagPennantIcon, GenderFemaleIcon, GenderIntersexIcon, GenderMaleIcon, GlobeIcon, GooglePlayLogoIcon, HandGrabbingIcon,
   HeartbeatIcon, HouseIcon, InfoIcon, InstagramLogoIcon, LightningIcon, LinkSimpleIcon, ListBulletsIcon, LockSimpleIcon, MagnifyingGlassIcon,
@@ -11,6 +11,7 @@ import {
   SkipForwardIcon, SparkleIcon, SquaresFourIcon, StackIcon, StarIcon, TargetIcon, TiktokLogoIcon, TimerIcon, TrophyIcon, UploadSimpleIcon,
   UserCircleIcon, UserIcon, UsersThreeIcon, VideoCameraIcon, WarningIcon, XIcon, YoutubeLogoIcon,
 } from '@phosphor-icons/react'
+import { PencilSimpleIcon, PlantIcon, PushPinIcon } from '@phosphor-icons/react' // v1.8 Programs
 import { useBack } from '../back'
 
 // Haptics by how often the action happens: the rarer the moment, the stronger the buzz.
@@ -37,6 +38,9 @@ export type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | '
   | 'instagram' | 'tiktok' | 'youtube' | 'googleplay' | 'appstore' | 'newsletter' | 'site' | 'friend' | 'gym' | 'diogo' | 'other'
   | 'sex' | 'male' | 'female' | 'age' | 'height' | 'weight' | 'goalweight'
   | 'target' | 'protein' | 'scale' | 'lift' | 'deload' | 'lock'
+  // v1.8: the food journal (a food row, the repeat of a meal, the scan, delete)
+  | 'food' | 'repeat' | 'barcode' | 'trash'
+  | 'sprout' | 'pin' | 'pencil' // v1.8 Programs: Beginner start, a pinned session, Build your own
 
 // Phosphor (MIT), filled and rounded like STNDR's set (docs/design-language.md, v1.7 icons).
 // Fill for places, kinds and objects (tabs, answers, session kinds, media, tiles); Bold for actions and controls (arrows,
@@ -65,6 +69,8 @@ const P: Record<IconName, [PhIcon, IconWeight]> = {
   // Targets and dashboard tiles
   target: [TargetIcon, 'fill'], protein: [EggIcon, 'fill'], scale: [ScalesIcon, 'fill'], lift: [BarbellIcon, 'fill'],
   deload: [BatteryChargingIcon, 'fill'], lock: [LockSimpleIcon, 'fill'],
+  food: [ForkKnifeIcon, 'fill'], repeat: [ArrowCounterClockwiseIcon, 'bold'], barcode: [BarcodeIcon, 'bold'], trash: [TrashIcon, 'bold'],
+  sprout: [PlantIcon, 'fill'], pin: [PushPinIcon, 'fill'], pencil: [PencilSimpleIcon, 'bold'],
 }
 
 /** `w` (the old stroke width) is accepted and ignored, so every call site keeps compiling; `weight` overrides the default. */

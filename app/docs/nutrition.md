@@ -190,7 +190,7 @@ Sources: https://pmc.ncbi.nlm.nih.gov/articles/PMC10687135/ · https://pmc.ncbi.
 
 ### R13. Weigh-in loop
 
-- Log on by default from 25, off under 25, never under 18. Morning weigh-ins, after the toilet, before food.
+- **v1.8: opt-in.** The engine's default (on from 25, off under 25) stays in `nutrition.ts`, but the app passes `log = true` only after the member turns weekly weigh-ins on (the first saved weigh-in does it). Never under 18, never with an eating disorder or a pregnancy (section 9). Morning weigh-ins, after the toilet, before food.
 - **Chart:** raw dots plus a trend line. Trend = trend + a x (weight - trend), a = 1 - 0.9^(days since the last weigh-in), seeded with the first.
 - **Current weight:** the trend when a weight was typed in the last 14 days. Otherwise a **predicted weight**: the last trend stepped forward at the planned pace, week by week (added after review: without it, a cut never stopped for members with the log off).
 - **Data rules** (after review): daily path = 16 or more weigh-ins in 28 days and 4 or more in each of the last 3 weeks. Weekly path = 1 or more in each of the last 6 weeks, slope over 42 days. Weigh-ins in the 7 days after a new goal, a pause or a planned change of 200 kcal or more are left out.
@@ -264,7 +264,7 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
    - Goal refused: "That goal is below the range we support for your height. Your plan fuels your training at about {M} kcal."
    - Health screen not answered: "You eat at maintenance for now. Answer the health question to unlock your goal and protein target." Asked again for a new loss goal (protein already shows): "New goal: answer the health question again to start your cut. You eat at maintenance until then."
    - Kidney disease with a gain goal: the gain line, then "Your doctor or dietitian sets your protein."
-3. "{P} g of protein a day ({g} g per kg). This is a starting estimate: ..." ending with "your weigh-ins fine-tune it from week 4" (log on), "update your weight at each 4-week check-in to fine-tune it" (log off, in a cut) or "it updates each Monday with your plan" (log off). After the loop has run: "Your number is based on your weigh-ins."
+3. "{P} g of protein a day ({g} g per kg). This is a starting estimate: ..." ending with "your weekly weigh-ins fine-tune it from week 6" (log on: the weekly path needs a weigh-in in each of the last 6 weeks), "update your weight at each 4-week check-in to fine-tune it" (log off, in a cut) or "it updates each Monday with your plan" (log off). After the loop has run: "Your number is based on your weigh-ins."
 
 **Why sheet** (the split, with the member's numbers): resting burn, daily life (resting burn x factor), training (this week's sessions over 7 days), weigh-in correction, then it ends on the card's number. At maintenance: "Total: about {M} kcal a day holds your weight." In a cut: "Maintenance: about {M} kcal a day holds your weight." then "Your cut: {cut} kcal less a day, so about {T} kcal." (a gain: "Your gain: {surplus} kcal more a day, so about {T} kcal."). Then the 11% line in a cut, or the "This is a starting estimate" sentence otherwise. With the number hidden there is no split: the sheet is called "Fueling tips" and holds the tips only.
 
@@ -272,7 +272,7 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 
 ## 5. Worked examples (computed by the code)
 
-**Example 1.** Man, 30 y, 180 cm, 88 kg, goal 82 kg, balanced, intermediate, Mon, Tue, Thu, Sat, 5 km in 25:00, signed up Monday 30 Nov 2026. Week 1: lower 60 min, easy run 35 min 5.5 km, upper 70 min, intervals 54 min 9.1 km (v1.8 session time: warm-up, warm-up sets and changeovers included). RMR 2,084.7 (ten Haaf). Daily life 2,918.5. Add-ons 316.8 + 463.5 + 215.6 + 769.1 = 1,765.0 a week, 252.1 a day. Maintenance 3,170.7. Cut 0.5% x 88 x 1,100 = 484. Floor: fat-free mass 74.7 kg (23.3% fat minus 8.2), energy availability 2,557.9, fuel 2,288. Target 2,686.7. **Shown: about 2,700 kcal, "up to 3,100", 195 g protein. Goal in 15 weeks: March 2027.** Lines: "Your body needs about 3,150 kcal a day, your training included." / "Eating 450 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle." / "195 g of protein a day (2.2 g per kg). This is a starting estimate: your weigh-ins fine-tune it from week 4." Week 5 with daily weigh-ins at -0.20 kg a week against about -0.44 planned: gap +0.24, so minus 100 kcal after a "yes". Card: "your training and weigh-ins included", "Based on your weigh-ins".
+**Example 1.** Man, 30 y, 180 cm, 88 kg, goal 82 kg, balanced, intermediate, Mon, Tue, Thu, Sat, 5 km in 25:00, signed up Monday 30 Nov 2026. Week 1: lower 60 min, easy run 35 min 5.5 km, upper 70 min, intervals 54 min 9.1 km (v1.8 session time: warm-up, warm-up sets and changeovers included). RMR 2,084.7 (ten Haaf). Daily life 2,918.5. Add-ons 316.8 + 463.5 + 215.6 + 769.1 = 1,765.0 a week, 252.1 a day. Maintenance 3,170.7. Cut 0.5% x 88 x 1,100 = 484. Floor: fat-free mass 74.7 kg (23.3% fat minus 8.2), energy availability 2,557.9, fuel 2,288. Target 2,686.7. **Shown: about 2,700 kcal, "up to 3,100", 195 g protein. Goal in 15 weeks: March 2027.** Lines: "Your body needs about 3,150 kcal a day, your training included." / "Eating 450 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle." / "195 g of protein a day (2.2 g per kg). This is a starting estimate: your weekly weigh-ins fine-tune it from week 6." Week 5 with daily weigh-ins at -0.20 kg a week against about -0.44 planned: gap +0.24, so minus 100 kcal after a "yes". Card: "your training and weigh-ins included", "Based on your weigh-ins".
 
 **Example 2.** Woman, 26 y, 167 cm, 62 kg, goal 62 kg, running first, intermediate, Mon, Tue, Thu, Fri, Sun, 5 km in 26:00, half marathon on Sunday 17 Jan 2027, signed up Monday 23 Nov 2026. RMR 1,539.4, daily life 2,155.2. Maintain. Week 1 (6 weeks out): 1,926.1 a week, maintenance 2,430.3, **about 2,450 kcal, range 2,050 to 2,800, 110 g protein**. Week 6 (taper): about 2,400, "Race in 1 week". Race week: easy 25 min, full A 45 min, intervals 30 min, plus the race: 62 x 21.1 - 0.4 x 62 x 139 min / 60 = 1,250.6. Maintenance 2,429.8, **about 2,450, range 2,050 to 2,800**, "Race this week", carb tips. With a 59 kg goal: half-marathon race block, so no cut until after the race ("Race in 6 weeks: you eat at maintenance while your long run grows."). Goal in 18 weeks: April 2027.
 
@@ -305,7 +305,7 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 6. Protein 1.8 g/kg (2.2 in a cut) of a BMI-30-capped weight. Which reference weight do you use with clients?
 7. The health screen and the first check-in add 2 screens before a cut. OK?
 8. Without weigh-ins, the cut stays at 250 kcal a day. OK?
-9. Weigh-in log on by default from 25, off under 25. OK?
+9. Weigh-in log on by default from 25, off under 25. OK? (v1.8 ships it opt-in for every adult: the member turns weekly weigh-ins on.)
 10. Long cuts: example 3 needs about 34 weeks. Should the app propose a maintenance break after 16 weeks (industry practice)?
 11. HYROX, ATHX and DEKA race days use a kettlebell-circuit proxy. ATHX uses 8 km of running. Do you know its real running distance?
 12. 2% dead band for "maintain". Right size?
@@ -314,7 +314,7 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 
 ## 8. App wiring
 
-**tl;dr** The engine stays pure. `src/engine/fuel.ts` reads the save, builds the engine's state and returns the patches the screens send. One store action, `fuel`, writes body and nutrition data. The weigh-in log ships in v1.8: until then every cut stays at 250 kcal a day.
+**tl;dr** The engine stays pure. `src/engine/fuel.ts` reads the save, builds the engine's state and returns the patches the screens send. One store action, `fuel`, writes body and nutrition data. The weigh-in log is on in v1.8 (`WEIGH_IN_LOG = true`) and opt-in: until a member turns weekly weigh-ins on, her cut stays at 250 kcal a day. The food journal (section 9) is opt-in too.
 
 **Where the data lives**
 - `Profile.body`: sex (`male`, `female` or `both` for "Show me both"), age, height, weight, goal weight.
@@ -324,7 +324,7 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 **How a screen uses it**
 - Read: `fuelTarget(s, today)` returns the target, or null with no profile or targets off. A save with no body numbers gets the no-data line.
 - Write: `d({ t: 'fuel', patch })`, where the patch comes from `bodyPatch`, `healthPatch`, `checkInPatch`, `doctorOkPatch`, `freezePatch`, `deleteBodyPatch`, or `{ nutrition: { ... } }` for a plain setting.
-- The engine gets the real date, the plan week the Dashboard shows, the logs, no weigh-ins and no correction.
+- The engine gets the real date, the plan week the Dashboard shows, the logs, and, only while weekly weigh-ins are on, the stored weigh-ins and the correction (`weighInsOf`, `fuelState`).
 
 **Where each rule shows up**
 
@@ -338,7 +338,7 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 | R7 goal | Onboarding goal weight; Profile goal weight | `bodyPatch` sets the goal date and start weight, clears them when the goal goes |
 | R10 body fat % | Profile, optional "Body fat %, if you know it" | `{ nutrition: { bodyFatPct } }` |
 | R12 "Show my calorie number" | Profile toggle | `{ nutrition: { showKcal } }`. Off: no calorie figure in any card line, exclusion line or why sheet, only protein and tips |
-| R13 weigh-in log | Deferred to v1.8 | `WEIGH_IN_LOG = false`: the engine's `log` is false, so a cut is 250 kcal ('no-feedback') and the correction never runs. No copy promises weigh-ins while it is off (the range line and the why sheet drop them). The fast-loss override still runs on typed weights: `checkInPatch` and `bodyPatch` store the pause |
+| R13 weigh-in log | Progress: "Weekly weigh-in" row on the fuel card, the weight tile, and the Weight screen (`screens/Weight.tsx`) | `WEIGH_IN_LOG = true`, opt-in: `logOn(n)` is true only with `nutrition.log === true`. `weighInPatch` stores the weigh-in (one per day, the plan and maintenance of that day beside it), sets the body weight and `log`, and runs `weighInCheck`: a fast loss in a cut pauses at once, a fast loss outside a cut raises the target at once, a normal step asks "Did you eat close to your target most days?" first (`tunePatch`, at most once every 14 days). `logPatch(false)` stops the loop and keeps the weigh-ins. With the log off, the fast-loss override still runs on typed weights (`checkInPatch`, `bodyPatch`) |
 | R14 check-in | A sheet from the Dashboard card when `checkInStatus` is needed, due or missed ("Start the check-in" in every state); the onboarding step after the health screen | `CheckInForm`, `checkInPatch` (saves the weight as today's body weight). The onboarding passes `askKg={false}` (the weight was asked 3 screens before) and lets its top back circle step back through the questions |
 | "My doctor said OK" | A button on the card when `needs` holds 'doctor-ok' | `doctorOkPatch` |
 | Helpline card | Dashboard, whenever `target.helpline`, and with the targets switched off when the health answer holds an eating disorder | `HELPLINE`, `Helpline` |
@@ -348,8 +348,45 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 **Copy on every screen:** section 4 and R12. No red or green on numbers, no streaks, no "calories burned", no praise or blame about food, "about" before every kcal number. The disclaimer (`NUTRITION_DISCLAIMER`, `NutritionNote`) is visible wherever a number or the health screen shows.
 
 **Privacy**
-- Body and nutrition data stay on the phone: the app's local storage and the member's own backup file. They never go into support metadata (`support.ts` keeps an allowlist), logs, the console or any network call.
+- Body, nutrition, food journal and weigh-in data stay on the phone: the app's local storage and the member's own backup file. They never go into support metadata (`support.ts` keeps an allowlist), logs, the console or any network call. The one exception is a barcode scan (off in v1.8): only the barcode goes to Open Food Facts.
 - Android `allowBackup` stays true, so the phone's own encrypted backup can restore them on a new phone.
 - The Google Play Data safety form must declare health data.
 
 **Demo:** the dev demo history (`buildDemo`) adds a body (her own, or a man of 30, 180 cm, 82 kg) and the health answer "None of these", so the card shows.
+
+---
+
+## 9. Food journal and weekly weigh-ins (v1.8)
+
+**tl;dr** Both are optional, opt-in and hidden whenever the target's safety gates are closed. Protein is the daily number; calories show as a weekly average. Weigh-ins are weekly, smoothed, and drive the R13 loop. All data stays on the phone.
+
+**Gate** (`foodGate` in `src/engine/food.ts`, the same for weigh-ins): hidden with targets off, no body numbers, under 18, health screen not answered, an eating disorder, a pregnancy, or no number to show. Nothing invites these members to log food or weigh in (sample 08).
+
+**Food journal** (`screens/Food.tsx`, opened from the "Food journal" row on the Progress fuel card)
+- Protein: today's total against the daily target, with a per-meal tip (0.4 to 0.55 g per kg).
+- Calories: today's logged total, then the weekly line: the average of the logged days this week before today ("Mon to Wed"), or last week, against the average target of those days. Needs 2 logged days. No "remaining", "over", "budget", streaks, red or green.
+- "Show my calorie number" off: protein only. Kidney disease: the calorie line is the maintenance number, no cut.
+- Adding food: search the offline list, "Usual now" (foods of this time band in the last 28 days, a "Same as yesterday morning" row), Recent, Favorites, and Quick add (name, kcal, protein). A usual food is 2 taps (open Add food, tap +). The last portion of each food is remembered.
+- Pause for 1, 2 or 4 weeks, or turn it off. Entries are kept.
+- Each logged day saves that day's target (`foodDays`), because past targets cannot be rebuilt later.
+
+**Low-intake card** (sample 04c, `lowIntake`): logs about 600 kcal a day or more under the target in each of the last 2 weeks (7 days each, ending yesterday), with 4 or more logged days in each. Shown on the Weight screen with the check-in questions (R14). Never with protein only, the journal off or the gate closed. UNSOURCED: the 600 kcal gap and the 4-day minimum (question for Diogo).
+
+**Weekly weigh-ins** (`screens/Weight.tsx`, `src/engine/weight.ts`)
+- One weigh-in day, Wednesday by default (weight peaks Sunday and Monday, Orsama 2014). The field shows last week's weight as a grey placeholder, never prefilled. Units follow the kg or lb choice; storage is kg.
+- Trend: the R13 smoothing. The plan line covers past days only: no new projection.
+- Weekly bars from the scale: the trend change over the week x 7,700 kcal per kg / days, as a deficit (loss goal) or surplus (gain goal). The logs show as a tick on weeks with 4 or more logged days; the plan as a band. Footer: logs often miss some food.
+- Cards: paused (fast loss in a cut), weight rising near the floor, low intake.
+
+**Food data** (`public/data/foods.json`, built by `src/data/food/build.py`)
+- USDA FoodData Central, Survey Foods (FNDDS 2021-2023, released Oct 2024), public domain. Per 100 g: kcal, protein, carbs, fat, and up to 3 household portions.
+- Order: how often each food was reported in NHANES 2021-2023 day-1 recalls (DR1IFF_L).
+- Left out: human milk, infant formula, baby food, "as ingredient" codes and the 899 add-on codes.
+- About 310 hand-written short names (`src/data/food/aliases.tsv`), for example "Chicken breast, baked".
+- Result: 5,232 foods, about 636 KB (about 159 KB gzip), loaded only when Add food opens.
+
+**Barcode scan:** built but hidden (`BARCODE_SCAN = false` in `screens/Food.tsx`). No scanner plugin published before 21 Nov 2026 is known to work with Capacitor 9. The lookup (Open Food Facts, ODbL, cached by barcode on the phone, notice before the first scan) is ready; dev mode shows the button with a typed barcode.
+
+**Where the data lives** (all optional in `NutritionData`): `log`, `weighIns`, `weighDay`, `tuneAsked`, `journal`, `foodLog`, `foodDays`, `foodMem`, `offCache`, `scanOk`. Old saves load unchanged.
+
+**Tests:** `tests/food.test.ts` (gate, the real food file, search, portions, Usual now, weekly line, low intake, weigh-in patches, old saves, Open Food Facts answers).

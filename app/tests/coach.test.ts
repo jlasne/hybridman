@@ -14,6 +14,7 @@ import type { Profile, Log, StrengthLog, RunLog, RaceKind, Signup, TargetKind } 
 import { kgToLb, lbToKg, cmToIn, inToCm, defaultUnits, unitsOf, fmtHeight, fmtWeight } from '../src/engine/units'
 import { goalPace } from '../src/engine/nutrition'
 import { SOURCE_ASK, sourceSave } from '../src/engine/onboarding'
+import { programChange as pgChange, draftFor as pgDraft, currentProgram as pgCurrent } from '../src/engine/programs'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -613,6 +614,209 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
   ok('source: App Store saves as Other with its name (support.ts unchanged), Other keeps her words, skip is null',
     JSON.stringify(sourceSave('appstore')) === '{"source":"other","sourceText":"App Store"}' && JSON.stringify(sourceSave('other', '  Reddit ')) === '{"source":"other","sourceText":"Reddit"}'
     && JSON.stringify(sourceSave('other', ' ')) === '{"source":"other"}' && sourceSave(null).source === null && JSON.stringify(sourceSave('store')) === '{"source":"store"}')
+}
+
+// ---------------------------------------------------------------- v1.8 lift graphs: best weight by reps, estimated max, bodyweight reps
+import { e1rmSet, liftSeries, repBests, maxTrend, repTrend, repBlocks, topTrend } from '../src/engine/perf'
+{
+  // Weeks 0 to 4 are block 0 (week 4 the deload), 5 to 9 block 1 (the current week, W = 8, is in it)
+  const P: Profile = { ...base, baselines: { squat: 120 }, maxes: undefined, deloads: undefined }
+  const lg: Log[] = [
+    sq(0, 0, 100, [6, 6, 6]), sq(1, 0, 102.5, [6, 6, 7]), sq(2, 0, 97.5, [8, 8]), sq(3, 0, 105, [5, 5]),
+    sq(4, 0, 90, [6, 6]), // deload week: 90% loads
+    sq(5, 0, 107.5, [6, 6, 6]), sq(6, 0, 110, [5, 5]), { ...sq(7, 0, 115, [4, 4]), exercises: [{ exId: 'back-squat', rpe: 8, sets: [{ w: 115, r: 4, done: true }, { w: 60, r: 15, done: true }, { w: 120, r: 3, done: false }] }] },
+  ]
+  ok('lift graph: Epley only on 1 to 10 reps (a 15-rep set gives no estimate)', e1rmSet(60, 15) === null && e1rmSet(100, 1) === 100 && Math.abs(e1rmSet(100, 5)! - 116.67) < 0.01 && e1rmSet(0, 5) === null)
+  const ls = liftSeries(lg, 'back-squat')
+  ok('lift graph: the 60 kg x 15 set no longer inflates the session estimate; undone sets stay out', ls[ls.length - 1].e1rm === 130.3 && ls[ls.length - 1].most === 15 && ls[ls.length - 1].set.w === 115, ls[ls.length - 1])
+  const rb = repBests(P, lg, 'back-squat')!
+  ok('lift graph: latest block vs the one before, from their Mondays', rb.cur.block === 1 && rb.last?.block === 0 && rb.cur.from === dIso(5, 0) && rb.last.to === dIso(4, 6), [rb.cur, rb.last])
+  const bar = (r: number) => rb.bars.find((b) => b.reps === r)
+  ok('lift graph: heaviest set at each exact rep count, per block (deload sets count as logged)', bar(6)?.cur?.kg === 107.5 && bar(6)?.last?.kg === 102.5 && bar(4)?.cur?.kg === 115 && bar(4)?.last === null && bar(8)?.last?.kg === 97.5 && bar(8)?.cur === null, rb.bars)
+  ok('lift graph: only logged rep counts from 1 to 10, sorted, no 15 and no undone 3', JSON.stringify(rb.bars.map((b) => b.reps)) === '[4,5,6,7,8]', rb.bars.map((b) => b.reps))
+  ok('lift graph: the header names the rep count logged most in this block that both blocks have', rb.lead.reps === 6 && rb.lead.cur?.kg === 107.5 && rb.lead.last?.kg === 102.5, rb.lead)
+  const many: Log[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r, i) => sq(5 + (i % 4), i % 3, 50 + i, [r]))
+  ok('lift graph: 6 bars at most', repBests(P, many, 'back-squat')!.bars.length === 6)
+  const mt = maxTrend(P, lg, 'back-squat')
+  ok('lift graph: estimated max line leaves the deload week out and marks it', mt.deloads.length === 1 && mt.deloads[0] === dIso(4, 0) && !mt.pts.some((x) => x.date === dIso(4, 0)), mt)
+  ok('lift graph: the onboarding max leads the line, hollow, from the start date', mt.pts[0].start === true && mt.pts[0].v === 120 && mt.pts[0].date <= mt.pts[1].date && mt.pts.length === 8, mt.pts)
+  ok('lift graph: the member\'s own set beats the onboarding number as the start', maxTrend({ ...P, maxes: { 'back-squat': { w: 100, r: 5, date: dIso(0, 0) } } }, lg, 'back-squat').pts[0].v === 116.7)
+  ok('lift graph: a start number entered after the first session is not drawn before it', !maxTrend({ ...P, baselines: {}, maxes: { 'back-squat': { w: 100, r: 5, date: dIso(6, 0) } } }, lg, 'back-squat').pts.some((x) => x.start))
+  ok('lift graph: no start number on an old save without maxes or a matching baseline', !maxTrend({ ...P, baselines: {} }, lg, 'back-squat').pts.some((x) => x.start))
+  const only15 = maxTrend({ ...P, baselines: {} }, [sq(5, 0, 50, [15, 15])], 'back-squat')
+  ok('lift graph: a session of only 15-rep sets gives no point and is counted as left out', only15.pts.length === 0 && only15.over10 === 1, only15)
+  const acc = repBests({ ...P, baselines: {} }, [sq(5, 0, 50, [15, 12]), sq(6, 0, 55, [12, 12])], 'back-squat')!
+  ok('lift graph: a move only logged over 10 reps shows its own rep counts, and its heaviest set as the line', acc.high && JSON.stringify(acc.bars.map((b) => b.reps)) === '[12,15]' && acc.bars[0].cur?.kg === 55
+    && JSON.stringify(topTrend(P, [sq(5, 0, 50, [15]), sq(6, 0, 55, [12])], 'back-squat').pts.map((x) => x.v)) === '[50,55]' && !repBests(P, lg, 'back-squat')!.high, acc)
+  const early: Profile = { ...P, deloads: [{ w: 2, why: 'fatigue' }] }
+  ok('lift graph: an early deload (fatigue check) is left out too', maxTrend(early, lg, 'back-squat').deloads.includes(dIso(2, 0)))
+  const skip = repBests(P, [sq(0, 0, 100, [5]), sq(10, 0, 110, [5])], 'back-squat')!
+  ok('lift graph: last block = the last block that had the move, not always the one just before', skip.cur.block === 2 && skip.last?.block === 0 && skip.bars[0].last?.kg === 100)
+  ok('lift graph: one block only, no last block', repBests(P, [sq(5, 0, 100, [5])], 'back-squat')!.last === null && repBests(P, [], 'back-squat') === null)
+
+  // Pull-ups and dips: most reps in one set over time, block vs block
+  const pu = (w: number, reps: number[]): StrengthLog => ({ type: 'strength', key: `${w}:upper`, week: w, sessionId: 'upper', date: dIso(w, 2), durationSec: 3000, exercises: [{ exId: 'pull-up', rpe: 8, sets: reps.map((r) => ({ w: 0, r, done: true })) }] })
+  const pl: Log[] = [pu(0, [8, 8, 7]), pu(1, [9, 8, 8]), pu(2, [9, 9, 8]), pu(4, [6, 6]), pu(5, [9, 9]), pu(6, [10, 9])]
+  const PP: Profile = { ...P, maxes: { 'pull-up': { w: 0, r: 8, date: dIso(0, 0) } } }
+  const rt = repTrend(PP, pl, 'pull-up')
+  ok('pull-ups: start number first (hollow), most reps in a set per session, deload left out', rt.pts[0].start === true && rt.pts[0].v === 8 && JSON.stringify(rt.pts.slice(1).map((x) => x.v)) === '[8,9,9,9,10]' && rt.deloads.length === 1, rt)
+  const rk = repBlocks(PP, pl, 'pull-up')!
+  ok('pull-ups: this block vs last, most in a set and in a session, usual set count', rk.cur.set === 10 && rk.cur.session === 19 && rk.cur.sets === 2 && rk.last?.set === 9 && rk.last.session === 26 && rk.last.sets === 3, rk)
+  ok('pull-ups: no start number when the guide was skipped', !repTrend({ ...P, maxSkip: { 'pull-up': true } }, pl, 'pull-up').pts.some((x) => x.start))
+}
+
+// ---------------------------------------------------------------- v1.8 Programs: library by goal and Build your own
+import * as PRG from '../src/engine/programs'
+import { pinsOf as pinsOfP, recoveryBudget as budgetP, weekClashes as clashesP, weekCost as costP, dropAllowed as dropOkP, blockNum as blockNumP } from '../src/engine/plan'
+import { shapeOf as shapeOfP } from '../src/engine/retarget'
+{
+  const B: Profile = { ...base, priority: 'balanced', race: null, body: { sex: 'male', age: 31, heightCm: 180, weightKg: 88, goalKg: 82 } }
+  const N = (x: Partial<AppState['nutrition']> = {}): AppState['nutrition'] => ({ health: { flags: [], date: start }, ...x })
+  const S = (p: Profile = B, n: AppState['nutrition'] = N()) => ({ profile: p, nutrition: n })
+  const D = (p: Profile, id: Parameters<typeof PRG.draftFor>[1]) => PRG.draftFor(p, id, today)
+  const ch = (p: Profile, d: ReturnType<typeof PRG.draftFor>, n = N()) => PRG.programChange(S(p, n), d, today)!
+  const fut = iso(addDays(today, 80))
+  const hy: Profile = { ...B, race: { kind: 'hyrox', date: fut } }
+
+  // Presets map to real profile fields only
+  ok('programs: 8 presets, each a mix of mode, priority, race, target or experience', PRG.PRESETS.length === 8)
+  const c1 = ch(B, D(B, 'strength-first'))
+  ok('programs: Strength first = hybrid, priority strength, days kept', c1.mode === 'hybrid' && c1.priority === 'strength' && JSON.stringify(c1.days) === JSON.stringify(B.days) && c1.custom === undefined, c1)
+  ok('programs: Pure strength = strength only', ch(B, D(B, 'pure-strength')).mode === 'strength')
+  ok('programs: Beginner start sets the beginner level, keeps hybrid balanced', ch(B, D(B, 'beginner')).experience === 'beginner' && ch(B, D(B, 'beginner')).priority === 'balanced')
+  ok('programs: Beginner start keeps a strength-only member lifting only', ch({ ...B, mode: 'strength' }, D({ ...B, mode: 'strength' }, 'beginner')).mode === 'strength')
+  const c2 = ch(hy, D(hy, 'hyrox'))
+  ok('programs: HYROX prep keeps her dated HYROX race, balanced, no target', c2.race?.kind === 'hyrox' && c2.race.date === fut && c2.priority === 'balanced' && c2.target === undefined, c2)
+  const c3 = ch(B, D(B, 'hyrox'))
+  ok('programs: HYROX prep without a race: "No date yet" (a countdown prompt, no training change)', c3.race === null && c3.plannedRace === 'hyrox')
+  const c3b = ch(B, { ...D(B, 'hyrox'), raceDate: fut })
+  ok('programs: HYROX prep with a date picked on the detail', c3b.race?.kind === 'hyrox' && c3b.race.date === fut && c3b.plannedRace === undefined)
+  ok('programs: Hybrid balanced is "no race": a training race goes', ch(hy, D(hy, 'balanced')).race === null)
+  const meet: Profile = { ...B, race: { kind: 'powerlifting', date: fut } }
+  ok('programs: a countdown-only meet stays on Hybrid balanced', ch(meet, D(meet, 'balanced')).race?.kind === 'powerlifting')
+  ok('programs: Run first drops a hybrid race (that would be HYROX prep), keeps a 10K', ch(hy, D(hy, 'run-first')).race === null && ch({ ...B, race: { kind: '10k', date: fut } }, D({ ...B, race: { kind: '10k', date: fut } }, 'run-first')).race?.kind === '10k')
+  ok('programs: Strength first keeps her race (strength first until the taper)', ch(hy, D(hy, 'strength-first')).race?.kind === 'hyrox')
+  const cm = ch(B, D(B, 'muscle'))
+  ok('programs: Build muscle = a muscle target on Strength first (it changes no training: TARGET_TRAINS false)', cm.target?.kind === 'muscle' && cm.priority === 'strength')
+
+  // Which program she is on
+  ok('programs: current program from the profile', PRG.currentProgram(B, today) === 'balanced' && PRG.currentProgram(hy, today) === 'hyrox' && PRG.currentProgram({ ...B, mode: 'strength' }, today) === 'pure-strength'
+    && PRG.currentProgram({ ...B, priority: 'run' }, today) === 'run-first' && PRG.currentProgram({ ...B, experience: 'beginner' }, today) === 'beginner'
+    && PRG.currentProgram({ ...hy, priority: 'strength' }, today) === 'strength-first' && PRG.currentProgram({ ...B, target: makeTarget(start, 'fat', 15, today) }, today) === 'fat')
+  ok('programs: Build your own keeps the program it started from, labeled Custom', PRG.currentProgram({ ...B, custom: { base: 'hyrox', sessions: ['lower', 'easy'] } }, today) === 'hyrox' && PRG.programLabel({ ...B, custom: { base: 'hyrox' } }, today) === 'Custom: based on HYROX prep')
+
+  // Safety gate: Lose fat is hidden and refused by the engine, not only the screen
+  ok('fat gate: a screened adult with a healthy BMI sees Lose fat', PRG.fatAllowed(S()) && PRG.visiblePresets(S()).some((x) => x.id === 'fat'))
+  const refused: [string, ReturnType<typeof S>][] = [
+    ['under 18', S({ ...B, body: { ...B.body!, age: 17 } })],
+    ['no body numbers', S({ ...B, body: undefined })],
+    ['health screen not answered', S(B, {})],
+    ['eating disorder', S(B, N({ health: { flags: ['eating-disorder'], date: start } }))],
+    ['kidney disease', S(B, N({ health: { flags: ['kidney'], date: start } }))],
+    ['pregnancy', S({ ...B, body: { ...B.body!, sex: 'female' } }, N({ health: { flags: ['pregnant'], date: start } }))],
+    ['breastfeeding', S({ ...B, body: { ...B.body!, sex: 'female' } }, N({ health: { flags: ['breastfeeding'], date: start } }))],
+    ['doctor-managed diet', S(B, N({ health: { flags: ['doctor'], date: start }, doctorOk: start }))],
+    ['BMI under the floor', S({ ...B, body: { ...B.body!, weightKg: 60 } })],
+    ['calorie targets off', S(B, N({ off: true }))],
+    ['a yes on a check-in', S(B, N({ checkIns: [{ date: start, kg: 88, yes: true }] }))],
+    ['fast-loss pause', S(B, N({ paused: start }))],
+  ]
+  for (const [why, st] of refused) ok(`fat gate: hidden and refused for ${why}`, !PRG.fatAllowed(st) && !PRG.visiblePresets(st).some((x) => x.id === 'fat') && PRG.programChange(st, D(st.profile, 'fat'), today) === null)
+  ok('fat gate: a stale pregnancy answer from before a switch to the male formula does not count', PRG.fatAllowed(S(B, N({ health: { flags: ['pregnant'], date: start } }))))
+  ok('fat gate: allowed, Lose fat = a fat target, deficit from food, training as Strength first', ch(B, D(B, 'fat'))?.target?.kind === 'fat' && ch(B, D(B, 'fat')).priority === 'strength')
+
+  // Goal on top: open programs only
+  ok('goal on top: hidden with a race and on HYROX prep, Build muscle, Lose fat', PRG.goalsFor(hy, D(hy, 'strength-first'), today).length === 0 && PRG.goalsFor(B, D(B, 'hyrox'), today).length === 0 && PRG.goalsFor(B, D(B, 'muscle'), today).length === 0)
+  ok('goal on top: Lift heavier, Run faster, Run longer on an open hybrid program; lifting only offers Lift heavier', PRG.goalsFor(B, D(B, 'balanced'), today).join() === 'heavier,faster,longer' && PRG.goalsFor(B, D(B, 'pure-strength'), today).join() === 'heavier')
+  ok('goal on top: picked = a real target that trains', ch(B, { ...D(B, 'balanced'), goal: 'faster' }).target?.kind === 'faster' && ch(hy, { ...D(hy, 'strength-first'), goal: 'faster' }).target === undefined)
+
+  // Build your own: session types
+  const own: Profile = { ...B, custom: { base: 'balanced', sessions: ['lower', 'upper', 'long'] } }
+  ok('build: her session types replace the split', sessionsFor(own).join() === 'lower,upper,long')
+  ok('build: more types than days keeps the most important (missed-session order)', sessionsFor({ ...own, days: [0, 3] }).join() === 'lower,upper')
+  ok('build: runs are ignored on a strength-only program, duplicates and unknown ids too', sessionsFor({ ...own, mode: 'strength', custom: { base: 'pure-strength', sessions: ['lower', 'lower', 'long', 'zz' as SessionId] } }).join() === 'lower')
+  ok('build: an empty or broken list falls back to the engine split', sessionsFor({ ...B, custom: { base: 'balanced', sessions: [] } }).join() === sessionsFor(B).join() && sessionsFor({ ...B, custom: { base: 'balanced' } }).join() === sessionsFor(B).join())
+  const wk = weekPlan({ ...own, firstDay: null }, W + 1, undefined, [])
+  ok('build: 3 sessions on 4 days leaves a free day, never two sessions in a day', wk.filter((x) => x.day != null).length === 3 && new Set(wk.map((x) => x.day)).size === 3)
+
+  // Recovery budget: the heaviest week the coach builds on that many days
+  ok('budget: 4 hybrid days = 10 (Lower, Upper, Lower B, Upper B of strength only is 10, the hybrid splits 9)', budgetP(B) === 10 && costP(sessionsFor(B)) === 9, [budgetP(B), costP(sessionsFor(B))])
+  ok('budget: swapping the easy run for Lower body B in a 4-day hybrid week goes over', costP(['lower', 'upper', 'lower_b', 'intervals']) > budgetP(B))
+  ok('budget: a strength-only member counts lifting weeks only', budgetP({ ...B, mode: 'strength', days: [0, 2, 4] }) === costP(sessionsFor({ ...B, mode: 'strength', days: [0, 2, 4] })))
+
+  // Pins
+  const pin: Profile = { ...B, firstDay: null, custom: { base: 'balanced', pins: { intervals: 5 } } }
+  const wp = weekPlan(pin, W + 1, undefined, [])
+  ok('pin: Intervals stay on Saturday, the rest placed around it', wp.find((x) => x.id === 'intervals')?.day === 5 && new Set(wp.map((x) => x.day)).size === wp.length, wp.map((x) => [x.id, x.day]))
+  ok('pin: a pin on a day she does not train is ignored', JSON.stringify(pinsOfP({ ...pin, custom: { base: 'balanced', pins: { intervals: 2 } } })) === '{}')
+  const wbad = weekPlan({ ...B, firstDay: null, custom: { base: 'balanced', pins: { lower: 0, upper: 1, intervals: 3, easy: 5 } } }, W + 1, undefined, [])
+  ok('pin: pins hold even when they break a rule; the clash is reported, not blocked', wbad.find((x) => x.id === 'lower')?.day === 0)
+  ok('pin: clash rules: legs 2 days in a row, intervals after legs, legs after a long run', clashesP(['lower', 'full_a', null, null, null, null, null])[0]?.rule === 'legs'
+    && clashesP(['lower', 'intervals', null, null, null, null, null])[0]?.rule === 'intervals' && clashesP([null, null, null, null, null, 'long', 'lower'])[0]?.rule === 'long'
+    && clashesP(['lower', null, 'upper', null, 'easy', null, null]).length === 0)
+
+  // Moves: remove optional moves, main lifts never; lock a move over the block rotation
+  const up = plannedExercises(B, 'upper', W)
+  const accSlot = up.find((e) => !e.main)!.slot, mainSlot = up.find((e) => e.main)!.slot
+  const dr = plannedExercises({ ...B, custom: { base: 'balanced', drops: [accSlot, mainSlot] } }, 'upper', W)
+  ok('moves: a removed non-main move goes, a main lift cannot be removed', !dr.some((e) => e.slot === accSlot) && dr.some((e) => e.slot === mainSlot) && dr.length === up.length - 1)
+  ok('moves: slot keys stay the template\'s after a removal (logs and swaps keep matching)', dr.every((e) => up.some((x) => x.slot === e.slot && x.exId === e.exId)))
+  ok('moves: dropAllowed is false for main lifts and focus finishers', !dropOkP({ main: true }) && !dropOkP({ main: false, focus: 'finisher' }) && dropOkP({ main: false }))
+  const lw = (p: Profile, w: number) => plannedExercises(p, 'lower', w).find((e) => e.slot === 'lower.1')!.exId
+  const w0 = W - (W % 5), w1 = w0 + 5 // two consecutive blocks
+  ok('moves: accessories rotate between blocks by default', blockNumP(w0) !== blockNumP(w1) && lw(B, w0) !== lw(B, w1), [lw(B, w0), lw(B, w1)])
+  const locked: Profile = { ...B, swaps: { 'lower.1': lw(B, w0) } }
+  ok('moves: a locked move (written into swaps) stays every block', lw(locked, w0) === lw(locked, w1))
+
+  // The coach keeps loads, deloads, paces and the taper on a custom week
+  const cw5 = Array.from({ length: 6 }, (_, k) => W + k).find((x) => deloadWeek(own, x))!
+  const dl = weekPlan({ ...own, firstDay: null }, cw5, undefined, [])
+  ok('coach keeps: a custom week still deloads (1 fewer set, shorter runs)', dl.every((x) => x.deload) && dl.some((x) => x.notes?.some((n) => n.k === 'deload')))
+  const raceW = W + 3
+  const rOwn: Profile = { ...own, firstDay: null, race: { kind: 'hyrox', date: iso(dateOf(start, raceW, 5)) }, custom: { base: 'hyrox', sessions: ['lower', 'upper', 'long'] } }
+  ok('coach keeps: the taper on a custom week (race next week: runs 30% shorter)', weekPlan(rOwn, raceW - 1, undefined, []).some((x) => x.notes?.some((n) => n.k === 'taper')))
+
+  // customOf: no record when she takes a preset as it is
+  ok('custom: a preset as it is stores no custom record', ch(B, D(B, 'balanced')).custom === undefined && ch(B, { ...D(B, 'balanced'), sessions: sessionsFor(B) }).custom === undefined)
+  const cc = ch(B, { ...D(B, 'balanced'), sessions: ['lower', 'upper', 'easy', 'long'], pins: { long: 5, upper: 6 }, drops: [accSlot, 'zz.1'] })
+  ok('custom: own sessions, pins and drops stored; a pin on a rest day and a drop of a missing session left out', cc.custom?.base === 'balanced' && cc.custom.sessions?.join() === 'lower,upper,easy,long' && cc.custom.pins?.long === 5 && cc.custom.pins.upper === undefined && JSON.stringify(cc.custom.drops) === JSON.stringify([accSlot]), cc.custom)
+  ok('custom: trimming sessions to fewer days drops the least important first', PRG.trimSessions(['lower', 'upper', 'easy', 'long'], 2).join() === 'lower,upper')
+
+  // A switch goes through the goal change: summary, next Monday, this week unchanged, smooth ramp
+  const STR: Profile = { ...B, mode: 'strength', days: [0, 2, 4] }
+  const logs3: Log[] = [sq(W - 1, 0, 100, [8, 8, 8]), sq(W - 1, 2, 100, [8, 8, 8])]
+  const toRun = ch(STR, { ...D(STR, 'run-first'), days: [0, 1, 3, 4, 6] })
+  const rr = retarget({ profile: STR, logs: logs3 }, toRun, today, 'next')
+  ok('switch: from next Monday, through the goal-change summary', rr.from === W + 1 && rr.preview.lines.length > 0 && !rr.preview.same)
+  ok('switch: a big jump in running ramps in (retarget run ramp)', !!rr.patch.retarget?.run, rr.patch.retarget)
+  const after: Profile = { ...STR, ...rr.patch }
+  ok('switch: this week keeps the old program (planFor before `from`)', sessionsFor(planFor(after, W)).join() === sessionsFor(STR).join() && sessionsFor(planFor(after, W + 1)).join() === sessionsFor({ ...STR, ...toRun }).join())
+  const toOwn = ch(B, { ...D(B, 'balanced'), sessions: ['lower', 'upper', 'easy'] })
+  const ro = retarget({ profile: B, logs: logs3 }, toOwn, today, 'next')
+  const aOwn: Profile = { ...B, ...ro.patch }
+  ok('switch: a custom week also waits for Monday (custom is part of the plan shape)', sessionsFor(planFor(aOwn, W)).join() === sessionsFor(B).join() && sessionsFor(planFor(aOwn, W + 1)).join() === 'lower,upper,easy' && ro.preview.removed.length === 1)
+  ok('switch: the same program changes nothing', retargetPreview({ profile: B, logs: logs3 }, ch(B, D(B, 'balanced')), today, 'next').same)
+
+  // Old saves keep loading
+  const old = { ...B } as Profile
+  delete (old as Partial<Profile>).custom
+  ok('old saves: no custom field, the plan is unchanged', sessionsFor(old).join() === 'lower,upper,easy,intervals' && !('custom' in shapeOfP(old)))
+  const oldRec: Profile = { ...B, custom: { base: 'balanced', sessions: ['lower', 'upper'] }, retarget: { date: start, from: W + 1, before: { mode: 'hybrid', days: B.days, priority: 'balanced', race: null, target: null } } }
+  ok('old saves: a goal-change record saved before custom existed keeps this week on the generated split', sessionsFor(planFor(oldRec, W)).join() === sessionsFor(B).join())
+}
+
+// Review L2: Beginner start gives the level back when she leaves it
+{
+  const S0 = '2026-11-30'
+  const adv: Profile = { name: 'A', mode: 'hybrid', priority: 'balanced', days: [0, 2, 4], experience: 'advanced', setup: 'gym', fiveK: 1500, baselines: {}, startDate: S0, firstDay: null, swaps: {} }
+  const T0 = parseIso('2026-12-07')
+  const toB = { ...adv, ...pgChange({ profile: adv }, pgDraft(adv, 'beginner', T0), T0)! }
+  ok('Beginner start: beginner level, the level before remembered, labeled Beginner start', toB.experience === 'beginner' && toB.beginnerStart !== false && toB.beginnerStart?.from === 'advanced' && pgCurrent(toB, T0) === 'beginner', toB)
+  const back = { ...toB, ...pgChange({ profile: toB }, pgDraft(toB, 'balanced', T0), T0)! }
+  ok('then Hybrid balanced: advanced again, labeled Hybrid balanced', back.experience === 'advanced' && !back.beginnerStart && pgCurrent(back, T0) === 'balanced', back)
+  const beg: Profile = { ...adv, experience: 'beginner' }
+  const begOut = { ...beg, ...pgChange({ profile: beg }, pgDraft(beg, 'balanced', T0), T0)! }
+  ok('a real beginner who picks Hybrid balanced: still a beginner, labeled Hybrid balanced', pgCurrent(beg, T0) === 'beginner' && begOut.experience === 'beginner' && pgCurrent(begOut, T0) === 'balanced', begOut)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

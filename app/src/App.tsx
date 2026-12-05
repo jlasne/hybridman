@@ -3,7 +3,7 @@ import { StatusBar, Style } from '@capacitor/status-bar'
 import { Icon, Sheet, haptic, type IconName } from './ui/kit'
 import { READINESS, adapt } from './engine/adapt'
 import { StoreProvider, currentWeek, useStore } from './store'
-import { iso, todayLocal, weekday } from './engine/dates'
+import { iso, parseIso, todayLocal, weekday } from './engine/dates'
 import { freezePatch, planKey } from './engine/fuel'
 import { weekPlan } from './engine/plan'
 import { needsSetup } from './engine/guide'
@@ -15,13 +15,18 @@ import Progress from './screens/Progress'
 import { ExerciseDetail } from './screens/Library'
 import Profile from './screens/Profile'
 import Guide from './screens/Guide'
-import { scheduleReminders } from './native'
+import { aboutToday, clearShownNudges, listenNudgeTaps, native, shownNudgeIds, syncNudges } from './native'
+import { App as CapApp } from '@capacitor/app'
+import { localStamp, tapRoute } from './engine/nudge'
+import { usTimes } from './ui/coachText'
 import { leaveApp, useBack, useBackRoot } from './back'
 import { syncSupport, useSupportUnread } from './support'
 import Workout from './screens/Workout'
 import RunSession from './screens/RunSession'
 import { maxesToAsk } from './engine/progress'
 import { MaxAsk } from './ui/MaxAsk'
+import Paywall from './screens/Paywall'
+import { PAYWALL_SKIPPABLE, hasAccess, paywallHidden, paywallPreview, refreshAccess } from './billing'
 
 // v1.7: 3 tabs in a floating pill. Today is today's session, Program holds the week, the plan and the exercises,
 // Dashboard holds progress and the countdown. Profile stays behind the avatar on Today.
@@ -46,6 +51,23 @@ function Shell() {
   const [pending, setPending] = useState<PlannedSession | null>(null)
   const [me, setMe] = useState(false) // profile, opened from the avatar on Today
   const [guide, setGuide] = useState(false) // the numbers guide, over everything
+  // The paywall (docs/paywall.md): after the reveal for a new member, and once a day at app open while not subscribed.
+  // Skippable for now ("Continue free for now"); the founder flag hides it entirely (billing.ts paywallHidden).
+  const [wall, setWall] = useState<{ why: 'signup' | 'open'; then?: () => void } | null>(null)
+  const wallDue = () => !paywallHidden() && !hasAccess(iso(todayLocal()))
+  // At app open: once a day with real billing. While it can be skipped: once after the update, then at most once every
+  // 7 days (review U3). A coach message tap closes it (listenNudgeTaps below).
+  const openDue = (shown?: string) => {
+    if (!shown) return true
+    const days = Math.round((parseIso(iso(todayLocal())).getTime() - parseIso(shown).getTime()) / 86_400_000)
+    return days >= (PAYWALL_SKIPPABLE ? 7 : 1)
+  }
+  useEffect(() => {
+    if (s.profile && paywallPreview()) setWall({ why: 'signup' })
+    else if (s.profile && wallDue() && openDue(s.paywall?.shown)) setWall({ why: 'open' })
+    // At app start only, never during a workout: a real provider may confirm access after the first paint
+    refreshAccess().then(() => { if (hasAccess(iso(todayLocal()))) setWall((w) => (w?.why === 'open' ? null : w)) })
+  }, []) // eslint-disable-line
   const unread = useSupportUnread() // support replies: badge on the Today tab, where the Support button is
   // The hard gate: until the numbers guide is done, starting a session opens the guide (screens/Guide.tsx).
   // A v1.6 member with numbers, maxSkip answers or logs never needs it (engine/guide.ts needsSetup).
@@ -55,9 +77,9 @@ function Shell() {
     setPending(x)
   }
 
-  // Reminders follow the plan: rebuilt whenever the week, the logs or the settings change
+  // Support metadata follows the profile and the logs (support.ts)
   useEffect(() => {
-    const t = setTimeout(() => { scheduleReminders(s); syncSupport(s) }, 800)
+    const t = setTimeout(() => { syncSupport(s) }, 800)
     return () => clearTimeout(t)
   }, [s.profile, s.weeks, s.logs, s.reminders]) // eslint-disable-line
 
@@ -76,6 +98,71 @@ function Shell() {
     document.addEventListener('visibilitychange', tick)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick) }
   }, [])
+  // ---------- Coach messages (docs/notifications.md) ----------
+  // The rebuild reads the latest state when it starts (native.ts syncNudges runs one at a time)
+  const stateRef = useRef(s)
+  stateRef.current = s
+  const activeRef = useRef(active)
+  activeRef.current = active
+  // An open on launch and on each return to the front: when this member uses the app is what the timing learns from
+  useEffect(() => {
+    const opened = async () => { const shown = await shownNudgeIds(); d({ t: 'opened', at: localStamp(new Date()), nowMs: Date.now(), shown }); clearShownNudges((day) => day < iso(todayLocal())) }
+    opened()
+    if (native) {
+      const sub = CapApp.addListener('appStateChange', ({ isActive }) => { if (isActive) opened() })
+      return () => { sub.then((x) => x.remove()).catch(() => {}) }
+    }
+    const vis = () => { if (document.visibilityState === 'visible') opened() }
+    document.addEventListener('visibilitychange', vis)
+    return () => document.removeEventListener('visibilitychange', vis)
+  }, []) // eslint-disable-line
+  // Rebuilt 800 ms after the plan, the logs, the settings, the check-ins, an open or the day change. nudge.sched is left
+  // out on purpose: writing it never starts another rebuild.
+  useEffect(() => {
+    if (!native) return
+    const t = setTimeout(() => {
+      syncNudges(() => stateRef.current, {
+        delivered: (nowMs, shown) => d({ t: 'delivered', nowMs, shown }),
+        scheduled: (list, nowMs) => d({ t: 'nudgeSched', list, nowMs }),
+      })
+    }, 800)
+    return () => clearTimeout(t)
+  }, [s.profile, s.weeks, s.logs, s.skipped, s.reminders, s.nutrition?.goalSet, s.nutrition?.checkIns, s.profile?.body, s.nudge?.lastOpen, day]) // eslint-disable-line
+  // After a session log, today's note about today leaves the shade (a note about tomorrow stays)
+  const logCount = useRef(s.logs.length)
+  useEffect(() => {
+    const more = s.logs.length > logCount.current
+    logCount.current = s.logs.length
+    if (!more) return
+    const t = iso(todayLocal())
+    const sits = new Map([...(s.nudge?.sent ?? []), ...(s.nudge?.sched ?? [])].map((e) => [e.id, e.sit]))
+    clearShownNudges((dd, id) => dd === t && !!sits.get(id) && aboutToday(sits.get(id)!))
+  }, [s.logs.length]) // eslint-disable-line
+  // A tap: count it, count the open, open the right screen, and say why the message came then (4 s, on Today)
+  const [why, setWhy] = useState<string | null>(null)
+  useEffect(() => {
+    if (!why) return
+    const t = setTimeout(() => setWhy(null), 4000)
+    return () => clearTimeout(t)
+  }, [why])
+  useEffect(() => listenNudgeTaps((x) => {
+    const st = stateRef.current
+    if (PAYWALL_SKIPPABLE) setWall((w) => (w?.why === 'open' ? null : w)) // a coach message tap opens its screen, not the paywall
+    d({ t: 'tap', id: x.id, nowMs: Date.now() })
+    d({ t: 'opened', at: localStamp(new Date()), nowMs: Date.now(), shown: [] })
+    // no profile yet, or a session in progress (the tap may land mid-workout): counted, nothing moves
+    if (!st.profile || activeRef.current) return
+    const route = tapRoute(x.sit, st.profile)
+    setPending(null); setExStack([])
+    if (route === 'guide' && needsSetup(st.profile, st.logs)) { setMe(false); setGuide(true); return }
+    if (route === 'profile-days') { setTab('today'); openProfileAt('Your goal'); return }
+    setMe(false); setGuide(false)
+    if (route === 'dashboard') { openDash('countdown'); return }
+    if (route === 'checkin') { openDash('fuel'); return }
+    setTab('today')
+    if (x.why) setWhy(usTimes(x.why))
+  }), []) // eslint-disable-line
+
   // A plan change from any screen (Profile, the numbers guide, the Dashboard's race date) re-reads the week at once: the
   // plan key (engine/fuel.ts planKey) moved since the last run, so the freeze is forced. Other profile changes keep it.
   const plan = planKey(s.profile)
@@ -89,17 +176,18 @@ function Shell() {
 
   // The calorie card's body numbers and goal live in Profile: open it at "Your body" (Profile.tsx has no anchor, so its
   // section title is found once the page is in)
-  const openBody = () => {
+  const openBody = () => openProfileAt('Your body')
+  function openProfileAt(title: string) {
     setMe(true)
     setTimeout(() => {
-      const h = [...document.querySelectorAll('.player .pf-title')].find((el) => el.textContent?.trim() === 'Your body')
+      const h = [...document.querySelectorAll('.player .pf-title')].find((el) => el.textContent?.trim() === title)
       const box = h?.closest('.player-body')
       if (h && box) box.scrollBy({ top: h.getBoundingClientRect().top - box.getBoundingClientRect().top - 8, behavior: 'smooth' })
     }, 120)
   }
 
   // Today's countdown and fuel rows open the Dashboard on their card (Progress.tsx: .countdown tiles, the .fuel card)
-  const openDash = (card: 'countdown' | 'fuel') => {
+  function openDash(card: 'countdown' | 'fuel') {
     setTab('dashboard')
     setTimeout(() => {
       const el = document.querySelector(card === 'fuel' ? '.screen.dash .fuel' : '.screen.dash .countdown, .screen.dash .dash-pending')
@@ -116,17 +204,21 @@ function Shell() {
   // Start over clears the profile: close every layer, so onboarding and the new Today start clean
   useEffect(() => {
     if (s.profile) return
-    setTab('today'); setActive(null); setPending(null); setMe(false); setExStack([]); setGuide(false)
+    setTab('today'); setActive(null); setPending(null); setMe(false); setExStack([]); setGuide(false); setWall(null)
   }, [s.profile])
 
   if (!s.profile) {
     return <Onboarding onDone={(now, p) => {
       // The reveal's "Set my starting numbers": the guide opens over Today, then Today shows her first session
-      if (needsSetup(p, [])) { setGuide(true); return }
-      if (!now) return
-      const t = weekday(todayLocal())
-      const sess = weekPlan(p, currentWeek(p), undefined, []).find((x) => x.day === t)
-      if (sess) setTimeout(() => setPending(sess), 50)
+      const after = () => {
+        if (needsSetup(p, [])) { setGuide(true); return }
+        if (!now) return
+        const t = weekday(todayLocal())
+        const sess = weekPlan(p, currentWeek(p), undefined, []).find((x) => x.day === t)
+        if (sess) setTimeout(() => setPending(sess), 50)
+      }
+      // The paywall first (skippable), then the guide
+      if (wallDue()) setWall({ why: 'signup', then: after }); else after()
     }} />
   }
 
@@ -148,6 +240,12 @@ function Shell() {
           </button>
         ))}
       </nav>
+      {/* Why this message (spec 8.4): after a tap, 4 s, on Today. White glass like every toast; it wraps on small phones */}
+      {why && tab === 'today' && !me && (
+        <div className="toast" role="status" style={{ whiteSpace: 'normal', width: 'calc(100% - 32px)', maxWidth: 420, borderRadius: 18, alignItems: 'flex-start' }}>
+          <Icon n="info" s={18} /><span className="stack"><span>Why this message</span><span style={{ fontWeight: 500 }}>{why}</span></span>
+        </div>
+      )}
       {active && (active.kind === 'run'
         ? <RunSession session={active} onClose={() => setActive(null)} />
         : <Workout session={active} onClose={() => setActive(null)} />)}
@@ -187,6 +285,7 @@ function Shell() {
           <div className="player-body" key={exOpen}><ExerciseDetail id={exOpen} onOpen={openEx} /></div>
         </div>
       )}
+      {wall && <Paywall why={wall.why} onDone={() => { const then = wall.then; setWall(null); then?.() }} />}
     </div>
   )
 }

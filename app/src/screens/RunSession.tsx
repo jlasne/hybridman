@@ -7,6 +7,7 @@ import { CoachNotes } from '../ui/CoachNotes'
 import { WALK_STAGES } from '../engine/coach'
 import type { PlannedSession, RunLog, RunStep } from '../engine/types'
 import { useStore } from '../store'
+import { localStamp } from '../engine/nudge'
 import { Summary } from './Summary'
 import { useBack } from '../back'
 import { completesWeek } from '../engine/plan'
@@ -55,13 +56,14 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
     if (idx >= run.steps.length - 1) { setMins(Math.max(1, Math.round(elapsed / 60))); setMode('log'); return }
     setIdx(idx + 1); setStepStart(Date.now())
   }
-  const begin = () => { haptic.hit(); const n = Date.now(); setStartAt(n); setStepStart(n); setMode('live') }
+  // the start tap: coach messages learn the usual training time from it (engine/nudge.ts)
+  const begin = () => { haptic.hit(); const n = Date.now(); setStartAt(n); setStepStart(n); setMode('live'); d({ t: 'sessionStart', at: localStamp(new Date(n)) }) }
   const togglePause = () => {
     haptic.tap()
     if (paused) { const gap = Date.now() - paused; setPausedTotal(pausedTotal + gap); setStepStart(stepStart + gap); setPaused(null) } else setPaused(Date.now())
   }
   const save = () => {
-    const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), distanceKm: dist ?? run.distanceKm, rpe, ...(hr ? { avgHr: hr } : {}), ...(session.readiness ? { readiness: session.readiness } : {}), ...(run.walk != null ? { stage: run.walk } : {}) }
+    const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), ...(startAt ? { start: localStamp(new Date(startAt)).slice(11) } : {}), distanceKm: dist ?? run.distanceKm, rpe, ...(hr ? { avgHr: hr } : {}), ...(session.readiness ? { readiness: session.readiness } : {}), ...(run.walk != null ? { stage: run.walk } : {}) }
     d({ t: 'log', log }); if (completesWeek(s.profile!, s.logs, session)) haptic.big(); else haptic.win(); setDone(log)
   }
 

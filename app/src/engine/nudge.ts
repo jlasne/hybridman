@@ -494,7 +494,8 @@ export const CONTEXT_GATES: ReadonlySet<string> = new Set(['weekNote', 'partialW
 export function fill(text: string, slots: Slots): string | null {
   let ok = true
   const out = text.replace(/\{(\w+)\}/g, (_, k: string) => { const v = slots[k]; if (v == null || v === '') { ok = false; return '' } return v })
-  return ok ? out : null
+  // v1.8 duration style: from 1 hour, "1h15" instead of "75 min" (the templates say "{min} min")
+  return ok ? out.replace(/(?<![\d:.,])(\d{2,3}) min\b/g, (x, n: string) => (+n >= 60 ? (+n % 60 ? `${Math.floor(+n / 60)}h${pad(+n % 60)}` : `${+n / 60}h`) : x)) : null // exact minutes: 62 min reads 1h02, never 1h (review L12)
 }
 
 /** FNV-1a, 32 bits: the deterministic tie-breaker. */
@@ -551,11 +552,11 @@ const RACE_NAME: Record<RaceKind, string> = {
 const TARGET_NAME: Record<TargetKind, string> = { heavier: 'lifting heavier', faster: 'running faster', longer: 'running longer', consistent: 'staying consistent', muscle: 'your goal', fat: 'your goal' }
 const PERF_GOAL: Record<TargetKind, boolean> = { heavier: true, faster: true, longer: true, consistent: true, muscle: false, fat: false }
 const raceSlots = (kind: RaceKind): Slots => ({ race: RACE_NAME[kind], Race: cap1(RACE_NAME[kind]) })
-/** "4 h 20", "3 h", "50 min": minutes rounded to 5. */
+/** "4h20", "3h", "50 min": minutes rounded to 5, in the app's v1.8 duration style (dates.ts fmtDur). */
 export function hoursText(min: number): string {
   const m = round5(min)
   if (m < 60) return `${m} min`
-  return m % 60 ? `${Math.floor(m / 60)} h ${pad(m % 60)}` : `${m / 60} h`
+  return m % 60 ? `${Math.floor(m / 60)}h${pad(m % 60)}` : `${m / 60}h`
 }
 export const firstName = (p: Profile) => { const f = (p.name ?? '').trim().split(/\s+/)[0] ?? ''; return f && f.length <= 12 ? cap1(f) : undefined }
 /** "Dumbbell shoulder press", "EZ-bar skull crusher", "Dumbbell RDL": sentence case mid-sentence, acronyms kept (C11). */
@@ -692,9 +693,15 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
   const walking = walkStage(p, logs) != null
   const sessionSlots = (x: PlannedSession, info: DayInfo): { slots: Slots; ctx: Set<string> } => {
     const ctx = new Set<string>()
+    // "Session n of count" counts against the whole week (review U14): sessions already logged come first, then the open
+    // ones in day order. A reshuffled week gives logged sessions no day, so counting days alone said "1 of 2" on a Friday.
     const withDay = info.plan.filter((y) => y.day != null).sort((a, b) => (a.day! - b.day!))
-    const nIdx = withDay.findIndex((y) => y.key === x.key) + 1
-    const slots: Slots = { session: lc(x.title), Session: x.title, min: String(x.durationMin), name, n: nIdx > 0 ? String(nIdx) : undefined, count: String(withDay.length) }
+    const logged = info.plan.filter((y) => done.has(y.key)).length
+    const pend = withDay.filter((y) => !done.has(y.key))
+    const pIdx = pend.findIndex((y) => y.key === x.key) + 1
+    const nIdx = pIdx > 0 ? logged + pIdx : withDay.findIndex((y) => y.key === x.key) + 1
+    const total = Math.max(nIdx, info.plan.filter((y) => y.day != null || done.has(y.key)).length)
+    const slots: Slots = { session: lc(x.title), Session: x.title, min: String(x.durationMin), name, n: nIdx > 0 ? String(nIdx) : undefined, count: String(total) }
     if (nIdx > 0 && doneIn(info.w) === nIdx - 1) ctx.add('prevLogged')
     if (x.run) {
       slots.run = x.run.summary
@@ -1005,6 +1012,9 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
         if (c.sit === 'checkin_safety') continue // the session's own check-in asks on the day
         const eve = plus(d, -1)
         if (c.sit === 'countdown_session') { push({ ...c, sit: 'countdown', slot: 'evening' }); continue } // the rest-day form, 19:00 on the day
+        // Habit formed: one message per session at most, on the day at the late slot (the plain cue is there too, and the
+        // daily cap keeps the more useful one). No note the evening before (review U10, F1). Late slot before 7:00: none.
+        if (t.formed && c.sit !== 'plan_fit') { if (!t.lateEarly) push({ ...c, slot: 'late' }); continue }
         if (eve < today) continue
         if (c.sit === 'plan_fit') { push({ ...c, day: eve, slot: 'evening', moved: true }); continue }
         if (EVE_PLAIN.has(c.sit) || WEEK_STARTS.has(c.sit) || c.sit === 'session_comeback') {
@@ -1153,7 +1163,8 @@ export function explain(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Expla
   const today = iso(now)
   const set = coachSettings(s.reminders)
   const habits: string[] = []
-  const describe = (kind: 'start' | 'open', verb: string) => {
+  // One line per habit (review U13): "Usual start: 6:45 weekdays, 9:30 weekends."
+  const describe = (kind: 'start' | 'open', label: string) => {
     const sum = habitSummary(s, today, kind)
     // "usually" needs a pattern: a single sample (last tier) or a start time read from opens is not one (T11)
     const learned = sum.per.filter((h) => h.tier !== 'fixed' && h.tier !== 'last' && h.src === kind)
@@ -1164,16 +1175,16 @@ export function explain(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Expla
       const ss = wds.filter(strong)
       if (!ss.length) return [] as string[]
       if (ss.length === wds.length && ss.every((wd) => sum.per[wd].min === sum.per[ss[0]].min)) return [`${clock(sum.per[ss[0]].min)} ${label}`]
-      return ss.map((wd) => `${clock(sum.per[wd].min)} on ${DAY_LONG[wd]}s`)
+      return ss.map((wd) => `${clock(sum.per[wd].min)} ${DAY_LONG[wd]}s`)
     }
-    const wk = group([0, 1, 2, 3, 4], 'on weekdays'), we = group([5, 6], 'on weekends')
-    if (wk.length === 1 && we.length === 1 && wk[0].split(' ')[0] === we[0].split(' ')[0]) habits.push(`We learned you usually ${verb} around ${wk[0].split(' ')[0]}.`)
-    else if (wk.length || we.length) for (const x of [...wk, ...we]) habits.push(`We learned you usually ${verb} around ${x}.`)
-    else habits.push(`We learned you usually ${verb} around ${clock(learned[0].min)}.`)
+    const wk = group([0, 1, 2, 3, 4], 'weekdays'), we = group([5, 6], 'weekends')
+    if (wk.length === 1 && we.length === 1 && wk[0].split(' ')[0] === we[0].split(' ')[0]) habits.push(`${label}: about ${wk[0].split(' ')[0]}.`)
+    else if (wk.length || we.length) habits.push(`${label}: ${[...wk, ...we].join(', ')}.`)
+    else habits.push(`${label}: about ${clock(learned[0].min)}.`)
   }
   if (set.timing === 'smart') {
-    describe('start', 'train')
-    describe('open', 'open the app')
+    describe('start', 'Usual start')
+    describe('open', 'Usual app visit')
     if (!habits.length) {
       const h = habitSummary(s, today, 'start').per[weekday(now)]
       habits.push(h.src === 'lastOpen' ? `For now we use the time of your last visit, ${clock(h.min)}.`

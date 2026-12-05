@@ -1,0 +1,315 @@
+# Short names for the most reported foods (USDA FNDDS 2021-2023 food code, short name, extra search words).
+# Hand-written for Hybridman v1.8. The short name is what the member reads; the USDA description stays searchable.
+# Picked from the NHANES 2021-2023 day-1 recall counts (most reported first), plus common gym foods further down the list.
+# Read by build.py. Lines starting with # are comments. Columns are separated by a tab.
+92101000	Coffee, brewed	black coffee
+11111000	Milk, whole
+63107010	Banana
+11112110	Milk, 2%	reduced fat
+91101010	Sugar, white
+63101000	Apple
+74401010	Ketchup
+83107000	Mayonnaise	mayo
+74101000	Tomato
+75113000	Lettuce
+92410310	Cola	soda coke soft drink
+81101000	Butter
+63223020	Strawberries
+92410320	Cola, diet	soda diet coke zero
+75506010	Mustard
+63123000	Grapes
+71401030	French fries, fast food	fries chips
+12210210	Coffee creamer, flavored
+73101010	Carrots, raw	carrot
+92410510	Soda, fruit flavored	soft drink sprite lemon lime
+11112210	Milk, 1%	low fat
+63203010	Blueberries
+75111000	Cucumber
+12120100	Half and half	cream
+56205008	Rice, white, cooked
+75117020	Onion, raw
+14104100	Cheddar cheese	cheese
+61119010	Orange
+14010000	Cheese
+64104010	Apple juice
+83106000	Italian dressing	salad dressing vinaigrette
+92103000	Coffee, instant
+83113500	Ranch dressing	salad dressing
+92410250	Sparkling water, flavored	seltzer
+61210220	Orange juice	oj
+42202000	Peanut butter	pb
+91302010	Honey
+53206000	Chocolate chip cookie	cookie
+92302000	Tea, black
+63105010	Avocado
+91300100	Pancake syrup	maple
+11113000	Milk, skim	fat free nonfat
+75511010	Hot sauce	tabasco
+31103010	Egg, boiled	eggs hard boiled poached
+93101000	Beer
+71200100	Potato chips	crisps
+75114000	Salad greens	mixed greens
+22600200	Bacon
+12310100	Sour cream
+92306000	Tea, herbal
+54401075	Tortilla chips	nachos
+14107030	Mozzarella, part skim	cheese
+92410360	Soda, pepper type	dr pepper soft drink
+13110100	Ice cream, vanilla
+51101010	Toast, white	bread
+74402100	Salsa
+93401010	Red wine	wine
+95320200	Gatorade	sports drink
+75511100	Pickles
+92111010	Coffee, decaf
+11350020	Almond milk, unsweetened
+92308000	Sweet tea, iced
+63149010	Watermelon
+92410550	Soda, fruit flavored, caffeinated	soft drink
+12210400	Coffee creamer, powder
+92309000	Iced tea, bottled
+92530610	Fruit drink
+93102000	Light beer	beer
+61100600	Clementine	mandarin
+74406010	Barbecue sauce	bbq
+14108010	Parmesan, grated	cheese
+14301010	Cream cheese
+51180010	Bagel
+92510955	Lemonade
+63109010	Cantaloupe	melon
+56205002	Rice, white, with oil
+81102020	Margarine
+57227000	Granola
+56203056	Oatmeal, with water	porridge oats
+25221405	Pork sausage	sausage
+54401081	Cheetos	cheese puffs
+92102400	Iced coffee
+63141010	Pineapple
+92410210	Sparkling water	seltzer soda water
+53729000	Nutrition bar	protein bar energy bar
+52215100	Corn tortilla	tortilla
+57241000	Honey nut O's	cheerios cereal
+51101000	Bread, white
+92308020	Iced tea, unsweetened
+12210200	Coffee creamer
+91745010	Gummy candy	gummies
+58407030	Ramen noodle soup	ramen instant noodles
+92303010	Green tea
+51185000	Croutons
+53209015	Oreo cookie	chocolate sandwich cookie
+54408016	Pretzels
+27520220	Ham and cheese sandwich, white bread
+71401031	French fries, restaurant	fries chips
+54304020	Goldfish crackers	crackers
+54325000	Saltine crackers	crackers
+93401020	White wine	wine
+72116000	Romaine lettuce	lettuce
+53206020	Chocolate chip cookie, bakery	cookie
+75122000	Bell pepper, raw	peppers
+31105030	Egg, fried	eggs
+54403056	Popcorn, microwave
+72125100	Spinach, raw
+24198731	Chicken nuggets, fast food	nuggets
+54401110	Doritos, nacho cheese	tortilla chips
+51150000	Dinner roll	bread roll
+14410110	American cheese	cheese slice
+51300120	Toast, whole wheat	bread
+54301010	Butter crackers	crackers
+24198736	Chicken nuggets, frozen	nuggets
+51301020	Toast, wheat	bread
+91745025	Hard candy
+58145112	Mac and cheese, boxed	macaroni
+91705010	Chocolate candy	chocolate bar
+54301030	Ritz crackers	crackers
+91705530	Peanut butter cups	reeses chocolate
+91746300	Fruit snacks
+64100110	Fruit juice, 100%	juice
+32130020	Scrambled eggs, with butter	egg omelet
+63409010	Guacamole
+91705300	Dark chocolate	chocolate
+32130010	Scrambled eggs, with oil	egg omelet
+54304005	Cheez-It crackers	crackers
+11360200	Oat milk
+24100020	Chicken, cooked	chicken
+58106555	Pepperoni pizza, restaurant	pizza
+53241500	Sugar cookie	cookie
+63219000	Raspberries
+75109000	Celery
+75216120	Corn, cooked	sweet corn
+63137010	Pear
+55101000	Pancakes	pancake
+57123000	Cheerios	cereal o's
+82104000	Olive oil	oil
+91801000	Chewing gum	gum
+92410610	Ginger ale	soda
+91401000	Jelly
+42116000	Walnuts	nuts
+58146322	Pasta with meat sauce, homemade	spaghetti bolognese
+61125010	Tangerine	mandarin
+53204010	Brownie
+58102220	Taco, meat	tacos
+58403040	Chicken noodle soup	soup
+11511200	Chocolate milk, 2%
+63135010	Peach
+42101130	Almonds	nuts
+54102010	Graham crackers
+22311000	Ham
+27540040	Turkey and cheese sandwich, wheat bread
+51301010	Bread, wheat
+12140000	Whipped cream
+41420300	Soy sauce
+71401020	Oven fries	french fries baked
+62125100	Raisins
+63101110	Applesauce
+83102000	Caesar dressing	salad dressing
+27510241	Cheeseburger	burger hamburger
+63115010	Cherries
+91402000	Jam
+53712100	Granola bar	cereal bar
+56205000	Rice, cooked
+57348000	Frosted flakes	cereal corn flakes
+75510000	Olives
+14108020	Parmesan	cheese
+42302015	PB and J sandwich, white bread	peanut butter jelly
+64100200	Cranberry juice
+11511100	Chocolate milk, whole
+22701000	Pork ribs	ribs
+42302020	PB and J sandwich, wheat bread	peanut butter jelly
+72201211	Broccoli, steamed	broccoli cooked
+92410710	Root beer	soda
+95120010	Protein shake, ready to drink	protein drink premier fairlife
+52302010	Blueberry muffin	muffin
+53530000	Pop-Tart	breakfast tart toaster pastry
+71200110	BBQ potato chips	crisps
+27540020	Turkey and cheese sandwich, white bread
+63129010	Mango
+11114330	Milk, lactose free, 2%
+24123301	Chicken breast, grilled	chicken
+31105040	Egg, fried in butter	eggs
+51107010	French bread	baguette
+75503010	Dill pickle	pickles
+51166000	Croissant
+58145110	Mac and cheese	macaroni
+52215200	Flour tortilla	tortilla wrap
+12350230	Ranch dip
+27540146	Fried chicken sandwich, fast food	chicken burger
+11511400	Chocolate milk, 1%
+51601010	Toast, multigrain	bread
+21500310	Beef patty	hamburger ground beef burger
+55200020	Waffle, frozen	eggo
+92101610	Espresso	coffee
+13120790	Ice cream cone
+25230210	Deli ham	ham lunch meat
+51300110	Bread, whole wheat
+56130000	Pasta, cooked	spaghetti noodles penne
+91102010	Sugar, brown
+58102010	Beef taco, corn tortilla	tacos
+58106225	Cheese pizza, restaurant	pizza
+75103000	Cabbage
+14109010	Swiss cheese	cheese
+26137120	Salmon, baked	fish
+41205070	Hummus
+51160110	Cinnamon roll
+53120270	Cupcake, white	cake
+63101120	Applesauce, unsweetened
+72201100	Broccoli, raw
+14107010	Mozzarella	cheese
+63201010	Blackberries
+22101020	Pork chop, lean	pork
+41201010	Baked beans	beans
+62109100	Dried cranberries	craisins
+14204010	Cottage cheese, low fat
+51133010	Sourdough bread	bread
+14109010	Swiss cheese	cheese
+13120100	Ice cream bar
+51186010	English muffin
+74404010	Pasta sauce	marinara spaghetti sauce tomato sauce
+11432000	Fruit yogurt, low fat	yogurt
+14104400	Feta	cheese
+21602100	Beef jerky	jerky
+24124201	Chicken breast, pan-fried	chicken sauteed
+42111200	Peanuts, roasted	nuts
+58106200	Cheese pizza, frozen	pizza
+75656060	Vegetable beef soup	soup
+11431000	Fruit yogurt, whole milk	yogurt
+32130080	Scrambled eggs, restaurant	egg omelet
+42114140	Pistachios	nuts
+42501000	Trail mix	nuts
+53521110	Doughnut	donut
+56203066	Oatmeal, with milk	porridge oats
+75205023	Green beans, canned	beans
+93502000	Whiskey
+14620200	Cheese dip	queso
+21401000	Roast beef	beef
+24198741	Chicken tenders, fast food	chicken strips
+25221500	Salami
+27564060	Hot dog	frankfurter
+56205018	Rice, brown, cooked
+26155110	Tuna, canned	fish
+21102170	Sirloin steak	beef steak
+58102110	Beef taco, flour tortilla	tacos
+21101000	Steak	beef
+11553110	Fruit smoothie	smoothie
+24122131	Chicken breast, baked	chicken roasted
+63203600	Blueberries, frozen
+71000100	Potato	potatoes
+11434020	Greek yogurt, fruit, nonfat	yogurt
+12130100	Heavy cream	cream
+51109010	Italian bread	bread
+26319140	Shrimp, fried	prawns
+43108010	Chia seeds	seeds
+25230780	Deli turkey	turkey lunch meat
+95230030	Protein powder	whey shake protein shake
+11411420	Greek yogurt, plain, nonfat	yogurt
+14201010	Cottage cheese	curd
+58104710	Cheese quesadilla	quesadilla
+25221830	Chicken sausage	turkey sausage
+42104100	Cashews	nuts
+43104000	Flax seeds	seeds linseed
+54318500	Rice cake
+91304090	Chocolate hazelnut spread	nutella
+71501010	Mashed potatoes	potato
+58150110	Fried rice	rice
+74402110	Pico de gallo	salsa
+11320100	Soy milk, unsweetened
+42110150	Mixed nuts	nuts
+57134000	Corn flakes	cereal
+71508001	Baked potato	potato
+75141000	Coleslaw
+75202027	Asparagus, cooked	asparagus
+95103000	Ensure shake	nutrition drink
+21500100	Ground beef, cooked	beef mince
+95230000	Whey protein powder	protein shake whey
+11411400	Greek yogurt, plain, whole milk	yogurt
+11411410	Greek yogurt, plain, low fat	yogurt
+57602100	Oats, dry	rolled oats porridge
+73403010	Sweet potato, baked	yam
+56204005	Quinoa, cooked
+24207000	Ground turkey, cooked	turkey mince
+41305000	Lentils, cooked
+41102020	Black beans, cooked	beans
+41102080	Black beans, canned	beans
+41301990	Chickpeas	garbanzo beans
+26137123	Salmon, grilled	fish
+26158010	Tilapia, baked	fish
+26109120	Cod, baked	fish
+22210300	Pork tenderloin	pork
+21101190	Ribeye steak	beef steak
+24122171	Rotisserie chicken breast	chicken
+24152231	Chicken thigh, baked	chicken
+42200500	Almond butter
+41420020	Edamame	soybeans
+32400065	Egg whites, cooked	egg white omelet
+95310600	Red Bull	energy drink
+95313200	Energy drink, sugar free
+53720200	Clif Bar	energy bar
+72119190	Kale, raw
+75115000	Mushrooms, raw
+73405010	Sweet potato, boiled	yam
+71103125	Potato, boiled	potatoes
+56132990	Pasta, whole wheat, cooked	spaghetti
+51301750	Bagel, whole wheat
+58102780	Chicken burrito bowl	chipotle bowl
+58151180	California roll	sushi
+26137190	Smoked salmon	lox fish
+95320500	Powerade	sports drink

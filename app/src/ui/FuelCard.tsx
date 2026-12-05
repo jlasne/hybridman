@@ -1,7 +1,7 @@
 // The daily calorie and protein target on the Dashboard (docs/nutrition.md R6 to R14, section 8 "App wiring").
 // One tile: the 2 numbers ("about" before kcal), the range line, the card lines (or the reason when a safety rule holds
 // the target), one button per thing the target needs, "Why this number", and the disclaimer under every number. The
-// helpline tile follows whenever the target says so. No meal logging, no weigh-ins (v1.8), no red or green, no streaks,
+// helpline tile follows whenever the target says so. v1.8: rows to the food journal and the weekly weigh-ins (opt-in, gated). No red or green, no streaks,
 // no "calories burned". Body and nutrition data stay on the phone: nothing here logs or leaves the device.
 // Reads: fuelTarget (engine/fuel.ts). Writes: d({ t: 'fuel', patch }). Styles: screens/dashboard.css (.fuel-).
 import { useMemo, useState, type ReactNode } from 'react'
@@ -9,10 +9,11 @@ import { Icon, Sheet, haptic } from './kit'
 import { HealthForm, NutritionNote } from './HealthForm'
 import { CheckInForm } from './CheckInForm'
 import { useStore } from '../store'
-import { addDays, fmtDay, iso, parseIso, todayLocal } from '../engine/dates'
-import { checkInDueDate, checkInPatch, checkInStatus, doctorOkPatch, fuelTarget, healthPatch } from '../engine/fuel'
+import { DAY_LONG, addDays, fmtDay, fmtShort, iso, parseIso, todayLocal, weekday } from '../engine/dates'
+import { dayTotals, entriesOn, foodGate, foodMode, journalOn, journalPatch, journalPaused } from '../engine/food'
+import { checkInDueDate, checkInPatch, checkInStatus, doctorOkPatch, fuelTarget, healthPatch, weighDayOf } from '../engine/fuel'
 import { GRACE_DAYS, HELPLINE, type Need, type NutritionTarget } from '../engine/nutrition'
-import { unitsOf } from '../engine/units'
+import { LB_PER_KG, unitsOf } from '../engine/units'
 
 /** "2,650": en-US grouping. */
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -47,7 +48,10 @@ function cellsOf(t: NutritionTarget): Cell[] {
  *  optional opt-in is never pushed in lime. */
 const UNLOCKS: Need[] = ['health-screen', 'check-in']
 
-export function FuelCard({ lime, onProfile }: { lime: boolean; onProfile: () => void }) {
+/** onFood, onWeight (v1.8): open the food journal and the weekly weigh-ins (Progress.tsx holds those screens). Their rows
+ *  show only when engine/food.ts foodGate is open: never under 18, with an eating disorder, in pregnancy, with the targets
+ *  off or before the health question. Both are opt-in: the rows say "optional" until she turns them on. */
+export function FuelCard({ lime, onProfile, onFood, onWeight }: { lime: boolean; onProfile: () => void; onFood?: () => void; onWeight?: () => void }) {
   const { s, d } = useStore()
   const todayIso = iso(todayLocal())
   const fuel = useMemo(() => fuelTarget(s, todayIso), [s.profile, s.logs, s.nutrition, todayIso]) // eslint-disable-line
@@ -119,6 +123,8 @@ export function FuelCard({ lime, onProfile }: { lime: boolean; onProfile: () => 
           </div>
         )}
 
+        {onFood && onWeight && <FoodRows onFood={onFood} onWeight={onWeight} />}
+
         {(t.why.length > 0 || t.tips.length > 0) && (
           <button type="button" className="li fuel-whyrow" onClick={() => open('why')}>
             <span className="grow t">{whyTitle}</span>
@@ -148,6 +154,45 @@ export function FuelCard({ lime, onProfile }: { lime: boolean; onProfile: () => 
         )}
       </Sheet>
     </>
+  )
+}
+
+/** The journal and weigh-in rows (v1.8 entry points, samples 02 and 04). Cyan second actions, never lime: an opt-in is
+ *  never pushed. Turning the journal on happens here, with one tap, and opens it. */
+function FoodRows({ onFood, onWeight }: { onFood: () => void; onWeight: () => void }) {
+  const { s, d } = useStore()
+  const todayIso = iso(todayLocal())
+  if (foodGate(s, todayIso) !== 'ok') return null
+  const n = s.nutrition
+  const fuel = fuelTarget(s, todayIso)
+  const mode = fuel ? foodMode(fuel.target) : null
+  const tot = dayTotals(entriesOn(n, todayIso))
+  const lb = unitsOf(s.profile).weight === 'lb'
+  const ws = n?.weighIns ?? []
+  const lastW = ws.length ? [...ws].sort((a, b) => a.date.localeCompare(b.date))[ws.length - 1] : null
+  const foodSub = !journalOn(n) ? 'Protein first, offline, on this phone.'
+    : journalPaused(n, todayIso) ? `Paused until ${fmtDay(n!.journal!.pausedUntil!)}`
+    : mode === 'kcal' ? `About ${Math.round(tot.kcal / 10) * 10} kcal logged today`
+    : `${Math.round(tot.protein)} of ${fuel?.target.proteinG ?? 0} g protein today`
+  // "Next: today" on her weigh-in day until she weighs in (review F7)
+  const wd = weighDayOf(n)
+  const nextDay = wd === weekday(todayLocal()) && lastW?.date !== todayIso ? 'today' : DAY_LONG[wd]
+  const weighSub = !n?.log ? 'One typed weight a week. Your target learns from it.'
+    : lastW ? `Last: ${lb ? (Math.round(lastW.kg * LB_PER_KG * 10) / 10).toFixed(1) : lastW.kg.toFixed(1)} ${lb ? 'lb' : 'kg'}, ${fmtShort(lastW.date)}. Next: ${nextDay}.`
+    : `Next: ${nextDay === 'today' ? 'today' : `${nextDay} morning`}, before food.`
+  return (
+    <div className="fuel-rows">
+      <button type="button" className="li fuel-whyrow" onClick={() => { haptic.tap(); if (!journalOn(n)) d({ t: 'fuel', patch: journalPatch(s, true, todayIso) }); onFood() }}>
+        <span className="ico-circle sm"><Icon n="food" s={16} /></span>
+        <span className="grow stack"><span className="t">{journalOn(n) ? 'Food journal' : 'Track what you eat (optional)'}</span><span className="s">{foodSub}</span></span>
+        <Icon n="chevron" s={16} />
+      </button>
+      <button type="button" className="li fuel-whyrow" onClick={() => { haptic.tap(); onWeight() }}>
+        <span className="ico-circle sm"><Icon n="scale" s={16} /></span>
+        <span className="grow stack"><span className="t">{n?.log ? 'Weekly weigh-in' : 'Weekly weigh-ins (optional)'}</span><span className="s">{weighSub}</span></span>
+        <Icon n="chevron" s={16} />
+      </button>
+    </div>
   )
 }
 

@@ -36,6 +36,14 @@
 .td-fact .t b { font-weight: 700; color: var(--ink); }
 .td-fact .s { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; font: 400 13px/1.2 var(--text); color: var(--muted); white-space: nowrap; }   /* the date gives way before the countdown */
 .td-week .week-strip + .td-fact { margin-top: 2px; }
+/* The fuel line: the words open the Dashboard, the cyan links open the journal or the weigh-in (never lime) */
+.td-fuel { padding-right: 0; }
+.td-fuel:active { scale: none; }
+.td-fuel-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: inherit; color: inherit; text-align: left; transition: scale var(--t-press) var(--spring-press); }
+.td-fuel-main:active { scale: .98; transition: scale 90ms var(--sink); }
+.td-fuel-main > svg:first-child { flex: none; color: var(--cyan); }
+.td-fuel-main > svg:last-child { flex: none; color: var(--muted); }
+.td-link { flex: none; min-height: 40px; padding: 0 6px; font: 700 14px/1.2 var(--text); color: var(--cyan-ink); white-space: nowrap; }
 
 /* A prompt: one tile, one line of words, a small action or a close. Never lime. */
 .td-banner { flex-direction: row; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; }

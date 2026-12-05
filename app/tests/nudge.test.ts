@@ -992,7 +992,7 @@ const PREVIEW = process.env.NUDGE_PREVIEW ?? '/tmp/claude-0/-home-user-hybridman
       const e = exp.filter((x) => x.date === k).map((x) => `${x.time} ${x.situation} | ${x.title} | ${x.body}`).join(';')
       // durations come from plan.ts (durationMin, weekly totals), which the app may re-estimate after the preview was made:
       // they are compared as placeholders here, and the drift is printed for the record
-      const dur = (t: string) => t.replace(/\b\d+ h( \d+)?(?= in all)/g, '# h').replace(/\b\d+ min\b/g, '# min')
+      const dur = (t: string) => t.replace(/\b\d+ ?h( ?\d+)?(?= in all)/g, '#').replace(/\b\d+ min\b|\b\d+h(\d\d)?\b/g, '#') // v1.8 style "1h10" too
       if (dur(a) !== dur(e) && !JUSTIFIED[`${P.name}|${k}`]) diffs.push(`${k}: got "${a}" expected "${e}"`)
       else if (a !== e && !JUSTIFIED[`${P.name}|${k}`]) drift.push(`${P.name} ${k}`)
     }
@@ -1307,7 +1307,7 @@ const schedOf = (x: { day: string; hm: string; sit: Situation; slot?: Nudge['slo
   const P = sam()
   const s = { ...P.s, nudge: recordOpen(P.s.nudge, '2026-12-07T06:40') }
   const e = explain(s, D('2026-12-07', '06:40'))
-  ok('E1 explain: learned habit lines', e.habits.some((h) => h === 'We learned you usually train around 6:45 on weekdays.') && e.habits.some((h) => /on (weekends|Saturdays)/.test(h)), e.habits)
+  ok('E1 explain: learned habit lines', e.habits.filter((h) => h.startsWith('Usual start: ')).length === 1 && e.habits.some((h) => h.startsWith('Usual start: 6:45 weekdays') && /(weekends|Saturdays)/.test(h)), e.habits)
   ok('E1 explain: next messages with why lines', e.next.length > 0 && e.next.every((x) => x.why.length > 0 && !/[–—]/.test(x.why)), e.next.slice(0, 2))
   ok('E1 Profile line for an early bird', smartPreview(s, D('2026-12-07', '06:40')) === 'You start early, so notes come at 19:00 the evening before.', smartPreview(s, D('2026-12-07', '06:40')))
   const newbie = { ...state(baseProfile({ signup: { v: 3, at: '2027-01-09', coach: 'new', source: null, experienceFrom: 'default', weeklyMin: 120 } })), nudge: recordOpen(undefined, '2027-01-09T12:45') }

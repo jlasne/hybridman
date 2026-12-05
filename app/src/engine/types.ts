@@ -1,5 +1,7 @@
 import type { EquipmentSetup } from '../data/exercises'
 import type { NutritionState } from './nutrition' // type-only: nutrition.ts imports this file too, nothing runs at load
+import type { NudgeState } from './nudge' // type-only, same as above
+import type { FoodEntry, FoodMemory, JournalDay, JournalSettings, OffProduct, StoredWeighIn } from './food' // type-only, same as above
 
 export type Mode = 'strength' | 'hybrid'
 export type Experience = 'beginner' | 'intermediate' | 'advanced'
@@ -36,6 +38,22 @@ export interface Profile {
   // ---------- v1.8 (optional: older saves load unchanged) ----------
   retarget?: Retarget // the last goal change made in Profile: when it starts and how the plan ramps (engine/retarget.ts)
   units?: Units // the units she picked for her body numbers (onboarding, Profile). Values are always stored in cm and kg
+  custom?: CustomPlan // v1.8 Programs, "Build your own": the session types, pins and removed moves she chose (engine/programs.ts)
+  // v1.8 Programs, "Beginner start": { from } = on it, with the level she had before (restored when she leaves it).
+  // false = a beginner who picked another program (no longer labeled "Beginner start"). Missing: the old reading.
+  beginnerStart?: { from: Experience } | false
+}
+
+/** The 8 program presets of the library (engine/programs.ts PRESETS). Each one is a mix of the profile fields above. */
+export type ProgramId = 'hyrox' | 'balanced' | 'strength-first' | 'run-first' | 'pure-strength' | 'muscle' | 'fat' | 'beginner'
+/** "Build your own" (v1.8). The member picks the shape; the coach keeps loads, sets, deloads, run paces and the taper.
+ *  Every field optional: a missing one keeps the engine's default. plan.ts reads it (sessionsFor, baseAssign,
+ *  baseExercises) only when it is valid, so a broken value falls back to the generated week. */
+export interface CustomPlan {
+  base: ProgramId // "Custom: based on HYROX prep"
+  sessions?: SessionId[] // the session types of the week, each once, 1 to 6, never more than the training days
+  pins?: Partial<Record<SessionId, number>> // session -> weekday (0 = Monday). A pin on a day she does not train is ignored
+  drops?: string[] // slot keys ("upper.4") of removed moves. Main lifts can only be swapped, never removed
 }
 
 /** Display units for height and body weight (engine/units.ts). Storage stays metric: BodyStats is cm and kg.
@@ -43,7 +61,9 @@ export interface Profile {
 export interface Units { height: 'cm' | 'ftin'; weight: 'kg' | 'lb' }
 
 /** The settings that shape the plan, as they were before a goal change. null = not set (JSON keeps null, drops undefined). */
-export interface PlanShape { mode: Mode; days: number[]; priority: Priority | null; race: Race | null; target: Target | null }
+export interface PlanShape { mode: Mode; days: number[]; priority: Priority | null; race: Race | null; target: Target | null
+  custom?: CustomPlan // v1.8 Programs: present only when set, so a record saved before it compares the same
+}
 /** A weekly cap that ramps: week k of the ramp (0-based) allows ref x rate^(k+1). ref: minutes or sets. */
 export interface Ramp { ref: number; rate: number; weeks: number }
 /** A goal change (engine/retarget.ts). Weeks before `from` keep `before`; from `from`, the new settings, with run minutes
@@ -59,8 +79,20 @@ export interface BodyStats { sex: 'male' | 'female' | 'both'; age: number; heigh
  *  missing field takes the engine's safe default. Stays on the phone, like Profile.body: never in support metadata. */
 export type NutritionData = Pick<NutritionState,
   | 'goalSet' | 'goalStartKg' | 'weightDate' | 'activity' | 'bodyFatPct' | 'health' | 'doctorOk' | 'contraception'
-  | 'checkIns' | 'paused' | 'frozen' | 'showKcal'> & {
+  | 'checkIns' | 'paused' | 'frozen' | 'showKcal' | 'correction'> & {
   off?: true // Profile switch "Calorie and protein targets" off: no card, no health or check-in prompts
+  // ---------- v1.8 weigh-ins and food journal (engine/fuel.ts, engine/food.ts). All optional: older saves load unchanged.
+  // Body and food data like the rest of this object: on the phone only, never in support metadata. ----------
+  log?: boolean // weekly weigh-ins on (opt-in). Missing or false: the engine runs without weigh-in feedback
+  weighIns?: StoredWeighIn[] // typed weigh-ins, one per day, oldest first
+  weighDay?: number // the weigh-in day, 0 = Monday ... 6 = Sunday. Default 2 (Wednesday)
+  tuneAsked?: string // ISO date the "Did you eat close to your target?" question was last answered
+  journal?: JournalSettings // the food journal switch and its pause
+  foodLog?: FoodEntry[] // food entries, oldest first
+  foodDays?: JournalDay[] // the target of each logged day, saved that day (past targets cannot be rebuilt later)
+  foodMem?: Record<string, FoodMemory> // per food: the last portion and the favorite star
+  offCache?: Record<string, OffProduct> // Open Food Facts answers by barcode: a second scan sends nothing
+  scanOk?: string // ISO date the member read the notice before her first scan
 }
 
 /** The numbers guide's running question: how long she can run without stopping. */
@@ -199,6 +231,7 @@ export interface StrengthLog {
   sessionId: SessionId
   date: string
   durationSec: number
+  start?: string // v1.8: local "HH:mm" of the start tap (coach messages learn the usual time); missing in older logs
   exercises: ExerciseLog[]
   readiness?: Readiness
   pain?: BodyZone[]
@@ -211,6 +244,7 @@ export interface RunLog {
   sessionId: SessionId
   date: string
   durationSec: number
+  start?: string // v1.8: local "HH:mm" of the start tap (coach messages learn the usual time); missing in older logs
   distanceKm: number
   rpe: number
   avgHr?: number
@@ -241,10 +275,30 @@ export interface AppState {
   reminders?: Reminders
   lastBackup?: string // ISO date of the last saved backup file
   nutrition?: NutritionData // v1.7: the calorie and protein target (engine/fuel.ts). Old saves without it load unchanged
+  nudge?: NudgeState // v1.8: coach messages, the local usage log (engine/nudge.ts). Every field optional; old saves load unchanged
+  paywall?: PaywallLog // v1.8: when the paywall showed and was skipped (screens/Paywall.tsx). Optional; old saves load unchanged
 }
 
-/** Training-day reminders: one notification on session days, one on Sunday evening for the week ahead. */
-export interface Reminders { on: boolean; hour: number; minute: number; weekly: boolean }
+/** The paywall's own log (v1.8, docs/paywall.md). Dates are ISO days. No purchase or body data: access lives in billing.ts. */
+export interface PaywallLog {
+  first?: string // first time it showed
+  shown?: string // last day it showed: at most once a day at app open
+  views?: number
+  plans?: number // times the plans step opened
+  skips?: number // "Continue free for now"
+  lastSkip?: string
+  tries?: number // "Start my plan" taps while billing is not live (the stub): purchase intent, the member goes on to the plan
+}
+
+/** Coach messages (v1.4 "reminders": same key and shape, so old saves load unchanged). engine/nudge.ts coachSettings()
+ *  reads it with defaults and migrates a save without `timing`. */
+export interface Reminders {
+  on: boolean
+  hour: number; minute: number // the fixed time, 7:00 to 21:00
+  weekly: boolean // Sunday recap
+  timing?: 'smart' | 'fixed' // v1.8; missing in older saves
+  checkins?: boolean // v1.8, opt-in: nutrition check-in reminder
+}
 
 export type MetricKind = 'lift' | 'total' | 'race' | 'z2pace' | 'custom'
 export interface TrackedMetric {

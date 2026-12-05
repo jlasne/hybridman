@@ -1,20 +1,25 @@
 // Performance explorer: pick an exercise, a heart-rate zone or a distance, filter the period,
 // read the evolution and export the data.
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icon, Why, haptic } from '../ui/kit'
 import { byId, PATTERN_LABEL, type Pattern } from '../data/exercises'
-import { addDays, fmtClock, fmtPace, fmtShort, iso, parseIso, todayLocal } from '../engine/dates'
+import { addDays, dateOf, fmtClock, fmtDay, fmtPace, fmtShort, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
 import { ZONE_INFO, zoneText } from '../engine/hr'
-import { distanceBests, liftSeries, loggedExercises, runsWithoutHr, zonePaces, type LiftMeasure } from '../engine/perf'
+import { distanceBests, liftSeries, loggedExercises, maxTrend, repBests, repBlocks, repTrend, topTrend, runsWithoutHr, zonePaces, type TrendPoint } from '../engine/perf'
+import { blockNum, weekPlan } from '../engine/plan'
+import type { Log, Profile } from '../engine/types'
 import { exportCsv } from '../native'
 import { useStore } from '../store'
 import { useBack } from '../back'
+import './performance.css'
 
 type View = 'lifts' | 'zones' | 'distances'
 type Period = 28 | 91 | 365 | 0
 type Pt = { date: string; value: number }
 const PERIODS: [Period, string][] = [[28, '4 weeks'], [91, '3 months'], [365, '1 year'], [0, 'All']]
 const short = (d: string) => fmtShort(d) // US: "Jan 30"
+/** Chart heights by phone height, so a lift screen fits without scrolling (review U8): under 780 px, under 860 px, else. */
+const chartH = (tiny: number, mid: number, full: number) => { const h = typeof window === 'undefined' ? 900 : window.innerHeight; return h < 780 ? tiny : h < 860 ? mid : full }
 const since = (p: Period) => (p ? iso(addDays(todayLocal(), -p)) : '')
 
 export default function Performance({ onClose }: { onClose: () => void }) {
@@ -31,12 +36,12 @@ export default function Performance({ onClose }: { onClose: () => void }) {
     <div className="player">
       <div className="player-top">
         <button className="icon-btn" onClick={() => { haptic.tap(); back() }} aria-label="Back"><Icon n="back" s={18} /></button>
-        <span className="display d-s">{ex ? byId(ex).name : 'Your performance'}</span>
+        <span className="display d-s">Your performance</span>
       </div>
-      <div className="player-body stack gap-16">
+      <div className={`player-body stack ${ex ? 'gap-12 pf-lift' : 'gap-16'}`}>
         {!ex && views.length > 1 && <div className="seg">{views.map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => { haptic.pick(); setView(k) }}>{l}</button>)}</div>}
-        {(ex || view !== 'lifts') && <Periods v={period} set={setPeriod} />}
-        {ex ? <LiftDetail exId={ex} period={period} /> : view === 'lifts' ? <Lifts onOpen={setEx} /> : view === 'zones' ? <Zones period={period} /> : <Distances period={period} />}
+        {!ex && view !== 'lifts' && <Periods v={period} set={setPeriod} />}
+        {ex ? <LiftDetail exId={ex} /> : view === 'lifts' ? <Lifts onOpen={setEx} /> : view === 'zones' ? <Zones period={period} /> : <Distances period={period} />}
       </div>
     </div>
   )
@@ -107,7 +112,7 @@ function Lifts({ onOpen }: { onOpen: (id: string) => void }) {
   const [q, setQ] = useState('')
   const [pat, setPat] = useState<Pattern | null>(null)
   const all = useMemo(() => loggedExercises(s.logs), [s.logs])
-  if (!all.length) return <Why icon="info">Every exercise you log shows up here, with its estimated max, heaviest set and volume over time.</Why>
+  if (!all.length) return <Why icon="info">Log a session: each move shows up here, with its best weight at each rep count and its estimated max.</Why>
   const pats = [...new Set(all.map((x) => byId(x.exId).pattern))]
   const list = all.filter((x) => (!pat || byId(x.exId).pattern === pat) && byId(x.exId).name.toLowerCase().includes(q.toLowerCase()))
   return (
@@ -119,10 +124,11 @@ function Lifts({ onOpen }: { onOpen: (id: string) => void }) {
       </div>}
       <div className="list">
         {list.map(({ exId, sessions, last }) => {
-          const pts = liftSeries(s.logs, exId)
           const w = byId(exId).loadType === 'weight'
-          const v = (x: (typeof pts)[number]) => (w ? x.e1rm : x.reps)
-          const ch = pts.length > 1 ? v(pts[pts.length - 1]) - v(pts[0]) : 0
+          // The same line as the lift screen (review F13): from the start number when there is one, whole kg on an estimate
+          const h = liftHead(s.profile!, s.logs, exId, w)
+          if (!h) return null
+          const ch = h.ch
           return (
             <button key={exId} className="li" onClick={() => { haptic.tap(); onOpen(exId) }}>
               <div className="grow stack gap-4">
@@ -130,8 +136,8 @@ function Lifts({ onOpen }: { onOpen: (id: string) => void }) {
                 <span className="small muted">{sessions} session{sessions > 1 ? 's' : ''} · last {short(last)}</span>
               </div>
               <div className="stack" style={{ alignItems: 'flex-end' }}>
-                <span className="num small">{v(pts[pts.length - 1])}{w ? ' kg' : byId(exId).loadType === 'time' ? ' s' : ' reps'}</span>
-                {ch !== 0 && <span className={`small ${ch > 0 ? 'lime' : 'dim'}`}>{ch > 0 ? '+' : '−'}{+Math.abs(ch).toFixed(1)}{w ? ' kg' : byId(exId).loadType === 'time' ? ' s' : ' reps'} since start</span>}
+                <span className="num small">{h.cur}{w ? ' kg' : byId(exId).loadType === 'time' ? ' s' : ' reps'}</span>
+                {ch !== 0 && <span className={`small ${ch > 0 ? 'lime' : 'dim'}`}>{ch > 0 ? '+' : '−'}{+Math.abs(ch).toFixed(1)}{w ? ' kg' : byId(exId).loadType === 'time' ? ' s' : Math.abs(ch) === 1 ? ' rep' : ' reps'} {h.start ? 'on start number' : 'since start'}</span>}
               </div>
               <Icon n="chevron" s={14} />
             </button>
@@ -143,40 +149,307 @@ function Lifts({ onOpen }: { onOpen: (id: string) => void }) {
   )
 }
 
-function LiftDetail({ exId, period }: { exId: string; period: Period }) {
-  const { s } = useStore()
-  const weighted = byId(exId).loadType === 'weight'
-  const timed = byId(exId).loadType === 'time'
-  const [m, setM] = useState<LiftMeasure>(weighted ? 'e1rm' : 'reps')
-  const all = liftSeries(s.logs, exId)
-  const rows = all.filter((x) => x.date >= since(period))
-  const pts = rows.map((x) => ({ date: x.date, value: x[m] }))
-  const unit = m === 'reps' ? (timed ? ' s' : ' reps') : ' kg'
-  const fmt = (v: number) => `${+v.toFixed(1)}${unit}`
-  const opts: [LiftMeasure, string][] = weighted ? [['e1rm', 'Est. max'], ['top', 'Heaviest'], ['volume', 'Volume'], ['reps', 'Reps']] : [['reps', timed ? 'Total time' : 'Total reps']]
-  const help: Record<LiftMeasure, string> = {
-    e1rm: 'Estimated max: the weight you could lift once, from your best set. The fairest way to compare sessions.',
-    top: 'Heaviest set: the most weight you put on the bar that day.',
-    volume: 'Volume: kg × reps over all sets. It shows how much work you did.',
-    reps: timed ? 'Total time held over all sets.' : 'Total reps over all sets.',
+/** The headline number of a move and its change, shared by the list and the lift screen: the estimated max (whole kg) from
+ *  the start number, else the heaviest set, else the most reps in a set. null: nothing to show. */
+function liftHead(p: Profile, logs: Log[], exId: string, weighted: boolean): { cur: number; ch: number; start: boolean } | null {
+  let pts: TrendPoint[] = [], whole = false
+  if (weighted) {
+    const mt = maxTrend(p, logs, exId)
+    if (mt.pts.length) { pts = mt.pts; whole = true } else pts = topTrend(p, logs, exId).pts
+  } else pts = repTrend(p, logs, exId).pts
+  if (!pts.length) {
+    const series = liftSeries(logs, exId)
+    if (!series.length) return null
+    const last = series[series.length - 1]
+    return { cur: weighted ? last.top : last.most, ch: 0, start: false }
   }
+  const r = (v: number) => (whole ? Math.round(v) : v)
+  const cur = r(pts[pts.length - 1].v)
+  return { cur, ch: pts.length > 1 ? cur - r(pts[0].v) : 0, start: !!pts[0].start }
+}
+
+/** The next planned session with this move, in the next 3 weeks: its date, and "Deload" in a deload week. */
+function nextWith(p: Profile, logs: Log[], weeks: Record<number, unknown>, exId: string, lastDate?: string): { date: string; deload: boolean } | null {
+  const today = iso(todayLocal())
+  const from = lastDate && lastDate >= today ? iso(addDays(parseIso(lastDate), 1)) : today // logged today: the next one after
+  const cur = Math.max(0, weekIndexOf(p.startDate, todayLocal()))
+  const done = new Set(logs.map((l) => l.key))
+  for (let w = cur; w < cur + 3; w++) {
+    const plan = weekPlan(p, w, (weeks as Record<number, never>)[w], logs).filter((x) => x.day != null && !done.has(x.key)).sort((a, b) => a.day! - b.day!)
+    for (const x of plan) {
+      const date = iso(dateOf(p.startDate, w, x.day!))
+      if (date >= from && x.exercises.some((e) => e.exId === exId)) return { date, deload: !!x.deload }
+    }
+  }
+  return null
+}
+
+// ---------- One exercise (v1.8, samples 07 and 07b): best weight by reps and the estimated max for a lift; most reps
+// in one set and block vs block for pull-ups, dips and other bodyweight moves. Logged data only, strength in white,
+// deloads in blue, no lime (the screen has no next action). Bars start at 0.
+const fmtKg = (v: number) => `${+v.toFixed(1)}`
+/** The header's change line, from the start number or the first session: "+13 kg on your start number", "+2 since Dec 7". */
+function deltaText(d: number, unit: string, first: TrendPoint) {
+  const what = first.start ? 'your start number' : short(first.date)
+  if (Math.abs(d) < 0.05) return `Same as ${what}`
+  if (d < 0) return `${fmtKg(-d)}${unit} under ${what}`
+  return `+${fmtKg(d)}${unit} ${first.start ? 'on' : 'since'} ${what}`
+}
+
+/** "+5 kg on last block." / "2.5 kg under last block." / "same as last block." A lower number is a gap, never a warning. */
+function vsLast(d: number) {
+  if (Math.abs(d) < 0.05) return <>same as last block.</>
+  return d > 0 ? <><b>+{fmtKg(d)} kg</b> on last block.</> : <><b>{fmtKg(-d)} kg</b> under last block.</>
+}
+
+/** "Back Squat" -> BACK + squat: the last word in serif italic (the one human word of the screen). */
+function ExTitle({ name }: { name: string }) {
+  const parts = name.split(/(?<=[\s-])/)
+  if (parts.length < 2) return <h1 className="display pf-title">{name}</h1>
+  const last = parts.pop()!
+  return <h1 className="display pf-title">{parts.join('')}<span className="serif">{last.toLowerCase()}</span></h1>
+}
+
+function LiftDetail({ exId }: { exId: string }) {
+  const { s } = useStore()
+  const ex = byId(exId)
+  const weighted = ex.loadType === 'weight'
+  const all = liftSeries(s.logs, exId)
+  const last = all[all.length - 1]
+  const unit = ex.loadType === 'time' ? ' s' : ' reps'
+  const next = useMemo(() => nextWith(s.profile!, s.logs, s.weeks, exId, last?.date), [s.profile, s.logs, s.weeks, exId, last?.date])
+  const [list, setList] = useState(false)
+  // the chart heights follow the phone's height (chartH): draw again when it changes (a fold, split screen)
+  const [, setVh] = useState(0)
+  useEffect(() => { const f = () => setVh(window.innerHeight); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) }, [])
   return (
     <>
-      {opts.length > 1 && <div className="seg">{opts.map(([k, l]) => <button key={k} className={m === k ? 'on' : ''} onClick={() => { haptic.pick(); setM(k) }}>{l}</button>)}</div>}
-      <p className="tiny dim">{help[m]}</p>
-      <Stats pts={pts} fmt={fmt} fmtD={fmt} />
-      <div className="tile"><Chart pts={pts} fmt={fmt} /></div>
-      {rows.length > 0 && <div className="list">
-        {[...rows].reverse().map((x, k) => (
-          <div key={k} className="li">
-            <span className="small muted" style={{ width: 64 }}>{short(x.date)}</span>
-            <span className="grow small">Best set {x.best}{weighted ? '' : timed ? ' s' : ' reps'}</span>
-            <span className="num small">{fmt(x[m])}</span>
-          </div>
-        ))}
+      <ExTitle name={ex.name} />
+      {weighted ? <><RepBestsTile exId={exId} /><MaxTile exId={exId} /></> : <><RepTrendTile exId={exId} unit={unit} /><RepBlocksTile exId={exId} unit={unit} /></>}
+      {/* Last / Next / Sessions (sample 07). The session list sits behind "All sessions", so the screen stays short (review U8) */}
+      {last && <div className="tile pf-stats three">
+        <div><span className="pf-sub">Last</span><span className="qty q-s"><span className="num">{weighted ? fmtKg(last.set.w) : last.most}</span><span className="u">{weighted ? `kg x ${last.set.r}` : unit.trim()}</span></span><span className="pf-sub sm">{fmtDay(last.date)}</span></div>
+        <div><span className="pf-sub">Next</span><span className="qty q-s"><span className="num pf-next">{next ? (next.deload ? 'Deload' : short(next.date)) : 'None'}</span></span><span className="pf-sub sm">{next ? (next.deload ? short(next.date) : 'planned') : 'in 3 weeks'}</span></div>
+        <div><span className="pf-sub">Sessions</span><span className="qty q-s"><span className="num">{all.length}</span></span><button className="pf-sub sm pf-all" onClick={() => { haptic.tap(); setList((x) => !x) }}>{list ? 'Hide' : 'All sessions'}</button></div>
       </div>}
-      <ExportBtn name={byId(exId).name} header={['date', 'estimated_max_kg', 'heaviest_kg', 'volume_kg', 'total_reps', 'best_set']} rows={rows.map((x) => [x.date, x.e1rm, x.top, x.volume, x.reps, x.best])} />
+      {list && <div className="stack gap-4">
+        <span className="tile-title">Recent sessions</span>
+        <div className="list">
+          {[...all].reverse().slice(0, 6).map((x, k) => (
+            <div key={k} className="li pf-row">
+              <span className="small muted" style={{ width: 56 }}>{short(x.date)}</span>
+              <span className="grow small">Best set {x.best}{weighted ? '' : unit}</span>
+              <span className="small muted">{weighted ? `${x.volume.toLocaleString('en-US')} kg total` : `${x.reps}${unit} total`}</span>
+            </div>
+          ))}
+        </div>
+        {all.length > 6 && <span className="tiny dim">{all.length - 6} older session{all.length > 7 ? 's' : ''} in the export.</span>}
+        <ExportBtn name={ex.name} header={['date', 'estimated_max_kg', 'heaviest_kg', 'volume_kg', 'total_reps', 'most_reps_in_a_set', 'best_set']} rows={all.map((x) => [x.date, x.e1rm, x.top, x.volume, x.reps, x.most, x.best])} />
+      </div>}
     </>
+  )
+}
+
+function RepBestsTile({ exId }: { exId: string }) {
+  const { s } = useStore()
+  const d = repBests(s.profile!, s.logs, exId)
+  if (!d) return <div className="tile"><span className="tile-title">Best weight by reps</span><p className="pf-sub mt-4">Log a set with its weight: your best weight at each rep count shows here.</p></div>
+  const { lead } = d
+  const now = blockNum(weekIndexOf(s.profile!.startDate, todayLocal()))
+  const curLabel = d.cur.block === now ? `This block, from ${short(d.cur.from)}` : `${short(d.cur.from)} to ${short(d.cur.to)}`
+  const lastLabel = d.last && (d.last.block === d.cur.block - 1 ? 'Last block' : `${short(d.last.from)} to ${short(d.last.to)}`)
+  const head = lead.cur ?? lead.last!
+  return (
+    <div className="tile">
+      <div className="row between"><span className="tile-title">Best weight by reps</span>{d.last && <span className="pf-sub">This block vs last</span>}</div>
+      <p className="pf-sub mt-4">Best {lead.reps} rep{lead.reps > 1 ? 's' : ''}: <b>{fmtKg(head.kg)} kg</b>{lead.cur && lead.last ? <>, {vsLast(lead.cur.kg - lead.last.kg)}</> : '.'}</p>
+      <RepChart bars={d.bars} />
+      <div className="pf-legend mt-8">
+        <span><i className="pf-lg-fill" />{curLabel}</span>
+        {d.last ? <span><i className="pf-lg-out" />{lastLabel}</span> : <span>Last block appears after your first deload.</span>}
+      </div>
+    </div>
+  )
+}
+
+function RepChart({ bars }: { bars: { reps: number; cur: { kg: number } | null; last: { kg: number } | null }[] }) {
+  const W = 322, H = chartH(92, 128, 150), T = 22, B = 30
+  const top = Math.max(...bars.flatMap((b) => [b.cur?.kg ?? 0, b.last?.kg ?? 0]))
+  const max = top * 1.08 || 1
+  const y = (v: number) => T + ((max - v) * (H - T - B)) / max // from 0: heights compare honestly
+  const slot = W / bars.length, bw = Math.min(18, slot * 0.3)
+  return (
+    <svg className="pf-chart mt-8" viewBox={`0 0 ${W} ${H}`} height={H} role="img" aria-label={bars.map((b) => `${b.reps} reps: ${b.cur ? fmtKg(b.cur.kg) + ' kg' : 'none'}${b.last ? `, last block ${fmtKg(b.last.kg)} kg` : ''}`).join('; ')}>
+      {bars.map((b, i) => {
+        const cx = slot * i + slot / 2
+        const both = b.cur && b.last
+        const label = b.cur ?? b.last!
+        return (
+          <g key={b.reps}>
+            {b.last && <rect x={both ? cx - bw - 2 : cx - bw / 2} y={y(b.last.kg)} width={bw} height={Math.max(1, y(0) - y(b.last.kg))} rx={3} fill="none" stroke="#8A8F96" strokeWidth={1.5} />}
+            {b.cur && <rect x={both ? cx + 2 : cx - bw / 2} y={y(b.cur.kg)} width={bw} height={Math.max(1, y(0) - y(b.cur.kg))} rx={3} fill="#fff" />}
+            <text x={cx} y={y(Math.max(b.cur?.kg ?? 0, b.last?.kg ?? 0)) - 7} textAnchor="middle" className={b.cur ? 'strong' : ''}>{fmtKg(label.kg)}</text>
+            <text x={cx} y={H - 12} textAnchor="middle" className="strong">{b.reps}</text>
+          </g>
+        )
+      })}
+      <text x={W / 2} y={H - 0.5} textAnchor="middle">reps</text>
+      <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,.25)" />
+    </svg>
+  )
+}
+
+function MaxTile({ exId }: { exId: string }) {
+  const { s } = useStore()
+  const { pts, deloads, over10 } = maxTrend(s.profile!, s.logs, exId)
+  const left = [over10 ? 'sets over 10 reps' : '', deloads.length ? 'deload weeks' : ''].filter(Boolean).join(' and ')
+  if (!pts.length && over10) return <TopTile exId={exId} />
+  if (!pts.length) return <div className="tile"><span className="pf-sub">Estimated max</span><p className="pf-sub mt-4">Log a set of 1 to 10 reps outside a deload week: your estimated max starts here.</p></div>
+  const cur = pts[pts.length - 1]
+  const first = pts[0]
+  // An estimate in whole kg (review U22): no decimals that suggest a precision it does not have
+  const delta = pts.length > 1 ? deltaText(Math.round(cur.v) - Math.round(first.v), ' kg', first) : ''
+  return (
+    <div className="tile">
+      <div className="row between" style={{ alignItems: 'flex-end', gap: 12 }}>
+        <div className="stack gap-4"><span className="pf-sub">Estimated max</span><span className="qty"><span className="num">{Math.round(cur.v)}</span><span className="u">kg</span></span></div>
+        {delta && <span className="pf-delta">{delta}</span>}
+      </div>
+      <TrendChart pts={pts} deloads={deloads} />
+      {pts.length < 2 && <p className="pf-sub mt-4">One more session outside a deload week and the line starts.</p>}
+      <Legend start={first.start} deload={deloads.length > 0} startText="Your start number" />
+      <p className="pf-sub sm mt-8">Estimated from your best set each session, not a tested max.{left ? ` ${left[0].toUpperCase()}${left.slice(1)} are left out.` : ''}</p>
+    </div>
+  )
+}
+
+/** A move only logged over 10 reps: no estimated max (Epley stops at 10), its heaviest set each session instead. */
+function TopTile({ exId }: { exId: string }) {
+  const { s } = useStore()
+  const { pts, deloads } = topTrend(s.profile!, s.logs, exId)
+  if (!pts.length) return null
+  const cur = pts[pts.length - 1], first = pts[0]
+  return (
+    <div className="tile">
+      <div className="row between" style={{ alignItems: 'flex-end', gap: 12 }}>
+        <div className="stack gap-4"><span className="pf-sub">Heaviest set</span><span className="qty"><span className="num">{fmtKg(cur.v)}</span><span className="u">kg</span></span></div>
+        {pts.length > 1 && <span className="pf-delta">{deltaText(cur.v - first.v, ' kg', first)}</span>}
+      </div>
+      <TrendChart pts={pts} deloads={deloads} />
+      {pts.length < 2 && <p className="pf-sub mt-4">One more session outside a deload week and the line starts.</p>}
+      <Legend deload={deloads.length > 0} startText="" />
+      <p className="pf-sub sm mt-8">Your sets here are over 10 reps, so no estimated max. Log a set of 10 reps or fewer to start one.</p>
+    </div>
+  )
+}
+
+function Legend({ start, deload, startText }: { start?: boolean; deload: boolean; startText: string }) {
+  if (!start && !deload) return null
+  return (
+    <div className="pf-legend mt-8">
+      {start && <span><i className="pf-lg-dot" />{startText}</span>}
+      {deload && <span><i className="pf-lg-blue" />Deload week, left out</span>}
+    </div>
+  )
+}
+
+/** One point per session on a time axis, a cut axis (a line, not bars), the start number hollow, the best ringed, deload
+ *  sessions as blue ticks on the axis. */
+function TrendChart({ pts, deloads, step }: { pts: TrendPoint[]; deloads: string[]; step?: number }) {
+  if (pts.length < 2) return null
+  const W = 322, H = chartH(62, 88, 104), T = 12, B = 20, R = 30
+  const vals = pts.map((x) => x.v)
+  let lo = Math.min(...vals), hi = Math.max(...vals)
+  const st = step ?? niceStep((hi - lo) / 3 || Math.max(1, hi * 0.05))
+  const ticks: number[] = []
+  for (let v = Math.ceil(lo / st) * st; v <= hi + 1e-9; v += st) ticks.push(+v.toFixed(2))
+  if (!ticks.length) ticks.push(Math.round(hi / st) * st)
+  lo = Math.min(lo, ticks[0]) - st * 0.3; hi = Math.max(hi, ticks[ticks.length - 1]) + st * 0.15
+  const dates = [...pts.map((x) => x.date), ...deloads]
+  const t0 = Math.min(...dates.map((d) => parseIso(d).getTime())), t1 = Math.max(...dates.map((d) => parseIso(d).getTime()))
+  const nudge = pts[0].start && pts[1].date === pts[0].date ? 14 : 0 // a start number dated the first session's day
+  const x0 = (d: string) => ((parseIso(d).getTime() - t0) / (t1 - t0 || 1)) * (W - R - 8 - nudge) + 4 + nudge
+  const x = (d: string, i = -1) => x0(d) - (i === 0 && nudge ? nudge : 0)
+  const y = (v: number) => T + ((hi - v) * (H - T - B)) / (hi - lo || 1)
+  const best = pts.reduce((b, p, i) => (p.v >= pts[b].v ? i : b), 0)
+  const firstD = dates.reduce((a, b) => (a < b ? a : b)), lastD = dates.reduce((a, b) => (a > b ? a : b))
+  const mid = deloads.find((d) => x(d) > 70 && x(d) < W - R - 70)
+  return (
+    <svg className="pf-chart mt-12" viewBox={`0 0 ${W} ${H}`} height={H} role="img" aria-label={`From ${fmtKg(pts[0].v)} on ${short(pts[0].date)} to ${fmtKg(pts[pts.length - 1].v)} on ${short(pts[pts.length - 1].date)}`}>
+      {ticks.slice(-3).map((v) => <g key={v}><line x1={0} x2={W - R + 4} y1={y(v)} y2={y(v)} stroke="rgba(255,255,255,.07)" /><text x={W} y={y(v) + 3.5} textAnchor="end">{fmtKg(v)}</text></g>)}
+      <polyline points={pts.map((p, i) => `${x(p.date, i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')} fill="none" stroke="#fff" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+      {deloads.map((d, i) => <rect key={i} x={x(d) - 5} y={H - B - 1} width={10} height={4} rx={2} fill="#0099FF" />)}
+      {pts.map((p, i) => <circle key={i} cx={x(p.date, i)} cy={y(p.v)} r={i === best ? 4.5 : 3} fill={p.start ? '#16181A' : '#fff'} stroke={i === best ? '#16181A' : p.start ? '#fff' : 'none'} strokeWidth={i === best ? 2 : 1.5} />)}
+      <circle cx={x(pts[best].date, best)} cy={y(pts[best].v)} r={7.5} fill="none" stroke="#fff" strokeWidth={1} />
+      <text x={0} y={H - 3}>{short(firstD)}</text>
+      {mid && <text x={x(mid)} y={H - 3} textAnchor="middle">{short(mid)}</text>}
+      <text x={W - R + 4} y={H - 3} textAnchor="end">{short(lastD)}</text>
+    </svg>
+  )
+}
+function niceStep(raw: number): number {
+  const p = 10 ** Math.floor(Math.log10(raw))
+  const f = raw / p
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p
+}
+
+function RepTrendTile({ exId, unit }: { exId: string; unit: string }) {
+  const { s } = useStore()
+  const { pts, deloads } = repTrend(s.profile!, s.logs, exId)
+  const timed = unit.trim() === 's'
+  const title = timed ? 'Longest hold in one set' : 'Most reps in one set'
+  if (!pts.length) return <div className="tile"><span className="pf-sub">{title}</span><p className="pf-sub mt-4">Log a session outside a deload week: your {timed ? 'longest hold' : 'most reps in one set'} shows here.</p></div>
+  const cur = pts[pts.length - 1], first = pts[0]
+  const u = timed ? ' s' : ''
+  const delta = pts.length > 1 ? deltaText(cur.v - first.v, u, first) : ''
+  return (
+    <div className="tile">
+      <div className="row between" style={{ alignItems: 'flex-end', gap: 12 }}>
+        <div className="stack gap-4"><span className="pf-sub">{title}</span><span className="qty"><span className="num">{cur.v}</span><span className="u">{unit.trim()}</span></span></div>
+        {delta && <span className="pf-delta">{delta}</span>}
+      </div>
+      <TrendChart pts={pts} deloads={deloads} step={niceStep(Math.max(1, (Math.max(...pts.map((p) => p.v)) - Math.min(...pts.map((p) => p.v))) / 2))} />
+      {pts.length < 2 && <p className="pf-sub mt-4">One more session outside a deload week and the line starts.</p>}
+      <Legend start={first.start} deload={deloads.length > 0} startText={`Start number, ${first.v}`} />
+    </div>
+  )
+}
+
+function RepBlocksTile({ exId, unit }: { exId: string; unit: string }) {
+  const { s } = useStore()
+  const d = repBlocks(s.profile!, s.logs, exId)
+  if (!d) return null
+  const now = blockNum(weekIndexOf(s.profile!.startDate, todayLocal()))
+  const curLabel = d.cur.block === now ? `This block, from ${short(d.cur.from)}` : `${short(d.cur.from)} to ${short(d.cur.to)}`
+  const groups: [string, number, number | null][] = [['Most in a set', d.cur.set, d.last?.set ?? null], ['Most in a session', d.cur.session, d.last?.session ?? null]]
+  return (
+    <div className="tile">
+      <div className="row between"><span className="tile-title">{d.last ? 'This block vs last' : 'This block'}</span><span className="pf-sub">{unit.trim()}</span></div>
+      <div className="pf-pairs mt-8">
+        {groups.map(([label, c, l]) => <div key={label} className="stack gap-4"><span className="pf-sub">{label}</span><PairChart cur={c} last={l} /></div>)}
+      </div>
+      <div className="pf-legend mt-8">
+        <span><i className="pf-lg-fill" />{curLabel}</span>
+        {d.last ? <span><i className="pf-lg-out" />{short(d.last.from)} to {short(d.last.to)}</span> : <span>Last block appears after your first deload.</span>}
+      </div>
+      {d.last && d.last.sets !== d.cur.sets && <p className="pf-sub sm mt-8">You logged {d.cur.sets} sets a session this block, {d.last.sets} the last one. Bars start at 0.</p>}
+    </div>
+  )
+}
+
+function PairChart({ cur, last }: { cur: number; last: number | null }) {
+  const W = 150, H = chartH(74, 100, 120), T = 22, B = 2
+  const max = Math.max(cur, last ?? 0) * 1.1 || 1
+  const y = (v: number) => T + ((max - v) * (H - T - B)) / max
+  const bw = 26
+  const xs = last != null ? [W * 0.27, W * 0.73] : [W / 2]
+  return (
+    <svg className="pf-chart" viewBox={`0 0 ${W} ${H}`} height={H} role="img" aria-label={`This block ${cur}${last != null ? `, last block ${last}` : ''}`}>
+      {last != null && <><rect x={xs[0] - bw / 2} y={y(last)} width={bw} height={Math.max(1, y(0) - y(last))} rx={3} fill="none" stroke="#8A8F96" strokeWidth={1.5} /><text x={xs[0]} y={y(last) - 7} textAnchor="middle">{last}</text></>}
+      <rect x={xs[xs.length - 1] - bw / 2} y={y(cur)} width={bw} height={Math.max(1, y(0) - y(cur))} rx={3} fill="#fff" />
+      <text x={xs[xs.length - 1]} y={y(cur) - 7} textAnchor="middle" className="strong">{cur}</text>
+      <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="rgba(255,255,255,.25)" />
+    </svg>
   )
 }
 

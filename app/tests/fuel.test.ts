@@ -23,10 +23,11 @@ const app = (profile: Profile | null, nutrition?: NutritionData): AppState => ({
 const started = (b: BodyStats, extra: NutritionData = {}): NutritionData => ({ ...startNutrition(b, [], S)!, ...extra })
 const MON = '2026-12-07' // week 1, Monday
 
-// 1. The weigh-in log stays off until v1.8: every target is built with log = false
+// 1. The weigh-in log ships in v1.8 and is opt-in: log = false until the member turns weekly weigh-ins on
 {
-  ok('WEIGH_IN_LOG is false until the log ships (v1.8)', WEIGH_IN_LOG === false)
-  ok('fuelState: today and log false, no correction, no weigh-ins', (() => { const st = fuelState({ goalSet: S }, MON); return st.today === MON && st.log === false && !('correction' in st) && st.goalSet === S })())
+  ok('WEIGH_IN_LOG is on (v1.8)', WEIGH_IN_LOG === true)
+  ok('fuelState: today and log false, no correction, no weigh-ins', (() => { const st = fuelState({ goalSet: S }, MON); return st.today === MON && st.log === false && st.correction === undefined && st.goalSet === S })())
+  ok('fuelState: log true once opted in, the correction only then', (() => { const on = fuelState({ goalSet: S, log: true, correction: { kcal: -100, date: S } }, MON); const off = fuelState({ goalSet: S, log: false, correction: { kcal: -100, date: S } }, MON); return on.log === true && on.correction?.kcal === -100 && off.log === false && off.correction === undefined })())
   ok('fuelWeek: the plan week of the date, never under 0', fuelWeek(p1, MON) === 1 && fuelWeek(p1, '2026-11-29') === 0 && fuelWeek(p1, parseIso('2026-12-13')) === 1)
 }
 // 2. Saves without body numbers, targets off
@@ -54,8 +55,11 @@ const MON = '2026-12-07' // week 1, Monday
   ok('check-in saved: one CheckIn, no yes, weight dated today', s1.nutrition!.checkIns!.length === 1 && s1.nutrition!.checkIns![0].yes === false && s1.nutrition!.weightDate === MON && s1.profile!.body!.weightKg === 88, s1.nutrition)
   ok('the cut runs at 250 kcal a day ("no-feedback")', f.target.direction === 'lose' && f.target.raw!.deficit === NO_FEEDBACK_DEFICIT && f.target.raw!.why === 'no-feedback' && f.target.deficit === 250, f.target.raw)
   ok('no-feedback copy: small cut, update the weight at each check-in', f.target.lines[1] === 'Eating 250 kcal less a day takes off about 0.2 kg a week. Without regular weigh-ins, we keep the cut small.' && f.target.lines[2].includes('4-week check-in') && !f.target.logOn, f.target.lines)
-  const withLog = nutritionTarget(s1.profile!.body, p1, 1, [], [], { ...f.st, log: undefined })
+  const withLog = nutritionTarget(s1.profile!.body, p1, 1, [], [], { ...f.st, log: undefined, feedbackSpan: undefined })
   ok('the same member with the log on by default (30 y) would cut 484: the constant is what keeps it at 250', Math.round(withLog.raw!.deficit) === 484 && withLog.raw!.why === 'pace', withLog.raw)
+  // Review L4: in the app, weigh-ins lift the cap only once weights span 21 days (the fast-loss check can then fire)
+  const fresh1 = nutritionTarget(s1.profile!.body, p1, 1, [], [{ date: MON, kg: 88 }], { ...f.st, log: true })
+  ok('app: the first weigh-in keeps the 250 cap, with its own line', fresh1.raw!.deficit === 250 && fresh1.raw!.why === 'no-feedback' && fresh1.lines[1].endsWith('until your weigh-ins cover 3 weeks.'), fresh1.lines)
   ok('status: no check-in due', checkInStatus(f.target) === 'none' && checkInDueDate(s1) === '2027-01-04')
 }
 // 5. The 4-week check-in: due after 28 days, missed after 35

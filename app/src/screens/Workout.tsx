@@ -7,6 +7,7 @@ import { CoachNotes } from '../ui/CoachNotes'
 import { fmtClock, iso, todayLocal } from '../engine/dates'
 import type { PlannedExercise, PlannedSession, StrengthLog } from '../engine/types'
 import { useStore } from '../store'
+import { localStamp } from '../engine/nudge'
 import { ExerciseDetail } from './Library'
 import { Summary } from './Summary'
 import { useBack } from '../back'
@@ -30,6 +31,9 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const { s, d } = useStore()
   const p = s.profile!
   const [started] = useState(() => Date.now())
+  // The start tap (after the check-in): coach messages learn the usual training time from it (engine/nudge.ts)
+  const [startHm] = useState(() => localStamp(new Date(started)))
+  useEffect(() => { d({ t: 'sessionStart', at: startHm }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const now = useNow(1000)
   const [items, setItems] = useState<ExState[]>(() => session.exercises.map((pe) => initEx(pe, suggest(p, s.logs, pe, session.week))))
   const [rest, setRest] = useState<{ until: number; total: number } | null>(null)
@@ -114,7 +118,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     const log: StrengthLog = {
       type: 'strength', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()),
       ...(session.readiness ? { readiness: session.readiness } : {}),
-      durationSec: Math.round((Date.now() - started) / 1000),
+      durationSec: Math.round((Date.now() - started) / 1000), start: startHm.slice(11),
       exercises: items.filter((x) => x.rows.some((r) => r.done)).map((x) => ({ exId: x.pe.exId, rpe: x.rpe ?? 8, sets: x.rows.filter((r) => r.done).map((r) => ({ w: r.w ?? 0, r: r.r, done: true })) })),
     }
     d({ t: 'log', log })

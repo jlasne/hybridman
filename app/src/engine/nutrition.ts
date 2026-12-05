@@ -43,7 +43,8 @@ export interface NutritionState {
   contraception?: boolean // hormonal birth control (R14 questions)
   checkIns?: CheckIn[]
   paused?: string // date a fast-loss override paused the deficit. A new goal restarts it
-  correction?: { kcal: number; date: string } // R13: correction C and the date of its last change. Present once R13 has run
+  correction?: { kcal: number; date: string; prev?: { kcal: number; date: string } | null } // prev: only on a fast-loss override, the correction before it (fuel.ts weighInPatch). R13: correction C and the date of its last change. Present once R13 has run
+  feedbackSpan?: boolean // app rule (review L4): weigh-in feedback lifts the 250 kcal cap only once weights span 21 days
   frozen?: WeekLoads // the week's sessions as first read on Monday: dropped sessions never lower the number
   showKcal?: boolean // Settings "Show my calorie number". Default on, off with an eating disorder
 }
@@ -486,7 +487,13 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   const last = trend[trend.length - 1]
   const sinceLast = daysBetween(last.date, today)
   const fresh = sinceLast <= FRESH_DAYS
-  const feedback = logOn && fresh
+  // st.feedbackSpan (the app sets it, fuel.ts fuelState): feedback counts only once the fast-loss check can fire, meaning a
+  // weight at least 21 days before the latest one, within the last 56 days (weighInCheck's fallback path). Until then the
+  // cut stays at 250 kcal (review L4).
+  const lastE = entries[entries.length - 1]
+  const checkable = entries.some((e) => daysBetween(e.date, lastE.date) >= 21 && daysBetween(e.date, today) <= 56)
+  const waiting = logOn && fresh && st.feedbackSpan === true && !checkable
+  const feedback = logOn && fresh && !waiting
   const startKg = st.goalStartKg ?? (st.goalSet ? entries.find((e) => e.date >= st.goalSet!)?.kg : undefined) ?? b.weightKg
   const goal = adult && !pregnant && !ed && b.goalKg != null && b.goalKg > 0 ? b.goalKg : null
   const goalMode = pickMode(goal, startKg)
@@ -624,7 +631,7 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   else if (why === 'race-block') line2 = raceLine(`you eat ${fmt(deficitShown)} kcal less a day, a smaller cut while your training peaks.`)
   else if (why === 'floor') line2 = `Your target stays at ${fmt(tShown)} to fuel your ${plural(n, 'session')}. Your pace is now ${wTxt(p, -weeklyKg)} a week.`
   else if (why === 'floor-zero') line2 = `Your training needs all of it: you eat at maintenance to fuel your ${plural(n, 'session')}.`
-  else if (why === 'no-feedback') line2 = `Eating ${fmt(deficitShown)} kcal less a day takes off about ${wTxt(p, -weeklyKg)} a week. Without regular weigh-ins, we keep the cut small.`
+  else if (why === 'no-feedback') line2 = `Eating ${fmt(deficitShown)} kcal less a day takes off about ${wTxt(p, -weeklyKg)} a week. ${waiting ? 'We keep the cut small until your weigh-ins cover 3 weeks.' : 'Without regular weigh-ins, we keep the cut small.'}`
   else if (direction === 'lose') line2 = `Eating ${fmt(deficitShown)} kcal less a day takes off about ${wTxt(p, -weeklyKg)} a week, a pace that protects muscle.`
   else if (direction === 'gain') line2 = `Eating ${fmt(surplusShown)} kcal more a day adds about ${wTxt(p, weeklyKg)} a week, a pace that limits fat gain.`
   else if (reached) line2 = COPY.reached
@@ -633,7 +640,7 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   if (excluded === 'kidney' && direction === 'gain') line2 = `${line2} Your doctor or dietitian sets your protein.`
 
   const starting = calibrated ? 'Your number is based on your weigh-ins.'
-    : logOn ? 'This is a starting estimate: your weigh-ins fine-tune it from week 4.'
+    : logOn ? 'This is a starting estimate: your weekly weigh-ins fine-tune it from week 6.' // 6 weekly weigh-ins in 42 days (R13 weekly path)
     : deficit > 0 ? 'This is a starting estimate: update your weight at each 4-week check-in to fine-tune it.'
     : 'This is a starting estimate: it updates each Monday with your plan.'
   const refTxt = String(Math.round(refKg))
@@ -790,7 +797,12 @@ export function weighInCheck(body: NutritionBody | null | undefined, p: Profile,
   const step = gap > 0 ? -size : size
   // A negative step never takes maintenance to the floor or under it (review A10)
   if (step < 0 && t.raw.m0 + c + step <= t.raw.floor) return none('Your weight rises at a target this low: check with a dietitian or doctor.', { ...base, card: 'rising-at-floor' })
-  return { ...base, why: `Your weight moves ${wTxt(p, Math.abs(gap))} a week ${gap > 0 ? 'above' : 'below'} the plan: ${step > 0 ? 'plus' : 'minus'} ${size} kcal a day.`, step, correction: c + step, needsYes: true, pause: false, card: null }
+  // Plain words (review U20): what the weight does against the plan, then what the step would do
+  const g = wTxt(p, Math.abs(gap))
+  const what = t.direction === 'lose' ? `You lose ${g} a week ${gap > 0 ? 'less' : 'more'} than planned.`
+    : t.direction === 'gain' ? `You gain ${g} a week ${gap > 0 ? 'more' : 'less'} than planned.`
+    : `Your weight ${gap > 0 ? 'rises' : 'drops'} ${g} a week.`
+  return { ...base, why: `${what} Your target would go ${step > 0 ? 'up' : 'down'} ${size} kcal a day.`, step, correction: c + step, needsYes: true, pause: false, card: null }
 }
 
 /** Planned deficit (negative) or surplus of week w, kcal a day, for the settle windows. */

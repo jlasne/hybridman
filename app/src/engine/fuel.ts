@@ -5,14 +5,16 @@
 // Body and nutrition data stay on the phone: nothing here logs, and support metadata (support.ts) never reads it.
 import { addDays, iso, parseIso, weekIndexOf } from './dates'
 import {
-  CHECKIN_DAYS, nutritionTarget, redsQuestions, weekLoads, weighInCheck,
-  type FormulaSex, type HealthFlag, type NutritionState, type NutritionTarget, type RedsQuestion,
+  CHECKIN_DAYS, SPACING_DAYS, nutritionTarget, redsQuestions, weekLoads, weighInCheck,
+  type FormulaSex, type HealthFlag, type NutritionState, type NutritionTarget, type RedsQuestion, type WeighIn, type WeighInCheck,
 } from './nutrition'
 import type { AppState, BodyStats, NutritionData, Profile } from './types'
 
-/** The weigh-in log ships in v1.8. Until then nobody has weigh-in feedback, so the engine keeps any cut at 250 kcal a day
- *  ('no-feedback', NO_FEEDBACK_DEFICIT) and the weigh-in correction never runs. Switch on only together with the log screen. */
-export const WEIGH_IN_LOG = false
+/** The weigh-in log ships in v1.8 (screens/Weight.tsx). It is opt-in: a member has weigh-in feedback only once she turns
+ *  weekly weigh-ins on (NutritionData.log, set by her first saved weigh-in). Until then the engine keeps any cut at 250 kcal
+ *  a day ('no-feedback', NO_FEEDBACK_DEFICIT) and no weigh-in correction applies. The engine's own safety checks run as
+ *  before: under 18 never, the fast-loss pause (weighInCheck), the floors. false turns every member back to no feedback. */
+export const WEIGH_IN_LOG = true
 
 /** What a screen dispatches: d({ t: 'fuel', patch }). body: null deletes Profile.body. nutrition: merged into
  *  AppState.nutrition (a key set to undefined is removed); null deletes AppState.nutrition. */
@@ -75,11 +77,17 @@ const clean = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o
 /** The plan week of a date: the Dashboard's week (store.ts currentWeek) on that day. */
 export const fuelWeek = (p: Profile, today: Date | string) => Math.max(0, weekIndexOf(p.startDate, parseIso(isoOf(today))))
 
-/** The engine's state from the save: today's real date, the weigh-in log off until v1.8, no weigh-ins, no correction. */
+/** Weekly weigh-ins on: the flag ships and she turned them on (opt-in, never the engine's age default). */
+export const logOn = (n: NutritionData | undefined) => WEIGH_IN_LOG && n?.log === true
+/** Her typed weigh-ins, oldest first. None while weekly weigh-ins are off: the engine then runs without feedback. */
+export const weighInsOf = (n: NutritionData | undefined): WeighIn[] => (logOn(n) ? [...(n?.weighIns ?? [])].sort((a, b) => a.date.localeCompare(b.date)).map(({ date, kg }) => ({ date, kg })) : [])
+
+/** The engine's state from the save: today's real date, weekly weigh-ins as she set them (off until she opts in), and the
+ *  weigh-in correction only while they are on (a correction from weigh-ins she stopped would go stale). */
 export function fuelState(n: NutritionData | undefined, today: Date | string): NutritionState {
   const x = n ?? {}
   return clean({
-    today: isoOf(today), log: WEIGH_IN_LOG,
+    today: isoOf(today), log: logOn(n), feedbackSpan: true, correction: logOn(n) ? x.correction : undefined,
     goalSet: x.goalSet, goalStartKg: x.goalStartKg, weightDate: x.weightDate, activity: x.activity, bodyFatPct: x.bodyFatPct,
     health: x.health, doctorOk: x.doctorOk, contraception: x.contraception, checkIns: x.checkIns, paused: x.paused,
     frozen: x.frozen, showKcal: x.showKcal,
@@ -94,7 +102,7 @@ export function fuelTarget(s: AppState, today: Date | string): Fuel | null {
   const t = isoOf(today)
   const week = fuelWeek(p, t)
   const st = fuelState(s.nutrition, t)
-  return { target: nutritionTarget(p.body, p, week, s.logs, [], st), st, week, today: t }
+  return { target: nutritionTarget(p.body, p, week, s.logs, weighInsOf(s.nutrition), st), st, week, today: t }
 }
 
 /** Where the check-in stands, read from the target. */
@@ -157,7 +165,8 @@ export const weightPatch = (today: Date | string): FuelPatch => ({ nutrition: { 
 function fastLoss(s: AppState, body: BodyStats, n: Partial<NutritionData>, t: string): boolean {
   const p = s.profile
   if (!p) return false
-  return weighInCheck(body, p, fuelWeek(p, t), s.logs, [], fuelState({ ...(s.nutrition ?? {}), ...n }, t)).pause
+  const next = { ...(s.nutrition ?? {}), ...n }
+  return weighInCheck(body, p, fuelWeek(p, t), s.logs, weighInsOf(next), fuelState(next, t)).pause
 }
 
 /** "No goal" with an eating disorder or a pregnancy (docs/nutrition.md section 3): the goal weight is not kept. */
@@ -263,6 +272,71 @@ export function startNutrition(body: BodyStats | undefined, flags: HealthFlag[] 
     ...(flags != null ? healthPatch(empty, flags, today).nutrition : {}),
   })
 }
+
+// ---------- Weekly weigh-ins (v1.8, screens/Weight.tsx) ----------
+
+/** The weigh-in day, 0 = Monday. Default Wednesday: weight peaks on Sunday and Monday (Orsama 2014). */
+export const weighDayOf = (n: NutritionData | undefined) => n?.weighDay ?? 2
+
+/** "Save weigh-in" (spec 3, rule 7): one save does all. The weigh-in (one per day, the latest typed wins) with today's plan
+ *  saved beside it for the weekly bars, the body weight and its date, weekly weigh-ins on, then the engine's weigh-in check
+ *  on the saved state:
+ *  - losing more than 1% of body weight a week during a cut pauses the cut at once (paused = today, no question asked);
+ *  - the same fast loss outside a cut raises the target by 150 kcal at once (the engine's override);
+ *  - a normal fine-tune needs a "yes" to "Did you eat close to your target most days?" first: the check comes back with
+ *    needsYes and the screen asks (tunePatch). Asked at most once every 14 days.
+ *  check: null when there is no target (no body, targets off). kg: kilograms, rounded to 0.01 (a typed 180.0 lb comes back
+ *  as 180.0 lb). The fast-loss override never stacks: a second save on the same day replaces today's override (it is
+ *  worked out from the correction stored before it, kept in correction.prev), and no override runs within 14 days of the
+ *  last correction (SPACING_DAYS). */
+export function weighInPatch(s: AppState, kg: number, today: Date | string): { patch: FuelPatch; check: WeighInCheck | null } {
+  const t = isoOf(today)
+  const p = s.profile
+  const n = s.nutrition ?? {}
+  const w = Math.round(kg * 100) / 100
+  // Today's own override is replaced, never added to: the check runs on the correction from before it
+  const todays = n.correction?.date === t && n.correction.prev !== undefined
+  const prior = todays ? (n.correction!.prev ?? undefined) : n.correction
+  const fuel = fuelTarget(s, t)
+  const tg = fuel?.target
+  const plan = tg ? (tg.direction === 'lose' ? tg.deficit : tg.direction === 'gain' ? tg.surplus : 0) : undefined
+  const entry = clean({ date: t, kg: w, plan: tg && !tg.kcalHidden ? plan : undefined, maint: tg && !tg.kcalHidden ? tg.maintenance || undefined : undefined })
+  const weighIns = [...(n.weighIns ?? []).filter((x) => x.date !== t), entry].sort((a, b) => a.date.localeCompare(b.date))
+  const nutrition: Partial<NutritionData> = { weighIns, log: true, weightDate: t, ...(n.paused === t ? { paused: undefined } : {}) }
+  const body = p?.body ? { ...p.body, weightKg: w } : undefined
+  if (!p || !body) return { patch: { nutrition }, check: null }
+  const next = applyFuel(s, { body, nutrition: { ...nutrition, correction: prior } })
+  const check = weighInCheck(body, p, fuelWeek(p, t), s.logs, weighInsOf(next.nutrition), fuelState(next.nutrition, t))
+  const spaced = !prior || daysBetweenIso(prior.date, t) >= SPACING_DAYS
+  if (todays) nutrition.correction = prior ? { kcal: prior.kcal, date: prior.date } : undefined
+  if (check.pause) nutrition.paused = t
+  else if (check.card === 'fast-loss' && check.step > 0 && !check.needsYes && spaced) nutrition.correction = { kcal: check.correction, date: t, prev: prior ? { kcal: prior.kcal, date: prior.date } : null }
+  const asked = n.tuneAsked && daysBetweenIso(n.tuneAsked, t) < SPACING_DAYS
+  return { patch: { body, nutrition }, check: check.needsYes && asked ? { ...check, needsYes: false } : check }
+}
+
+/** The answer to "Did you eat close to your target most days?". Yes stores the engine's new correction; no keeps it.
+ *  Either way the question waits 14 days. */
+export function tunePatch(check: WeighInCheck, yes: boolean, today: Date | string): FuelPatch {
+  const t = isoOf(today)
+  return { nutrition: { tuneAsked: t, ...(yes ? { correction: { kcal: check.correction, date: t } } : {}) } }
+}
+
+/** Weekly weigh-ins on or off. Off keeps every weigh-in; the target goes back to no feedback (and no correction). */
+export const logPatch = (on: boolean): FuelPatch => ({ nutrition: { log: on } })
+export const weighDayPatch = (day: number): FuelPatch => ({ nutrition: { weighDay: day } })
+/** Deletes one weigh-in (a typo). When it was the latest one, the body weight and its date go back to the weigh-in before. */
+export function deleteWeighInPatch(s: AppState, date: string): FuelPatch {
+  const all = s.nutrition?.weighIns ?? []
+  const weighIns = all.filter((x) => x.date !== date)
+  const latest = all.length > 0 && all[all.length - 1].date === date
+  const before = weighIns[weighIns.length - 1]
+  const body = s.profile?.body
+  if (!latest || !before || !body) return { nutrition: { weighIns } }
+  return { body: { ...body, weightKg: before.kg }, nutrition: { weighIns, weightDate: before.date } }
+}
+
+const daysBetweenIso = (a: string, b: string) => Math.round((parseIso(b).getTime() - parseIso(a).getTime()) / 86_400_000)
 
 /** The store reducer's 'fuel' case: applies a FuelPatch to the state. */
 export function applyFuel(s: AppState, f: FuelPatch): AppState {

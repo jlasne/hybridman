@@ -4,6 +4,7 @@ import { weekPlan } from './engine/plan'
 import { suggest } from './engine/progress'
 import { zones } from './engine/hr'
 import { applyFuel, migrateFuel, startNutrition, type FuelPatch } from './engine/fuel'
+import { applySched, formedFlag, localStamp, onRestore, recordDeliveries, recordOpen, recordSessionStart, recordTap, toScheduled, type Nudge } from './engine/nudge'
 import type { AppState, Log, Profile, WeekOverride, SessionId, ExerciseLog, TrackedMetric, MetricEntry, NutritionData } from './engine/types'
 
 const KEY = 'hybridman.v1'
@@ -24,26 +25,39 @@ export type Action =
   | { t: 'entry'; e: MetricEntry }
   | { t: 'entryDel'; id: string }
   | { t: 'dismiss'; key: string }
-  | { t: 'set'; patch: Partial<Pick<AppState, 'reminders' | 'lastBackup'>> }
+  | { t: 'set'; patch: Partial<Pick<AppState, 'reminders' | 'lastBackup' | 'paywall'>> }
   | { t: 'fuel'; patch: FuelPatch } // body and nutrition: every patch helper of engine/fuel.ts returns one
   | { t: 'reset' }
+  // Coach messages (engine/nudge.ts): the local usage log. Nothing leaves the phone.
+  | { t: 'opened'; at: string; nowMs: number; shown: number[] } // launch or resume: deliveries first, then the open
+  | { t: 'delivered'; nowMs: number; shown: number[] } // each rebuild
+  | { t: 'tap'; id: number; nowMs: number } // a coach message was tapped
+  | { t: 'nudgeSched'; list: Nudge[]; nowMs: number } // what the rebuild handed to Android
+  | { t: 'sessionStart'; at: string } // the start tap of a session
 
 function reducer(s: AppState, a: Action): AppState {
   switch (a.t) {
-    case 'profile': return { ...EMPTY, profile: a.p, ...(a.n ? { nutrition: a.n } : {}) }
+    // the sign-up visit is the first habit sample (coach messages, spec 2.1)
+    case 'profile': return { ...EMPTY, profile: a.p, ...(a.n ? { nutrition: a.n } : {}), nudge: recordOpen(undefined, localStamp(new Date())) }
     case 'patch': return s.profile ? { ...s, profile: { ...s.profile, ...a.p } } : s
     case 'log': return { ...s, logs: [...s.logs.filter((l) => l.key !== a.log.key), a.log] }
     case 'week': return { ...s, weeks: { ...s.weeks, [a.w]: a.ov } }
     case 'seen': return s.weeks[a.w] ? { ...s, weeks: { ...s.weeks, [a.w]: { ...s.weeks[a.w], seen: true } } } : s
     case 'skip': return { ...s, skipped: { ...s.skipped, [a.key]: true } }
-    case 'replace': return a.s
+    // a restored backup or the demo: nothing of the old schedule counts, so no comeback message fires (nudge.ts onRestore)
+    case 'replace': return { ...a.s, nudge: onRestore(a.s.nudge, localStamp(new Date())) }
     case 'metrics': return { ...s, metrics: a.m }
     case 'entry': return { ...s, entries: [...(s.entries ?? []), a.e] }
     case 'entryDel': return { ...s, entries: (s.entries ?? []).filter((e) => e.id !== a.id) }
     case 'dismiss': return { ...s, dismissed: { ...(s.dismissed ?? {}), [a.key]: true } }
     case 'set': return { ...s, ...a.patch }
     case 'fuel': return applyFuel(s, a.patch)
-    case 'reset': return EMPTY // body and nutrition go with everything else
+    case 'reset': return EMPTY // body and nutrition go with everything else, coach messages too
+    case 'opened': return { ...s, nudge: recordOpen(recordDeliveries(s.nudge, a.nowMs, a.shown), a.at) }
+    case 'delivered': return { ...s, nudge: recordDeliveries(s.nudge, a.nowMs, a.shown) }
+    case 'tap': return { ...s, nudge: recordTap(s.nudge, a.id, a.nowMs) }
+    case 'nudgeSched': return { ...s, nudge: applySched(s.nudge, a.list.map(toScheduled), a.nowMs, formedFlag(s, new Date(a.nowMs))) }
+    case 'sessionStart': return { ...s, nudge: recordSessionStart(s.nudge, a.at) }
   }
 }
 

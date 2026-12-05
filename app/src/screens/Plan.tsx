@@ -14,6 +14,8 @@ import { useBack } from '../back'
 import { SessionPreview } from './SessionPreview'
 import { ExerciseList } from './Library'
 import { LogDetail, logSummary } from '../ui/LogDetail'
+import Programs from './Programs'
+import { programLabel, visiblePresets } from '../engine/programs'
 import './program.css'
 
 type View = 'week' | 'plan' | 'exercises'
@@ -45,6 +47,7 @@ export default function Plan({ onStart, onOpen }: { onStart: (s: PlannedSession)
   const [rules, setRules] = useState(false)
   const [logOpen, setLogOpen] = useState<Log | null>(null)
   const [history, setHistory] = useState(false)
+  const [programs, setPrograms] = useState(false) // v1.8: Programs by goal, over the tab
   const tIdx = weekday(todayLocal())
   // Android Back on Plan or Exercises: the week first
   useBack(view !== 'week', () => setView('week'))
@@ -61,13 +64,14 @@ export default function Plan({ onStart, onOpen }: { onStart: (s: PlannedSession)
       </div>
 
       {view === 'week' && <WeekView p={p} w={w} cw={cw} setW={setW} onPreview={setPreview} onLog={setLogOpen} />}
-      {view === 'plan' && <PlanView p={p} cw={cw} onWeek={openWeek} onRules={() => { haptic.tap(); setRules(true) }} onHistory={() => { haptic.tap(); setHistory(true) }} />}
+      {view === 'plan' && <PlanView p={p} cw={cw} onWeek={openWeek} onRules={() => { haptic.tap(); setRules(true) }} onHistory={() => { haptic.tap(); setHistory(true) }} onPrograms={() => { haptic.tap(); setPrograms(true) }} />}
       {view === 'exercises' && <ExerciseList onOpen={onOpen} />}
 
       <Sheet open={!!preview} onClose={() => setPreview(null)}>
         {preview && <SessionPreview s={preview} onStart={preview.week === cw ? () => { const x = preview; setPreview(null); onStart(x) } : undefined} startLabel={preview.day === tIdx ? 'Start session' : 'Train it today'} />}
       </Sheet>
       <Sheet open={rules} onClose={() => setRules(false)}><HowItWorks /></Sheet>
+      {programs && <Programs onClose={() => setPrograms(false)} />}
       <Sheet open={!!logOpen} onClose={() => setLogOpen(null)}>{logOpen && <LogDetail log={logOpen} />}</Sheet>
       <Sheet open={history} onClose={() => setHistory(false)}>
         <div className="stack gap-12">
@@ -181,7 +185,7 @@ function planSub(x: PlannedSession): string {
 }
 
 // ---------------------------------------------------------------- Plan: the program and the weeks ahead
-function PlanView({ p, cw, onWeek, onRules, onHistory }: { p: Profile; cw: number; onWeek: (w: number) => void; onRules: () => void; onHistory: () => void }) {
+function PlanView({ p, cw, onWeek, onRules, onHistory, onPrograms }: { p: Profile; cw: number; onWeek: (w: number) => void; onRules: () => void; onHistory: () => void; onPrograms: () => void }) {
   const { s } = useStore()
   const prog = useMemo(() => program(p, cw, s.logs), [p, cw, s.logs])
   const bw = blockWeek(cw)
@@ -226,6 +230,12 @@ function PlanView({ p, cw, onWeek, onRules, onHistory }: { p: Profile; cw: numbe
           </button>
         )}
       </div>
+      {/* v1.8: the program library and Build your own (Programs.tsx) */}
+      <button className="tile li prog-programs" onClick={onPrograms}>
+        <span className="ico-circle sm"><Icon n="plan" s={18} /></span>
+        <span className="grow stack"><span className="tile-title">Programs by goal</span><span className="tile-sub">{programLabel(p)} · {visiblePresets(s).length} programs, or build your own</span></span>
+        <Icon n="chevron" s={16} />
+      </button>
       <button className="tile li prog-rules" onClick={onRules}>
         <span className="ico-circle sm"><Icon n="info" s={18} /></span>
         <span className="grow stack"><span className="tile-title">How your plan works</span><span className="tile-sub">{RULES.length} rules behind every load and run</span></span>
