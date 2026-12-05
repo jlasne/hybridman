@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon, Qty, Sheet, Stepper, Why, haptic, useNow, Gloss } from '../ui/kit'
 import { HrSetupForm, HrWhy } from '../ui/HrZones'
 import { ZONE_INFO, zoneOf, zoneText, zones } from '../engine/hr'
-import { fmtClock, fmtPace, iso, todayLocal } from '../engine/dates'
+import { fmtClock, fmtDur, fmtPace, iso, todayLocal } from '../engine/dates'
 import { CoachNotes } from '../ui/CoachNotes'
 import { WALK_STAGES } from '../engine/coach'
 import type { PlannedSession, RunLog, RunStep } from '../engine/types'
@@ -193,7 +193,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
               sub={hasZones ? zoneText(p.hr, run.zone) : 'Set your zones'} onClick={openZones} />
             <Target lead={run.lead === 'pace'} label={run.type === 'intervals' ? 'Rep pace' : 'Pace guide'}
               val={lead?.pace ? fmtPace(lead.pace) : 'By feel'} sub={run.lead === 'pace' ? 'per km, every rep' : 'per km, changes with the day'} />
-            <Target label={run.type === 'intervals' ? 'Distance' : 'Time'} val={run.type === 'intervals' ? `${run.distanceKm} km` : `${run.totalMin} min`} sub={run.type === 'intervals' ? `about ${run.totalMin} min` : `about ${run.distanceKm} km`} />
+            <Target label={run.type === 'intervals' ? 'Distance' : 'Time'} val={run.type === 'intervals' ? `${run.distanceKm} km` : fmtDur(run.totalMin)} sub={run.type === 'intervals' ? `about ${fmtDur(run.totalMin)}` : `about ${run.distanceKm} km`} />
           </div>
           {!hasZones && (
             <button className="tile row gap-12" onClick={openZones}>

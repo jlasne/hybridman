@@ -1,19 +1,23 @@
 // Onboarding v3 (v1.7). One question per screen, a title and nothing else, the answers fill the height. No numbers
 // here: the numbers guide asks them after the reveal (screens/Guide.tsx), and the app opens it because needsSetup is
 // true. Spec: v1.7 sections 1.4, 2, 2.1, 2.2, 3, 4. Design: v1.7 sections 4, 5, 7.8, 8. Styles: ./onboarding.css.
+// v1.8: realistic weekly time ("3h45", warm-ups included), Male or Female only, cm or ft in and kg or lb (stored metric,
+// Profile.units), the weight goal starts with Lose / Gain / Keep, App Store replaces "My gym", the reveal shows the next
+// 7 days from today, and no step scrolls at 390x844 or 360x740 (an open competition card stands alone).
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Icon, Mark, Qty, haptic, type IconName } from '../ui/kit'
 import { useBack } from '../back'
 import { nudge, reducedMotion, useCountUp } from '../ui/fx'
-import { DAY_LONG, DAY_SHORT, addDays, fmtDay, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
+import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
 import { META, baseAssign, sessionsFor, weekPlan } from '../engine/plan'
 import { RACE_LABEL, RACE_TRAINS } from '../engine/coach'
 import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup } from '../data/exercises'
-import { SOURCE_LABEL, SOURCE_ORDER, inferExperience, loadProjection, weeklyTime, weeksAway, type LoadProjection } from '../engine/onboarding'
+import { APP_STORE, SOURCE_ASK, SOURCE_LABEL, inferExperience, loadProjection, sourceSave, weeklyTime, weeksAway, type LoadProjection, type SourcePick } from '../engine/onboarding'
 import { anchorOf, makeTarget, targetChoices, targetEffect, targetKinds } from '../engine/target'
-import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, Source, TargetKind, TargetWeeks } from '../engine/types'
+import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, TargetKind, TargetWeeks, Units } from '../engine/types'
+import { cmToIn, defaultUnits, inToCm, kgToLb, lbToKg } from '../engine/units'
 import { applyFuel, checkInPatch, fuelTarget, healthStart, startNutrition, type CheckInResult, type HealthPick } from '../engine/fuel'
-import { ADULT_AGE, goalAllowed } from '../engine/nutrition'
+import { ADULT_AGE, MODE_BAND, goalAllowed, goalPace } from '../engine/nutrition'
 import { HealthChoices, NutritionNote } from '../ui/HealthForm'
 import { CheckInForm } from '../ui/CheckInForm'
 import { DEFAULT_REMINDERS, askReminderPermission, native } from '../native'
@@ -21,8 +25,13 @@ import { newProfileStart, useStore } from '../store'
 import './onboarding.css'
 
 type Scr = 'welcome' | 'goal' | 'coach' | 'setup' | 'days' | 'race' | 'target' | 'graph'
-  | 'sex' | 'age' | 'height' | 'weight' | 'goalkg' | 'health' | 'checkin' | 'source' | 'name' | 'build' | 'reveal'
+  | 'sex' | 'age' | 'height' | 'weight' | 'goaldir' | 'goalkg' | 'health' | 'checkin' | 'source' | 'name' | 'build' | 'reveal'
 type Goal = 'only' | 'sfirst' | 'balanced' | 'rfirst'
+type GoalDir = 'lose' | 'gain' | 'keep'
+/** Every question in flow order: the progress bar counts a step that may still be asked (see `total`). */
+const ORDER: Scr[] = ['goal', 'coach', 'setup', 'days', 'race', 'target', 'graph', 'sex', 'age', 'height', 'weight', 'goaldir', 'goalkg', 'health', 'checkin', 'source', 'name']
+/** The most a gain goal can add: 20 kg (44 lb). */
+const GAIN_MAX_KG = 20
 
 const PRIORITY: Record<Exclude<Goal, 'only'>, Priority> = { sfirst: 'strength', balanced: 'balanced', rfirst: 'run' }
 const GOAL_LABEL: Record<Goal, string> = { only: 'Strength only', sfirst: 'Strength first', balanced: 'Balanced', rfirst: 'Running first' }
@@ -63,10 +72,13 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [age, setAge] = useState<number | null>(null)
   const [height, setHeight] = useState<number | null>(null)
   const [weight, setWeight] = useState<number | null>(null)
-  const [goalKg, setGoalKg] = useState<number | null>(null) // null: "No weight goal, just fuel my training"
+  const [goalDir, setGoalDir] = useState<GoalDir | null>(null) // Lose / Gain / Keep my weight: the dial follows for lose or gain
+  const [goalKg, setGoalKg] = useState<number | null>(null) // the dial's goal, kept only with lose or gain
+  const [dropT, setDropT] = useState<TargetKind | null>(null) // a target the weight goal pulled against: dropped, said on the dial
+  const [units, setUnits] = useState<Units>(() => defaultUnits()) // display only: the numbers are stored in cm and kg
   const [health, setHealth] = useState<HealthPick>(null) // the health screen: null = nothing picked, [] = "None of these"
   const [checkIn, setCheckIn] = useState<CheckInResult | null>(null) // the under-fueling check-in, when the engine asks it
-  const [source, setSource] = useState<Source | null>(null)
+  const [source, setSource] = useState<SourcePick | null>(null)
   const [sourceText, setSourceText] = useState('')
   const [name, setName] = useState('')
   const [remind, setRemind] = useState(false)
@@ -82,7 +94,8 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   // ---------- The draft profile: the real engine runs on it at every step ----------
   const inferred = inferExperience(coach ?? 'self')
   const kind = raceKind && raceKind !== 'none' ? raceKind : null
-  const body: BodyStats | undefined = sex && age && height && weight ? { sex, age, heightCm: height, weightKg: weight, ...(goalKg != null ? { goalKg } : {}) } : undefined
+  const goal_ = goalDir === 'lose' || goalDir === 'gain' ? goalKg : null // "Keep my weight": no goal weight
+  const body: BodyStats | undefined = sex && age && height && weight ? { sex, age, heightCm: height, weightKg: weight, ...(goal_ != null ? { goalKg: goal_ } : {}) } : undefined
   const draft: Profile = useMemo(() => ({
     name: name.trim(), mode: hybrid ? 'hybrid' : 'strength', days: [...days].sort((a, b) => a - b), experience: inferred.experience,
     setup: setup ?? 'gym', fiveK: null, baselines: {}, startDate, firstDay: weekday(today), swaps: {},
@@ -92,7 +105,8 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     ...(raceKind === 'none' && tKind && tWeeks ? { target: makeTarget(startDate, tKind, tWeeks, today) } : {}),
     ...(hybrid ? { priority: PRIORITY[goal as Exclude<Goal, 'only'>] } : {}),
     ...(body ? { body } : {}),
-  }), [name, hybrid, days, inferred.experience, setup, startDate, today, kind, noDate, raceDate, raceKind, tKind, tWeeks, goal, body?.sex, body?.age, body?.heightCm, body?.weightKg, body?.goalKg]) // eslint-disable-line react-hooks/exhaustive-deps
+    units,
+  }), [units, name, hybrid, days, inferred.experience, setup, startDate, today, kind, noDate, raceDate, raceKind, tKind, tWeeks, goal, body?.sex, body?.age, body?.heightCm, body?.weightKg, body?.goalKg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The check-in step: only when the engine, given the answers so far, holds a cut back for it (target.needs has 'check-in').
   // Before the health answer it reads "None of these", so the progress already counts the step for a loss goal.
@@ -104,14 +118,17 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   }, [adult, draft, health, today])
 
   const questions: Scr[] = ['goal', 'coach', 'setup', 'days', 'race', ...(noRace ? ['target' as Scr] : []), 'graph', 'sex', 'age', 'height', 'weight',
-    ...(adult ? ['goalkg'] as Scr[] : []), 'health', ...(asksCheckIn ? ['checkin' as Scr] : []), 'source', 'name']
+    ...(adult ? ['goaldir', ...(goalDir !== 'keep' ? ['goalkg'] : [])] as Scr[] : []), 'health', ...(asksCheckIn ? ['checkin' as Scr] : []), 'source', 'name']
   const flow: Scr[] = ['welcome', ...questions, 'build', 'reveal']
   const qi = questions.indexOf(scr)
-  // A stable denominator, so the bar never moves back while she answers: up to the age screen she counts as an adult (the
-  // goal weight step), and up to the health screen the check-in counts, whatever the dial or the health picks say. Once
-  // she moves past them, a step that is not asked leaves the count and the bar jumps forward.
-  const early = qi >= 0 && qi <= questions.indexOf('age')
-  const total = questions.length + (early && !adult ? 1 : 0) + ((early || adult) && !asksCheckIn && qi >= 0 && qi <= questions.indexOf('health') ? 1 : 0)
+  // A stable denominator, so the bar never moves back while she answers: a step that may still be asked counts until the
+  // screen that decides it is behind her (the age for both goal weight steps, "Keep my weight" for the dial, the health
+  // answers for the check-in). Then a step that is not asked leaves the count and the bar jumps forward.
+  const pos = ORDER.indexOf(scr)
+  const pending = (decider: Scr) => pos >= 0 && pos <= ORDER.indexOf(decider)
+  const total = questions.length
+    + (!adult ? (pending('age') ? 2 : 0) : goalDir === 'keep' && pending('goaldir') ? 1 : 0)
+    + (!asksCheckIn && pending(adult ? 'health' : 'age') ? 1 : 0)
   const k = qi < 0 ? (scr === 'welcome' ? 0 : 1) : (qi + 1) / total
 
   // Timeouts read the latest answers through refs: a pick changes the flow before the next step comes.
@@ -169,8 +186,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       ...draft,
       ...(draft.body && goalless ? { body: noGoal(draft.body) } : {}),
       signup: {
-        v: 3, at: iso(today), coach: coach ?? 'self', source,
-        ...(source === 'other' && sourceText.trim() ? { sourceText: sourceText.trim().slice(0, 24) } : {}),
+        v: 3, at: iso(today), coach: coach ?? 'self', ...sourceSave(source, sourceText),
         experienceFrom: inferred.from, weeklyMin: weeklyTime(draft).weeklyMin,
       },
     }
@@ -206,7 +222,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
             if (g === 'only' && raceFam && !STRENGTH_FAMS.includes(raceFam)) { setRaceFam(null); setRaceKind(null); setRaceDate(''); setNoDate(false) }
             if (tKind && !targetKinds(g === 'only' ? 'strength' : 'hybrid').includes(tKind)) { setTKind(null); setTWeeks(null) }
           })} items={([
-            ['only', 'dumbbell'], ['sfirst', 'flame'], ['balanced', 'bolt'], ['rfirst', 'run'],
+            ['only', 'dumbbell'], ['sfirst', 'lift'], ['balanced', 'bolt'], ['rfirst', 'run'],
           ] as [Goal, IconName][]).map(([g, icon]) => ({ k: g, icon, t: GOAL_LABEL[g], s: line(g) }))} />
         </Frame>
       )
@@ -239,16 +255,16 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       onKind={(x) => { if (locked()) return; haptic.pick(); setRaceKind(x); setNoDate(false) }}
       onDate={(v) => { setRaceDate(v); setNoDate(false) }}
       onNoDate={() => choose('nodate', () => { setNoDate(true); setRaceDate('') })}
+      onClose={() => { if (locked()) return; haptic.tap(); setRaceFam(null); setRaceKind(null); setRaceDate(''); setNoDate(false) }}
       onNext={cta(next)} />; break
     case 'target': body_ = <TargetStep {...common} p={draft} kind={tKind} weeks={tWeeks} today={today} startDate={startDate}
-      onKind={(x) => { if (locked()) return; haptic.pick(); setTKind(x) }} onWeeks={(w) => { haptic.pick(); setTWeeks(w) }} onNext={cta(next)} />; break
+      onKind={(x) => { if (locked()) return; haptic.pick(); setTKind(x); setDropT(null) }} onWeeks={(w) => { haptic.pick(); setTWeeks(w) }} onNext={cta(next)} />; break
     case 'graph': body_ = <GraphStep {...common} p={draft} today={today} onNext={cta(next)} />; break
     case 'sex': body_ = (
       <Frame {...common} title={<>Your <em>sex</em>?</>}>
         <Answers picked={picked} value={sex} onPick={(x) => choose(x, () => setSex(x))} items={[
           { k: 'male', icon: 'male', t: 'Male' },
           { k: 'female', icon: 'female', t: 'Female' },
-          { k: 'both', icon: 'sex', t: 'Show me both', s: 'Averages both formulas' },
         ]} />
         <p className="obx-hint in" style={I(7)}><Icon n="lock" s={14} />Sets your daily calories and protein. Stays on this phone.</p>
       </Frame>
@@ -258,34 +274,87 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
         <Dial value={age} set={setAge} min={16} max={80} step={1} anchor={30} unit="years" label="Age" onEnter={() => dialNext(age, next)} />
       </Frame>
     ); break
-    case 'height': body_ = (
-      <Frame {...common} title={<>How <em>tall</em> are you?</>} foot={dial(height, next)}>
-        <Dial value={height} set={setHeight} min={130} max={220} step={1} anchor={sex === 'female' ? 165 : sex === 'both' ? 171 : 178} unit="cm" label="Height"
-          help={height ? ftIn(height) : null} onEnter={() => dialNext(height, next)} />
+    case 'height': {
+      // cm or feet and inches: the dial counts in the chosen unit, the profile keeps whole cm
+      const ft = units.height === 'ftin'
+      const anchorCm = sex === 'female' ? 165 : sex === 'both' ? 171 : 178
+      body_ = (
+        <Frame {...common} title={<>How <em>tall</em> are you?</>} foot={dial(height, next)}>
+          <Dial key={units.height} value={height == null ? null : ft ? cmToIn(height) : height} set={(v) => setHeight(ft ? inToCm(v) : v)}
+            min={ft ? 51 : 130} max={ft ? 87 : 220} step={1} anchor={ft ? cmToIn(anchorCm) : anchorCm} unit={ft ? 'in' : 'cm'} label="Height" ftin={ft}
+            top={<UnitSwitch value={units.height} set={(h) => setUnits({ ...units, height: h })} items={[['cm', 'cm'], ['ftin', 'ft in']]} label="Height unit" />}
+            onEnter={() => dialNext(height, next)} />
+        </Frame>
+      )
+      break
+    }
+    case 'weight': {
+      const lb = units.weight === 'lb'
+      const anchorKg = sex === 'female' ? 65 : sex === 'both' ? 72 : 80
+      body_ = (
+        <Frame {...common} title={<>What do you <em>weigh</em>?</>} foot={dial(weight, next)}>
+          <Dial key={units.weight} value={weight == null ? null : lb ? kgToLb(weight) : weight} set={(v) => { setWeight(lb ? lbToKg(v) : v); setGoalKg(null) }}
+            min={lb ? 77 : 35} max={lb ? 551 : 250} step={lb ? 1 : 0.5} anchor={lb ? kgToLb(anchorKg) : anchorKg} unit={lb ? 'lb' : 'kg'} label="Weight" decimals={!lb}
+            top={<UnitSwitch value={units.weight} set={(w) => setUnits({ ...units, weight: w })} items={[['kg', 'kg'], ['lb', 'lb']]} label="Weight unit" />}
+            onEnter={() => dialNext(weight, next)} />
+        </Frame>
+      )
+      break
+    }
+    case 'goaldir': {
+      // First the direction. "Keep my weight" fuels the training with no goal weight; lose or gain opens the dial.
+      // A "Lose fat" target suggests Lose weight, "Build muscle" Gain weight. The other way drops the target (said on the dial).
+      const tK = raceKind === 'none' ? tKind : null
+      const hint: GoalDir | null = tK === 'fat' ? 'lose' : tK === 'muscle' ? 'gain' : null
+      body_ = (
+      <Frame {...common} title={<>Your weight <em>goal</em>?</>}>
+        <Answers picked={picked} value={goalDir ?? hint} onPick={(x) => choose(x, () => {
+          if (x !== goalDir) setGoalKg(null)
+          setGoalDir(x)
+          if ((tK === 'fat' && x === 'gain') || (tK === 'muscle' && x === 'lose')) { setDropT(tK); setTKind(null); setTWeeks(null) } else setDropT(null)
+        })} items={[
+          { k: 'lose', icon: 'flame', t: 'Lose weight' },
+          { k: 'gain', icon: 'fist', t: 'Gain weight' },
+          { k: 'keep', icon: 'scale', t: 'Keep my weight' },
+        ]} />
+        <p className="obx-hint in" style={I(6)}><Icon n="lock" s={14} />Sets your daily calories. Stays on this phone.</p>
       </Frame>
-    ); break
-    case 'weight': body_ = (
-      <Frame {...common} title={<>What do you <em>weigh</em>?</>} foot={dial(weight, next)}>
-        <Dial value={weight} set={setWeight} min={35} max={250} step={0.5} anchor={sex === 'female' ? 65 : sex === 'both' ? 72 : 80} unit="kg" label="Weight" decimals
-          help={weight ? `${Math.round(weight * 2.20462)} lb` : null} onEnter={() => dialNext(weight, next)} />
-      </Frame>
-    ); break
+      )
+      break
+    }
     case 'goalkg': {
-      const g = goalKg ?? weight ?? 0
-      const diff = +(g - (weight ?? g)).toFixed(1)
+      const w = weight ?? 80
+      const gain = goalDir === 'gain'
+      const lb = units.weight === 'lb'
+      // The dial moves one way only: under today's weight to lose, over it (20 kg at most) to gain, starting outside the 2%
+      // band where the plan eats at maintenance (nutrition.ts MODE_BAND). First value: 5% away. A goal kept from before
+      // counts only on the chosen side and in range (a changed weight resets it).
+      const wLb = kgToLb(w)
+      const lo = lb ? (gain ? Math.ceil(wLb * (1 + MODE_BAND)) + 1 : 77) : (gain ? Math.ceil(w * (1 + MODE_BAND) * 2) / 2 + 0.5 : 35)
+      const hi = lb ? (gain ? wLb + kgToLb(GAIN_MAX_KG) : Math.floor(wLb * (1 - MODE_BAND)) - 1) : (gain ? Math.min(250, w + GAIN_MAX_KG) : Math.floor(w * (1 - MODE_BAND) * 2) / 2 - 0.5)
+      const inRange = (x: number) => { const v = lb ? kgToLb(x) : x; return v >= lo && v <= hi }
+      const g0 = Math.round(w * (gain ? 1.05 : 0.95) * 2) / 2
+      const g = goalKg != null && (gain ? goalKg > w : goalKg < w) && inRange(goalKg) ? goalKg : lb ? lbToKg(Math.min(hi, Math.max(lo, kgToLb(g0)))) : Math.min(hi, Math.max(lo, g0))
+      const diffKg = +(g - w).toFixed(1)
       // A goal under the BMI floor (20, or 22 from 70) is refused: one line, Continue off. No minimum is ever offered.
       const refused = !!(sex && age && height && weight) && goalAllowed({ sex, age, heightCm: height, weightKg: weight }, g) === 'too-low'
-      const save = () => { if (refused) { haptic.warn(); nudge(document.querySelector('.obx-dial .ctl')); return } cta(() => { setGoalKg(diff === 0 ? null : g); next() })() }
+      const save = () => { if (refused) { haptic.warn(); nudge(document.querySelector('.obx-dial .ctl')); return } cta(() => { setGoalKg(g); next() })() }
+      const amount = lb ? `${Math.abs(kgToLb(g) - wLb)} lb` : `${Math.abs(diffKg)} kg`
+      // The pace the plan starts at: "About 18 weeks at 1 lb a week"
+      const pace = goalPace(draft, w, gain ? 'gain' : 'lose')
+      const paceTxt = lb ? `${Math.round(pace * 2.20462 * 10) / 10} lb` : `${Math.round(pace * 10) / 10} kg`
+      const wks = Math.max(1, Math.ceil(Math.abs(diffKg) / pace))
       body_ = (
         <Frame {...common} title={<>Your goal <em>weight</em>?</>}
-          foot={<>
-            <button className={`obx-btn ${refused ? 'off' : ''}`} aria-disabled={refused} onClick={save}>Continue</button>
-            <button className="obx-link" onClick={() => { if (locked()) return; haptic.tap(); setGoalKg(null); next() }}>No weight goal, just fuel my training</button>
-          </>}>
-          <Dial value={g} set={setGoalKg} min={35} max={250} step={0.5} anchor={weight ?? 80} unit="kg" label="Goal weight" decimals
+          foot={<button className={`obx-btn ${refused ? 'off' : ''}`} aria-disabled={refused} onClick={save}>Continue</button>}>
+          <Dial key={`${goalDir}-${units.weight}`} value={lb ? kgToLb(g) : g} set={(v) => setGoalKg(lb ? lbToKg(v) : v)}
+            min={lo} max={hi}
+            step={lb ? 1 : 0.5} anchor={lb ? kgToLb(g) : g} unit={lb ? 'lb' : 'kg'} label="Goal weight" decimals={!lb}
+            top={<UnitSwitch value={units.weight} set={(x) => setUnits({ ...units, weight: x })} items={[['kg', 'kg'], ['lb', 'lb']]} label="Weight unit" />}
             onEnter={save}
-            help={diff === 0 ? 'Same as today' : `${Math.abs(diff)} kg to ${diff < 0 ? 'lose' : 'gain'} (${Math.round(Math.abs(diff) * 2.20462)} lb)`} />
+            help={`${amount} to ${gain ? 'gain' : 'lose'}. About ${wks} week${wks === 1 ? '' : 's'} at ${paceTxt} a week.`} />
           {refused && <p className="obx-note warn obx-refused" role="status">That goal is below the range we support for your height.</p>}
+          {!refused && dropT && <p className="obx-note obx-refused" role="status">Your {TARGET_ROW[dropT]} target is off: it pulls the other way.</p>}
         </Frame>
       )
       break
@@ -338,8 +407,6 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   )
 }
 
-/** "5 ft 10 in": the height helper. */
-const ftIn = (cm: number) => { const t = Math.round(cm / 2.54); return `${Math.floor(t / 12)} ft ${t % 12} in` }
 /** The body numbers without a goal weight. */
 const noGoal = ({ goalKg: _g, ...rest }: BodyStats): BodyStats => rest
 
@@ -451,7 +518,6 @@ function DaysStep({ leaving, dir, draft, days, setDays, onNext }: Common & { dra
   const ok = days.length >= 2
   const wt = useMemo(() => (ok ? weeklyTime(draft) : null), [draft, ok])
   const assign = useMemo(() => (ok ? baseAssign({ ...draft, firstDay: null }, 1) : {}), [draft, ok])
-  const full = useMemo(() => (ok ? weekPlan({ ...draft, firstDay: null }, 1, undefined, []).filter((s) => s.day != null) : []), [draft, ok])
   const byDay = new Map<number, string>()
   for (const [id, dd] of Object.entries(assign)) if (dd != null) byDay.set(dd, id)
   const toggle = (x: number) => {
@@ -460,12 +526,8 @@ function DaysStep({ leaving, dir, draft, days, setDays, onNext }: Common & { dra
     setDays([...days, x]); haptic.pick()
   }
   const cont = () => { if (!ok) { haptic.warn(); nudge(msg.current); return } onNext() }
-  const hours = wt ? Math.max(2, Math.round(wt.weeklyMin / 30)) / 2 : 0
-  // The split of a full week: lifting and running (hybrid), legs and upper body (strength: full-body sessions count for both)
-  const per = (f: 'upper' | 'lower') => full.filter((s) => s.kind === 'strength' && (META[s.id].focus === f || META[s.id].focus === 'full')).length
-  const lifts = full.filter((s) => s.kind === 'strength').length, runs = full.length - lifts
   return (
-    <Frame leaving={leaving} dir={dir} title={<>Which <em>days</em> can you train?</>}
+    <Frame leaving={leaving} dir={dir} className="obx-daysx" title={<>Which <em>days</em> can you train?</>}
       foot={<button className={`obx-btn ${ok ? '' : 'off'}`} aria-disabled={!ok} onClick={cont}>Continue</button>}>
       <div ref={box} className="obx-days in" style={I(1)}>
         {DAY_SHORT.map((dn, x) => {
@@ -482,31 +544,21 @@ function DaysStep({ leaving, dir, draft, days, setDays, onNext }: Common & { dra
         })}
       </div>
       {maxHit && days.length >= 6 && <p className="obx-note warn">6 days is the max. 1 full rest day keeps you progressing.</p>}
+      {wt && wt.runMin > 0 && wt.liftMin > 0 && (() => {
+        // The split adds up to the weekly total shown: lifting to 5 min, running the rest
+        const lift = Math.round(wt.liftMin / 5) * 5
+        return <p className="obx-split in" style={I(3)}>Lifting <b>{fmtDur(lift)}</b> · Running <b>{fmtDur(Math.max(5, wt.roundedMin - lift))}</b></p>
+      })()}
       {wt ? (
+        // The real time to set aside: warm-up, warm-up sets, work, rest, changeovers and cool-down (plan.ts strengthMinutes)
         <div className="obx-stats fill in" style={I(2)}>
           <div className="tile obx-stat">
             <Icon n="calendar" s={22} />
-            <div className="v"><Qty v={wt.n} u={wt.n === 1 ? 'session' : 'sessions'} size="l" /><span className="tile-sub">{wt.min === wt.max ? `${wt.min} min each` : `${wt.min} to ${wt.max} min each`}</span></div>
+            <div className="v"><Qty v={wt.n} u={wt.n === 1 ? 'session' : 'sessions'} size="l" /><span className="tile-sub">{wt.min === wt.max ? `${fmtDur(wt.min)} each` : `${fmtDur(wt.min)} to ${fmtDur(wt.max)} each`}</span></div>
           </div>
           <div className="tile obx-stat">
             <Icon n="clock" s={22} />
-            <div className="v"><Qty v={hours} u="h" size="l" /><span className="tile-sub">a week, warm-ups included</span></div>
-          </div>
-          <div className="tile obx-stat wide">
-            <div className="split">
-              {draft.mode === 'hybrid' ? (
-                <>
-                  <span className="half"><Icon n="dumbbell" s={22} /><Qty v={lifts} u="lifting" size="l" /></span>
-                  <span className="half run"><Icon n="run" s={22} /><Qty v={runs} u="running" size="l" /></span>
-                </>
-              ) : (
-                <>
-                  <span className="half"><Icon n="dumbbell" s={22} /><Qty v={per('lower')} u="legs" size="l" /></span>
-                  <span className="half"><Icon n="dumbbell" s={22} /><Qty v={per('upper')} u="upper body" size="l" /></span>
-                </>
-              )}
-            </div>
-            <span className="tile-sub">{draft.mode !== 'hybrid' && full.some((s) => s.kind === 'strength' && META[s.id].focus === 'full') ? 'sessions a week. Full-body days count for both.' : 'sessions a week'}</span>
+            <div className="v"><Qty v={wt.label} size="l" /><span className="tile-sub">a week, warm-ups included</span></div>
           </div>
         </div>
       ) : (
@@ -535,9 +587,9 @@ const RACE_FAMS: { f: RaceFam; icon: IconName; t: string; kind?: RaceKind; kinds
 const STRENGTH_FAMS: RaceFam[] = ['powerlifting', 'streetlifting', 'physique', 'none']
 const famOf = (k: RaceKind): RaceFam => RACE_FAMS.find((x) => x.kind === k || x.kinds?.some(([y]) => y === k))?.f ?? 'none'
 
-function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picked, onFam, onKind, onDate, onNoDate, onNext }: Common & {
+function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picked, onFam, onKind, onDate, onNoDate, onClose, onNext }: Common & {
   goal: Goal; fam: RaceFam | null; kind: RaceKind | 'none' | null; date: string; today: Date; startDate: string; picked: string | null
-  onFam: (f: RaceFam) => void; onKind: (k: RaceKind) => void; onDate: (s: string) => void; onNoDate: () => void; onNext: () => void
+  onFam: (f: RaceFam) => void; onKind: (k: RaceKind) => void; onDate: (s: string) => void; onNoDate: () => void; onClose: () => void; onNext: () => void
 }) {
   const min = iso(addDays(today, 1)), max = iso(addDays(today, 365))
   const open = fam && fam !== 'none' ? fam : null
@@ -553,8 +605,10 @@ function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picke
   const N = okDate ? weekIndexOf(startDate, parseIso(date)) + 1 : 0
   const taper = !!k && goal !== 'only' && RACE_TRAINS[k]
   const blocked = () => { haptic.warn(); nudge(!k ? chipsRef.current : dateRef.current) }
-  const list = RACE_FAMS.filter((x) => goal !== 'only' || STRENGTH_FAMS.includes(x.f))
-  const tiles = list.length <= 4 // 2 columns of photo tiles (STNDR's program cards) fill the screen; more answers stay rows
+  // An open card stands alone (its chips, date and note fit with no scroll); its header closes it back to the list
+  const all = RACE_FAMS.filter((x) => goal !== 'only' || STRENGTH_FAMS.includes(x.f))
+  const list = open ? all.filter((x) => x.f === open) : all
+  const tiles = all.length <= 4 // 2 columns of photo tiles (STNDR's program cards) fill the screen; more answers stay rows
   return (
     <Frame leaving={leaving} dir={dir} title={<>Any <em>competition</em> coming up?</>}
       foot={open ? <button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={() => (valid ? onNext() : blocked())}>Continue</button> : null}>
@@ -565,10 +619,10 @@ function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picke
           return (
             <div key={f} className={`obx-card in ${on ? 'on' : ''} ${on && f !== 'none' ? 'open' : ''} ${picked === f ? 'picked' : ''} ${ph ? 'ph' : ''}`}
               style={I(2 + n, ph ? { ['--img' as string]: `url(${img})` } : undefined)}>
-              <button className="hd" aria-pressed={on} aria-expanded={f === 'none' ? undefined : on} onClick={() => onFam(f)}>
+              <button className="hd" aria-pressed={on} aria-expanded={f === 'none' ? undefined : on} onClick={() => (on && f !== 'none' ? onClose() : onFam(f))}>
                 <span className="ico"><Icon n={icon} s={22} /></span>
                 <span className="t">{t}</span>
-                <span className="tick"><Icon n="check" s={14} /></span>
+                {on && f !== 'none' ? <span className="chg">Change</span> : <span className="tick"><Icon n="check" s={14} /></span>}
               </button>
               {on && f !== 'none' && (
                 <div ref={moreRef} className="more">
@@ -586,7 +640,7 @@ function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picke
                     }} />
                   </label>
                   {date && !okDate && <p className="obx-note warn">Pick a date between tomorrow and {fmtDay(max)}.</p>}
-                  {okDate && <p className="obx-note"><b>{away <= 1 ? (away === 0 ? 'This week.' : '1 week away.') : `${away} weeks away.`}</b>{taper ? (N <= 2 ? ' Your plan starts with the 2 lighter weeks.' : ` Weeks ${N - 1} and ${N} get lighter.`) : ' Your training stays the same.'}</p>}
+                  {okDate && <p className="obx-note"><b>{away <= 1 ? (away === 0 ? 'This week.' : '1 week away.') : `${away} weeks away.`}</b>{taper ? (N <= 2 ? ' Your plan starts with the 2 lighter weeks.' : ` From ${fmtDay(dateOf(startDate, N - 2, 0))}, 2 lighter weeks.`) : ' Your training stays the same.'}</p>}
                   <button className="obx-textlink" onClick={() => (k ? onNoDate() : blocked())}>No date yet</button>
                 </div>
               )}
@@ -660,19 +714,19 @@ function GraphStep({ leaving, dir, p, today, onNext }: Common & { p: Profile; to
       <LoadChart lp={lp} hybrid={p.mode === 'hybrid'} head={head} />
       <div className="obx-stats three in" style={I(3)}>
         <Stat icon="calendar" v={lp.totals.sessions} u="" label="sessions" />
-        <Stat icon="clock" v={lp.totals.hours} u="h" label="of training" />
+        <Stat icon="clock" v={lp.totals.minutes} u="" fmt={(m) => fmtDur(m, 15)} label="of training" />
         <Stat icon="deload" v={lp.totals.deloads} u="" label={lp.totals.deloads === 1 ? 'deload' : 'deloads'} blue />
       </div>
     </Frame>
   )
 }
 
-function Stat({ icon, v, u, label, blue }: { icon: IconName; v: number; u: string; label: string; blue?: boolean }) {
+function Stat({ icon, v, u, label, blue, fmt }: { icon: IconName; v: number; u: string; label: string; blue?: boolean; fmt?: (n: number) => string }) {
   const n = useCountUp(v, { ms: 900, delay: 500 })
   return (
     <div className={`tile obx-stat ${blue ? 'tone-blue' : ''}`}>
       <Icon n={icon} s={20} />
-      <div className="v"><Qty v={Math.round(n)} u={u || undefined} /><span className="tile-sub">{label}</span></div>
+      <div className="v"><Qty v={fmt ? fmt(n) : Math.round(n)} u={u || undefined} /><span className="tile-sub">{label}</span></div>
     </div>
   )
 }
@@ -716,17 +770,30 @@ function LoadChart({ lp, hybrid, head }: { lp: LoadProjection; hybrid: boolean; 
 }
 
 // ---------------------------------------------------------------- Body: one number per screen
-/** A big number with − and + (hold to repeat). Empty until the first tap, which lands on `anchor`; the number is typed too. */
-function Dial({ value, set, min, max, step, anchor, unit, label, help, decimals, onEnter }: {
+/** Two units side by side, the chosen one cyan (a radio pair). */
+function UnitSwitch<T extends string>({ value, set, items, label }: { value: T; set: (v: T) => void; items: [T, string][]; label: string }) {
+  return (
+    <div className="obx-units" role="radiogroup" aria-label={label}>
+      {items.map(([k, t]) => (
+        <button key={k} role="radio" aria-checked={value === k} className={value === k ? 'on' : ''} onClick={() => { if (value !== k) { haptic.pick(); set(k) } }}>{t}</button>
+      ))}
+    </div>
+  )
+}
+
+/** A big number with − and + (hold to repeat). Empty until the first tap, which lands on `anchor`; the number is typed too.
+ *  ftin: the value is in inches and shows as 2 fields, feet and inches. top: the unit switch, over the number. */
+function Dial({ value, set, min, max, step, anchor, unit, label, help, decimals, ftin, top, onEnter }: {
   value: number | null; set: (v: number) => void; min: number; max: number; step: number; anchor: number; unit: string; label: string
-  help?: ReactNode; decimals?: boolean; onEnter?: () => void
+  help?: ReactNode; decimals?: boolean; ftin?: boolean; top?: ReactNode; onEnter?: () => void
 }) {
   const [txt, setTxt] = useState<string | null>(null)
+  const [ftTxt, setFtTxt] = useState<[string, string] | null>(null) // feet and inches while she types
   const cur = useRef(value); cur.current = value
   const rep = useRef<number[]>([])
   const fmt = (v: number) => (decimals ? String(+v.toFixed(1)) : String(Math.round(v)))
   const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step))
-  const bump = (dr: 1 | -1) => { haptic.pick(); const v = cur.current; const nv = v == null ? anchor : clamp(v + dr * step); cur.current = nv; set(nv); setTxt(null) }
+  const bump = (dr: 1 | -1) => { haptic.pick(); const v = cur.current; const nv = v == null ? anchor : clamp(v + dr * step); cur.current = nv; set(nv); setTxt(null); setFtTxt(null) }
   const stop = () => { rep.current.forEach((t) => { clearTimeout(t); clearInterval(t) }); rep.current = [] }
   useEffect(() => stop, [])
   const press = (dr: 1 | -1) => ({
@@ -741,33 +808,63 @@ function Dial({ value, set, min, max, step, anchor, unit, label, help, decimals,
     setTxt(null)
   }
   const shown = txt ?? (value == null ? '' : fmt(value))
+  const keys = (e: { key: string; target: EventTarget }) => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); onEnter?.() } }
+  // Feet and inches: 2 fields. A whole value sets the dial as soon as it is in range; leaving a field snaps it.
+  const ftShown: [string, string] = ftTxt ?? (value == null ? ['', ''] : [String(Math.floor(value / 12)), String(value % 12)])
+  const typeFt = (i: 0 | 1, raw: string) => {
+    const t = raw.replace(/[^0-9]/g, '').slice(i === 0 ? -1 : -2) // the last digits typed win: "0" then "11" reads 11
+    const nx: [string, string] = i === 0 ? [t, ftShown[1]] : [ftShown[0], t]
+    setFtTxt(nx)
+    const f = parseInt(nx[0], 10), n = nx[1] === '' ? 0 : parseInt(nx[1], 10)
+    if (!isNaN(f) && n <= 11) { const v = f * 12 + n; if (v >= min && v <= max) set(v) }
+  }
+  const commitFt = () => {
+    if (ftTxt == null) return
+    const f = parseInt(ftTxt[0], 10), n = ftTxt[1] === '' ? 0 : Math.min(11, parseInt(ftTxt[1], 10))
+    if (!isNaN(f)) set(clamp(f * 12 + n))
+    setFtTxt(null)
+  }
+  // Moving between the feet and inches fields keeps what she typed; leaving both snaps the value
+  const leaveFt = (e: { relatedTarget: EventTarget | null; currentTarget: HTMLElement }) => { if (!e.currentTarget.closest('.val')?.contains(e.relatedTarget as Node | null)) commitFt() }
+  const selectAll = (e: { currentTarget: HTMLInputElement }) => e.currentTarget.select()
+  const unitName = ftin ? 'inches' : unit
   return (
-    <div className="obx-dial fill in" style={I(1)}>
-      <label className="val">
-        <input inputMode={decimals ? 'decimal' : 'numeric'} aria-label={`${label} in ${unit}`} placeholder="--" value={shown}
-          style={{ width: `calc(${Math.max(2, shown.length)}ch + 8px)` }} /* hugs the number: field-sizing is missing on iOS */
-          onChange={(e) => { const t = e.target.value.replace(/[^0-9.,]/g, '').slice(0, 5); setTxt(t); const v = parseFloat(t.replace(',', '.')); if (!isNaN(v) && v >= min && v <= max) set(clamp(v)) }}
-          onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); onEnter?.() } }} />
-        <span className="u">{unit}</span>
-      </label>
-      <p className="help">{help ?? ' '}</p>
+    <div className={`obx-dial fill in ${top ? 'has-top' : ''}`} style={I(1)}>
+      {top}
+      {ftin ? (
+        <div className="val ftin">
+          <label><input inputMode="numeric" aria-label={`${label}, feet`} placeholder="-" value={ftShown[0]} style={{ width: 'calc(1ch + 8px)' }}
+            onChange={(e) => typeFt(0, e.target.value)} onFocus={selectAll} onBlur={leaveFt} onKeyDown={keys} /><span className="u">ft</span></label>
+          <label><input inputMode="numeric" aria-label={`${label}, inches`} placeholder="--" value={ftShown[1]} style={{ width: `calc(${Math.max(1, ftShown[1].length)}ch + 8px)` }}
+            onChange={(e) => typeFt(1, e.target.value)} onFocus={selectAll} onBlur={leaveFt} onKeyDown={keys} /><span className="u">in</span></label>
+        </div>
+      ) : (
+        <label className="val">
+          <input inputMode={decimals ? 'decimal' : 'numeric'} aria-label={`${label} in ${unit}`} placeholder="--" value={shown}
+            style={{ width: `calc(${Math.max(2, shown.length)}ch + 8px)` }} /* hugs the number: field-sizing is missing on iOS */
+            onChange={(e) => { const t = e.target.value.replace(/[^0-9.,]/g, '').slice(0, 5); setTxt(t); const v = parseFloat(t.replace(',', '.')); if (!isNaN(v) && v >= min && v <= max) set(clamp(v)) }}
+            onBlur={commit} onKeyDown={keys} />
+          <span className="u">{unit}</span>
+        </label>
+      )}
+      <p className="help">{help ?? ' '}</p>
       <div className="ctl">
-        <button aria-label={`${step} ${unit} less`} {...press(-1)}><Icon n="minus" s={26} /></button>
-        <button aria-label={`${step} ${unit} more`} {...press(1)}><Icon n="plus" s={26} /></button>
+        <button aria-label={`${step} ${unitName} less`} {...press(-1)}><Icon n="minus" s={26} /></button>
+        <button aria-label={`${step} ${unitName} more`} {...press(1)}><Icon n="plus" s={26} /></button>
       </div>
     </div>
   )
 }
 
 // ---------------------------------------------------------------- Source
-/** The chip words. The labels follow SOURCE_LABEL, shorter for 2 of them on a half-width tile. */
-const SOURCE_CHIP: Record<Source, string> = { ...SOURCE_LABEL, friend: 'A friend', gym: 'My gym' }
-const sourceIcon = (s: Source): IconName => (s === 'store' ? 'googleplay' : s)
+/** The chip words: SOURCE_LABEL, shorter for the friend on a half-width tile, and App Store (saved as Other, sourceSave). */
+const sourceChip = (s: SourcePick): string => (s === 'appstore' ? APP_STORE : s === 'friend' ? 'A friend' : SOURCE_LABEL[s])
+const sourceIcon = (s: SourcePick): IconName => (s === 'store' ? 'googleplay' : s)
 
-/** Shuffled once per install to avoid position bias, "Other" always last. */
-function sourceOrder(): Source[] {
+/** Shuffled once per install to avoid position bias, "Other" always last. A saved order from an older list is reshuffled. */
+function sourceOrder(): SourcePick[] {
   const KEY = 'hybridman.sourceOrder'
-  const base = SOURCE_ORDER.filter((x) => x !== 'other')
+  const base = SOURCE_ASK.filter((x) => x !== 'other')
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     if (Array.isArray(s) && s.length === base.length && base.every((b) => s.includes(b))) return [...s, 'other']
@@ -778,17 +875,17 @@ function sourceOrder(): Source[] {
   return [...a, 'other']
 }
 
-function SourceStep({ leaving, dir, source, text, setText, picked, onPick, onNext, onSkip }: Common & { source: Source | null; text: string; setText: (s: string) => void; picked: string | null; onPick: (s: Source) => void; onNext: () => void; onSkip: () => void }) {
+function SourceStep({ leaving, dir, source, text, setText, picked, onPick, onNext, onSkip }: Common & { source: SourcePick | null; text: string; setText: (s: string) => void; picked: string | null; onPick: (s: SourcePick) => void; onNext: () => void; onSkip: () => void }) {
   const order = useMemo(sourceOrder, [])
   const other = source === 'other'
   return (
-    <Frame leaving={leaving} dir={dir} title={<>How did you <em>find</em> Hybridman?</>}
+    <Frame leaving={leaving} dir={dir} className={`obx-source ${other ? 'other-open' : ''}`} title={<>How did you <em>find</em> Hybridman?</>}
       foot={other ? <><button className="obx-btn" onClick={onNext}>Continue</button><button className="obx-link" onClick={onSkip}>Skip</button></> : <button className="obx-link" onClick={onSkip}>Skip</button>}>
       <div className={`obx-src ${picked && picked !== 'other' ? 'is-picked' : ''}`}>
         {order.map((x, n) => (
           <button key={x} className={`src in ${source === x ? 'on' : ''} ${picked === x ? 'picked' : ''}`} style={I(1 + Math.min(n, 6))} aria-pressed={source === x} onClick={() => onPick(x)}>
-            <span className="ico"><Icon n={sourceIcon(x)} s={20} /></span>
-            <span className="t">{SOURCE_CHIP[x]}</span>
+            <span className="ico"><Icon n={sourceIcon(x)} s={18} /></span>
+            <span className="t">{sourceChip(x)}</span>
           </button>
         ))}
       </div>
@@ -823,7 +920,7 @@ function buildLines(p: Profile, goal: Goal, today: Date): Line[] {
     const N = a.week + 1
     out.push({
       title: 'Counting back from race day',
-      text: <><b>{a.label}</b> on <b>{fmtDay(a.date)}</b>{a.trains ? (N <= 2 ? ': your plan starts lighter' : <>: weeks <b>{N - 1}</b> and <b>{N}</b> lighter</>) : <>, <b>{weeksAway(a.date, today)}</b> weeks away</>}</>,
+      text: <><b>{a.label}</b> on <b>{fmtDay(a.date)}</b>{a.trains ? (N <= 2 ? ': your plan starts lighter' : <>: lighter from <b>{fmtDay(dateOf(p.startDate, N - 2, 0))}</b></>) : <>, <b>{weeksAway(a.date, today)}</b> weeks away</>}</>,
     })
   } else if (a?.kind === 'target') {
     out.push({ title: 'Setting your target', text: <><b>{a.label}</b> by <b>{fmtDay(a.date)}</b>, ending on deload week <b>{a.week + 1}</b></> })
@@ -885,11 +982,23 @@ function Build({ leaving, p, goal, today, onDone }: Common & { p: Profile; goal:
   )
 }
 
-// ---------------------------------------------------------------- R. Reveal: her week, one row a day
+// ---------------------------------------------------------------- R. Reveal: the next 7 days, one row a day
+/** A duration as a number and its unit: "40 min", or "1h10" from an hour (fmtDur). */
+const Dur = ({ m }: { m: number }) => (m < 60 ? <Qty v={Math.round(m)} u="min" size="s" /> : <Qty v={fmtDur(m)} size="s" />)
+
 function Reveal({ leaving, p, remind, setRemind, onGo }: Common & { p: Profile; remind: boolean; setRemind: (b: boolean) => void; onGo: () => void }) {
   const [msg, setMsg] = useState<string | null>(null)
-  const plan = useMemo(() => weekPlan(p, 0, undefined, []).filter((s) => s.day != null), [p])
-  const t = weekday(todayLocal())
+  // Today and the 6 days after it: the end of the start week (plan week 0), then the start of week 1. No past days.
+  const days = useMemo(() => {
+    const t0 = todayLocal(), tw = weekday(t0)
+    const w0 = weekPlan(p, 0, undefined, []), w1 = weekPlan(p, 1, undefined, [])
+    return Array.from({ length: 7 }, (_, j) => {
+      const dd = (tw + j) % 7
+      const s = (tw + j < 7 ? w0 : w1).find((q) => q.day === dd)
+      return { j, dd, date: addDays(t0, j), s }
+    })
+  }, [p])
+  const wt = useMemo(() => weeklyTime(p), [p])
   useEffect(() => { haptic.win() }, [])
   const toggle = async () => {
     haptic.pick()
@@ -906,30 +1015,27 @@ function Reveal({ leaving, p, remind, setRemind, onGo }: Common & { p: Profile; 
           <span className="sparks" aria-hidden="true">{Array.from({ length: 6 }, (_, j) => <i key={j} style={{ ['--a' as string]: `${j * 60 - 75}deg` }}><Icon n="spark" s={14} /></i>)}</span>
         </h2>
         <ol className="obx-week fill">
-          {DAY_SHORT.map((dn, dd) => {
-            const s = plan.find((q) => q.day === dd)
-            const before = p.firstDay != null && dd < p.firstDay
-            const date = addDays(parseIso(p.startDate), dd).getDate()
-            return (
-              <li key={dd} className={`dr in ${s ? s.kind : 'is-rest'} ${dd === t ? 'today' : ''} ${before ? 'past' : ''}`} style={I(1 + dd)}
-                aria-label={`${DAY_LONG[dd]} ${date}: ${s ? `${s.title}, ${s.durationMin} min` : before ? 'before your start' : 'rest'}`}>
-                <span className="dd"><span className="w">{dn}</span><span className="n">{date}</span></span>
-                <span className="k"><Icon n={s ? (s.kind === 'run' ? 'run' : 'dumbbell') : 'moon'} s={18} /></span>
-                <span className="tx">
-                  <span className="t">{s ? s.title : before ? 'Before your start' : 'Rest'}</span>
-                  {s && <span className="s">{sessionLine(s)}</span>}
-                </span>
-                {dd === t && <span className="tag">Today</span>}
-                {s && <Qty v={s.durationMin} u="min" size="s" />}
-              </li>
-            )
-          })}
+          {days.map(({ j, dd, date, s }) => (
+            <li key={j} className={`dr in ${s ? s.kind : 'is-rest'} ${j === 0 ? 'today' : ''}`} style={I(1 + j)}
+              aria-label={`${DAY_LONG[dd]} ${date.getDate()}: ${s ? `${s.title}, ${fmtDur(s.durationMin)}` : 'rest'}`}>
+              <span className="dd"><span className="w">{DAY_SHORT[dd]}</span><span className="n">{date.getDate()}</span></span>
+              <span className="k"><Icon n={s ? (s.kind === 'run' ? 'run' : 'dumbbell') : 'moon'} s={s ? 18 : 14} /></span>
+              <span className="tx">
+                <span className="t">{s ? s.title : 'Rest'}</span>
+                {s && <span className="s">{sessionLine(s)}</span>}
+              </span>
+              {j === 0 && <span className="tag">Today</span>}
+              {s && <Dur m={s.durationMin} />}
+            </li>
+          ))}
         </ol>
+        {/* The rows above are this week; from next week the runs grow, so the total is said as next week's */}
+        <p className="obx-then in" style={I(8)}>From next week: <b>{plural(wt.n, 'session')}</b>, about <b>{wt.label}</b> a week.</p>
         {/* Reminders are phone notifications: the web build has no way to send them (same rule as Profile) */}
         {native && (
           <>
             <button className="obx-remind in" style={I(9)} role="switch" aria-checked={remind} onClick={toggle}>
-              <span className="txt"><span className="t">Remind me on training days</span><span className="s">8:00 on each session day</span></span>
+              <span className="txt"><span className="t">Remind me on training days</span><span className="s">8:00 AM on each session day</span></span>
               <span className={`obx-switch ${remind ? 'on' : ''}`} />
             </button>
             {msg && <p className="obx-note warn">{msg}</p>}

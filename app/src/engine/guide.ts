@@ -2,10 +2,10 @@
 // Asked once, never again. Answers land on the fields the engine already reads: maxes and maxSkip (progress.ts knownMax
 // and the light start), runBase and fiveK (run-walk and paces). They never reshape the week she saw on the reveal:
 // lifts only refine the graph's rate (onboarding.ts rateLevel). Spec: v1.7 section 5. Rules: docs/coaching-engine.md.
-import { byId, isPerHand, type EquipmentSetup } from '../data/exercises'
+import { SETUP_EQUIPMENT, available, byId, isPerHand, type Equipment, type EquipmentSetup } from '../data/exercises'
 import { iso, todayLocal, weekIndexOf, weekday } from './dates'
-import { weekPlan } from './plan'
-import { BASE_MAP, history, knownMax, suggest, type Suggestion } from './progress'
+import { BLOCK_LEN, META, plannedExercises, sessionsFor, weekPlan } from './plan'
+import { BASE_MAP, NEGATIVE, history, knownMax, suggest, type Suggestion } from './progress'
 import type { AppState, LiftKey, Log, MaxEntry, PlannedSession, Profile, RunAnswer } from './types'
 
 /** The lift the guide asks for each family, by setup. Other lifts of the family start from it through BASE_MAP
@@ -26,6 +26,7 @@ export type GuideStep =
   | { k: 'lift'; key: LiftKey | null; exId: string; covers: string[]; perHand: boolean }
   | { k: 'run' }
   | { k: '5k' }
+  | { k: 'bw'; exId: BwMove }
 export type LiftStep = Extract<GuideStep, { k: 'lift' }>
 
 export const RUN_ANSWERS: RunAnswer[] = ['30+', '10-30', 'under10', 'unknown']
@@ -77,6 +78,108 @@ export function guideSteps(p: Profile, logs: Log[], today = todayLocal()): Guide
     else if (p.run === '30+' && p.fiveK == null && !p.fiveKSkip) steps.push({ k: '5k' })
   }
   return steps
+}
+
+// ---------------------------------------------------------------- pull-ups and dips (v1.8)
+/** The bodyweight moves the guide asks as max reps, and the bar each one needs. */
+export type BwMove = 'pull-up' | 'dip'
+export type BwStep = Extract<GuideStep, { k: 'bw' }>
+export const BW_MOVES: { exId: BwMove; eq: Equipment }[] = [{ exId: 'pull-up', eq: 'pullupbar' }, { exId: 'dip', eq: 'dipbar' }]
+/** Dips take her triceps slot from this many reps: fewer and 3 sets of 70% are too few reps for the slot's work. */
+export const DIP_SLOT_MIN = 5
+/** What "I can't yet" on pull-ups swaps them to: the lat pulldown with a cable, else slow negatives on the bar. */
+export const easierPull = (p: Profile): string => (available(byId('lat-pulldown'), SETUP_EQUIPMENT[p.setup]) ? 'lat-pulldown' : NEGATIVE)
+/** The swaps each answer can write, so a new answer (Back) takes the old ones out. */
+const BW_SWAPS: Record<BwMove, string[]> = { 'pull-up': ['lat-pulldown', NEGATIVE], dip: ['dip'] }
+
+const hasStrength = (p: Profile, today: Date) => weekPlan({ ...p, firstDay: null }, curWeek(p, today), undefined, []).some((s) => s.kind === 'strength')
+
+/** The pull-up and dip screens: a v1.7 sign-up with no logs, whose equipment has the bar, with a strength session in her
+ *  week, not asked yet. They never gate session 1 (needsSetup reads guideSteps only): the guide shows them after the lifts,
+ *  in the same visit. Once the guide is done on an earlier day, they are never asked. */
+export function bwSteps(p: Profile, logs: Log[], today = todayLocal()): BwStep[] {
+  if (logs.length || legacyStarted(p) || (p.guided && p.guided !== iso(today))) return []
+  const eq = SETUP_EQUIPMENT[p.setup]
+  const open = BW_MOVES.filter((m) => eq.includes(m.eq) && p.maxes?.[m.exId] == null && !p.maxSkip?.[m.exId])
+  return open.length && hasStrength(p, today) ? open.map((m) => ({ k: 'bw' as const, exId: m.exId })) : []
+}
+
+/** Every screen of the guide, in order: the lifts, then pull-ups and dips, then running and the 5 km time. */
+export function guideFlow(p: Profile, logs: Log[], today = todayLocal()): GuideStep[] {
+  const core = guideSteps(p, logs, today)
+  const bw = bwSteps(p, logs, today)
+  if (!bw.length) return core
+  const i = core.findIndex((x) => x.k === 'run' || x.k === '5k')
+  return i < 0 ? [...core, ...bw] : [...core.slice(0, i), ...bw, ...core.slice(i)]
+}
+
+/** How many questions her guide holds in all, answered or not (total), and how many are left (left): the "2 of 6" in the
+ *  guide and the count on Today's gate. The steps of the profile with every guide answer taken out. The 5 km time counts
+ *  from the start whenever the run question is in the flow; it leaves the count only when her run answer drops it. */
+export function guideCount(p: Profile, logs: Log[], today = todayLocal()): { total: number; left: number } {
+  const v3 = p.signup?.v === 3
+  const blank: Profile = {
+    ...p, maxes: v3 ? {} : p.maxes, maxSkip: v3 ? {} : p.maxSkip, guided: undefined, fiveKSkip: undefined,
+    run: undefined, runBase: p.run != null ? undefined : p.runBase, fiveK: p.run != null ? null : p.fiveK,
+  }
+  const all = guideFlow(blank, logs, today)
+  const fiveK = all.some((x) => x.k === 'run') && (p.run == null || p.run === '30+') ? 1 : 0
+  const steps = guideFlow(p, logs, today)
+  return { total: all.filter((x) => x.k !== '5k').length + fiveK, left: steps.length + (fiveK && steps.some((x) => x.k === 'run') ? 1 : 0) }
+}
+
+/** Slots of her strength sessions where a matching move is planned, over 2 blocks (accessories rotate every block). */
+function slotsWhere(p: Profile, hit: (exId: string) => boolean): string[] {
+  const out = new Set<string>()
+  for (const id of sessionsFor(p)) {
+    if (META[id].kind !== 'strength') continue
+    for (let w = 0; w < BLOCK_LEN * 2; w++) for (const e of plannedExercises(p, id, w)) if (e.focus !== 'finisher' && hit(e.exId)) out.add(e.slot)
+  }
+  return [...out]
+}
+
+/** The patch a pull-up or dip answer writes. reps: the most she can do in one strict set (0 = "I can't yet"); null = "I don't
+ *  know" (maxSkip: the first session aims for the bottom of the range, never asked again). A number lands on maxes[exId] with
+ *  w 0 (body weight): progress.ts bwMax starts her first sets at about 70% of it.
+ *  Pull-ups at 0: every planned pull-up becomes the easier move (easierPull) through swaps, which she can undo in Program.
+ *  Dips at DIP_SLOT_MIN or more: dips take her triceps slot (swaps). Fewer: her plan keeps its triceps move. */
+export function bwAnswer(p: Profile, exId: BwMove, reps: number | null, today = todayLocal()): Partial<Profile> {
+  if (reps == null) return { maxSkip: { ...p.maxSkip, [exId]: true } }
+  const r = Math.max(0, Math.round(reps))
+  const out: Partial<Profile> = { maxes: { ...p.maxes, [exId]: { w: 0, r, date: iso(today) } } }
+  let slots: string[] = [], to = ''
+  if (exId === 'pull-up' && r === 0) { slots = slotsWhere(p, (id) => id === 'pull-up'); to = easierPull(p) }
+  if (exId === 'dip' && r >= DIP_SLOT_MIN && SETUP_EQUIPMENT[p.setup].includes('dipbar')) { slots = slotsWhere(p, (id) => byId(id).pattern === 'triceps'); to = 'dip' }
+  if (slots.length) out.swaps = { ...p.swaps, ...Object.fromEntries(slots.map((sl) => [sl, to])) }
+  return out
+}
+
+/** The guide's own fields for a pull-up or dip step, back to how they were before it was answered. Only the swaps this
+ *  answer could write go: the pull-up (or triceps) slots of her plan set to the easier move (or to dips). A swap she made
+ *  herself in Program on another slot stays. */
+export function bwUndo(p: Profile, exId: BwMove): Partial<Profile> {
+  const drop = <T,>(r: Record<string, T> | undefined) => Object.fromEntries(Object.entries(r ?? {}).filter(([id]) => id !== exId))
+  const ours = (to: string) => BW_SWAPS[exId].includes(to)
+  const plain: Profile = { ...p, swaps: Object.fromEntries(Object.entries(p.swaps ?? {}).filter(([, to]) => !ours(to))) }
+  const wrote = new Set(slotsWhere(plain, exId === 'pull-up' ? (id) => id === 'pull-up' : (id) => byId(id).pattern === 'triceps'))
+  const swaps = Object.fromEntries(Object.entries(p.swaps ?? {}).filter(([sl, to]) => !(wrote.has(sl) && ours(to))))
+  return { maxes: drop(p.maxes), maxSkip: drop(p.maxSkip) as Profile['maxSkip'], swaps }
+}
+
+/** The live payoff of a pull-up or dip screen: the first upcoming session with the move, or the move this answer put in
+ *  its place, and its reps under this answer. replaced: the move it took over from (dips) or replaced (pull-ups at 0). */
+export interface BwPreview { session: PlannedSession; exId: string; sg: Suggestion; replaced: string | null }
+export function bwPreview(p: Profile, logs: Log[], exId: BwMove, reps: number | null, today = todayLocal()): BwPreview | null {
+  const a = bwAnswer(p, exId, reps, today)
+  const q: Profile = { ...p, ...a }
+  const swapped = Object.entries(a.swaps ?? {}).filter(([sl, to]) => p.swaps?.[sl] !== to).map(([sl]) => sl)
+  for (const s of upcomingSessions(q, logs, {}, today)) {
+    const pe = s.exercises.find((e) => e.exId === exId || swapped.includes(e.slot))
+    if (!pe) continue
+    const was = swapped.includes(pe.slot) ? weekPlan(p, s.week, undefined, logs).find((x) => x.key === s.key)?.exercises.find((e) => e.slot === pe.slot)?.exId ?? null : null
+    return { session: s, exId: pe.exId, sg: suggest(q, logs, pe, s.week), replaced: was && was !== pe.exId ? was : null }
+  }
+  return null
 }
 
 /** The gate: no session until this is false. Derived from the answers, never stored. */

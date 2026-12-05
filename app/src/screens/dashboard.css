@@ -12,7 +12,8 @@
 .dash-h-row .dash-h { margin-top: 0; }
 .dash-h-row .tile-sub { margin-top: 0; }
 
-/* ---------- Countdown and target: a soft cyan light in the corner, the number, the 3 lanes, one why line */
+/* ---------- Countdown and target: a soft cyan light in the corner, the number, the 3 lanes, one line (v1.8: the week
+   count and the deload note went; the race phase leads the line once the race block starts) */
 .dash-cd, .dash-target { isolation: isolate; overflow: hidden; gap: 10px; padding: 18px 16px 16px; }
 .dash-cd::before, .dash-target::before {
   content: ""; position: absolute; z-index: -1; top: -80px; right: -60px; width: 240px; height: 200px; pointer-events: none;
@@ -24,7 +25,6 @@
 .dash-cd > .qty, .dash-target > .qty { margin-top: 6px; }
 .dash-cd .cd-track, .dash-target .cd-track { margin-top: 4px; }
 .dash-phase { color: var(--cyan-ink) !important; }
-.dash-now { margin-top: 0; color: var(--ink-2); }
 .dash-cd .why, .dash-target .why { margin-top: 4px; font-size: 13.5px; }
 
 /* ---------- "Add your HYROX date": the one lime button of the screen */
@@ -88,8 +88,6 @@
 .dash .stat-tile.wide { min-height: 0; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 16px; align-items: center; }
 .dash .stat-tile.wide > svg:first-child { grid-row: 1 / 4; width: 28px; height: 28px; }
 .dash .stat-tile.wide > .qty { padding-top: 0; margin-top: 0; }
-.dash-empty { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; }
-.dash-empty .tile-sub { margin-top: 2px; }
 
 /* ---------- Consistency: the weekly bars inside one tile */
 .dash-cons { gap: 6px; }
@@ -114,3 +112,9 @@
 .dash-mval { align-items: flex-end; }
 .dash-focus { font: 700 12.5px/1.35 var(--text); color: var(--cyan-ink); }
 .dash .add-metric { margin-top: 0; }
+/* Metrics without a star (v1.8): one row each in a single tile, the value in white */
+.dash-mrows { padding-top: 4px; padding-bottom: 4px; }
+.dash-mrows .li.dash-mrow { min-height: 60px; cursor: pointer; }
+.dash-mrow .tile-sub { margin-top: 2px; }
+.dash-mrow .tile-sub b { color: var(--ink); font-weight: 700; }
+.dash-mrow .chip, .dash-mrow .star-btn { flex: none; }

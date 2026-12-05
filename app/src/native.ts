@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-import { addDays, iso, lc, parseIso, todayLocal, weekIndexOf, weekday } from './engine/dates'
+import { addDays, fmtDur, iso, lc, parseIso, todayLocal, weekIndexOf, weekday } from './engine/dates'
 import { weekPlan } from './engine/plan'
 import type { AppState, Reminders } from './engine/types'
 import { refreshSupportPush } from './support'
@@ -50,7 +50,7 @@ export async function scheduleReminders(s: AppState): Promise<void> {
       const sess = planOf(w).filter((x) => x.day === wd && !done.has(x.key))
       if (sess.length && at > now) {
         const x = sess[0]
-        out.push({ id: id * 10 + 1, title: `Today: ${lc(x.title)}`, body: `${x.kind === 'run' && x.run ? x.run.summary + ' · ' : ''}${x.durationMin} min. Open Hybridman to see your session.`, schedule: { at, allowWhileIdle: true }, smallIcon: 'ic_stat_hybridman', iconColor: '#E0FBAC' })
+        out.push({ id: id * 10 + 1, title: `Today: ${lc(x.title)}`, body: `${x.kind === 'run' && x.run ? x.run.summary + ' · ' : ''}${fmtDur(x.durationMin, 5)}. Open Hybridman to see your session.`, schedule: { at, allowWhileIdle: true }, smallIcon: 'ic_stat_hybridman', iconColor: '#E0FBAC' })
       }
       if (r.weekly && wd === 6) {
         const next = planOf(w + 1).filter((x) => x.day != null)

@@ -74,3 +74,12 @@ export function fmtDay(d: Date | string): string {
 export function fmtShort(d: Date | string): string {
   return (typeof d === 'string' ? parseIso(d) : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
+
+/** Durations (v1.8): under 1 hour "45 min", from 1 hour "1h", "1h15", "2h30", "3h". Never decimal hours.
+ *  step rounds first (weekly totals use 15), so 157 min with step 15 reads "2h30". */
+export function fmtDur(min: number, step = 1): string {
+  const m = Math.max(0, Math.round(min / step) * step)
+  if (m < 60) return `${Math.round(m)} min`
+  const h = Math.floor(m / 60), r = Math.round(m % 60)
+  return r ? `${h}h${String(r).padStart(2, '0')}` : `${h}h`
+}

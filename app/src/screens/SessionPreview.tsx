@@ -1,15 +1,18 @@
 // A session before it starts (or after it is done): every exercise with its load and why, or the run's steps.
 // Opened from Today and from Program's week. The lime button is the sheet's one next action. Before the numbers guide
 // is done, it opens the guide instead of the session (App.tsx start), and its label says so.
+// v1.8 declutter: no "Main lift" line (the list below shows it), a tag chip only when the load changes.
 import { Icon, Qty, Why, Gloss, haptic } from '../ui/kit'
 import { CoachNotes } from '../ui/CoachNotes'
 import { byId } from '../data/exercises'
-import { maxesToAsk, suggest, TAG_LABEL } from '../engine/progress'
-import { sessionFocus } from '../engine/plan'
-import { guideSteps } from '../engine/guide'
-import { DAY_LONG, dateOf, fmtClock, fmtPace, fmtShort } from '../engine/dates'
+import { maxesToAsk, suggest, TAG_LABEL, type Tag } from '../engine/progress'
+import { guideFlow, guideSteps } from '../engine/guide'
+import { DAY_LONG, dateOf, fmtClock, fmtDur, fmtPace, fmtShort } from '../engine/dates'
 import type { PlannedSession } from '../engine/types'
 import { useStore } from '../store'
+
+/** Tags the why line already says ("Starting at 85 kg", "First time: pick a weight"): no chip for them. */
+const QUIET = new Set<Tag>(['start', 'calibrate'])
 
 export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSession; onStart?: () => void; startLabel?: string }) {
   const { s } = useStore()
@@ -17,13 +20,13 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
   const log = s.logs.find((l) => l.key === sess.key)
   const done = !!log
   const steps = done ? 0 : guideSteps(p, s.logs).length // the hard gate: the guide comes before session 1
+  const asks = steps ? guideFlow(p, s.logs).length : 0 // every guide screen she will see (pull-ups and dips included)
   const ask = done || steps ? [] : maxesToAsk(p, s.logs, sess)
   const when = sess.day != null ? `${DAY_LONG[sess.day]}, ${fmtShort(dateOf(p.startDate, sess.week, sess.day))}` : 'Not scheduled'
   return (
     <div className="stack gap-12 sp">
-      <span className="eyebrow">{when} · {sess.durationMin} min</span>
+      <span className="eyebrow">{when} · {fmtDur(sess.durationMin)}</span>
       <h3 className="display d-l">{sess.title}</h3>
-      {!done && <span className="small muted" style={{ marginTop: -4 }}>{sessionFocus(sess)}</span>}
       <Why>{sess.why}</Why>
       {ask.length > 0 && <p className="small muted">Before you start, {ask.length > 1 ? `${ask.length} questions set your start weights` : '1 question sets your start weight'} on {ask.map((id) => byId(id).name).join(' and ')}.</p>}
       {!done && <CoachNotes notes={sess.notes} />}
@@ -78,7 +81,7 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
                     </span>
                   </div>
                   <span className="tile-sub"><Gloss text={sg.why} /></span>
-                  <span className={`chip ${sg.tag === 'up' ? 'cyan' : sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`} style={{ alignSelf: 'flex-start' }}>{TAG_LABEL[sg.tag]}</span>
+                  {!QUIET.has(sg.tag) && <span className={`chip ${sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`} style={{ alignSelf: 'flex-start' }}>{TAG_LABEL[sg.tag]}</span>}
                 </div>
               </div>
             )
@@ -96,7 +99,7 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
           </ul>
         </>
       )}
-      {onStart && !done && steps > 0 && <p className="small muted mt-8">First, {steps} {steps > 1 ? 'questions set' : 'question sets'} your starting numbers.</p>}
+      {onStart && !done && asks > 0 && <p className="small muted mt-8">First, {asks} {asks > 1 ? 'questions set' : 'question sets'} your starting numbers.</p>}
       {onStart && !done && (
         <button className="btn lime mt-8" onClick={() => { haptic.hit(); onStart() }}>
           {steps > 0 ? <>Set my starting numbers</> : <><Icon n="play" s={16} /> {startLabel ?? 'Start session'}</>}

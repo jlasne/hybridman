@@ -104,7 +104,7 @@ export function MaxAsk({ session, ids }: { session: PlannedSession; ids: string[
     <div className="stack gap-12">
       <span className="eyebrow">{session.title} · before you start</span>
       <h3 className="display d-m">{ids.length > 1 ? 'Your start weights' : 'Your start weight'}</h3>
-      <p className="small muted">1 hard set from the last 8 weeks sets today’s load. From your next session, your logged sets take over.</p>
+      <p className="small muted">1 hard set from the last 8 weeks sets today’s load. Not sure? Tap I don’t know: the session finds it.</p>
       <div className="list">
         {ids.map((id) => {
           const ex = byId(id)
@@ -127,7 +127,7 @@ export function MaxAsk({ session, ids }: { session: PlannedSession; ids: string[
                 ))}
               </div>
               {sg?.weight != null && <p className="small muted">Today: <b className="num" style={{ color: 'var(--ink)' }}>{sg.weight} kg × {sg.reps}</b>, {left} reps left in the tank.</p>}
-              <button className="btn ghost" style={{ alignSelf: 'flex-start', width: 'auto', padding: 0 }} onClick={() => skip(id)}>I don’t know: find it in the session</button>
+              <button className="btn soft sm" style={{ alignSelf: 'flex-start', boxShadow: 'inset 0 0 0 1px var(--hair-2)' }} onClick={() => skip(id)}>I don’t know</button>
             </div>
           )
         })}

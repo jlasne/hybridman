@@ -114,6 +114,43 @@
 .gd-row-txt .tile-sub { text-wrap: pretty; }
 .gd-row > .qty { flex: none; }
 
-/* ---------- Footer: the lime button, the cyan link */
+/* ---------- Footer: the lime button. On a number screen, the grey "I don't know" button beside it (v1.8): both in view */
 .gd-foot { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px var(--gut) calc(var(--bottom) + 12px); }
 .gd-foot.none { padding: 0 0 calc(var(--bottom) + 16px); }
+.gd-two { display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; align-items: center; }
+.gd-two.one { grid-template-columns: 1fr; }
+.gd-two .btn { padding: 0 12px; }
+/* "I don't know" once a number is typed: a cyan text link beside the lime Continue, 48 px tall to tap */
+.gd-link { min-height: 48px; padding: 0 8px; background: none; color: var(--cyan); font: 700 16px/1.2 var(--text); text-align: center; }
+
+/* ---------- v1.8: the rule line under a question (one plain sentence) */
+.gd-sub { margin-top: 10px; font: 400 15px/1.4 var(--text); color: var(--ink-2); text-wrap: pretty; text-shadow: 0 1px 10px rgba(12, 13, 14, .7); }
+.gd-sub + .gd-kg { margin-top: 14px; }
+.gd-picks-bw { grid-template-columns: 1.7fr 1fr 1fr 1fr; }
+
+/* ---------- v1.8: the 5 km keypad. A shorter photo, the clock, 4 quick picks, then 3 x 4 keys. Untyped digits faint. */
+.gd.compact .gd-photo { min-height: calc(var(--top) + 150px); }
+.gd.compact .gd-title { margin-top: 6px; }
+.gd-5k { margin-top: 14px; }
+.gd-5k .gd-round { width: 48px; height: 48px; }
+.gd-5k .gd-clock { font-size: 64px; }
+.gd-clock .z { color: var(--faint); font-weight: 300; }
+.gd-kg-val.err { background: linear-gradient(var(--red), var(--red)) 0 100% / 100% 2px no-repeat; }
+.gd-picks { margin-top: 12px; }
+.gd-picks .gd-rep { height: 40px; font-variant-numeric: tabular-nums; }
+.gd-pad { margin-top: 10px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gd-key {
+  height: 46px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-ring), inset 0 1px 0 var(--card-hi);
+  color: var(--ink); font: 700 22px/1 var(--display); font-stretch: var(--wdth-num); font-variant-numeric: tabular-nums;
+  display: grid; place-items: center; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  transition: scale var(--t-press) var(--spring-press), background-color 160ms linear;
+}
+.gd-key:active { scale: .95; background: var(--card-3); transition: scale 90ms var(--sink), background-color 60ms linear; }
+.gd-key.fn { background: none; box-shadow: none; color: var(--ink-2); font: 700 14px/1 var(--text); }
+.gd-pay.err { box-shadow: inset 2px 0 0 var(--red); }
+.gd.compact .gd-pay { margin-top: 10px; min-height: 2.8em; }
+@media (max-height: 760px) {
+  .gd.compact .gd-photo { min-height: calc(var(--top) + 120px); }
+  .gd-key { height: 42px; }
+  .gd-5k .gd-clock { font-size: 56px; }
+}

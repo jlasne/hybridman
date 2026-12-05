@@ -1,7 +1,7 @@
 // Exercise library. Rep ranges, increments and cues are our default suggestions,
 // to be validated or replaced by Diogo (see docs/diogo-v1-inputs.md).
 
-export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight' | 'bench' | 'rack' | 'pullupbar' | 'sandbag' | 'rower'
+export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight' | 'bench' | 'rack' | 'pullupbar' | 'dipbar' | 'sandbag' | 'rower'
 export type Pattern = 'squat' | 'hinge' | 'lunge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'core' | 'conditioning' | 'quad' | 'glute' | 'calf' | 'fly' | 'raise' | 'biceps' | 'triceps'
 export type LoadType = 'weight' | 'bodyweight' | 'time'
 
@@ -100,6 +100,11 @@ export const EXERCISES: Exercise[] = [
   { id: 'skull-crusher', name: 'EZ-bar Skull Crusher', pattern: 'triceps', equipment: ['barbell', 'bench'], loadType: 'weight', increment: 2.5, compound: false, muscles: ['Triceps'], cues: ['Upper arms angled slightly back', 'Lower the bar behind the head', 'Extend without flaring the elbows'], video: '/media/ex/skull-crusher.mp4', poster: '/media/ex/skull-crusher.jpg' },
   { id: 'db-kickback', name: 'Dumbbell Kickback', pattern: 'triceps', equipment: ['dumbbell'], loadType: 'weight', increment: 1, compound: false, muscles: ['Triceps'], cues: ['Hinge forward, upper arm parallel to the floor', 'Extend the arm straight back', 'Squeeze 1 second at lockout'], video: '/media/ex/db-kickback.mp4', poster: '/media/ex/db-kickback.jpg' },
   { id: 'overhead-extension', name: 'Overhead Dumbbell Extension', pattern: 'triceps', equipment: ['dumbbell', 'bench'], loadType: 'weight', increment: 2, compound: false, muscles: ['Triceps'], cues: ['Sit tall, dumbbell held with both hands', 'Lower behind the head, elbows point up', 'Extend to full lockout'], video: '/media/ex/overhead-extension.mp4', poster: '/media/ex/overhead-extension.jpg' },
+  // v1.8: the numbers guide asks pull-ups and dips (engine/guide.ts bwAnswer). No clip of their own yet: the negative
+  // reuses the pull-up clip (the same bar, the lowering half), the dip and the bench dip show the dumbbell icon.
+  { id: 'dip', name: 'Dip', pattern: 'hpush', equipment: ['dipbar'], loadType: 'bodyweight', increment: 1, compound: true, muscles: ['Chest', 'Triceps', 'Shoulders'], cues: ['Lock out on the bars, shoulders down', 'Lean forward a little, lower until the shoulders reach elbow height', 'Press back up to a full lockout'] },
+  { id: 'negative-pull-up', name: 'Negative Pull-up', pattern: 'vpull', equipment: ['pullupbar'], loadType: 'bodyweight', increment: 1, compound: true, muscles: ['Lats', 'Biceps'], cues: ['Jump or step up, chin over the bar', 'Lower in 5 seconds to a full hang', 'Step back up, no swing'], video: '/media/ex/pull-up.mp4', poster: '/media/ex/pull-up.jpg' },
+  { id: 'bench-dip', name: 'Bench Dip', pattern: 'triceps', equipment: ['bench'], loadType: 'bodyweight', increment: 1, compound: false, muscles: ['Triceps'], cues: ['Hands on the bench edge, legs long', 'Lower until the elbows reach 90°', 'Press up to straight arms'] },
 ]
 
 export const byId = (id: string) => EXERCISES.find((e) => e.id === id)!
@@ -107,7 +112,7 @@ export const byId = (id: string) => EXERCISES.find((e) => e.id === id)!
 export type EquipmentSetup = 'gym' | 'home' | 'dumbbells'
 
 export const SETUP_EQUIPMENT: Record<EquipmentSetup, Equipment[]> = {
-  gym: ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'bench', 'rack', 'pullupbar', 'sandbag', 'rower'],
+  gym: ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'bench', 'rack', 'pullupbar', 'dipbar', 'sandbag', 'rower'],
   home: ['barbell', 'dumbbell', 'bodyweight', 'bench', 'rack', 'pullupbar'],
   dumbbells: ['dumbbell', 'bodyweight', 'bench'],
 }
@@ -123,10 +128,10 @@ export const PATTERN_PREF: Record<Pattern, string[]> = {
   squat: ['back-squat', 'leg-press', 'hack-squat', 'goblet-squat'],
   hinge: ['rdl', 'db-rdl', 'leg-curl'],
   lunge: ['sandbag-lunge', 'db-lunge', 'bulgarian', 'reverse-lunge'],
-  hpush: ['bench', 'db-bench', 'incline-db-press', 'chest-press-machine', 'push-up'],
+  hpush: ['bench', 'db-bench', 'incline-db-press', 'chest-press-machine', 'push-up', 'dip'],
   vpush: ['ohp', 'db-press', 'machine-shoulder-press'],
   hpull: ['barbell-row', 'cable-row', 'machine-row', 'db-row'],
-  vpull: ['pull-up', 'lat-pulldown', 'machine-pulldown', 'db-pullover'],
+  vpull: ['pull-up', 'lat-pulldown', 'machine-pulldown', 'db-pullover', 'negative-pull-up'],
   core: ['plank', 'hanging-knee'],
   conditioning: ['row-erg'],
   quad: ['leg-extension'],
@@ -135,7 +140,7 @@ export const PATTERN_PREF: Record<Pattern, string[]> = {
   fly: ['pec-deck', 'cable-fly'],
   raise: ['lateral-raise', 'cable-lateral-raise', 'machine-lateral-raise'],
   biceps: ['db-curl', 'hammer-curl', 'incline-db-curl', 'preacher-curl'],
-  triceps: ['triceps-pushdown', 'overhead-extension', 'skull-crusher', 'db-kickback'],
+  triceps: ['triceps-pushdown', 'overhead-extension', 'skull-crusher', 'db-kickback', 'bench-dip'],
 }
 
 export const available = (ex: Exercise, eq: Equipment[]) => ex.equipment.every((e) => eq.includes(e))

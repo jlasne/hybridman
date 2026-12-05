@@ -1,0 +1,7 @@
+/* Program, v1.8 declutter (Plan.tsx). The base Program styles stay in styles.css ("v1.7 Program and navigation").
+   Here: the travel week as one thin row, the deload chip in the week foot, the rules as a link row. */
+.pw-away { min-height: 52px; padding: 10px 16px; align-items: center; }
+.pw-away > svg { flex: none; color: var(--muted); }
+.pw-away .tile-title { font-weight: 600; }
+.prog-rules { flex-direction: row; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; }
+.prog-rules .tile-sub { margin-top: 2px; }

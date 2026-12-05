@@ -1,4 +1,5 @@
 // Readiness check-in: the member says how they feel, the session adapts with explicit rules.
+import { fmtDur } from './dates'
 import { runPlan } from './plan'
 import type { Log, PlannedSession, Profile, Readiness } from './types'
 
@@ -22,7 +23,7 @@ export function adapt(p: Profile, s: PlannedSession, r: Readiness, logs: Log[] =
   if (run.type === 'intervals') {
     const easy = runPlan(p, 'easy', s.week, logs)
     return {
-      ...s, title: 'Easy run', run: { ...easy, summary: `${easy.totalMin} min easy` }, durationMin: easy.totalMin, readiness: r,
+      ...s, title: 'Easy run', run: { ...easy, summary: `${fmtDur(easy.totalMin)} easy` }, durationMin: easy.totalMin, readiness: r,
       adjustNote: r === 'tired'
         ? 'Intervals swapped for an easy run in zone 2. Hard efforts on a tired body add fatigue, not speed. The intervals come back next week.'
         : 'Intervals swapped for an easy run in zone 2. If a pain changes how you run, stop and rest: one run missed costs nothing.',
@@ -34,7 +35,7 @@ export function adapt(p: Profile, s: PlannedSession, r: Readiness, logs: Log[] =
     ...s, durationMin: mins, readiness: r,
     run: { ...run, totalMin: mins, distanceKm: Math.round(run.distanceKm * k * 10) / 10, summary: run.summary.replace(/^\d+/, String(mins)), steps: run.steps.map((st) => ({ ...st, durationSec: st.durationSec ? Math.round(st.durationSec * k) : st.durationSec })) },
     adjustNote: r === 'tired'
-      ? `Shortened to ${mins} min, same zone 2. On tired days your heart rate runs higher: let the pace drop to stay in zone.`
-      : `Shortened to ${mins} min. If a pain changes how you run, stop and walk home: one run missed costs nothing.`,
+      ? `Shortened to ${fmtDur(mins)}, same zone 2. On tired days your heart rate runs higher: let the pace drop to stay in zone.`
+      : `Shortened to ${fmtDur(mins)}. If a pain changes how you run, stop and walk home: one run missed costs nothing.`,
   }
 }

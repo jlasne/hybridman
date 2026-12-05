@@ -3,9 +3,9 @@ import { Icon, Qty, haptic, Gloss, type IconName } from '../ui/kit'
 import { useCountUp } from '../ui/fx'
 import { byId } from '../data/exercises'
 import { suggest, TAG_LABEL } from '../engine/progress'
-import { BLOCK_LEN, blockWeek, deloadWeek, sessionsFor, weekPlan } from '../engine/plan'
+import { BLOCK_LEN, blockWeek, deloadWeek, planFor, sessionsFor, weekPlan } from '../engine/plan'
 import { ZONES } from '../engine/coach'
-import { dateOf, fmtClock, fmtDay, fmtPace, lc } from '../engine/dates'
+import { dateOf, fmtClock, fmtDay, fmtDur, fmtPace, lc } from '../engine/dates'
 import type { BodyZone, Log, PlannedSession } from '../engine/types'
 import { useStore } from '../store'
 import { better, defaultMetrics, fmtDelta, fmtValue, series } from '../engine/metrics'
@@ -55,7 +55,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
     d({ t: 'log', log: { ...log, pain: next.length ? next : undefined } as Log })
   }
   const doneThisWeek = logs.filter((l) => l.week === session.week).length
-  const planned = sessionsFor(p).length
+  const planned = sessionsFor(planFor(p, session.week)).length // a goal change waiting for Monday keeps this week's count
   const weekDone = doneThisWeek >= planned
   const blockDone = weekDone && blockWeek(session.week) === BLOCK_LEN - 1
   const nextW = session.week + 1
@@ -100,7 +100,13 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
             const sets = log.exercises.reduce((a, e) => a + e.sets.length, 0)
             return (
               <div className="stat-grid sm-stats">
-                <Stat icon="clock" v={<Count to={Math.max(1, Math.round(log.durationSec / 60))} fmt={(v) => `${Math.round(v)}`} />} u="min" label="Duration" />
+                {(() => {
+                  // "45 min", or "1h05" from an hour (one duration format app-wide)
+                  const min = Math.max(1, Math.round(log.durationSec / 60))
+                  return min < 60
+                    ? <Stat icon="clock" v={<Count to={min} fmt={(v) => `${Math.round(v)}`} />} u="min" label="Duration" />
+                    : <Stat icon="clock" v={<Count to={min} fmt={(v) => fmtDur(v)} />} label="Duration" />
+                })()}
                 <Stat icon="check" v={<Count to={sets} fmt={(v) => `${Math.round(v)}`} />} label="Sets" />
                 {vol > 0
                   ? <Stat icon="dumbbell" v={<Count to={vol} fmt={(v) => Math.round(v).toLocaleString('en-US')} />} u="kg" label="Volume" />
@@ -155,8 +161,10 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
               {nextSess.exercises.map((pe) => {
                 const sg = suggest(p, logs, pe, nextW)
                 const ex = byId(pe.exId)
-                // A deload week: the blue line above says it once, so the rows keep only their numbers
+                // A deload week: the blue line above says it once, so the rows keep only their numbers.
+                // Start and first-time tags: the why line already says it, so no chip.
                 const plain = nextDeload && sg.tag === 'deload'
+                const chip = !plain && sg.tag !== 'start' && sg.tag !== 'calibrate'
                 return (
                   <div key={pe.slot} className="li sm-ex">
                     <div className="grow stack gap-4">
@@ -166,7 +174,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                     <div className="stack sm-val">
                       {sg.weight != null && <Qty size="s" v={sg.weight} u="kg" />}
                       <span className="s">{sg.sets} × {sg.reps}{ex.loadType === 'time' ? ' s' : ''}</span>
-                      {!plain && <span className={`chip ${sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{TAG_LABEL[sg.tag]}</span>}
+                      {chip && <span className={`chip ${sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{TAG_LABEL[sg.tag]}</span>}
                     </div>
                   </div>
                 )

@@ -108,7 +108,7 @@
 .obx-cards { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
 .obx-cards.fill { justify-content: flex-end; } /* the answers sit low, in the thumb zone */
 .obx-card {
-  position: relative; isolation: isolate; flex: 1 0 auto; display: flex; flex-direction: column; min-height: 64px; max-height: 148px;
+  position: relative; isolation: isolate; flex: 0 0 auto; display: flex; flex-direction: column; min-height: 64px;
   border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi);
   transition: opacity 200ms linear, scale 700ms var(--o-spring-press);
 }
@@ -138,18 +138,20 @@
 .obx-card .obx-chip { background: var(--o-well); box-shadow: none; color: var(--o-ink2); }
 .obx-card .obx-chip.on { background: var(--ln-cyan); color: #000; }
 .obx-card .obx-field .lbl { font-size: 15px; color: var(--o-ink2); }
+.obx-card .chg { flex: none; color: var(--ln-cyan); font: 700 14px/1 var(--text); }
+.obx-cards.tiles .chg { position: absolute; top: 18px; right: 14px; }
 .obx-cards.is-picked { pointer-events: none; }
 .obx-cards.is-picked .obx-card:not(.on) { opacity: .4; }
-/* 3 answers or fewer (setup, sex): taller cards, a bigger icon */
-.obx-cards.big .obx-card { max-height: 204px; }
-.obx-cards.big .hd { gap: 18px; padding: 16px 20px 16px 16px; }
-.obx-cards.big .ico { width: 64px; height: 64px; }
-.obx-cards.big .t { font-size: 20px; }
+/* v1.8: answers keep their 64 to 72 px height (design-language.md 13.1) and sit low, near the thumb; the space above stays
+   empty. 3 answers or fewer (setup, sex, weight goal): 72 px, a slightly bigger icon */
+.obx-cards.big .hd { min-height: 72px; gap: 16px; padding: 12px 18px 12px 14px; }
+.obx-cards.big .ico { width: 48px; height: 48px; }
+.obx-cards.big .t { font-size: 19px; }
 /* 4 answers or fewer (strength-only competitions): 2 columns of tiles that fill the height, STNDR's program cards. A photo
    tile carries Diogo's poster under a veil, the name at the bottom. An open tile takes the full width with its date under
    the name; the last tile then takes a full row too, so no tile sits alone, and the rows shrink to make room. */
 .obx-cards.tiles { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(150px, auto); grid-auto-flow: row dense; align-content: stretch; flex: 1 0 auto; }
-.obx-cards.tiles:has(.open) { grid-auto-rows: minmax(112px, auto); }
+.obx-cards.tiles:has(.open) { grid-auto-rows: minmax(112px, auto); align-content: end; }
 .obx-cards.tiles .obx-card { min-height: 0; max-height: none; overflow: hidden; }
 .obx-cards.tiles .obx-card.open, .obx-cards.tiles:has(.open) > .obx-card:last-child { grid-column: 1 / -1; }
 .obx-cards.tiles .hd { position: relative; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 112px; padding: 14px; }
@@ -218,6 +220,7 @@
 /* Stat tiles (days, graph): an icon, then a big number with a small unit, then its words. They grow to fill. */
 .obx-stats { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(118px, 1fr); gap: 12px; }
 .obx-stats > .wide { grid-column: 1 / -1; }
+.obx-daysx .obx-stats.fill { align-content: end; grid-auto-rows: minmax(118px, 180px); }
 .obx-stats.three { flex: none; margin-top: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; gap: 10px; }
 .obx-stat { gap: 12px; min-width: 0; }
 .obx-stat > svg { flex: none; color: #fff; }
@@ -277,6 +280,17 @@
 .obx-dial .ctl button { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: var(--o-well); color: #fff; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: scale 700ms var(--o-spring-press), background-color 160ms linear; }
 .obx-dial .ctl button:active { scale: .9; background: var(--o-well2); transition: scale 90ms var(--o-sink), background-color 60ms linear; }
 
+/* Unit switch over the number: 2 segments, the chosen one cyan */
+.obx-units { flex: none; display: inline-flex; gap: 4px; padding: 4px; border-radius: 22px; background: var(--o-well); }
+.obx-units button { position: relative; min-width: 64px; height: 36px; padding: 0 14px; border-radius: 18px; color: var(--o-ink2); font: 700 14px/1 var(--text); transition: background-color 180ms linear, color 180ms linear; }
+.obx-units button::after { content: ""; position: absolute; inset: -4px 0; } /* 44 px tap target */
+.obx-units button.on { background: var(--ln-cyan); color: #000; }
+.obx-dial.has-top { justify-content: space-between; }
+.obx-dial.has-top .obx-units { margin-bottom: auto; }
+.obx-dial.has-top .ctl { margin-bottom: auto; }
+.obx-dial .val.ftin { gap: 14px; }
+.obx-dial .val.ftin label { display: flex; align-items: baseline; gap: 6px; }
+
 /* Goal weight: the refusal line under the dial (white, never red) */
 .obx-refused { flex: none; margin-top: 12px; text-align: center; }
 
@@ -305,19 +319,20 @@
 .obx-ci .nu-screen.nu-check .answer-list.fill .nu-opt { max-height: 168px; font-size: 18px; }
 
 /* ---------- Source: 2 columns of tiles with the brand glyphs (one color), they fill the height */
-.obx-src { flex: 1 0 auto; margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(64px, 1fr); gap: 10px; }
+.obx-src { flex: 1 0 auto; margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(52px, 96px); align-content: end; gap: 8px; }
 .obx-src .src {
-  position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0;
-  padding: 12px 14px 14px; border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi);
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi);
   color: #fff; text-align: left; transition: opacity 200ms linear, scale 700ms var(--o-spring-press);
 }
 .obx-src .src::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--o-cyan-tint); box-shadow: inset 0 0 0 2px var(--ln-cyan); opacity: 0; transition: opacity 180ms linear; }
 .obx-src .src.on::after { opacity: 1; }
 .obx-src .src.picked::after { animation: obxRing 783ms var(--o-spring-pop); }
 .obx-src .src:active { scale: .97; transition: scale 90ms var(--o-sink); }
-.obx-src .ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--o-well); color: #fff; transition: background-color 180ms linear, color 180ms linear; }
+.obx-src .ico { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--o-well); color: #fff; transition: background-color 180ms linear, color 180ms linear; }
 .obx-src .src.on .ico { background: var(--ln-cyan); color: #000; }
-.obx-src .t { font: 700 15px/1.2 var(--text); }
+.obx-src .t { min-width: 0; font: 700 15px/1.2 var(--text); }
+.obx-source.other-open .obx-src { grid-auto-rows: minmax(48px, 64px); }
 .obx-src.is-picked { pointer-events: none; }
 .obx-src.is-picked .src:not(.on) { opacity: .4; }
 
@@ -374,12 +389,15 @@
 .obx-reveal .sparks i { position: absolute; left: -7px; top: -7px; color: var(--ln-cyan); opacity: 0; animation: obxSpark 700ms var(--o-out) 260ms both; }
 .obx-reveal .sparks i:nth-child(even) { color: #fff; }
 @keyframes obxSpark { 0% { opacity: 0; transform: rotate(var(--a)) translateX(10px) scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(96px) scale(1); } }
-.obx-week { margin: 20px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.obx-week { margin: 18px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .obx-week .dr {
-  position: relative; flex: 1 0 auto; display: flex; align-items: center; gap: 12px; min-height: 58px; max-height: 92px; padding: 8px 14px 8px 12px;
+  position: relative; flex: 1 0 auto; display: flex; align-items: center; gap: 12px; min-height: 58px; max-height: 112px; padding: 8px 14px 8px 12px;
   border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi);
 }
-.obx-week .dr.is-rest { background: rgba(22, 24, 26, .5); } /* not .rest: styles.css pins .rest (the rest timer) to the bottom */
+.obx-week .dr.is-rest { flex: 0 0 auto; min-height: 40px; padding-block: 4px; background: rgba(22, 24, 26, .5); }
+.obx-week .dr.is-rest .k { width: 28px; height: 28px; margin-inline: 4px; }
+.obx-week .dr.is-rest .dd { flex-direction: row; align-items: baseline; justify-content: center; gap: 4px; }
+.obx-week .dr.is-rest .dd .n { font-size: 15px; } /* not .rest: styles.css pins .rest (the rest timer) to the bottom */
 .obx-week .dr.today { box-shadow: inset 0 0 0 1.5px var(--ln-cyan); }
 .obx-week .dr.past { opacity: .4; }
 .obx-week .dd { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 32px; }
@@ -394,7 +412,9 @@
 .obx-week .s { font: 400 13px/1.3 var(--text); color: var(--o-muted); }
 .obx-week .tag { flex: none; font: 700 10.5px/1 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--ln-cyan); }
 .obx-week .qty { flex: none; }
-.obx-remind { flex: none; margin-top: 12px; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 16px; border-radius: 16px; text-align: left; color: #fff; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring); }
+.obx-then { flex: none; margin-top: 10px; font: 400 14px/1.35 var(--text); color: var(--o-muted); }
+.obx-then b { color: #fff; font-weight: 700; }
+.obx-remind { flex: none; margin-top: 10px; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 16px; border-radius: 16px; text-align: left; color: #fff; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring); }
 .obx-remind .txt { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .obx-remind .t { font: 700 16px/1.25 var(--text); }
 .obx-remind .s { font: 400 13px/1.35 var(--text); color: var(--o-muted); }
@@ -403,6 +423,37 @@
 .obx-switch.on { background: var(--ln-cyan); box-shadow: none; }
 .obx-switch.on::after { transform: translateX(20px); }
 
+/* Phones under 780 px tall (360x740 and smaller): tighter spacing so no question screen scrolls */
+@media (max-height: 780px) {
+  .obx-body { padding-top: 16px; padding-bottom: 14px; }
+  .obx-title { font-size: 38px; }
+  .obx-cards { margin-top: 16px; }
+  .obx-days { margin-top: 18px; }
+  .obx-stats { margin-top: 14px; }
+  .obx-src { margin-top: 14px; gap: 6px; grid-auto-rows: minmax(48px, 80px); }
+  .obx-source.other-open .obx-src { grid-auto-rows: minmax(44px, 56px); }
+  .obx-source .obx-src + .obx-input { margin-top: 8px; height: 52px; }
+  .obx-foot { padding-bottom: calc(var(--bottom, 0px) + 10px); }
+  .obx-reveal { padding-top: calc(var(--top, 0px) + 20px); }
+  .obx-reveal .obx-title { font-size: min(38px, 10vw); }
+  .obx-week { margin-top: 14px; gap: 6px; }
+  .obx-week .dr { min-height: 50px; padding-block: 6px; }
+  .obx-week .dr.is-rest { min-height: 36px; padding-block: 3px; }
+  .obx-remind { min-height: 56px; padding: 8px 14px; }
+  .obx-card .more { gap: 10px; padding: 12px 0 12px; }
+}
+@media (max-height: 680px) {
+  .obx-title { font-size: 32px; }
+  .obx-week .dr { min-height: 44px; }
+  .obx-week .dr.is-rest { min-height: 32px; }
+  .obx-then { display: none; }
+  .obx-src { grid-auto-rows: minmax(44px, 64px); }
+  .obx-source.other-open .obx-src { grid-auto-rows: minmax(40px, 48px); }
+  .obx-src .ico { width: 30px; height: 30px; }
+  .obx-cards .obx-card .hd { min-height: 56px; padding-block: 8px; }
+  .obx-card { min-height: 56px; }
+}
+
 @keyframes obxPop { from { opacity: 0; scale: .6; } 20% { opacity: 1; } to { opacity: 1; scale: 1; } }
 @keyframes obxFade { from { opacity: 0; } }
 
@@ -410,3 +461,9 @@
 @media (prefers-reduced-motion: reduce) {
   .obx *, .obx *::before, .obx *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
 }
+
+/* v1.8: the lifting and running split under the weekly time (days screen) */
+.obx-split { margin-top: 12px; font: 400 15px/1.4 var(--text); color: var(--o-muted); }
+.obx-split b { color: #fff; font-weight: 700; }
+/* v1.8: a short phone (under 680 px tall) drops the reminder's second line, so the reveal keeps its last line */
+@media (max-height: 680px) { .obx-remind .s { display: none; } }

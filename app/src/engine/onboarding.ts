@@ -5,7 +5,7 @@ import { WALK_STAGES, weeksToRace, raceDay } from './coach'
 import { META, deloadWeek, maintenance, sessionsFor, weekPlan } from './plan'
 import { knownMax } from './progress'
 import { anchorOf, type Anchor } from './target'
-import { addDays, iso, parseIso, todayLocal, weekIndexOf } from './dates'
+import { addDays, fmtDur, iso, parseIso, todayLocal, weekIndexOf } from './dates'
 import type { CoachHistory, Experience, LiftKey, Log, Profile, Projection, Source } from './types'
 
 export const LIFTS: LiftKey[] = ['squat', 'bench', 'deadlift']
@@ -27,6 +27,17 @@ export const SOURCE_LABEL: Record<Source, string> = {
   instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', store: 'Google Play', newsletter: 'Newsletter', site: 'hybridman.app',
   diogo: 'I train with Diogo', friend: 'A friend or training partner', gym: 'My gym, box or a race', other: 'Other',
 }
+/** v1.8: the onboarding answers. "My gym" leaves the screen (old saves keep 'gym' and its label); "App Store" joins it.
+ *  App Store has no Source key: support.ts HEARD maps every Source and stays untouched, so the answer is saved as
+ *  source 'other' with sourceText 'App Store' (support reads "Other: App Store"). See sourceSave(). */
+export type SourcePick = Exclude<Source, 'gym'> | 'appstore'
+export const SOURCE_ASK: SourcePick[] = ['instagram', 'tiktok', 'youtube', 'appstore', 'store', 'newsletter', 'site', 'diogo', 'friend', 'other']
+export const APP_STORE = 'App Store'
+/** What a pick saves into Signup. */
+export const sourceSave = (x: SourcePick | null, text = ''): { source: Source | null; sourceText?: string } =>
+  x === 'appstore' ? { source: 'other', sourceText: APP_STORE }
+    : x === 'other' && text.trim() ? { source: 'other', sourceText: text.trim().slice(0, 24) }
+      : { source: x }
 
 // ---------- 1. Experience, inferred (replaces "How long have you been lifting?") ----------
 // The engine only tells 'beginner' apart from the rest, so a wrong guess costs little.
@@ -45,23 +56,27 @@ export function inferExperience(coach: CoachHistory, b: Profile['baselines'] = {
 }
 
 // ---------- 2. Time to set aside ----------
-export interface WeeklyTime { weeklyMin: number; label: string; n: number; min: number; max: number }
+/** weeklyMin: the exact average. roundedMin: to the nearest 15 min, the number label shows. label: "3h30" (fmtDur).
+ *  min, max: the shortest and longest session from the start week on (the weeks the reveal shows). liftMin, runMin:
+ *  the average weekly time of lifting and of running, for the split line on the days screen. */
+export interface WeeklyTime { weeklyMin: number; roundedMin: number; label: string; n: number; min: number; max: number; liftMin: number; runMin: number }
 
-/** "About 3 hours a week": the average of 3 full build weeks, from the engine's own session durations. */
+/** "About 3h30 a week": the average of 3 full build weeks, from the engine's own session durations (plan.ts
+ *  strengthMinutes: warm-up, warm-up sets, sets, rest, changeovers and cool-down; runs at their planned time). */
 export function weeklyTime(p: Profile): WeeklyTime {
   const q = { ...p, firstDay: null } // full weeks, no partial sign-up week
-  const weeks = [1, 2, 3].map((w) => weekPlan(q, w, undefined, []).filter((s) => s.day != null))
-  const totals = weeks.map((ss) => ss.reduce((a, s) => a + s.durationMin, 0))
-  const avg = totals.reduce((a, b) => a + b, 0) / 3 // build weeks only (week 5 is the deload)
-  const all = weeks.flat().map((s) => s.durationMin)
-  return { weeklyMin: Math.round(avg), label: hoursLabel(avg), n: weeks[0].length, min: Math.min(...all), max: Math.max(...all) }
+  const [w0, ...weeks] = [0, 1, 2, 3].map((w) => weekPlan(q, w, undefined, []).filter((s) => s.day != null))
+  const sum = (ss: typeof w0, k?: 'run' | 'strength') => ss.filter((s) => !k || s.kind === k).reduce((a, s) => a + s.durationMin, 0)
+  const avg = weeks.reduce((a, ss) => a + sum(ss), 0) / 3 // build weeks only (week 5 is the deload)
+  const all = [...w0, ...weeks.flat()].map((s) => s.durationMin)
+  return {
+    weeklyMin: Math.round(avg), roundedMin: Math.round(avg / 15) * 15, label: hoursLabel(avg), n: weeks[0].length, min: Math.min(...all), max: Math.max(...all),
+    liftMin: Math.round(weeks.reduce((a, ss) => a + sum(ss, 'strength'), 0) / 3), runMin: Math.round(weeks.reduce((a, ss) => a + sum(ss, 'run'), 0) / 3),
+  }
 }
 
-/** Half-hours, 1 hour minimum: 175 min -> "3 hours", 157 min -> "2.5 hours". */
-export function hoursLabel(min: number): string {
-  const h = Math.max(2, Math.round(min / 30)) / 2
-  return `${h} hour${h === 1 ? '' : 's'}`
-}
+/** A weekly total to the nearest 15 min, in the app's duration format: 222 min -> "3h45", 157 min -> "2h30", 50 -> "45 min". */
+export const hoursLabel = (min: number): string => fmtDur(min, 15)
 
 export const runsPerWeek = (p: Profile) => sessionsFor(p).filter((id) => META[id].kind === 'run').length
 
@@ -238,7 +253,8 @@ export const LOAD_MAX = 24
  *  (blue). taper: the 2 weeks before and of a race. anchor: the week of the competition or target date. */
 export interface LoadWeek { week: number; liftMin: number; runMin: number; deload: boolean; taper: boolean; anchor: boolean }
 /** horizon: weeks drawn, the weeks to the anchor clamped to 8..24, else 12. totals: over those weeks, hours rounded. */
-export interface LoadProjection { horizon: number; from: number; weeks: LoadWeek[]; totals: { sessions: number; hours: number; deloads: number }; anchor: Anchor | null }
+/** totals.minutes: the exact sum, for fmtDur ("43h30"). totals.hours stays the rounded hours. */
+export interface LoadProjection { horizon: number; from: number; weeks: LoadWeek[]; totals: { sessions: number; hours: number; minutes: number; deloads: number }; anchor: Anchor | null }
 
 /** The weeks to draw: from the current plan week through the anchor's week, 8 to 24 of them; 12 with no anchor ahead. */
 export function loadHorizon(p: Profile, today = todayLocal()): number {
@@ -261,5 +277,5 @@ export function loadProjection(p: Profile, logs: Log[] = [], today = todayLocal(
     minutes += ss.reduce((a, s) => a + s.durationMin, 0)
     return { week: w + 1, liftMin: sum('strength'), runMin: sum('run'), deload: deloadWeek(p, w), taper: wtr === 0 || wtr === 1, anchor: anchor?.week === w }
   })
-  return { horizon, from, weeks, totals: { sessions, hours: Math.round(minutes / 60), deloads: weeks.filter((x) => x.deload).length }, anchor }
+  return { horizon, from, weeks, totals: { sessions, hours: Math.round(minutes / 60), minutes, deloads: weeks.filter((x) => x.deload).length }, anchor }
 }

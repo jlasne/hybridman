@@ -1,11 +1,12 @@
-// Program (v1.7, spec 7): the week, the plan and the exercises in one tab, switched by a segmented control.
-// Week: day by day, every session with its why line. Plan: the program, its numbers, the weeks ahead (deloads, the
-// competition or target), the log and the rules. Exercises: the library, her program's moves first (Library.tsx).
+// Program (v1.7, spec 7; v1.8 declutter): the week, the plan and the exercises in one tab, switched by a segmented
+// control. Week: day by day, every session with its title and size (the why line lives in the session preview).
+// Plan: the program, the next deload, the weeks ahead (deloads, the competition or target), the log and the rules.
+// Exercises: the library, her program's moves first (Library.tsx).
 // Android Back: Plan or Exercises go back to Week first, then the tab goes back to Today (App.tsx).
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Icon, Qty, Sheet, Why, haptic, type IconName } from '../ui/kit'
-import { DAY_SHORT, dateOf, fmtDay, fmtShort, parseIso, todayLocal, weekday } from '../engine/dates'
-import { BLOCK_LEN, META, blockKind, blockNum, blockWeek, deloadWeek, program, weekFocus, weekPlan } from '../engine/plan'
+import { DAY_SHORT, dateOf, fmtDay, fmtDur, fmtShort, parseIso, todayLocal, weekday } from '../engine/dates'
+import { BLOCK_LEN, META, blockNum, blockWeek, deloadWeek, program, weekFocus, weekPlan } from '../engine/plan'
 import { anchorOf } from '../engine/target'
 import type { Log, PlannedSession, Profile } from '../engine/types'
 import { currentWeek, useStore } from '../store'
@@ -13,6 +14,7 @@ import { useBack } from '../back'
 import { SessionPreview } from './SessionPreview'
 import { ExerciseList } from './Library'
 import { LogDetail, logSummary } from '../ui/LogDetail'
+import './program.css'
 
 type View = 'week' | 'plan' | 'exercises'
 const VIEWS: [View, string][] = [['week', 'Week'], ['plan', 'Plan'], ['exercises', 'Exercises']]
@@ -24,14 +26,12 @@ function range(a: Date, b: Date): string {
   return a.getMonth() === b.getMonth() ? `${fmtShort(a)} to ${b.getDate()}` : `${fmtShort(a)} to ${fmtShort(b)}`
 }
 
-/** Minutes as hours and minutes, each number with its small unit: 4 h 20 min. */
+/** A week's training time, one format app-wide (engine/dates.ts fmtDur): "3h45", "55 min". Rounded to 5 min. */
 function Hours({ min }: { min: number }) {
-  const h = Math.floor(min / 60), m = Math.round(min % 60)
-  return <span className="qty-pair">{h > 0 && <Qty v={h} u="h" size="s" />}{(m > 0 || h === 0) && <Qty v={m} u="min" size="s" />}</span>
+  return min < 60 ? <Qty v={Math.round(min)} u="min" size="s" /> : <Qty v={fmtDur(min, 5)} size="s" />
 }
-
-/** "4 h 20 min", "55 min" */
-const hm = (min: number) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min` }
+/** The program's line, 2 sentences at most: the rest is in the weeks ahead and the rules. */
+const short = (line: string) => line.split(/(?<=\.)\s+/).slice(0, 2).join(' ')
 const planned = (xs: PlannedSession[]) => xs.filter((x) => x.day != null)
 const minutes = (xs: PlannedSession[]) => planned(xs).reduce((a, x) => a + x.durationMin, 0)
 
@@ -118,24 +118,19 @@ function WeekView({ p, w, cw, setW, onPreview, onLog }: { p: Profile; w: number;
           <button className="icon-btn" aria-label="Next week" onClick={() => go(w + 1)}><Icon n="chevron" s={18} /></button>
         </div>
         <div className="block-bar">{Array.from({ length: BLOCK_LEN }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === BLOCK_LEN - 1 ? 'deload' : ''}`} />)}</div>
-        <div className="row between gap-8 small">
-          <span className="muted">Block {blockNum(w) + 1}{p.mode === 'hybrid' && p.experience !== 'beginner' ? ` · ${blockKind(p, w)}` : ''} · week {bw + 1} of {BLOCK_LEN}</span>
-          {deload ? <span className="chip blue">Deload</span> : <span className="muted">{bw === BLOCK_LEN - 2 ? 'Peak week' : 'Build'}</span>}
-        </div>
         <div className="tile-foot">
           <Qty v={count} u={count === 1 ? 'session' : 'sessions'} size="s" />
+          {deload && <span className="chip blue">Deload week</span>}
           <Hours min={minutes(plan)} />
         </div>
       </div>
 
-      {focus.map((f, k) => <Why key={k} icon="calendar">{f}</Why>)}
+      {/* One week line at most: the most important event (an early deload, the race countdown, a comeback, then a goal ramp) */}
+      {focus.length > 0 && <Why icon="calendar">{focus[0]}</Why>}
       {w >= cw && plan.some((x) => x.kind === 'strength') && p.setup !== 'dumbbells' && (
         <button className="tile row gap-12 pw-away" role="switch" aria-checked={away} onClick={toggleAway}>
-          <span className="ico-circle sm"><Icon n="home" s={18} /></span>
-          <span className="grow stack">
-            <span className="tile-title">{away ? 'Travel week on' : 'Away or no gym?'}</span>
-            <span className="tile-sub">{away ? 'Every session uses dumbbells. Tap to switch back.' : 'A dumbbell version of every session, in 1 tap.'}</span>
-          </span>
+          <Icon n="home" s={18} />
+          <span className="grow tile-title">{away ? 'Travel week: dumbbells only' : 'Away or no gym this week?'}</span>
           <span className={`toggle ${away ? 'on' : ''}`} />
         </button>
       )}
@@ -160,7 +155,6 @@ function WeekView({ p, w, cw, setW, onPreview, onLog }: { p: Profile; w: number;
                           <div className="grow stack"><span className="tile-title">{x.title}</span><span className="tile-sub">{log ? logSummary(log) : planSub(x)}</span></div>
                           {log ? <span className="chip cyan">See log</span> : missed ? <span className="chip">Missed</span> : isToday ? <span className="chip on">Today</span> : null}
                         </div>
-                        <span className="pw-why">{x.why}</span>
                       </button>
                     )
                   })}
@@ -180,10 +174,10 @@ function WeekView({ p, w, cw, setW, onPreview, onLog }: { p: Profile; w: number;
   )
 }
 
-/** "40 min easy" already holds the time: the minutes show once. */
+/** "40 min easy" already holds the time: the minutes show once. From 60 min: "5 exercises · 1h10". */
 function planSub(x: PlannedSession): string {
   const sum = x.kind === 'run' ? x.run!.summary : `${x.exercises.length} exercises`
-  return sum.includes(`${x.durationMin} min`) ? sum : `${sum} · ${x.durationMin} min`
+  return sum.includes(fmtDur(x.durationMin)) ? sum : `${sum} · ${fmtDur(x.durationMin)}`
 }
 
 // ---------------------------------------------------------------- Plan: the program and the weeks ahead
@@ -192,8 +186,6 @@ function PlanView({ p, cw, onWeek, onRules, onHistory }: { p: Profile; cw: numbe
   const prog = useMemo(() => program(p, cw, s.logs), [p, cw, s.logs])
   const bw = blockWeek(cw)
   const anchor = anchorOf(p)
-  const thisWeek = useMemo(() => weekPlan(p, cw, s.weeks[cw], s.logs), [p, cw, s.weeks, s.logs])
-  const count = planned(thisWeek).length
   // The next deload: this week, or the first one after it (an early deload counts)
   const next = Array.from({ length: 2 * BLOCK_LEN }, (_, k) => cw + k).find((x) => deloadWeek(p, x)) ?? cw + BLOCK_LEN - bw - 1
   const toDeload = next - cw
@@ -213,18 +205,13 @@ function PlanView({ p, cw, onWeek, onRules, onHistory }: { p: Profile; cw: numbe
       <div className="tile tile-photo prog-card" style={{ '--img': `url(${photo})` } as CSSProperties}>
         <span className="eyebrow">Block {blockNum(cw) + 1} · week {bw + 1} of {BLOCK_LEN}</span>
         <h2 className="display prog-name">{prog.name}</h2>
-        <p className="prog-line">{prog.line}</p>
+        <p className="prog-line">{short(prog.line)}</p>
         <div className="block-bar">{Array.from({ length: BLOCK_LEN }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === BLOCK_LEN - 1 ? 'deload' : ''}`} />)}</div>
       </div>
 
+      {/* "This week" (sessions and time) lives on the Week tab: the plan shows what is ahead */}
       <div className="tile-grid">
-        <div className="tile stat-tile">
-          <Icon n="calendar" s={22} />
-          <Qty v={count} u={count === 1 ? 'session' : 'sessions'} />
-          <span className="tile-title">This week</span>
-          <span className="tile-sub">{hm(minutes(thisWeek))} of training</span>
-        </div>
-        <div className="tile stat-tile tone-blue">
+        <div className={`tile stat-tile tone-blue ${logs > 0 ? '' : 'wide'}`}>
           <Icon n="deload" s={22} />
           {toDeload === 0 ? <Qty v={90} u="% loads" /> : <Qty v={toDeload} u={toDeload === 1 ? 'week' : 'weeks'} />}
           <span className="tile-title">{toDeload === 0 ? 'Deload week' : 'To your deload'}</span>
@@ -238,13 +225,12 @@ function PlanView({ p, cw, onWeek, onRules, onHistory }: { p: Profile; cw: numbe
             <span className="tile-sub">Every set and run</span>
           </button>
         )}
-        <button className={`tile stat-tile ${logs > 0 ? '' : 'wide'}`} onClick={onRules}>
-          <Icon n="info" s={22} />
-          <Qty v={RULES.length} u="rules" />
-          <span className="tile-title">How your plan works</span>
-          <span className="tile-sub">Behind every load and run</span>
-        </button>
       </div>
+      <button className="tile li prog-rules" onClick={onRules}>
+        <span className="ico-circle sm"><Icon n="info" s={18} /></span>
+        <span className="grow stack"><span className="tile-title">How your plan works</span><span className="tile-sub">{RULES.length} rules behind every load and run</span></span>
+        <Icon n="chevron" s={16} />
+      </button>
 
       <h3 className="sec-title">Weeks ahead</h3>
       <div className="tile prog-weeks">
@@ -276,7 +262,7 @@ const RULES: [string, string][] = [
   ['Load goes up', 'Hit the top of the rep range on every set at RPE 8.5 or less: the weight goes up one step (2.5 kg upper body, 5 kg lower body, 2 kg dumbbells).'],
   ['Load holds', 'All reps done but RPE 9 or more: same weight once more. Inside the range: same weight, add reps.'],
   ['Load steps back', 'Missed reps 2 sessions in a row at the same weight: −5%. One bad day is noise, two is a signal.'],
-  ['Warm-up', 'Main lifts start with 2 to 3 lighter ramp-up sets, calculated from your work weight.'],
+  ['Warm-up', 'Main lifts start with 2 to 3 lighter ramp-up sets, calculated from your work weight. Session times include them, plus 10 min of general warm-up.'],
   ['Deload', 'Every 5th week: 90% of your loads, 1 fewer set, shorter runs. Brought forward if 3 fatigue signals stack up in 10 days: hard lifting sessions, easy runs that felt hard, tired or sore check-ins.'],
   ['Comeback', 'After 12 days off or more, loads restart at 60 to 80% and runs at 40 to 70% of your usual, then climb back about 10% a week.'],
   ['Pain', 'Report pain at the end of a session: moves that load the zone are swapped or lightened, runs shortened, until 2 sessions in a row are pain-free. 3 reports in 3 weeks: see a physical therapist.'],
@@ -286,6 +272,7 @@ const RULES: [string, string][] = [
   ['Priority', 'Strength first, balanced or running first. One quality grows while the other holds: about a third less lifting volume keeps strength while running leads.'],
   ['Competition', 'Running and hybrid races: 8 weeks out, a race block with longer long runs and lifting at maintenance. Last 2 weeks: a taper, 30% then 50% less running, no heavy legs 3 days before. Strength meets and physique shows: a countdown, your training stays the same.'],
   ['Target', 'It ends on a deload week, 10, 15 or 20 weeks out, so you test fresh. Lift heavier: your squat goes first with 1 extra set. Run faster: 1 extra interval. Run longer: your long run grows 10% in build weeks. Other targets: your training stays the same.'],
+  ['Goal change', 'A new goal starts today if you have not trained this week, else next Monday. Week 1 starts at half the new plan at least, then running or lifting rises about 20% a week over 1 to 3 weeks. Deload and race weeks pause the climb. Less training applies at once.'],
   ['Missed sessions', 'The week reshuffles onto your free days. If it doesn’t fit, the least important session drops. Never two sessions in one day to catch up.'],
 ]
 

@@ -2,7 +2,7 @@
 // Pure functions: no React, no storage, no clock (the date comes in as an argument).
 // Every number is our suggestion for Diogo to validate. Rules R1 to R14, formulas and sources: docs/nutrition.md
 import { daysBetween, raceDay, weeksToRace } from './coach'
-import { addDays, DAY_LONG, dateOf, iso, parseIso, weekIndexOf } from './dates'
+import { addDays, DAY_LONG, dateOf, fmtDur, iso, parseIso, weekIndexOf } from './dates'
 import { weekPlan } from './plan'
 import type { BodyStats, Experience, Log, PlannedSession, Priority, Profile, RaceKind, SessionId } from './types'
 
@@ -182,6 +182,9 @@ const r5 = (x: number) => Math.round(x / 5) * 5
 const r1 = (x: number) => Math.round(x * 10) / 10
 const fmt = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 const kgTxt = (x: number) => String(r1(x))
+const LB = 2.20462
+/** A body-weight change in the member's unit (Profile.units, v1.8): "0.2 kg" or "0.5 lb". Saves without units stay kg. */
+const wTxt = (p: Profile, x: number) => (p.units?.weight === 'lb' ? `${Math.round(x * LB * 10) / 10} lb` : `${kgTxt(x)} kg`)
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const monthOf = (d: Date) => `${MONTHS[d.getMonth()]} ${d.getFullYear()}`
 const priorityOf = (p: Profile): Priority => (p.mode === 'hybrid' ? p.priority ?? 'balanced' : 'strength')
@@ -325,6 +328,13 @@ export function projectKg(p: Profile, mode: Direction, kg0: number, w0: number, 
     if (crossed(mode, kg, stopKg)) kg = stopKg
   }
   return kg
+}
+
+/** The pace a goal weight starts at, kg a week: the cut with weekly weigh-ins (0.5% a week, 250 to 500 kcal), or the
+ *  surplus for her experience (R8, R9). For the onboarding goal screen: "About 18 weeks at 1 lb a week". */
+export function goalPace(p: Profile, kg: number, dir: 'lose' | 'gain'): number {
+  const kcal = dir === 'lose' ? Math.min(DEFICIT_MAX, Math.max(DEFICIT_MIN, LOSS_RATE * kg * KCAL_PER_KG_WEEK)) : Math.min(SURPLUS_MAX, GAIN_RATE[p.experience] * kg * KCAL_PER_KG_WEEK)
+  return kcal / KCAL_PER_KG_WEEK
 }
 
 /** Weeks to reach targetKg at the planned pace (goal date, milestone). null after 3 years. */
@@ -612,11 +622,11 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   else if (why === 'after') line2 = 'Week after your race: you eat at maintenance while your body recovers.'
   else if (why === 'race-block-long') line2 = raceLine('you eat at maintenance while your long run grows.')
   else if (why === 'race-block') line2 = raceLine(`you eat ${fmt(deficitShown)} kcal less a day, a smaller cut while your training peaks.`)
-  else if (why === 'floor') line2 = `Your target stays at ${fmt(tShown)} to fuel your ${plural(n, 'session')}. Your pace is now ${kgTxt(-weeklyKg)} kg a week.`
+  else if (why === 'floor') line2 = `Your target stays at ${fmt(tShown)} to fuel your ${plural(n, 'session')}. Your pace is now ${wTxt(p, -weeklyKg)} a week.`
   else if (why === 'floor-zero') line2 = `Your training needs all of it: you eat at maintenance to fuel your ${plural(n, 'session')}.`
-  else if (why === 'no-feedback') line2 = `Eating ${fmt(deficitShown)} kcal less a day takes off about ${kgTxt(-weeklyKg)} kg a week. Without regular weigh-ins, we keep the cut small.`
-  else if (direction === 'lose') line2 = `Eating ${fmt(deficitShown)} kcal less a day takes off about ${kgTxt(-weeklyKg)} kg a week, a pace that protects muscle.`
-  else if (direction === 'gain') line2 = `Eating ${fmt(surplusShown)} kcal more a day adds about ${kgTxt(weeklyKg)} kg a week, a pace that limits fat gain.`
+  else if (why === 'no-feedback') line2 = `Eating ${fmt(deficitShown)} kcal less a day takes off about ${wTxt(p, -weeklyKg)} a week. Without regular weigh-ins, we keep the cut small.`
+  else if (direction === 'lose') line2 = `Eating ${fmt(deficitShown)} kcal less a day takes off about ${wTxt(p, -weeklyKg)} a week, a pace that protects muscle.`
+  else if (direction === 'gain') line2 = `Eating ${fmt(surplusShown)} kcal more a day adds about ${wTxt(p, weeklyKg)} a week, a pace that limits fat gain.`
   else if (reached) line2 = COPY.reached
   else line2 = p.mode === 'hybrid' ? COPY.maintain : COPY.maintainStrength
   // Kidney disease with a gain goal: the surplus line, then why there is no protein number
@@ -628,8 +638,14 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
     : 'This is a starting estimate: it updates each Monday with your plan.'
   const refTxt = String(Math.round(refKg))
   const an = /^(8\d{0,2}|11|18)$/.test(refTxt) // "an 89 kg", "a 95 kg": eight, eighty, eight hundred, eleven, eighteen
-  const perKg = refKg < kg - 0.5 ? ` per kg of ${an ? 'an' : 'a'} ${refTxt} kg reference weight` : ' per kg'
-  const line3 = proteinG != null ? `${proteinG} g of protein a day (${deficit > 0 ? PROTEIN_DEFICIT : PROTEIN_BASE} g${perKg}). ${starting}`
+  // A lb member reads her protein rate per lb: 2.2 g per kg is 1 g per lb
+  const lbU = p.units?.weight === 'lb'
+  const refU = lbU ? `${Math.round(refKg * LB)} lb` : `${refTxt} kg`
+  const anU = lbU ? /^(8\d{0,2}|11|18)$/.test(refU.split(' ')[0]) : an
+  const gPer = deficit > 0 ? PROTEIN_DEFICIT : PROTEIN_BASE
+  const gShown = lbU ? Math.round((gPer / LB) * 10) / 10 : gPer
+  const perKg = refKg < kg - 0.5 ? ` per ${lbU ? 'lb' : 'kg'} of ${anU ? 'an' : 'a'} ${refU} reference weight` : ` per ${lbU ? 'lb' : 'kg'}`
+  const line3 = proteinG != null ? `${proteinG} g of protein a day (${gShown} g${perKg}). ${starting}`
     : proteinRange ? `${proteinRange[0]} to ${proteinRange[1]} g of protein a day, a range your training can draw on.`
     : !screened && !adult ? 'Answer the health question to see your protein target.' : ''
   const line1 = `Your body needs about ${fmt(mShown)} kcal a day, your training${cShown ? ' and weigh-ins' : ''} included.`
@@ -639,8 +655,8 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   // The card stays short (founder: very little text): line 1 repeats the headline or the why sheet's maintenance, and line 3
   // repeats the protein headline. With a number on screen the card keeps line 2 and the protein rate only. With the number
   // hidden or no number (under 18), the protein headline still shows: line 3 becomes the same rate.
-  const refShort = refKg < kg - 0.5 ? `of ${an ? 'an' : 'a'} ${refTxt} kg reference weight` : 'of body weight'
-  const rate = proteinG != null ? `${deficit > 0 ? PROTEIN_DEFICIT : PROTEIN_BASE} g of protein per kg ${refShort}.` : null
+  const refShort = refKg < kg - 0.5 ? `of ${anU ? 'an' : 'a'} ${refU} reference weight` : 'of body weight'
+  const rate = proteinG != null ? `${gShown} g of protein per ${lbU ? 'lb' : 'kg'} ${refShort}.` : null
   const card = ed ? lines
     : noNumber || kcalHidden ? lines.map((l) => (l === line3 && rate ? rate : l))
     : [line2, rate ?? line3].filter(Boolean)
@@ -676,10 +692,10 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   // number hidden by the Settings toggle, the tips stay but never mention "your number".
   const tips: string[] = []
   if (!noNumber && !ed) {
-    for (const d of training.heavyDays) tips.push(`${DAY_LONG[d.day]}, ${d.min} min run: eat a carb-rich snack before and refuel after.${kcalHidden ? '' : ' Your daily number stays the same.'}`)
+    for (const d of training.heavyDays) tips.push(`${DAY_LONG[d.day]}, ${fmtDur(d.min)} run: eat a carb-rich snack before and refuel after.${kcalHidden ? '' : ' Your daily number stays the same.'}`)
     if (wtr === 0 && p.race && LONG_RACES.includes(p.race.kind)) {
       tips.push(`For the 2 days before your race, eat about ${fmt(r50(10 * refKg))} to ${fmt(r50(12 * refKg))} g of carbs a day.${kcalHidden ? '' : ' Eating above your number on these days is planned.'}`)
-      tips.push('During the race: 30 to 60 g of carbs an hour, up to 90 g if you run longer than 2.5 hours.')
+      tips.push('During the race: 30 to 60 g of carbs an hour, up to 90 g if you run longer than 2h30.')
     }
   }
 
@@ -754,7 +770,7 @@ export function weighInCheck(body: NutritionBody | null | undefined, p: Profile,
     if (lastE && prevE) { rate = ((lastE.kg - prevE.kg) / daysBetween(prevE.date, lastE.date)) * 7; ratePath = 'check-ins' }
   }
   if (rate != null && rate < -FAST_LOSS * kg) {
-    const why = `You lost about ${kgTxt(-rate)} kg a week, more than 1% of your weight.`
+    const why = `You lost about ${wTxt(p, -rate)} a week, more than 1% of your weight.`
     if (t.direction === 'lose') return none(`${why} Your cut pauses now: you eat at maintenance.`, { eligible: true, path: ratePath, slope: rate, se: fit?.se ?? null, expected, gap: rate - expected, pause: true, card: 'fast-loss' })
     return none(`${why} Your target rises by ${STEP_BIG} kcal.`, { eligible: true, path: ratePath, slope: rate, se: fit?.se ?? null, expected, gap: rate - expected, step: STEP_BIG, correction: c + STEP_BIG, card: 'fast-loss' })
   }
@@ -774,7 +790,7 @@ export function weighInCheck(body: NutritionBody | null | undefined, p: Profile,
   const step = gap > 0 ? -size : size
   // A negative step never takes maintenance to the floor or under it (review A10)
   if (step < 0 && t.raw.m0 + c + step <= t.raw.floor) return none('Your weight rises at a target this low: check with a dietitian or doctor.', { ...base, card: 'rising-at-floor' })
-  return { ...base, why: `Your weight moves ${kgTxt(Math.abs(gap))} kg a week ${gap > 0 ? 'above' : 'below'} the plan: ${step > 0 ? 'plus' : 'minus'} ${size} kcal a day.`, step, correction: c + step, needsYes: true, pause: false, card: null }
+  return { ...base, why: `Your weight moves ${wTxt(p, Math.abs(gap))} a week ${gap > 0 ? 'above' : 'below'} the plan: ${step > 0 ? 'plus' : 'minus'} ${size} kcal a day.`, step, correction: c + step, needsYes: true, pause: false, card: null }
 }
 
 /** Planned deficit (negative) or surplus of week w, kcal a day, for the settle windows. */

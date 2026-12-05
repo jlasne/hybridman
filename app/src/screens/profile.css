@@ -1,5 +1,6 @@
-/* v1.7 Profile (Profile.tsx): each section is a condensed title on the ground and one grey tile (STNDR's cards).
-   No lime on the page: the one lime element lives in the sheets it opens (restore, demo). */
+/* v1.8 Profile (Profile.tsx): each section is a condensed title on the ground and one grey tile (STNDR's cards).
+   "Your goal" leads: everything set in onboarding, one row each, each opening its goal sheet (ui/GoalSheet.tsx).
+   No lime on the page: the one lime element lives in the sheets it opens (a goal sheet's Confirm, restore, demo). */
 .screen.pf { display: flex; flex-direction: column; gap: 24px; padding-top: 16px; }
 .pf-head { padding: 16px; }
 .pf-name { font-size: 28px; font-weight: 700; font-stretch: var(--wdth-title); line-height: .95; }
@@ -12,9 +13,6 @@
 .pf-tile .li .t { font: 700 15px/1.25 var(--text); color: var(--ink); }
 .pf-tile .li .s { margin-top: 2px; font: 400 13px/1.35 var(--text); color: var(--muted); }
 .pf-tile .li > svg:last-child:not(:first-child) { color: var(--muted); }
-.pf-tile .coach-card { padding-top: 14px; }
-.pf-tile .coach-card img { border-radius: 12px; }
-.pf-tile .coach-card .btn { text-decoration: none; }
 .pf-red { color: var(--red); }
 
 .pf-lbl { font: 400 13px/1.3 var(--text); color: var(--muted); }
@@ -23,16 +21,15 @@
 .pf-tile .seg { background: var(--card-2); box-shadow: none; }
 .pf-tile .chip-row > button.chip svg { width: 16px; height: 16px; flex: none; }
 
-/* Competition: the date field and "No date yet" side by side */
+/* Competition (goal sheet): the date field and "No date yet" side by side */
 .pf-date { display: flex; align-items: center; gap: 10px; }
 .pf-field { flex: 1; min-width: 0; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 14px; background: var(--card-2); color: var(--muted); }
 .pf-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--cyan); }
 .pf-field input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; color: var(--ink); font: 700 16px/1 var(--text); font-variant-numeric: tabular-nums; color-scheme: dark; }
 .pf-date > .chip { flex: none; height: 36px; padding: 0 14px; background: var(--card-2); box-shadow: none; }
 .pf-date > .chip.on { background: var(--cyan); }
-.pf-remove { align-self: flex-start; margin-left: -8px; }
 
-/* Target: 3 lengths, each with the date it ends on */
+/* Target (goal sheet): 3 lengths, each with the date it ends on */
 .pf-weeks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pf-wk { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 12px; border-radius: 14px; background: var(--card-2); color: var(--ink); text-align: left; transition: scale var(--t-press) var(--spring-press), background-color 160ms linear; }
 .pf-wk:active { scale: .96; transition: scale 90ms var(--sink); }
@@ -49,13 +46,12 @@
 .pf-row .stepper button { width: 36px; color: var(--ink-2); }
 .pf-row .stepper input::placeholder { font: 700 15px/1 var(--text); color: var(--dim); }   /* "Add": an empty number, not a unit */
 .pf-row > .u { flex: none; width: 38px; font: 400 13px/1 var(--text); color: var(--muted); }
-.pf-sex { flex: none; width: 236px; }
+.pf-sex { flex: none; width: 180px; }
+.pf-unit { flex: none; width: 104px; }
+.pf-unit button { padding: 0 4px; }
 .pf-sex button { padding: 0 4px; }
 .pf-foot { padding-top: 10px; box-shadow: inset 0 1px 0 var(--line); }
 .pf-row .lbl .sub { display: block; margin-top: 2px; font: 400 13px/1.35 var(--text); color: var(--muted); }
-.pf-note { padding: 2px 0 10px; color: var(--ink-2); }   /* the goal refusal: white, never red */
-.pf-nogoal { position: relative; margin-bottom: 8px; }
-.pf-nogoal::after { content: ""; position: absolute; inset: -2px 0; } /* 44 px tap target on the 40 px ghost button */
 .pf-yn { flex: none; width: 128px; }
 /* Narrow phones: the steppers give up a little width so "Goal weight" and "Body fat" keep one line */
 @media (max-width: 369px) {
@@ -66,3 +62,38 @@
 
 /* Daily targets: the disclaimer closes the tile */
 .pf-tile .nu-note { font-size: 12.5px; }
+
+/* Your goal: the status of a goal change (waiting for Monday, ramping in), then one row per setting */
+.pf-goal-note { display: flex; gap: 10px; align-items: flex-start; padding: 14px 0 12px; }
+.pf-goal-note svg { flex: none; margin-top: 1px; color: var(--cyan); }
+.pf-goal > * + * { box-shadow: inset 0 1px 0 var(--line); }
+
+/* Your coach, at the foot: one row with his photo */
+.pf-coach { text-decoration: none; }
+.pf-coach img { flex: none; width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+
+/* ---------- Goal sheets (ui/GoalSheet.tsx): the draft, what changes, then the lime Confirm */
+.gl .answer-list, .gl-list { display: flex; flex-direction: column; gap: 8px; }
+.sheet .gl .answer-card { min-height: 56px; padding-top: 8px; padding-bottom: 8px; background: var(--card-2); font-size: 16px; }
+.sheet .gl .answer-card .ico { width: 36px; height: 36px; }
+.sheet .gl .answer-card .ico { background: var(--card-3); }
+.sheet .gl .answer-card.on .ico { background: var(--cyan); }
+.gl-line { font: 400 14px/1.45 var(--text); color: var(--muted); text-wrap: pretty; }
+.gl-line.gl-ink { color: var(--ink-2); }
+.gl-chips > button.chip { background: var(--card-2); }
+.gl-chips > button.chip.on { background: var(--cyan); color: #000; }
+.sheet .gl .pf-field, .sheet .gl .pf-date > .chip:not(.on), .sheet .gl .pf-wk:not(.on) { background: var(--card-2); }
+.gl-remove { align-self: flex-start; margin-left: -8px; }
+.gl-change { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--card-2); }
+.gl-change ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.gl-change li { position: relative; padding-left: 14px; font: 400 14px/1.4 var(--text); color: var(--ink-2); text-wrap: pretty; }
+.gl-change li::before { content: ""; position: absolute; left: 0; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--cyan); }
+.gl-when { background: var(--card-3); }
+/* A new focus picked: the cards drop their second line, so the change and its start stay in view at 360x740 */
+.sheet .gl .gl-list.compact .answer-card { min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+.sheet .gl .gl-list.compact .answer-card .s { display: none; }
+.sheet .gl .gl-list.compact .answer-card .ico { width: 30px; height: 30px; }
+.gl-goal { padding: 0 2px; }
+.sheet .gl-goal .stepper { background: var(--card-2); }
+/* The Confirm button stays in view while a long preview scrolls under it, over a short shade of the sheet grey */
+.sheet .gl > .btn.lime { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 6px var(--raise), 0 -26px 22px -4px var(--raise); }

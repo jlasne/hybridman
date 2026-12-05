@@ -203,6 +203,9 @@ The anchor is the competition date, else the target date. The dashboard counts d
 | **Your numbers today** (1.4) | End of a session | Every followed metric the session moved, against the previous value |
 | **Program line** (1.5) | Always: Today (under the greeting, tap for the full line), Plan (above the week), Profile and the first week | A name and one line built from the plan's own numbers (`program()` in plan.ts). Strength only: Strength foundation (beginners), Volume block, Strength block. Hybrid: Balanced hybrid, Strength first, Running first; then the race names: race block (2 to 8 weeks out, not for strength first), taper (1 week out), race week. A deload week keeps the name and shows the deload sets and run minutes. The week's events (early deload, comeback, race countdown, the week after a race, starred metrics) stay separate |
 | **Session line** (1.5) | Session preview and today's session | One line per session: the main lift and its sets and reps, or the run's minutes in zone 2, the interval reps, the run-walk stage |
+| **Session time** (1.8) | Every lifting session | The time to set aside, start to finish: 10 min general warm-up, 3 warm-up sets of 75 s before each main lift (2 for beginners), 40 s per working set (timed moves: their own seconds), the planned rest, 90 s to move to each exercise, 5 min cool-down. Rounded to 5 min. A 4 to 5 move session lands at 55 to 75 min, a beginner full body at 50 to 60. Runs keep their planned time (warm-up and cool-down jogs included), nothing hidden added. The calorie target reads the same minutes |
+| **Durations** (1.8) | Every screen | Under 1 hour "45 min"; from 1 hour "1h", "1h15", "2h30". Weekly totals round to 15 min ("About 3h45 a week"). Never decimal hours |
+| **Goal change** (1.8) | Member changes priority, mode, days, competition or target in Profile | Shown first: what changes (sessions in and out, sessions that move day, run minutes now, the first week and from the date the full plan arrives, sets, weekly time). Starts today when nothing was trained this week and a training day is left, else next Monday: this week keeps its plan and the member's moves. Run minutes and hard sets rise 20% a week at most: a bigger jump ramps over 1 to 3 build weeks (a deload, taper, race or after-race week keeps its step's cap and uses no step) from the last trained week (when it waits for Monday, the larger of this week and last week; else the old plan), starting at half the new plan at least, as a comeback restarts running. A new change while a ramp still runs carries the ramp on from where it stands; a change that leaves the typical week the same keeps the record in force. Cuts: interval reps and run time scale together; sets come off accessories first, never below 2 a move. Decreases apply at once. A body goal changes no training |
 
 ---
 
@@ -242,6 +245,7 @@ The anchor is the competition date, else the target date. The dashboard counts d
 8. ATHX and DEKA rules (today: HYROX's), peaking for meets and shows (section 7).
 9. Rules for Build muscle, Lose fat and Stay consistent targets (section 7).
 10. The run-walk start stage for "10 to 30 min" non-stop, and the light start weights at every level (sections 2 and 9).
+11. Session time parts (10 min warm-up, 75 s warm-up sets, 90 s changeovers, 5 min cool-down) and the goal-change ramp (20% a week, 3 weeks at most, half the new plan to start) (section 8).
 
 ---
 
@@ -258,6 +262,9 @@ The anchor is the competition date, else the target date. The dashboard counts d
 | Targets, anchor, countdown (`targetChoices`, `targetEffect`, `anchorOf`, `countdown`) | `src/engine/target.ts`; target focus in `src/engine/plan.ts` (`targetFocus`, `focusList`) |
 | Load graph (`loadProjection`), level and graph rate (`inferExperience`, `rateLevel`) | `src/engine/onboarding.ts` |
 | Readiness check-in | `src/engine/adapt.ts` |
+| Session time (`strengthTime`, `strengthMinutes`), goal-change weeks and ramp (`planFor`, `rampCap`, `setCuts`, `runRamp`) | `src/engine/plan.ts` |
+| Goal change: record and preview (`retarget`, `retargetPreview`, `rampOf`) | `src/engine/retarget.ts` |
+| Duration format (`fmtDur`) | `src/engine/dates.ts` |
 | Scenario tests (140) | `tests/coach.test.ts`, run `npm run test:coach` |
 
 ---
@@ -278,6 +285,8 @@ The anchor is the competition date, else the target date. The dashboard counts d
 - Wilson JM et al. Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises. J Strength Cond Res, 2012.
 
 ## Changelog
+
+- **1.8 (Dec 2026)**: realistic session time (warm-up, warm-up sets, changeovers, cool-down); durations read "2h30"; goal changes start next Monday once the week is trained, show what changes first, and ramp run minutes and hard sets 20% a week at most.
 
 - **1.7 (4 Dec 2026)**: numbers guide after the reveal, asked once, with "I don't know" on every screen and a hard gate before session 1; light start for "I don't know" at every level; level from the coaching answer alone, guide lifts refine the graph's rate only; dumbbell to dumbbell start weights; race kinds ATHX, DEKA FIT, DEKA MILE, DEKA STRONG (trained like HYROX), powerlifting, streetlifting, physique (countdown only), "No date yet"; targets of 10, 15 or 20 weeks ending on a deload, through the focus rules; countdown and load graph to the competition or target date.
 

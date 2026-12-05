@@ -5,7 +5,7 @@
 // Lose fat and Stay consistent change no training until Diogo sets their rules, and the screens say so.
 import { byId } from '../data/exercises'
 import { RACE_LABEL, TARGET_LABEL, TARGET_TRAINS, daysBetween, weeksToRace } from './coach'
-import { addDays, fmtDay, iso, lc, parseIso, todayLocal, weekIndexOf } from './dates'
+import { addDays, fmtDay, fmtDur, iso, lc, parseIso, todayLocal, weekIndexOf } from './dates'
 import { BLOCK_LEN, META, PHASE_LABEL, deloadWeek, enduranceRun, plannedExercises, racePhase, runPlan, sessionsFor, targetLift, targetWeek, type RacePhase } from './plan'
 import type { Mode, Profile, RaceKind, Target, TargetKind, TargetWeeks } from './types'
 
@@ -75,7 +75,7 @@ export function targetEffect(p: Profile, kind: TargetKind, today = todayLocal())
   if (a.walk != null) return same('Run-walk comes first.')
   if (kind === 'faster') return { trains: true, line: `Intervals get 1 extra rep: ${a.summary} becomes ${b.summary}.` }
   if (b.totalMin <= a.totalMin) return same()
-  return { trains: true, line: `Your ${lc(META[id].title)} is 10% longer in build weeks: ${a.totalMin} min becomes ${b.totalMin} min.` }
+  return { trains: true, line: `Your ${lc(META[id].title)} is 10% longer in build weeks: ${fmtDur(a.totalMin)} becomes ${fmtDur(b.totalMin)}.` }
 }
 
 // ---------- Anchor and countdown ----------
@@ -107,5 +107,8 @@ export function countdown(p: Profile, today = todayLocal()): Countdown | null {
   const w = Math.max(0, weekIndexOf(p.startDate, today))
   const phase = anchor.kind === 'race' ? racePhase(p, w) : null
   if (days < 0 && phase !== 'after') return null
-  return { anchor, days, weeks: Math.max(0, Math.floor(days / 7)), weekOf: w + 1, totalWeeks: Math.max(w + 1, anchor.week + 1), phase, phaseLabel: phase ? PHASE_LABEL[phase] : null }
+  // A race: whole weeks to go ("in 12 weeks", as Program and the competition screen say). A target: the weeks left,
+  // this one included, so the day she picks "15 weeks" reads "15 weeks left"
+  const weeks = anchor.kind === 'target' ? Math.max(0, anchor.week - w + 1) : Math.max(0, Math.floor(days / 7))
+  return { anchor, days, weeks, weekOf: w + 1, totalWeeks: Math.max(w + 1, anchor.week + 1), phase, phaseLabel: phase ? PHASE_LABEL[phase] : null }
 }

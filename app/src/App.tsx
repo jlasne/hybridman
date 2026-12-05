@@ -98,6 +98,16 @@ function Shell() {
     }, 120)
   }
 
+  // Today's countdown and fuel rows open the Dashboard on their card (Progress.tsx: .countdown tiles, the .fuel card)
+  const openDash = (card: 'countdown' | 'fuel') => {
+    setTab('dashboard')
+    setTimeout(() => {
+      const el = document.querySelector(card === 'fuel' ? '.screen.dash .fuel' : '.screen.dash .countdown, .screen.dash .dash-pending')
+      const box = el?.closest('.screen')
+      if (el && box) box.scrollBy({ top: el.getBoundingClientRect().top - box.getBoundingClientRect().top - 16, behavior: 'smooth' })
+    }, 240)
+  }
+
   // Android Back: the top layer first (back.ts: a sheet, the guide, an exercise, the profile), then Today, then out
   useBackRoot(() => (tab !== 'today' ? setTab('today') : leaveApp()))
   useBack(me, () => setMe(false))
@@ -123,7 +133,7 @@ function Shell() {
   return (
     <div className="app pill-nav">
       <div className="screen-wrap" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }} key={tab}>
-        {tab === 'today' && <Today onStart={start} onProfile={() => { haptic.tap(); setMe(true) }} />}
+        {tab === 'today' && <Today onStart={start} onProfile={() => { haptic.tap(); setMe(true) }} onDashboard={openDash} />}
         {tab === 'program' && <Plan onStart={start} onOpen={openEx} />}
         {tab === 'dashboard' && <Progress onProfile={openBody} />}
       </div>

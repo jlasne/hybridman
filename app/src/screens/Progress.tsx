@@ -1,14 +1,15 @@
-// Dashboard (v1.7, spec 6 and 14, design 5.3, 7.4, 7.5): the competition countdown, the target, her numbers as tiles
-// (sessions, time, block week, streak, best lifts, 5 km, distance), consistency, then the explorer, the weekly reviews
-// and her metrics. Every number comes from her logs, her plan or her own answers; an empty tile says what fills it and
-// when. One lime element at most: "Add your HYROX date" when a competition has no date yet, else the daily fuel card's
+// Dashboard (v1.7, spec 6 and 14, design 5.3, 7.4, 7.5; v1.8 declutter): the competition countdown, the target, her
+// numbers as tiles (sessions, time, streak, best lifts, 5 km, distance), consistency, then the explorer, the weekly
+// reviews and her metrics. Every number comes from her logs, her plan or her own answers. A tile with no number yet
+// stays hidden (streak and consistency until week 1 ends, the time trained until the first log); the block week lives
+// on Program. Starred metrics are full cards, the others one row each. One lime element at most: "Add your HYROX date" when a competition has no date yet, else the daily fuel card's
 // health question or check-in button (ui/FuelCard.tsx, under the countdown and the target).
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon, Qty, Sheet, Stepper, Why, haptic, type IconName } from '../ui/kit'
 import { EXERCISES, byId } from '../data/exercises'
 import { history, knownMax } from '../engine/progress'
-import { addDays, dateOf, fmtClock, fmtDay, fmtPace, fmtShort, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
-import { BLOCK_LEN, blockNum, blockWeek, deloadWeek, program, sessionsFor, targetLift, targetWeek, weekFocus, weekPlan } from '../engine/plan'
+import { addDays, dateOf, fmtClock, fmtDay, fmtDur, fmtPace, fmtShort, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
+import { planFor, program, sessionsFor, targetLift, targetWeek, weekFocus, weekPlan } from '../engine/plan'
 import { RACES, best, better, defaultMetrics, fiveKFrom, fmtDelta, fmtValue, isAuto, newEntry, newMetric, parseTime, series, unitOf } from '../engine/metrics'
 import { RACE_FAMILY, RACE_LABEL, RACE_TRAINS, TARGET_LABEL, daysBetween } from '../engine/coach'
 import { SAME, countdown, pendingRace, targetEffect, type Anchor, type Countdown } from '../engine/target'
@@ -26,8 +27,8 @@ import './dashboard.css'
 
 /** The family glyph of a competition: a flag for hybrid races, the runner, the barbell (a grip for streetlifting), a medal. */
 const raceIcon = (k: RaceKind): IconName => (RACE_FAMILY[k] === 'hybrid' ? 'flag' : RACE_FAMILY[k] === 'run' ? 'run' : RACE_FAMILY[k] === 'physique' ? 'physique' : k === 'streetlifting' ? 'fist' : 'lift')
-/** "1 h 50 min", "55 min" */
-const hm = (min: number) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min` }
+/** A duration as a big number: "45" min under an hour, else "3h45" (engine/dates.ts fmtDur), rounded to 5 min. */
+const durQty = (min: number): { v: ReactNode; u?: string } => (min < 60 ? { v: Math.round(min), u: 'min' } : { v: fmtDur(min, 5) })
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 /** Days, weeks or "Today" for a countdown number: days under 2 weeks, else weeks. */
 const left = (days: number, unit: string): { v: ReactNode; u?: string } => (days === 0 ? { v: 'Today' } : days < 14 ? { v: days, u: `${days === 1 ? 'day' : 'days'}${unit}` } : { v: Math.floor(days / 7), u: `weeks${unit}` })
@@ -53,14 +54,13 @@ export default function Progress({ onProfile }: { onProfile: () => void }) {
 
   const cd = countdown(p)
   const pend = pendingRace(p)
-  const plannedIn = (w: number) => weekPlan(p, w, s.weeks[w], s.logs).filter((x) => x.day != null).length || sessionsFor(p).length
+  const plannedIn = (w: number) => weekPlan(p, w, s.weeks[w], s.logs).filter((x) => x.day != null).length || sessionsFor(planFor(p, w)).length
   const weekLogs = (w: number) => s.logs.filter((l) => l.week === w)
   const runKm = (w: number) => weekLogs(w).filter((l): l is RunLog => l.type === 'run').reduce((a, r) => a + r.distanceKm, 0)
   const weeks = Array.from({ length: 8 }, (_, k) => cw - 7 + k).filter((w) => w >= 0)
   const pct = (w: number) => Math.min(1, weekLogs(w).length / plannedIn(w))
   const past = weeks.filter((w) => w < cw)
   const consistency = past.length ? Math.round((past.reduce((a, w) => a + pct(w), 0) / past.length) * 100) : null
-  const end1 = fmtDay(dateOf(p.startDate, cw, 6)) // the end of this week: "Sun, Dec 13"
   const upcoming = useMemo(() => upcomingSessions(p, s.logs, s.weeks), [p, s.logs, s.weeks])
 
   return (
@@ -75,14 +75,15 @@ export default function Progress({ onProfile }: { onProfile: () => void }) {
         <FuelCard lime={!pend} onProfile={onProfile} />
 
         <span className="dash-h">Your stats</span>
-        <StatTiles s={s} p={p} cw={cw} plannedIn={plannedIn} end1={end1} upcoming={upcoming} />
+        <StatTiles s={s} p={p} cw={cw} plannedIn={plannedIn} upcoming={upcoming} />
 
-        <div className="tile dash-cons">
+        {/* Consistency needs one finished week: before that it would only say when it fills */}
+        {consistency != null && <div className="tile dash-cons">
           <div className="row between gap-12">
             <span className="tile-title">Consistency</span>
-            {consistency != null && <Qty v={consistency} u="%" size="s" />}
+            <Qty v={consistency} u="%" size="s" />
           </div>
-          <span className="tile-sub">{consistency == null ? `Your first full week sets it: ${end1}.` : `${consistency}% of planned sessions done over the last ${plural(past.length, 'week')}.`}</span>
+          <span className="tile-sub">Planned sessions done, last {plural(past.length, 'week')}</span>
           {weeks.some((w) => weekLogs(w).length > 0) && <>
             <div className="bars">
               {weeks.map((w) => {
@@ -110,7 +111,7 @@ export default function Progress({ onProfile }: { onProfile: () => void }) {
               </div>
             )}
           </>}
-        </div>
+        </div>}
 
         {/* the explorer and the reviews show once there is something in them (stat tiles say when it fills) */}
         {(s.logs.length > 0 || reviews.length > 0) && <div className="tile-grid">
@@ -128,7 +129,12 @@ export default function Progress({ onProfile }: { onProfile: () => void }) {
           <span className="dash-h">Your metrics</span>
           <span className="tile-sub">Star up to {FOCUS_MAX} to train them more.</span>
         </div>
-        {metrics.map((m) => <MetricCard key={m.id} m={m} all={metrics} upcoming={upcoming} starred={focusIds.includes(m.id)} onStar={() => toggleStar(m)} onLog={() => setLogFor(m)} onOpen={() => setOpen(m)} />)}
+        {metrics.filter((m) => focusIds.includes(m.id)).map((m) => <MetricCard key={m.id} m={m} all={metrics} upcoming={upcoming} starred onStar={() => toggleStar(m)} onLog={() => setLogFor(m)} onOpen={() => setOpen(m)} />)}
+        {metrics.some((m) => !focusIds.includes(m.id)) && (
+          <div className="tile dash-mrows">
+            {metrics.filter((m) => !focusIds.includes(m.id)).map((m) => <MetricRow key={m.id} m={m} all={metrics} upcoming={upcoming} onStar={() => toggleStar(m)} onLog={() => setLogFor(m)} onOpen={() => setOpen(m)} />)}
+          </div>
+        )}
         <button className="add-metric" onClick={() => { haptic.tap(); setAdd(true) }}><Icon n="plus" s={16} /> Add a metric</button>
       </div>
 
@@ -203,8 +209,7 @@ function RaceTile({ p, cd, logs }: { p: Profile; cd: Countdown; logs: Log[] }) {
       </div>
       <Qty v={n.v} u={n.u} size="l" />
       <div className="cd-track" style={{ '--p': fill } as CSSProperties} />
-      <div className="cd-meta"><span>Week <b>{cd.weekOf}</b> of {cd.totalWeeks}</span>{cd.phaseLabel ? <b className="dash-phase">{cd.phaseLabel}</b> : <span>Countdown</span>}</div>
-      <Why>{raceLine(p, a, cd, logs)}</Why>
+      <Why>{cd.phaseLabel && cd.phase !== 'build' ? <><b className="dash-phase">{cd.phaseLabel}.</b> </> : null}{raceLine(p, a, cd, logs)}</Why>
     </div>
   )
 }
@@ -272,16 +277,17 @@ function TargetTile({ s, p, cw }: { s: AppState; p: Profile; cw: number }) {
   const n = left(days, ' left')
   const fill = `${Math.min(100, Math.round(((cw + 1) / (tw + 1)) * 100))}%`
   // Her number today, when the target has one: the lift's estimated max, the 5 km, the longest run
+  // Her number today, when it has moved since the start: the lift, the 5 km, the longest run. Else what the target does.
   let now: ReactNode = null
   if (t.kind === 'heavier') {
     const ex = targetLift(p), b = ex ? liftBest(s, p, ex) : null
-    if (ex && b) now = <>{byId(ex).name}, estimated max <b>{b.kg} kg</b>{b.gain > 0 ? ` (+${b.gain} kg)` : ''}</>
+    if (ex && b && b.gain > 0) now = <>{byId(ex).name} now <b>{b.kg} kg</b>, +{b.gain} kg since {fmtShort(b.since!)}.</>
   } else if (t.kind === 'faster') {
     const b = fiveKBest(s, p)
-    if (b) now = <>5 km <b>{fmtClock(b.sec)}</b>, {fmtPace(b.sec / 5)} /km</>
+    if (b?.from === 'log') now = <>5 km now <b>{fmtClock(b.sec)}</b>, {fmtPace(b.sec / 5)} /km.</>
   } else if (t.kind === 'longer') {
     const runs = s.logs.filter((l): l is RunLog => l.type === 'run')
-    if (runs.length) now = <>Longest run <b>{Math.round(Math.max(...runs.map((r) => r.durationSec)) / 60)} min</b></>
+    if (runs.length) now = <>Longest run so far <b>{fmtDur(Math.max(...runs.map((r) => r.durationSec)) / 60)}</b>.</>
   }
   return (
     <div className="tile countdown dash-target">
@@ -294,9 +300,7 @@ function TargetTile({ s, p, cw }: { s: AppState; p: Profile; cw: number }) {
       </div>
       <Qty v={n.v} u={n.u} size="l" />
       <div className="cd-track" style={{ '--p': fill } as CSSProperties} />
-      <div className="cd-meta"><span>Week <b>{cw + 1}</b> of {tw + 1}</span>{deloadWeek(p, tw) && <span>Ends on a deload week</span>}</div>
-      {now && <span className="tile-sub dash-now">{now}</span>}
-      <Why>{eff.line}</Why>
+      <Why>{now ?? eff.line}</Why>
     </div>
   )
 }
@@ -313,25 +317,14 @@ function Stat({ icon, v, u, t, sub, tone, wide }: { icon: IconName; v: ReactNode
   )
 }
 
-/** A tile with no number yet: what fills it, and when. */
-function Empty({ icon, t, sub }: { icon: IconName; t: string; sub: ReactNode }) {
-  return (
-    <div className="tile dash-empty wide">
-      <span className="ico-circle sm"><Icon n={icon} s={18} /></span>
-      <span className="grow stack"><span className="tile-title">{t}</span><span className="tile-sub">{sub}</span></span>
-    </div>
-  )
-}
-
 /** When a planned session falls: "today", "tomorrow" or "Wed, Dec 9". */
 function whenOf(p: Profile, x: PlannedSession): string {
   const d = iso(dateOf(p.startDate, x.week, x.day ?? 0))
   const today = todayLocal()
   return d === iso(today) ? 'today' : d === iso(addDays(today, 1)) ? 'tomorrow' : fmtDay(d)
 }
-const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 
-function StatTiles({ s, p, cw, plannedIn, end1, upcoming }: { s: AppState; p: Profile; cw: number; plannedIn: (w: number) => number; end1: string; upcoming: PlannedSession[] }) {
+function StatTiles({ s, p, cw, plannedIn, upcoming }: { s: AppState; p: Profile; cw: number; plannedIn: (w: number) => number; upcoming: PlannedSession[] }) {
   const logs = s.logs
   const hybrid = p.mode === 'hybrid'
   const week = logs.filter((l) => l.week === cw)
@@ -341,11 +334,6 @@ function StatTiles({ s, p, cw, plannedIn, end1, upcoming }: { s: AppState; p: Pr
   const totalMin = logs.reduce((a, l) => a + l.durationSec, 0) / 60
   const weekMin = week.reduce((a, l) => a + l.durationSec, 0) / 60
   const plannedMin = weekPlan(p, cw, s.weeks[cw], logs).filter((x) => x.day != null).reduce((a, x) => a + x.durationMin, 0)
-  const hrs = totalMin / 60
-  // Block week, and the next deload from this week (early deloads included)
-  const bw = blockWeek(cw)
-  const deload = deloadWeek(p, cw)
-  const nextDeload = Array.from({ length: 2 * BLOCK_LEN }, (_, k) => cw + k).find((w) => deloadWeek(p, w)) ?? cw
   // Streak: finished weeks in a row at 75% or more of the plan, newest first
   let streak = 0
   for (let w = cw - 1; w >= 0; w--) { if (logs.filter((l) => l.week === w).length / plannedIn(w) >= 0.75) streak++; else break }
@@ -354,24 +342,22 @@ function StatTiles({ s, p, cw, plannedIn, end1, upcoming }: { s: AppState; p: Pr
   const km = runs.reduce((a, r) => a + r.distanceKm, 0)
   const weekKm = runs.filter((r) => r.week === cw).reduce((a, r) => a + r.distanceKm, 0)
   const five = hybrid ? fiveKBest(s, p) : null
-  const nextRun = upcoming.find((x) => x.kind === 'run')
-  // Best lifts: the first 2 weighted main lifts of her week
-  const lifts = mainLifts(p, logs).slice(0, 2).map((id) => ({ id, b: liftBest(s, p, id) }))
-  const known = lifts.filter((x) => x.b)
-  const nextLift = upcoming.find((x) => x.exercises.some((e) => lifts.some((l) => l.id === e.exId)))
+  // Best lifts: the first 2 weighted main lifts of her week, once she has a number on them
+  const known = mainLifts(p, logs).slice(0, 2).map((id) => ({ id, b: liftBest(s, p, id) })).filter((x) => x.b)
 
   type StatProps = Parameters<typeof Stat>[0] & { k: string }
   const tiles: StatProps[] = [
-    { k: 'n', icon: 'check', v: logs.length, u: logs.length === 1 ? 'session' : 'sessions', t: 'Sessions done',
-      sub: logs.length ? <>This week <b>{week.length}</b> of {planned}</> : upcoming[0] ? <>Your first: <b>{cap(at(upcoming[0]))}</b></> : `${planned} planned this week` },
-    { k: 'h', icon: 'clock', v: hrs >= 10 ? Math.round(hrs) : +hrs.toFixed(1), u: 'h', t: 'Time trained',
-      sub: weekMin ? <>This week <b>{hm(weekMin)}</b></> : <>{hm(plannedMin)} planned this week</> },
-    { k: 'b', icon: deload ? 'deload' : 'program', tone: deload ? 'blue' : undefined, v: bw + 1, u: `of ${BLOCK_LEN}`, t: `Block ${blockNum(cw) + 1}`,
-      sub: deload ? 'Deload: loads at 90%' : nextDeload === cw + 1 ? 'Deload next week' : `Deload in ${nextDeload - cw} weeks` },
-    { k: 's', icon: 'flame', v: streak, u: streak === 1 ? 'week' : 'weeks', t: 'Streak',
-      sub: cw === 0 ? <>Week 1 ends <b>{end1}</b></> : '75% or more of your plan' },
+    // Before the first log: this week's plan and the first session, one tile (no row of zeros)
+    logs.length
+      ? { k: 'n', icon: 'check', v: logs.length, u: logs.length === 1 ? 'session' : 'sessions', t: 'Sessions done', sub: <>This week <b>{week.length}</b> of {planned}</> }
+      : { k: 'n', icon: 'calendar', v: planned, u: planned === 1 ? 'session' : 'sessions', t: 'Planned this week',
+        sub: <>{fmtDur(plannedMin, 5)}{upcoming[0] ? <>, your first <b>{at(upcoming[0])}</b></> : null}</> },
+    ...(logs.length ? [{ k: 'h', icon: 'clock', ...durQty(totalMin), t: 'Time trained',
+      sub: weekMin ? <>This week <b>{fmtDur(weekMin, 5)}</b></> : <>{fmtDur(plannedMin, 5)} planned this week</> } as StatProps] : []),
+    // The streak counts finished weeks: hidden in week 1
+    ...(cw > 0 ? [{ k: 's', icon: 'flame', v: streak, u: streak === 1 ? 'week' : 'weeks', t: 'Streak', sub: '75% or more of your plan' } as StatProps] : []),
     ...known.map(({ id, b }): StatProps => ({ k: id, icon: 'lift', v: b!.kg, u: 'kg', t: byId(id).name,
-      sub: b!.n === 0 ? 'Your starting number' : b!.gain > 0 ? <>Est. max, <b>+{b!.gain} kg</b> since {fmtShort(b!.since!)}</> : <>Est. max, {plural(b!.n, 'session')}</> })),
+      sub: b!.n === 0 ? 'Your starting number' : b!.gain > 0 ? <><b>+{b!.gain} kg</b> since {fmtShort(b!.since!)}</> : 'Estimated max' })),
     ...(five ? [{ k: '5k', icon: 'bolt', v: fmtClock(five.sec), t: '5 km best', sub: five.from === 'log' ? <><b>{fmtPace(five.sec / 5)}</b> /km</> : 'Your starting time' } as StatProps] : []),
     ...(hybrid && runs.length ? [{ k: 'km', icon: 'run', v: km >= 100 ? Math.round(km) : +km.toFixed(1), u: 'km', t: 'Distance run', sub: <>This week <b>{+weekKm.toFixed(1)}</b> km</> } as StatProps] : []),
   ]
@@ -379,8 +365,6 @@ function StatTiles({ s, p, cw, plannedIn, end1, upcoming }: { s: AppState; p: Pr
     <div className="stat-grid">
       {/* an odd tile out takes the whole row */}
       {tiles.map(({ k, ...x }, i) => <Stat key={k} {...x} wide={tiles.length % 2 === 1 && i === tiles.length - 1} />)}
-      {lifts.length > 0 && !known.length && <Empty icon="lift" t="Your best lifts" sub={nextLift ? <>Fill in after {nextLift.title}, <b>{at(nextLift)}</b>.</> : 'Fill in after your next strength session.'} />}
-      {hybrid && !runs.length && <Empty icon="run" t="Your running" sub={nextRun ? <>Distance and pace fill in after your {nextRun.title.toLowerCase()}, <b>{at(nextRun)}</b>.</> : 'Distance and pace fill in after your first run.'} />}
     </div>
   )
 }
@@ -448,6 +432,28 @@ function MetricCard({ m, all, upcoming, starred, onStar, onLog, onOpen }: { m: T
       ) : (
         <span className="tile-sub">{isAuto(m) ? (fills ? <>Fills in after {fills.title}, <b>{whenOf(p, fills)}</b>.</> : m.kind === 'z2pace' ? 'Fills in after your next easy run.' : 'Fills in after your next session with this lift.') : 'Tap Log to add your first result.'}</span>
       )}
+    </div>
+  )
+}
+
+/** A metric she follows without a star: one row, its latest value and change, Log and the star. The card opens on tap. */
+function MetricRow({ m, all, upcoming, onStar, onLog, onOpen }: { m: TrackedMetric; all: TrackedMetric[]; upcoming: PlannedSession[]; onStar: () => void; onLog: () => void; onOpen: () => void }) {
+  const { s } = useStore()
+  const p = s.profile!
+  const pts = series(m, s, all)
+  const last = pts[pts.length - 1]
+  const first = pts[0]
+  const b = best(m, pts)
+  const delta = last && first && pts.length > 1 ? last.value - first.value : null
+  const fills = m.kind === 'z2pace' ? upcoming.find((x) => x.run && x.run.type !== 'intervals') : m.kind === 'lift' && m.exId ? upcoming.find((x) => x.exercises.some((e) => e.exId === m.exId)) : null
+  const sub: ReactNode = last
+    ? <><b>{fmtValue(m, m.kind === 'race' ? b! : last.value)}</b>{delta ? <>, {fmtDelta(m, delta)} since {fmtShort(first.date)}</> : null}</>
+    : isAuto(m) ? (fills ? <>After {fills.title}, {whenOf(p, fills)}</> : 'After your next session') : 'No result yet'
+  return (
+    <div className="li dash-mrow" role="button" tabIndex={0} onClick={() => { haptic.tap(); onOpen() }}>
+      <span className="grow stack"><span className="tile-title">{m.label}</span><span className="tile-sub">{sub}</span></span>
+      {!isAuto(m) && <button className="chip lime-o" onClick={(e) => { e.stopPropagation(); haptic.tap(); onLog() }}><Icon n="plus" s={10} /> Log</button>}
+      <button className="star-btn" aria-label="Focus on this metric" onClick={(e) => { e.stopPropagation(); onStar() }}><Icon n="star" s={16} /></button>
     </div>
   )
 }

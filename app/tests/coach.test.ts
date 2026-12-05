@@ -6,11 +6,14 @@ import { suggest, warmupFor, e1rm, startFrom, knownMax, maxesToAsk } from '../sr
 import { GLOSSARY } from '../src/data/glossary'
 import { comeback, fatigue, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain, weeksToRace } from '../src/engine/coach'
 import { projection, inferExperience, rateLevel, loadProjection, graphLift } from '../src/engine/onboarding'
-import { iso, addDays, mondayOf, todayLocal, weekIndexOf, dateOf, parseIso, weekday } from '../src/engine/dates'
+import { iso, addDays, mondayOf, todayLocal, weekIndexOf, dateOf, parseIso, weekday, fmtDur as fmtDurT } from '../src/engine/dates'
 import { guideSteps, needsSetup, liftAnswer, runAnswer, fiveKAnswer, guidePatch, liftPreview, type GuideStep } from '../src/engine/guide'
 import { targetDate, targetChoices, targetEffect, makeTarget, anchorOf, countdown, pendingRace, SAME } from '../src/engine/target'
 import { targetFocus, enduranceRun } from '../src/engine/plan'
 import type { Profile, Log, StrengthLog, RunLog, RaceKind, Signup, TargetKind } from '../src/engine/types'
+import { kgToLb, lbToKg, cmToIn, inToCm, defaultUnits, unitsOf, fmtHeight, fmtWeight } from '../src/engine/units'
+import { goalPace } from '../src/engine/nutrition'
+import { SOURCE_ASK, sourceSave } from '../src/engine/onboarding'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -228,7 +231,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const wk = (n: number) => dIso(V + n, 6) // a Sunday race, n weeks after week V
   const rb: Profile = { ...base, days: [0, 1, 2, 3, 5], race: { kind: 'half', date: wk(6) } }
   const rbp = program(rb, V)
-  ok('race in 6 weeks, balanced: race block, long run bonus, maintenance', rbp.name === 'Half marathon race block' && rbp.line.includes('Race in 6 weeks') && rbp.line.includes(`Long run this week: ${runPlan(rb, 'long', V, []).totalMin} min`) && rbp.line.includes(`${plannedExercises(rb, 'lower', V, [])[0].sets} sets on main lifts`), rbp)
+  ok('race in 6 weeks, balanced: race block, long run bonus, maintenance', rbp.name === 'Half marathon race block' && rbp.line.includes('Race in 6 weeks') && rbp.line.includes(`Long run this week: ${fmtDurT(runPlan(rb, 'long', V, []).totalMin)}`) && rbp.line.includes(`${plannedExercises(rb, 'lower', V, [])[0].sets} sets on main lifts`), rbp)
   const sfr: Profile = { ...sf, race: { kind: 'half', date: wk(6) } }
   ok('race in 6 weeks, strength first: name stays, the countdown is a week event', program(sfr, V).name === 'Strength first' && weekFocus(sfr, V, []).some((x) => x.includes('in 6 weeks')), [program(sfr, V), weekFocus(sfr, V, [])])
   const tp = program({ ...rb, race: { kind: 'half', date: wk(1) } }, V)
@@ -424,6 +427,192 @@ import type { AppState } from '../src/engine/types'
   const words = /\b(sex|female|male|both|age|years?|height|cm|weight|weigh|kg|goal|kcal|calories?|protein|health|eating|kidney|diabetes|pregnan\w*|breastfeeding|body|fat|birth|contracept\w*|doctor|check-?in|maintenance|cut)\b/i
   ok('support metadata: no weight, height, age, sex, goal, kcal, protein or health value', !words.test(txt) && !/\b(61\.7|167|57\.3|43|27\.5)\b/.test(txt), m)
   ok('support metadata: the same with or without body and nutrition data', JSON.stringify(m) === JSON.stringify(metadataOf(plain)), [m, metadataOf(plain)])
+}
+
+// ==== v1.8 guide lane: pull-ups, dips and the 5 km entry (engine/guide.ts bwSteps, bwAnswer; progress.ts bwMax) ====
+import { guideFlow, guideCount, bwSteps, bwAnswer, bwUndo, bwPreview, easierPull, DIP_SLOT_MIN } from '../src/engine/guide'
+import { bwMax, bwStart } from '../src/engine/progress'
+{
+  const mon = iso(mondayOf(today))
+  const v3: Signup = { v: 3, at: mon, coach: 'self', source: null, experienceFrom: 'default', weeklyMin: 180 }
+  const mk = (o: Partial<Profile> = {}): Profile => ({ name: 'T', mode: 'strength', days: [0, 1, 3, 4], experience: 'intermediate', setup: 'gym', fiveK: null, baselines: {}, startDate: mon, firstDay: null, swaps: {}, signup: v3, ...o })
+  const sig = (xs: GuideStep[]) => xs.map((x) => (x.k === 'lift' || x.k === 'bw' ? x.exId : x.k)).join()
+  const allEx = (p: Profile) => (['lower', 'upper', 'lower_b', 'upper_b'] as const).flatMap((id) => [0, 1, 5, 6].flatMap((w) => plannedExercises(p, id, w)))
+  const g = mk()
+  ok('v1.8 guide, gym: lifts, then pull-ups and dips', sig(guideFlow(g, [])) === 'back-squat,bench,deadlift,pull-up,dip', sig(guideFlow(g, [])))
+  ok('v1.8 guide: pull-ups and dips never gate session 1 (guideSteps unchanged)', sig(guideSteps(g, [])) === 'back-squat,bench,deadlift')
+  ok('v1.8 guide, home: pull-ups only (no dip bar); dumbbells: neither', sig(bwSteps(mk({ setup: 'home' }), [])) === 'pull-up' && bwSteps(mk({ setup: 'dumbbells' }), []).length === 0)
+  ok('v1.8 guide, hybrid: pull-ups and dips come before running', sig(guideFlow(mk({ mode: 'hybrid' }), [])).endsWith('pull-up,dip,run'), sig(guideFlow(mk({ mode: 'hybrid' }), [])))
+  ok('v1.8 guide: none after a logged session, for a v1.6 member, or once the guide was done on an earlier day',
+    bwSteps(g, [sq(0, 0, 60, [8])]).length === 0 && bwSteps({ ...g, signup: { ...v3, v: 2 } }, []).length === 0
+    && bwSteps({ ...g, guided: iso(addDays(today, -1)) }, []).length === 0 && bwSteps({ ...g, guided: iso(today) }, []).length === 2)
+
+  // A max: about 70% of it per set, on the move as planned
+  const p8 = { ...g, ...bwAnswer(g, 'pull-up', 8) }
+  const pu = allEx(p8).find((e) => e.exId === 'pull-up')!
+  const s8 = suggest(p8, [], pu, 0)
+  ok('v1.8 pull-ups 8: stored as a bodyweight set, first sets of 6 reps', bwMax(p8, 'pull-up') === 8 && p8.maxes!['pull-up'].w === 0 && s8.reps === 6 && s8.tag === 'start' && !p8.swaps?.[pu.slot], s8)
+  ok('v1.8 bodyweight max never feeds a weighted load', knownMax(p8, 'pull-up') === null && bwStart(30, 10) === 10 && bwStart(1, 10) === 1)
+  ok('v1.8 answered: not asked again', sig(bwSteps(p8, [])) === 'dip' && sig(bwSteps({ ...g, ...bwAnswer(g, 'pull-up', null) }, [])) === 'dip')
+
+  // "I can't yet": every planned pull-up becomes the easier move
+  const p0 = { ...g, ...bwAnswer(g, 'pull-up', 0) }
+  ok('v1.8 pull-ups 0, gym: lat pulldown in every pull-up slot', allEx(g).some((e) => e.exId === 'pull-up') && !allEx(p0).some((e) => e.exId === 'pull-up') && Object.values(p0.swaps!).every((x) => x === 'lat-pulldown'), p0.swaps)
+  const h = mk({ setup: 'home' })
+  const h0 = { ...h, ...bwAnswer(h, 'pull-up', 0) }
+  const neg = allEx(h0).find((e) => e.exId === 'negative-pull-up')
+  ok('v1.8 pull-ups 0, home: slow negatives, 3 per set', easierPull(h) === 'negative-pull-up' && !!neg && suggest(h0, [], neg!, 0).reps === 3 && !allEx(h0).some((e) => e.exId === 'pull-up'), neg)
+  ok('v1.8 guide count: the 5 km step counts from the start for a hybrid, and leaves when the run answer drops it (U9)', (() => {
+    const h0: Profile = { ...base, signup: { v: 3, at: iso(today), coach: 'self', source: null, experienceFrom: 'default', weeklyMin: 200 }, maxes: {}, run: undefined, fiveK: null, baselines: {}, guided: undefined }
+    const a = guideCount(h0, []), b = guideCount({ ...h0, run: '30+' }, []), c = guideCount({ ...h0, run: '10-30' }, [])
+    return a.total === b.total && a.left === a.total && c.total === a.total - 1 && b.left === a.left - 1
+  })())
+  ok('v1.8 Back: bwUndo takes the answer and its swaps out', Object.keys({ ...p0, ...bwUndo(p0, 'pull-up') }.swaps ?? {}).length === 0 && bwMax({ ...p0, ...bwUndo(p0, 'pull-up') }, 'pull-up') === null)
+
+  // Dips: 5 or more take the triceps slot
+  const d10 = { ...g, ...bwAnswer(g, 'dip', 10) }
+  const dip = allEx(d10).find((e) => e.exId === 'dip')
+  ok(`v1.8 dips 10: dips take the triceps slot, ${Math.round(10 * 0.7)} reps per set`, !!dip && suggest(d10, [], dip!, 0).reps === 7 && !allEx(d10).some((e) => e.exId === 'triceps-pushdown'), dip)
+  ok(`v1.8 dips under ${DIP_SLOT_MIN}: the plan keeps its triceps move`, !bwAnswer(g, 'dip', DIP_SLOT_MIN - 1).swaps && !bwAnswer(g, 'dip', 0).swaps)
+  const prev = bwPreview(g, [], 'dip', 10)
+  ok('v1.8 dip preview names the move it replaces', !!prev && prev.exId === 'dip' && !!prev.replaced && byIdT(prev.replaced).pattern === 'triceps', prev && [prev.exId, prev.replaced])
+
+  // Old saves: no bodyweight max, the first session reads as before
+  const old = suggest(base, [], { slot: 'x', exId: 'pull-up', sets: 3, repMin: 5, repMax: 10, rest: 120, main: false }, 0)
+  ok('v1.8 old save: pull-up first time still aims for the bottom of the range', bwMax(base, 'pull-up') === null && old.reps === 5)
+  const negLog: StrengthLog = { type: 'strength', key: '0:upper', week: 0, sessionId: 'upper', date: mon, durationSec: 1800, exercises: [{ exId: 'negative-pull-up', rpe: 8, sets: [5, 5, 5].map((r) => ({ w: 0, r, done: true })) }] }
+  ok('v1.8 negatives: 5 on every set asks for 1 strict pull-up', /strict pull-up/.test(suggest(h0, [negLog], neg!, 1).why))
+}
+import { byId as byIdT } from '../src/data/exercises'
+
+// ---------- v1.8 engine-time-retarget: session time, duration format, smooth goal change ----------
+import { strengthTime, strengthMinutes, SESSION_TIME, planFor, rampCap, setCuts } from '../src/engine/plan'
+import { fmtDur } from '../src/engine/dates'
+import { weeklyTime, hoursLabel } from '../src/engine/onboarding'
+import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../src/engine/retarget'
+{
+  // A. Realistic session time: warm-up, warm-up sets, sets, rest, changeovers and cool-down
+  const hy: Profile = { ...base, priority: 'strength', days: [0, 2, 4, 5], firstDay: null }
+  const wk = (p: Profile, w = 1) => weekPlan(p, w, undefined, []).filter((x) => x.day != null)
+  const dur = (p: Profile, id: string, w = 1) => wk(p, w).find((x) => x.id === id)!.durationMin
+  ok('time: lower body 55 to 75 min (was 40)', dur(hy, 'lower') >= 55 && dur(hy, 'lower') <= 75, dur(hy, 'lower'))
+  ok('time: upper body 55 to 75 min (was 45)', dur(hy, 'upper') >= 55 && dur(hy, 'upper') <= 75, dur(hy, 'upper'))
+  const begFull = { ...hy, mode: 'strength' as const, days: [0, 2, 4], experience: 'beginner' as const }
+  ok('time: beginner full body 50 to 60 min', dur(begFull, 'full_a') >= 50 && dur(begFull, 'full_a') <= 60, dur(begFull, 'full_a'))
+  const all = [hy, begFull, { ...hy, mode: 'strength' as const, days: [0, 1, 2, 3, 4, 5] }, { ...hy, priority: 'run' as const }, { ...hy, priority: 'balanced' as const }].flatMap((p) => [1, 4, 6].flatMap((w) => wk(p, w)))
+  ok('time: every lifting session 40 to 80 min, on 5s', all.filter((x) => x.kind === 'strength').every((x) => x.durationMin % 5 === 0 && x.durationMin >= 40 && x.durationMin <= 80), all.filter((x) => x.kind === 'strength').map((x) => [x.id, x.durationMin]))
+  ok('time: runs keep their planned time, nothing hidden added', all.filter((x) => x.kind === 'run').every((x) => x.durationMin === x.run!.totalMin))
+  ok('time: an easy run stays about 30 min (strength first)', dur(hy, 'easy') >= 25 && dur(hy, 'easy') <= 35, dur(hy, 'easy'))
+  ok('time: a deload week is 10 to 30% shorter', ['lower', 'upper', 'full_b'].every((id) => { const a = dur(hy, id, 3), d = dur(hy, id, 4); return d <= a * 0.9 && d >= a * 0.7 }), ['lower', 'upper', 'full_b'].map((id) => [dur(hy, id, 3), dur(hy, id, 4)]))
+  const travel = weekPlan(hy, 1, { assign: {}, note: '', seen: true, setup: 'dumbbells' }, []).filter((x) => x.kind === 'strength')
+  ok('time: a travel week stays 40 to 80 min', travel.every((x) => x.durationMin >= 40 && x.durationMin <= 80), travel.map((x) => x.durationMin))
+  const lo = wk(hy).find((x) => x.id === 'lower')!
+  const st = strengthTime(lo.exercises)
+  ok('time: the parts add up, 10 min warm-up, 3 warm-up sets on the main lift, 5 min cool-down', st.warmup === SESSION_TIME.warmup && st.cooldown === SESSION_TIME.cooldown && st.ramp === 3 * SESSION_TIME.rampSet
+    && st.total === st.warmup + st.ramp + st.sets + st.rest + st.change + st.cooldown && strengthMinutes(lo.exercises) === lo.durationMin, st)
+  ok('time: beginners do 2 warm-up sets', strengthTime(lo.exercises, true).ramp === 2 * SESSION_TIME.rampSet)
+  const wt = weeklyTime(hy)
+  ok('founder case: 3 lifts + 1 easy run is 3h or more a week, not "2.5 hours"', wt.weeklyMin >= 180 && wt.label === fmtDur(wt.roundedMin) && /^\dh(\d\d)?$/.test(wt.label) && wt.roundedMin % 15 === 0, wt)
+
+  // B. Duration format
+  const fd: [number, number, string][] = [[45, 1, '45 min'], [60, 1, '1h'], [75, 1, '1h15'], [150, 1, '2h30'], [180, 1, '3h'], [65, 1, '1h05'], [157, 15, '2h30'], [222, 15, '3h45'], [52, 15, '45 min'], [0, 1, '0 min'], [59.6, 1, '1h']]
+  ok('fmtDur: "45 min" under 1 hour, then 1h, 1h15, 2h30, 3h', fd.every(([m, k, out]) => fmtDur(m, k) === out), fd.map(([m, k]) => fmtDur(m, k)))
+  ok('hoursLabel: nearest 15 min, never decimal hours', hoursLabel(157) === '2h30' && hoursLabel(175) === '3h' && hoursLabel(210) === '3h30' && !/\./.test(hoursLabel(155)), [hoursLabel(157), hoursLabel(175), hoursLabel(210)])
+
+  // C. Smooth goal change. W is the current week; last week she did the strength first plan.
+  const lastWeek: Log[] = [
+    sq(W - 1, 0, 100, [8, 8, 8, 8]), run(W - 1, 2, 'easy', 30, 5, 4),
+    { ...sq(W - 1, 4, 60, [8, 8, 8, 8]), key: `${W - 1}:upper`, sessionId: 'upper' }, { ...sq(W - 1, 5, 80, [8, 8, 8, 8]), key: `${W - 1}:full_b`, sessionId: 'full_b' },
+  ]
+  const S = { profile: hy, logs: lastWeek }
+  const toRun = retarget(S, { priority: 'run' }, today)
+  const pr = { ...hy, ...toRun.patch } as Profile
+  ok('retarget: nothing trained this week, so it starts today', toRun.from === W && toRun.preview.startsToday && toRun.preview.canStartToday && toRun.resetWeek, toRun)
+  ok('retarget: the record keeps the old settings and a run ramp of 1 to 3 weeks at 20% a week at most', !!pr.retarget && pr.retarget.before.priority === 'strength' && !!pr.retarget.run && pr.retarget.run.weeks >= 1 && pr.retarget.run.weeks <= 3 && pr.retarget.run.rate <= 1.2, pr.retarget)
+  const runMin = (p: Profile, w: number) => weekPlan(p, w, undefined, lastWeek).filter((x) => x.kind === 'run' && x.day != null).reduce((a, x) => a + x.durationMin, 0)
+  const R = pr.retarget!.run!
+  // Ramp steps count build weeks only: a deload inside the ramp keeps its step's cap and uses no step (L5)
+  const fullAt = Array.from({ length: 10 }, (_, k) => k).find((k) => !rampCap(pr, W + k, 'run'))!
+  const steps = Array.from({ length: fullAt + 1 }, (_, k) => runMin(pr, W + k))
+  const full = weekNumbers({ ...hy, priority: 'run' }, W + fullAt).runMin
+  ok('retarget: each ramp week stays under its cap', steps.slice(0, fullAt).every((m, k) => m <= rampCap(pr, W + k, 'run')!.cap + 5), [steps, rampSteps(R)])
+  const odd = Array.from({ length: fullAt }, (_, k) => deloadWeek(pr, W + k)).filter(Boolean).length
+  ok('retarget: a deload inside the ramp uses no ramp step', fullAt === R.weeks + odd && Array.from({ length: fullAt }, (_, k) => rampCap(pr, W + k, 'run')!.k).every((k, i, a) => i === 0 || k === a[i - 1] + (deloadWeek(pr, W + i - 1) ? 0 : 1)), [fullAt, R.weeks, odd])
+  const caps = [R.ref, ...rampSteps(R), full]
+  ok('retarget: the weekly caps rise about 20% at most, then the full plan (a deload week may dip below)', caps.slice(1).every((c, k) => c <= caps[k] * 1.21 + 1) && steps[fullAt] === full, [steps, caps])
+  ok('retarget: running starts at half the new plan at least, never the full jump', steps[0] < full && steps[0] >= full * 0.45, [steps[0], full])
+  ok('retarget: a ramp week explains itself', weekPlan(pr, W, undefined, lastWeek).some((x) => x.notes?.some((n) => n.k === 'cap' && /ramp week 1 of/.test(n.text))) && weekFocus(pr, W, lastWeek).some((x) => /ramps in/.test(x)), weekFocus(pr, W, lastWeek))
+  ok('retarget preview: the plan name, sessions in and out, the run path now / first week / full plan with its date', !toRun.preview.lines.some((l) => /^Starts/.test(l)) && toRun.preview.lines.includes('Strength first becomes Running first.')
+    && toRun.preview.lines.some((l) => /^Adds .*Intervals/.test(l)) && toRun.preview.lines.some((l) => /^Removes /.test(l))
+    && toRun.preview.lines.some((l) => new RegExp(`^Running: \\d+ min (a week now|last week), (\\d+ min|\\dh\\d\\d) this week, \\dh\\d\\d from [A-Z][a-z]{2} \\d+\\.$`).test(l)) && !!toRun.preview.ramp.fullDate, toRun.preview.lines)
+  ok('retarget preview: short lines, no em dash', toRun.preview.lines.every((l) => l.split(' ').length <= 14 && !l.includes('\u2014')), toRun.preview.lines)
+
+  // Trained this week: the change waits for Monday, this week and her moves stay
+  const thisWeek: Log[] = [...lastWeek, sq(W, 0, 100, [8, 8, 8, 8])]
+  const ov = { assign: { upper: 3 }, note: '', seen: true }
+  const nx = retarget({ profile: hy, logs: thisWeek }, { priority: 'run' }, today)
+  const pn = { ...hy, ...nx.patch } as Profile
+  ok('retarget: trained this week, so it starts next Monday and this week is unchanged', nx.from === W + 1 && !nx.resetWeek && !nx.preview.canStartToday && /^Starts Mon, /.test(nx.preview.lines[0])
+    && JSON.stringify(weekPlan(pn, W, ov, thisWeek)) === JSON.stringify(weekPlan(hy, W, ov, thisWeek)) && program(pn, W, thisWeek).name === 'Strength first' && program(pn, W + 1, thisWeek).name === 'Running first', nx.preview.lines)
+  ok('retarget: next week follows the new plan', weekPlan(pn, W + 1, undefined, thisWeek).some((x) => x.id === 'long') && !weekPlan(pn, W, undefined, thisWeek).some((x) => x.id === 'long'))
+  ok('retarget: the record survives a save (JSON) unchanged', JSON.stringify(weekPlan(JSON.parse(JSON.stringify(pn)), W, ov, thisWeek)) === JSON.stringify(weekPlan(pn, W, ov, thisWeek))
+    && JSON.stringify(weekPlan(JSON.parse(JSON.stringify(pn)), W + 1, undefined, thisWeek)) === JSON.stringify(weekPlan(pn, W + 1, undefined, thisWeek)))
+  const back = retarget({ profile: pn, logs: thisWeek }, { priority: 'strength' }, today)
+  // L1: a later change while a ramp still runs carries the ramp on; a change that keeps the week the same keeps the record
+  const nextMon = addDays(mondayOf(today), 7)
+  const mid = retarget({ profile: pr, logs: lastWeek }, { days: [0, 2, 4, 6] }, nextMon)
+  const pm = { ...pr, ...mid.patch } as Profile
+  ok('retarget: a days change mid-ramp keeps a run ramp from where it stands', !!pm.retarget?.run && pm.retarget.run.ref <= rampCap(pr, W + 1, 'run')!.cap, [pm.retarget, rampCap(pr, W + 1, 'run')])
+  const keep = retarget({ profile: pr, logs: lastWeek }, { race: { kind: 'powerlifting', date: iso(addDays(today, 60)) } }, nextMon)
+  ok('retarget: a change with the same typical week keeps the ramp record', keep.preview.same && !('retarget' in keep.patch), keep.patch)
+  // L2: the same sessions on other days is a change: a line says which session moves
+  const s3d: Profile = { ...base, mode: 'strength', days: [0, 2, 4], firstDay: null }
+  const mv = retarget({ profile: s3d, logs: [] }, { days: [0, 1, 4] }, today)
+  ok('retarget: a days change with the same sessions shows the move', !mv.preview.same && mv.preview.lines.some((l) => / moves from [A-Z][a-z]+ to [A-Z][a-z]+\.$/.test(l) || /^Your days: /.test(l)), mv.preview.lines)
+  // L6: Sunday with no session left starts next Monday
+  const sun = addDays(mondayOf(today), 6)
+  const su = retarget({ profile: hy, logs: [] }, { priority: 'run' }, sun)
+  ok('retarget: Sunday with no training day left starts next Monday', su.from === weekIndexOf(hy.startDate, sun) + 1 && !su.preview.canStartToday, su.from)
+  ok('retarget: changing back before Monday drops the waiting change', 'retarget' in back.patch && back.patch.retarget === undefined && back.preview.same, back)
+
+  // More lifting days: hard sets ramp, main lifts keep 2 sets at least, every screen reads the same sets
+  const s3: Profile = { ...base, mode: 'strength', days: [0, 2, 4], firstDay: null }
+  const s3logs: Log[] = [sq(W - 1, 0, 100, [8, 8, 8, 8]), { ...sq(W - 1, 2, 60, [8, 8, 8, 8]), key: `${W - 1}:upper`, sessionId: 'upper' }, { ...sq(W - 1, 4, 80, [8, 8, 8, 8]), key: `${W - 1}:full_b`, sessionId: 'full_b' }]
+  const to5 = retarget({ profile: s3, logs: s3logs }, { days: [0, 1, 2, 4, 5] }, today)
+  const p5 = { ...s3, ...to5.patch } as Profile
+  const sets = (p: Profile, w: number) => weekPlan(p, w, undefined, s3logs).filter((x) => x.day != null).reduce((a, x) => a + x.exercises.reduce((b, e) => b + e.sets, 0), 0)
+  const cap = rampCap(p5, W, 'sets')
+  ok('retarget: 3 to 5 lifting days ramps hard sets, under the cap', !!p5.retarget?.sets && !!cap && sets(p5, W) <= cap.cap && sets(p5, W) < weekNumbers({ ...s3, days: [0, 1, 2, 4, 5] }, W).sets, [sets(p5, W), cap, p5.retarget])
+  const wkp = weekPlan(p5, W, undefined, s3logs)
+  ok('retarget: main lifts keep 2 sets at least, accessories go first', wkp.every((x) => x.exercises.every((e) => e.sets >= 2)) && !!setCuts(p5, W, s3logs), wkp.map((x) => x.exercises.map((e) => e.sets)))
+  ok('retarget: plannedExercises (the workout screen) reads the same cut sets as the week', wkp.filter((x) => x.kind === 'strength').every((x) => JSON.stringify(plannedExercises(p5, x.id, W, s3logs)) === JSON.stringify(x.exercises)))
+  ok('retarget: a cut lifting session is shorter and says why', wkp.some((x) => x.notes?.some((n) => n.k === 'cap' && /fewer sets? this session/.test(n.text))))
+
+  // Decreases apply at once; body goal changes no training; old saves load unchanged
+  const pRun: Profile = { ...hy, priority: 'run' }
+  const down = retarget({ profile: pRun, logs: [] }, { priority: 'strength' }, today)
+  ok('retarget: less running applies at once, no run ramp', !down.patch.retarget?.run && runMin({ ...pRun, ...down.patch } as Profile, W + 1) === weekNumbers(hy, W + 1).runMin, down.patch.retarget)
+  const body = retarget({ profile: hy, logs: lastWeek }, { body: { sex: 'male', age: 30, heightCm: 180, weightKg: 88, goalKg: 82 } }, today)
+  ok('retarget: a body goal changes no training', body.preview.same && body.preview.lines.join() === SAME && !('retarget' in body.patch) && !body.resetWeek, body)
+  ok('old saves: no retarget record, planFor returns the same profile', planFor(hy, W) === hy && rampCap(hy, W, 'run') === null && setCuts(hy, W) === null)
+  ok('rampOf: small rises and decreases apply at once; a 5x jump starts at half and takes 3 weeks', rampOf(100, 115) === null && rampOf(100, 80) === null
+    && (() => { const r = rampOf(30, 157)!; return r.ref === 79 && r.weeks === 3 && r.rate <= 1.2 && Math.abs(r.ref * r.rate ** 4 - 157) < 2 })(), rampOf(30, 157))
+  ok('retargetPreview equals retarget().preview', JSON.stringify(retargetPreview(S, { priority: 'run' }, today)) === JSON.stringify(toRun.preview))
+}
+
+// ---------------------------------------------------------------- v1.8 onboarding: body units, source answers
+{
+  ok('units: every whole lb from 77 to 551 reads back the same after kg storage', Array.from({ length: 475 }, (_, i) => 77 + i).every((lb) => kgToLb(lbToKg(lb)) === lb))
+  ok('units: every whole inch from 51 to 87 reads back the same after cm storage', Array.from({ length: 37 }, (_, i) => 51 + i).every((n) => cmToIn(inToCm(n)) === n))
+  ok('units: 5 ft 11 in is 180 cm, 185 lb is 83.9 kg', inToCm(71) === 180 && lbToKg(185) === 83.9)
+  ok('units: US phones start in ft in and lb, others in cm and kg', JSON.stringify(defaultUnits('en-US')) === '{"height":"ftin","weight":"lb"}' && JSON.stringify(defaultUnits('fr-FR')) === '{"height":"cm","weight":"kg"}' && defaultUnits('en').height === 'cm')
+  ok('units: a v1.7 save with a body and no units stays cm and kg (L10)', JSON.stringify(unitsOf({ body: { sex: 'male', age: 30, heightCm: 180, weightKg: 80 } })) === JSON.stringify({ height: 'cm', weight: 'kg' }))
+  ok('goal pace: a cut of 0.5% a week within 250 to 500 kcal, a gain by experience', Math.abs(goalPace(base, 90, 'lose') - 495 / 1100) < 0.001 && Math.abs(goalPace(base, 50, 'lose') - 275 / 1100) < 0.001 && goalPace({ ...base, experience: 'beginner' }, 80, 'gain') > goalPace(base, 80, 'gain'))
+  ok('units: a save with units keeps them; display strings', unitsOf({ units: { height: 'cm', weight: 'lb' } }).weight === 'lb' && fmtHeight(178, { height: 'ftin', weight: 'kg' }) === '5 ft 10 in' && fmtWeight(80.5, { height: 'cm', weight: 'kg' }) === '80.5 kg' && fmtWeight(80, { height: 'cm', weight: 'lb' }) === '176 lb')
+  ok('source: "My gym" leaves the screen, App Store joins it, Google Play stays, Other last', !SOURCE_ASK.includes('gym' as never) && SOURCE_ASK.includes('appstore') && SOURCE_ASK.includes('store') && SOURCE_ASK[SOURCE_ASK.length - 1] === 'other' && SOURCE_ASK.length === 10)
+  ok('source: App Store saves as Other with its name (support.ts unchanged), Other keeps her words, skip is null',
+    JSON.stringify(sourceSave('appstore')) === '{"source":"other","sourceText":"App Store"}' && JSON.stringify(sourceSave('other', '  Reddit ')) === '{"source":"other","sourceText":"Reddit"}'
+    && JSON.stringify(sourceSave('other', ' ')) === '{"source":"other"}' && sourceSave(null).source === null && JSON.stringify(sourceSave('store')) === '{"source":"store"}')
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

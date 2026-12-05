@@ -11,6 +11,7 @@ import { useHold } from './MaxAsk'
 import { useBack } from '../back'
 import { CONTRACEPTION_Q, CONTRACEPTION_SUB, asksContraception, type CheckInAnswer, type CheckInAnswers, type CheckInResult } from '../engine/fuel'
 import { redsQuestions, type FormulaSex, type RedsQuestion } from '../engine/nutrition'
+import { kgToLb, lbToKg } from '../engine/units'
 import './nutrition.css'
 
 const KG_MIN = 30, KG_MAX = 250, KG_STEP = 0.1
@@ -31,8 +32,9 @@ function skipOpt(skip: string): Opt<CheckInAnswer> {
  *  askKg false: no weight step, kg is sent as given (the onboarding asked it 3 screens before); the last answer finishes.
  *  backLink false: no Back link, the host's own back control steps back through the questions through stepBack
  *  (it returns false on the first step, so the host leaves the check-in). */
-export function CheckInForm({ sex, contraception, kg, onDone, layout, title = 'Quick check-in', cta = 'Done', askKg = true, backLink = true, stepBack }: {
+export function CheckInForm({ sex, contraception, kg, onDone, layout, title = 'Quick check-in', cta = 'Done', askKg = true, backLink = true, stepBack, lb = false }: {
   sex: FormulaSex
+  lb?: boolean // the weight step in whole lb (Profile.units); the result stays kg
   contraception?: boolean
   kg: number | null
   onDone: (r: CheckInResult) => void
@@ -96,7 +98,7 @@ export function CheckInForm({ sex, contraception, kg, onDone, layout, title = 'Q
         <p className="nu-q nu-in" style={{ ['--i' as string]: 0 }}>Your weight today?</p>
         <p className="nu-sub nu-in" style={{ ['--i' as string]: 1 }}>Morning, before breakfast.</p>
         <div className="nu-kg-wrap nu-in" style={{ ['--i' as string]: 2 }}>
-          <KgField value={w} anchor={sex === 'female' ? 65 : 80} onChange={setW} />
+          <KgField value={w} anchor={sex === 'female' ? 65 : 80} onChange={setW} lb={lb} />
         </div>
       </>
     )
@@ -146,28 +148,33 @@ function Question<T extends string>({ text, sub, opts, value, picked, fill, onPi
 }
 
 /** The weight: round minus and plus (press and hold runs), the number itself is the field. The first press on an empty
- *  field lands on a typical weight. Kept between 30 and 250 kg. */
-function KgField({ value, anchor, onChange }: { value: number | null; anchor: number; onChange: (v: number | null) => void }) {
-  const show = (v: number | null) => (v == null ? '' : String(r1(v)))
+ *  field lands on a typical weight. Kept between 30 and 250 kg. lb: shown and stepped in whole lb, given back in kg. */
+function KgField({ value, anchor, onChange, lb = false }: { value: number | null; anchor: number; onChange: (v: number | null) => void; lb?: boolean }) {
+  const show = (v: number | null) => (v == null ? '' : lb ? String(kgToLb(v)) : String(r1(v)))
   const [txt, setTxt] = useState(show(value))
   const [seen, setSeen] = useState(value)
   if (value !== seen) { setSeen(value); setTxt(show(value)) } // a + or - press rewrites the field
-  const bump = (d: number) => { haptic.pick(); onChange(value == null ? anchor : Math.min(KG_MAX, Math.max(KG_MIN, r1(value + d)))) }
-  const less = useHold(() => bump(-KG_STEP))
-  const more = useHold(() => bump(KG_STEP))
+  const clampKg = (v: number) => Math.min(KG_MAX, Math.max(KG_MIN, v))
+  const bump = (d: number) => {
+    haptic.pick()
+    if (value == null) { onChange(lb ? lbToKg(kgToLb(anchor)) : anchor); return }
+    onChange(lb ? clampKg(lbToKg(kgToLb(value) + d)) : clampKg(r1(value + d * KG_STEP)))
+  }
+  const less = useHold(() => bump(-1))
+  const more = useHold(() => bump(1))
   const type = (raw: string) => {
     const t = raw.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5)
     setTxt(t)
     const v = parseFloat(t)
-    onChange(isNaN(v) || v <= 0 ? null : Math.min(KG_MAX, v))
+    onChange(isNaN(v) || v <= 0 ? null : lb ? Math.min(KG_MAX, lbToKg(v)) : Math.min(KG_MAX, v))
   }
   return (
     <div className="nu-kg">
       <button type="button" className="nu-round" aria-label="Less weight" {...less}><Icon n="minus" s={24} /></button>
       <label className="nu-kg-val">
-        <input inputMode="decimal" enterKeyHint="done" value={txt} placeholder="--" aria-label="Weight in kg" onChange={(e) => type(e.target.value)}
+        <input inputMode="decimal" enterKeyHint="done" value={txt} placeholder="--" aria-label={`Weight in ${lb ? 'lb' : 'kg'}`} onChange={(e) => type(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-        <span className="u">kg</span>
+        <span className="u">{lb ? 'lb' : 'kg'}</span>
       </label>
       <button type="button" className="nu-round" aria-label="More weight" {...more}><Icon n="plus" s={24} /></button>
     </div>

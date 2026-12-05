@@ -1,14 +1,18 @@
-// Today (v1.7, spec 6): today's session. The greeting, the program and its week strip in one tile, then one photo
-// hero that fills the screen: the session with the lime Start, the gate before the numbers guide, the day done, or the
-// rest day with the next session. Profile sits behind the avatar, Support beside it. Progress lives in Dashboard.
+// Today (v1.8, spec 6): today's session, on one screen with no scroll. The greeting, then one tile with the program, its
+// week strip, the countdown to the competition or target and the daily fuel (both open the Dashboard), at most one
+// one-line prompt, then one photo hero that fills the rest: the session with the lime Start, the gate before the numbers
+// guide, the day done, or the rest day with the next session. Profile sits behind the avatar, Support beside it.
 import { useEffect, useMemo, useState } from 'react'
 import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
-import { DAY_LONG, DAY_SHORT, dateOf, fmtDate, fmtDay, iso, todayLocal, weekday } from '../engine/dates'
-import { blockWeek, deloadWeek, program, reconcile, sessionFocus, weekPlan, BLOCK_LEN } from '../engine/plan'
-import { comeback, fatigue, FATIGUE_THRESHOLD, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
-import { firstSession, guideSteps, upcomingSessions } from '../engine/guide'
+import { DAY_LONG, DAY_SHORT, dateOf, fmtDate, fmtDay, fmtDur, fmtShort, iso, todayLocal, weekday } from '../engine/dates'
+import { blockWeek, deloadWeek, program, rampNow, reconcile, weekPlan, BLOCK_LEN } from '../engine/plan'
+import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
+import { countdown, pendingRace } from '../engine/target'
+import { fuelTarget } from '../engine/fuel'
+import { firstSession, guideCount, guideSteps, upcomingSessions } from '../engine/guide'
 import { byId } from '../data/exercises'
-import type { Log, PlannedSession } from '../engine/types'
+import type { Log, PlannedSession, RaceKind } from '../engine/types'
+import type { IconName } from '../ui/kit'
 import { currentWeek, useStore } from '../store'
 import { SessionPreview } from './SessionPreview'
 import { HowItWorks } from './Plan'
@@ -22,14 +26,25 @@ import './today.css'
 /** The session's photo: its first exercise with a poster (Diogo's clip frame), the run photo, else the gym. */
 const poster = (x: PlannedSession) => (x.kind === 'run' ? '/media/run.jpg' : x.exercises.map((e) => byId(e.exId).poster).find(Boolean) ?? '/media/gym.jpg')
 
-export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSession) => void; onProfile: () => void }) {
+/** The Dashboard card a Today row opens: the countdown tiles or the daily fuel card. */
+export type DashCard = 'countdown' | 'fuel'
+
+const raceIcon = (k: RaceKind): IconName => (RACE_FAMILY[k] === 'hybrid' ? 'flag' : RACE_FAMILY[k] === 'run' ? 'run' : RACE_FAMILY[k] === 'physique' ? 'physique' : k === 'streetlifting' ? 'fist' : 'lift')
+/** "12 weeks", "9 days", "1 day": weeks from 14 days out, as the Dashboard counts them. */
+const away = (days: number, weeks: number) => (days >= 14 ? `${weeks} weeks` : `${days} day${days === 1 ? '' : 's'}`)
+/** "2,650": en-US grouping, as the fuel card. */
+const fmtN = (n: number) => n.toLocaleString('en-US')
+
+export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s: PlannedSession) => void; onProfile: () => void; onDashboard?: (card: DashCard) => void }) {
   const { s, d } = useStore()
   const p = s.profile!
   const w = currentWeek(p)
   const tIdx = weekday(todayLocal())
+  const todayIso = iso(todayLocal())
   const [preview, setPreview] = useState<PlannedSession | null>(null)
   const [cantTrain, setCantTrain] = useState(false)
   const [progOpen, setProgOpen] = useState<'program' | 'rules' | null>(null)
+  const [noteOpen, setNoteOpen] = useState<'adjusted' | 'physio' | 'review' | null>(null)
   // Android Back inside the program sheet: the rules go back to the program view first, then the sheet closes
   useBack(progOpen === 'rules', () => setProgOpen('program'))
   const unread = useSupportUnread()
@@ -50,8 +65,10 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
   }, [w, s.logs.length]) // eslint-disable-line
 
   const plan = useMemo(() => weekPlan(p, w, s.weeks[w], s.logs), [p, w, s.weeks, s.logs])
-  // The hard gate: no session until the numbers guide is done (engine/guide.ts). A v1.6 member with numbers or logs never sees it.
+  // The hard gate: no session until the numbers guide is done (engine/guide.ts). A v1.6 member with numbers or logs never
+  // sees it. The count reads the whole guide (guideCount: the lifts, pull-ups and dips, running, the 5 km), the gate guideSteps.
   const steps = useMemo(() => guideSteps(p, s.logs), [p, s.logs])
+  const asks = useMemo(() => (steps.length ? guideCount(p, s.logs).left : 0), [p, s.logs, steps.length])
   const physio = recurringPain(s.logs)
   const recapKey = `recap:${w}`
   const last = s.logs.filter((l) => l.week === w - 1)
@@ -72,9 +89,29 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
   const prog = useMemo(() => program(p, w, s.logs), [p, w, s.logs])
   const weekCount = plan.filter((x) => x.day != null).length
   const weekDone = plan.filter((x) => doneKeys.has(x.key)).length
+  // The program line: a goal change waiting for Monday, then a ramp week, then the block week (engine/retarget.ts)
+  const rt = p.retarget
+  const ramp = useMemo(() => rampNow(p, w, s.logs), [p, w, s.logs]) // only when the ramp trims this week
+  const progSub = rt && w < rt.from ? `New plan from ${fmtDay(dateOf(p.startDate, rt.from, 0))}`
+    : ramp ? `Ramping in · week ${ramp.k + 1} of ${ramp.weeks}`
+    : `Week ${bw + 1} of ${BLOCK_LEN}${deload ? ' · deload' : ''}`
+
+  // The countdown (engine/target.ts): a competition with a date, else the target; a competition with no date asks for it
+  const cd = countdown(p)
+  const pend = pendingRace(p)
+  const cdRow = cd && cd.days >= 0
+    ? cd.anchor.kind === 'race'
+      ? { icon: raceIcon(cd.anchor.race), t: cd.days === 0 ? `${cd.anchor.label} today` : `${cd.anchor.label} in ${away(cd.days, cd.weeks)}`, s: fmtShort(cd.anchor.date) }
+      : { icon: 'target' as IconName, t: `${cd.anchor.label}: ${away(cd.days, cd.weeks)} left`, s: `by ${fmtShort(cd.anchor.date)}` }
+    : pend ? { icon: raceIcon(pend), t: `Add your ${RACE_LABEL[pend]} date`, s: '' } : null
+  // The daily fuel (engine/fuel.ts): only a plain number. Hidden when she hides it, or a safety rule holds the target.
+  const fu = useMemo(() => fuelTarget(s, todayIso), [s.profile, s.logs, s.nutrition, todayIso]) // eslint-disable-line react-hooks/exhaustive-deps
+  const ft = fu?.target
+  const fuelRow = ft && !ft.excluded && !ft.kcalHidden && ft.kcal != null && ft.proteinG != null ? { kcal: ft.kcal, g: ft.proteinG } : null
+
   // Light prompts, one at a time: reminders after the first session, a backup once a month
   const askRemind = native && !s.reminders && s.logs.length >= 1 && !s.dismissed?.['remind-ask']
-  const monthKey = `backup:${iso(todayLocal()).slice(0, 7)}`
+  const monthKey = `backup:${todayIso.slice(0, 7)}`
   const age = daysSince(s.lastBackup)
   const askBackup = s.logs.length >= 6 && (age == null || age > 30) && !s.dismissed?.[monthKey]
   // One message at a time, most important first
@@ -82,6 +119,8 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
   /** "Today", "Tomorrow", else "Thu, Dec 10". */
   const when = (x: PlannedSession) => (x.day == null ? '' : x.week === w && x.day === tIdx ? 'Today' : x.week * 7 + x.day === w * 7 + tIdx + 1 ? 'Tomorrow' : fmtDay(dateOf(p.startDate, x.week, x.day)))
   const open = (x: PlannedSession) => { haptic.tap(); setPreview(x) }
+  const dash = (k: DashCard) => { haptic.tap(); onDashboard?.(k) }
+  const zones = physio.map(zoneLabel).join(' and ')
 
   return (
     <div className="screen today">
@@ -104,10 +143,10 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
       <div className="td-body stagger">
         <div className="tile td-week">
           <button className="td-prog" onClick={() => { haptic.tap(); setProgOpen('program') }}
-            aria-label={`${prog.name}, week ${bw + 1} of ${BLOCK_LEN}. What this program does`}>
+            aria-label={`${prog.name}, ${progSub}. What this program does`}>
             <span className="grow stack">
               <span className="tile-title">{prog.name}</span>
-              <span className="tile-sub">Week {bw + 1} of {BLOCK_LEN}{deload ? ' · deload' : bw === BLOCK_LEN - 2 ? ' · deload next week' : ''}</span>
+              <span className="tile-sub">{progSub}</span>
             </span>
             <Qty v={`${weekDone}/${weekCount}`} u="this week" size="s" />
             <Icon n="chevron" s={16} />
@@ -128,19 +167,45 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
               )
             })}
           </div>
+          {cdRow && (
+            <button className="td-fact" onClick={() => dash('countdown')} aria-label={`${cdRow.t}${cdRow.s ? `, ${cdRow.s}` : ''}. Open the Dashboard`}>
+              <Icon n={cdRow.icon} s={16} />
+              <span className={`t ${cdRow.s ? '' : 'grow'}`}>{cdRow.t}</span>
+              {cdRow.s && <span className="s">{cdRow.s}</span>}
+              <Icon n="chevron" s={14} />
+            </button>
+          )}
+          {fuelRow && (
+            <button className="td-fact" onClick={() => dash('fuel')} aria-label={`Eat about ${fmtN(fuelRow.kcal)} kcal and ${fuelRow.g} g of protein today. Open the Dashboard`}>
+              <Icon n="protein" s={16} />
+              <span className="grow t">Eat about <b>{fmtN(fuelRow.kcal)}</b> kcal · <b>{fuelRow.g}</b> g protein</span>
+              <Icon n="chevron" s={14} />
+            </button>
+          )}
         </div>
 
+        {/* One prompt at a time, one line each: the full text opens in a sheet */}
         {prompt === 'adjusted' && (
-          <div className="tile td-note">
-            <div className="row gap-12"><span className="ico-circle sm"><Icon n="calendar" s={18} /></span><span className="tile-title grow">Your week, adjusted</span></div>
-            <p className="td-line">{ov!.note}</p>
-            <button className="btn soft sm" onClick={() => { haptic.tap(); d({ t: 'seen', w }) }}>Got it</button>
-          </div>
+          <Banner icon="calendar" t="Your week, adjusted" sub={ov!.note} onOpen={() => { haptic.tap(); setNoteOpen('adjusted') }}
+            onClose={() => { haptic.tap(); d({ t: 'seen', w }) }} closeLabel="Got it" />
         )}
-
-        {prompt === 'physio' && <div className="tile"><Why tone="warn" icon="warn">Your {physio.map(zoneLabel).join(' and ')} came up in 3 sessions or more over 3 weeks. Book a physical therapist: pain that keeps coming back needs a real check. The plan keeps protecting it meanwhile.</Why></div>}
-
-        {prompt === 'review' && review && <WeekReviewCard r={review} onClose={() => d({ t: 'dismiss', key: recapKey })} />}
+        {prompt === 'physio' && (
+          <Banner tone="warn" icon="warn" t="Book a physical therapist" sub={`Your ${zones} came up in 3 sessions or more.`} onOpen={() => { haptic.tap(); setNoteOpen('physio') }} />
+        )}
+        {prompt === 'review' && review && (
+          <Banner icon="trophy" t={`Last week: ${review.done} of ${review.planned} sessions`} sub={review.headline} onOpen={() => { haptic.tap(); setNoteOpen('review') }}
+            onClose={() => { haptic.tap(); d({ t: 'dismiss', key: recapKey }) }} closeLabel="Close the review" />
+        )}
+        {prompt === 'remind' && (
+          <Banner icon="calendar" t="A reminder on training days?" sub="At 8:00 AM on each session day."
+            act={{ label: 'Turn on', go: async () => { haptic.tap(); const ok = await askReminderPermission(); d({ t: 'set', patch: { reminders: { ...DEFAULT_REMINDERS, on: ok } } }) } }}
+            onClose={() => d({ t: 'dismiss', key: 'remind-ask' })} closeLabel="Not now" />
+        )}
+        {prompt === 'backup' && (
+          <Banner icon="download" t="Save a backup" sub={`${s.logs.length} sessions, on this phone only.`}
+            act={{ label: 'Save', go: async () => { haptic.tap(); if (await saveBackup(s)) d({ t: 'set', patch: { lastBackup: todayIso } }) } }}
+            onClose={() => d({ t: 'dismiss', key: monthKey })} closeLabel="Later" />
+        )}
 
         {first ? (
           // Before the guide: her first session, locked, and the one lime button to the guide (the shell opens it)
@@ -154,7 +219,7 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
               <span className="ico-circle sm"><Icon n="lock" s={18} /></span>
               <span className="grow stack">
                 <span className="tile-title">Set your starting numbers</span>
-                <span className="tile-sub">{steps.length} question{steps.length > 1 ? 's' : ''}. Each one has “I don’t know”.</span>
+                <span className="tile-sub">{asks} question{asks > 1 ? 's' : ''}. Each one has “I don’t know”.</span>
               </span>
             </div>
             <button className="btn lime" onClick={() => { haptic.hit(); onStart(first) }}>Set my numbers</button>
@@ -170,8 +235,6 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
             </div>
             <h2 className="td-title">{todo.title}</h2>
             <SessionQty x={todo} />
-            <p className="td-line">{sessionFocus(todo)}</p>
-            <Why>{todo.why}</Why>
             <button className="btn lime" onClick={(e) => { e.stopPropagation(); haptic.hit(); onStart(todo) }}><Icon n="play" s={16} /> Start {todo.kind === 'run' ? 'run' : 'session'}</button>
             <button className="btn ghost" onClick={(e) => { e.stopPropagation(); haptic.tap(); setCantTrain(true) }}>Can’t train today?</button>
           </div>
@@ -179,10 +242,9 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
           <div className="td-hero">
             <div className="td-photo" aria-hidden><img src={poster(doneToday[0])} alt="" /></div>
             <div className="td-hero-top"><span className="td-tag on"><Icon n="check" s={13} /> Done</span></div>
-            <span className="eyebrow">Done today</span>
             <h2 className="td-title">{doneToday.map((x) => x.title).join(' + ')}</h2>
             <LogQty logs={s.logs.filter((l) => doneToday.some((x) => x.key === l.key))} />
-            <p className="td-line">{weekDone} of {weekCount} sessions done this week. Sleep and protein do the rest.</p>
+            <p className="td-line">Sleep and protein do the rest.</p>
             {nextS && <NextRow x={nextS} label={when(nextS)} onOpen={() => open(nextS)} />}
           </div>
         ) : (
@@ -191,31 +253,7 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
             <div className="td-hero-top"><span className="td-tag blue"><Icon n="moon" s={13} /> Rest day</span></div>
             <h2 className="td-title">Recover</h2>
             <p className="td-line">Muscle and endurance grow on rest days. A 20 to 30 min walk helps.</p>
-            <div className="td-qtys"><Qty v={`${weekDone}/${weekCount}`} u="sessions this week" size="m" /></div>
             {nextS && <NextRow x={nextS} label={when(nextS)} onOpen={() => open(nextS)} />}
-          </div>
-        )}
-
-        {/* Housekeeping prompts sit under the session, so they never compete with it */}
-        {prompt === 'remind' && (
-          <div className="tile td-note">
-            <div className="row gap-12"><span className="ico-circle sm"><Icon n="calendar" s={18} /></span><span className="tile-title grow">A reminder on training days?</span></div>
-            <p className="tile-sub">One notification at 8:00 on each training morning. Change the time in your profile.</p>
-            <div className="row gap-8">
-              <button className="btn soft sm" onClick={async () => { haptic.tap(); const ok = await askReminderPermission(); d({ t: 'set', patch: { reminders: { ...DEFAULT_REMINDERS, on: ok } } }) }}>Turn on</button>
-              <button className="btn sm ghost" onClick={() => d({ t: 'dismiss', key: 'remind-ask' })}>Not now</button>
-            </div>
-          </div>
-        )}
-
-        {prompt === 'backup' && (
-          <div className="tile td-note">
-            <div className="row gap-12"><span className="ico-circle sm"><Icon n="download" s={18} /></span><span className="tile-title grow">Save a backup</span></div>
-            <p className="tile-sub">{s.logs.length} sessions, stored on this phone only. A backup file keeps them if you change phone.</p>
-            <div className="row gap-8">
-              <button className="btn soft sm" onClick={async () => { haptic.tap(); if (await saveBackup(s)) d({ t: 'set', patch: { lastBackup: iso(todayLocal()) } }) }}>Save backup</button>
-              <button className="btn sm ghost" onClick={() => d({ t: 'dismiss', key: monthKey })}>Later</button>
-            </div>
           </div>
         )}
       </div>
@@ -223,6 +261,30 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
       <Sheet open={!!preview} onClose={() => setPreview(null)}>
         {preview && <SessionPreview s={preview} startLabel={preview.week === w && preview.day === tIdx ? 'Start session' : 'Train it today'}
           onStart={preview.week === w ? () => { const x = preview; setPreview(null); onStart(x) } : undefined} />}
+      </Sheet>
+
+      <Sheet open={!!noteOpen} onClose={() => setNoteOpen(null)}>
+        {noteOpen === 'adjusted' && ov && (
+          <div className="stack gap-12">
+            <span className="eyebrow">This week</span>
+            <h3 className="display d-m">Your week, adjusted</h3>
+            <p className="lead">{ov.note}</p>
+            <button className="btn soft" onClick={() => { haptic.tap(); d({ t: 'seen', w }); setNoteOpen(null) }}>Got it</button>
+          </div>
+        )}
+        {noteOpen === 'physio' && (
+          <div className="stack gap-12">
+            <span className="eyebrow">Your body</span>
+            <h3 className="display d-m">Book a physical therapist</h3>
+            <Why tone="warn" icon="warn">Your {zones} came up in 3 sessions or more over 3 weeks. Pain that keeps coming back needs a real check. The plan keeps protecting it meanwhile.</Why>
+          </div>
+        )}
+        {noteOpen === 'review' && review && (
+          <div className="stack gap-12">
+            <WeekReviewCard r={review} />
+            <button className="btn soft" onClick={() => { haptic.tap(); d({ t: 'dismiss', key: recapKey }); setNoteOpen(null) }}>Got it</button>
+          </div>
+        )}
       </Sheet>
 
       <Sheet open={!!progOpen} onClose={() => setProgOpen(null)}>
@@ -251,11 +313,35 @@ export default function Today({ onStart, onProfile }: { onStart: (s: PlannedSess
   )
 }
 
-/** The session in numbers: minutes, then exercises or kilometres. */
+/** A one-line prompt: an icon, a title and one clipped line, then a small action or a close. A tap on the words opens
+ *  the full text when there is more to read. Never lime: the hero keeps the one next action. */
+function Banner({ icon, t, sub, tone, onOpen, act, onClose, closeLabel }: {
+  icon: IconName; t: string; sub?: string; tone?: 'warn'; onOpen?: () => void
+  act?: { label: string; go: () => void }; onClose?: () => void; closeLabel?: string
+}) {
+  const body = (
+    <>
+      <span className={`ico-circle sm ${tone === 'warn' ? 'td-warn' : ''}`}><Icon n={icon} s={16} /></span>
+      <span className="grow stack">
+        <span className="tile-title">{t}</span>
+        {sub && <span className="tile-sub">{sub}</span>}
+      </span>
+    </>
+  )
+  return (
+    <div className={`tile td-banner ${tone === 'warn' ? 'warn' : ''}`}>
+      {onOpen ? <button className="td-banner-main" onClick={onOpen}>{body}{!onClose && <Icon n="chevron" s={14} />}</button> : <div className="td-banner-main">{body}</div>}
+      {act && <button className="btn soft sm" onClick={act.go}>{act.label}</button>}
+      {onClose && <button className="td-x" onClick={onClose} aria-label={closeLabel ?? 'Close'}><Icon n="close" s={14} /></button>}
+    </div>
+  )
+}
+
+/** The session in numbers: its time, then exercises or kilometres. */
 function SessionQty({ x }: { x: PlannedSession }) {
   return (
     <div className="td-qtys">
-      <Qty v={x.durationMin} u="min" size="m" />
+      {x.durationMin >= 60 ? <Qty v={fmtDur(x.durationMin, 5)} size="m" /> : <Qty v={x.durationMin} u="min" size="m" />}
       {x.run ? <Qty v={+x.run.distanceKm.toFixed(1)} u="km" size="m" /> : <Qty v={x.exercises.length} u={x.exercises.length === 1 ? 'exercise' : 'exercises'} size="m" />}
     </div>
   )
@@ -269,14 +355,14 @@ function LogQty({ logs }: { logs: Log[] }) {
   const km = logs.reduce((a, l) => a + (l.type === 'run' ? l.distanceKm : 0), 0)
   return (
     <div className="td-qtys">
-      <Qty v={min} u="min" size="m" />
+      {min >= 60 ? <Qty v={fmtDur(min)} size="m" /> : <Qty v={min} u="min" size="m" />}
       {sets > 0 && <Qty v={sets} u="sets" size="m" />}
       {km > 0 && <Qty v={+km.toFixed(1)} u="km" size="m" />}
     </div>
   )
 }
 
-/** The next session, as a row inside the hero: its photo, when, its name and minutes. Opens its preview. */
+/** The next session, as a row inside the hero: its photo, when, its name and time. Opens its preview. */
 function NextRow({ x, label, onOpen }: { x: PlannedSession; label: string; onOpen: () => void }) {
   return (
     <button className="td-next" onClick={onOpen}>
@@ -284,10 +370,9 @@ function NextRow({ x, label, onOpen }: { x: PlannedSession; label: string; onOpe
       <span className="grow stack">
         <span className="td-next-when">Next · {label}</span>
         <span className="tile-title">{x.title}</span>
-        <span className="tile-sub">{x.durationMin} min · {x.run ? `${+x.run.distanceKm.toFixed(1)} km` : `${x.exercises.length} exercises`}</span>
+        <span className="tile-sub">{fmtDur(x.durationMin, 5)} · {x.run ? `${+x.run.distanceKm.toFixed(1)} km` : `${x.exercises.length} exercises`}</span>
       </span>
       <Icon n="chevron" s={16} />
     </button>
   )
 }
-

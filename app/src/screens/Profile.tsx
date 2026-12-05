@@ -1,13 +1,13 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon, Qty, Sheet, Stepper, haptic, type IconName } from '../ui/kit'
 import { HEALTH_LABEL, HEALTH_NONE, bodyPatch, deleteBodyPatch, doctorOkPatch, freezePatch, fuelTarget, healthPatch, migrateFuel, type FuelPatch } from '../engine/fuel'
-import { goalAllowed, type Activity } from '../engine/nutrition'
+import { type Activity } from '../engine/nutrition'
 import { HealthForm, NutritionNote } from '../ui/HealthForm'
 import { SETUP_LABEL, type EquipmentSetup } from '../data/exercises'
-import { DAY_SHORT, dateOf, fmtClock, fmtPace, fmtDay, weekIndexOf } from '../engine/dates'
-import type { AppState, BodyStats, Experience, Mode, Priority, Profile as P, RaceKind, TargetKind, TargetWeeks } from '../engine/types'
-import { RACE_KINDS, RACE_LABEL, RACE_TRAINS, TARGET_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
-import { isDeload, program } from '../engine/plan'
+import { DAY_SHORT, dateOf, fmtClock, fmtPace, fmtDay } from '../engine/dates'
+import type { AppState, BodyStats, Experience, Profile as P, Units } from '../engine/types'
+import { RACE_LABEL, TARGET_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
+import { planFor, rampNow, sessionsFor } from '../engine/plan'
 import { iso, todayLocal } from '../engine/dates'
 import { buildDemo, currentWeek, devMode, useStore } from '../store'
 import { HowItWorks } from './Plan'
@@ -16,8 +16,9 @@ import { METHOD_LABEL, hrMethod } from '../engine/hr'
 import { DEFAULT_REMINDERS, askReminderPermission, daysSince, native, readBackup, saveBackup } from '../native'
 import { GLOSSARY } from '../data/glossary'
 import { fmtDate, parseIso } from '../engine/dates'
-import { SAME, makeTarget, targetChoices, targetEffect, targetKinds } from '../engine/target'
-import { SOURCE_LABEL, SOURCE_ORDER, weeksAway } from '../engine/onboarding'
+import { SAME } from '../engine/target'
+import { cmToIn, fmtFtIn, inToCm, kgToLb, lbToKg, unitsOf } from '../engine/units'
+import { GoalSheet, bodyDir, focusLabel, type GoalKind } from '../ui/GoalSheet'
 import './profile.css'
 
 export const COACH_URL = 'https://www.physiquebydiogo.com/?apply=1#coach'
@@ -28,7 +29,8 @@ const APP_VERSION = Object.values(import.meta.glob<string>('../../package.json',
 
 const EXP_LABEL: Record<Experience, string> = { beginner: 'New', intermediate: 'Regular', advanced: 'Advanced' }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
-const awayText = (w: number) => (w === 0 ? 'This week.' : w === 1 ? '1 week away.' : `${w} weeks away.`)
+/** "Mon, Wed, Fri": the training days in a line. */
+const dayList = (days: number[]) => [...days].sort((a, b) => a - b).map((k) => DAY_SHORT[k]).join(', ')
 
 export default function Profile() {
   const { s, d } = useStore()
@@ -39,7 +41,7 @@ export default function Profile() {
   const [remMsg, setRemMsg] = useState<string | null>(null)
   const [restoreErr, setRestoreErr] = useState<string | null>(null)
   const [restore, setRestore] = useState<AppState | null>(null)
-  const [dayWarn, setDayWarn] = useState(false)
+  const [goalSheet, setGoalSheet] = useState<GoalKind | null>(null)
   const [set5k, setSet5k] = useState(false) // "I know it" tapped: the slider shows, nothing saved until it moves
   const [bd, setBd] = useState<Partial<BodyStats>>(() => p.body ?? {}) // a draft: saved once sex, age, height and weight are all in
   // The saved body changed from outside the draft (a restored backup, the demo, a check-in weight): the draft follows it,
@@ -56,48 +58,27 @@ export default function Profile() {
   const backupAge = daysSince(s.lastBackup)
   const dev = devMode()
 
-  // Changing the week shape clears this week's adjustments. The calorie target re-reads this week's sessions at once
-  // (engine/fuel.ts freezePatch with force: null when nothing changed, no body or targets off).
+  // Experience, equipment, 5 km and run base: applied at once. This week's moved and skipped days stay, unless the week's
+  // sessions change (a beginner gets other sessions). The goal itself (focus, days, competition, target) goes through
+  // the goal sheets (ui/GoalSheet.tsx): a preview, then a smooth start (engine/retarget.ts).
+  // The calorie target re-reads this week's sessions at once (engine/fuel.ts freezePatch with force).
   const patch = (x: Partial<P>) => {
-    haptic.pick(); d({ t: 'patch', p: x }); d({ t: 'week', w, ov: { assign: {}, note: '', seen: true } })
+    haptic.pick(); d({ t: 'patch', p: x })
+    // this week runs on planFor(p, w): a goal change waiting for Monday keeps the old shape until then
+    if (sessionsFor(planFor(p, w)).join(',') !== sessionsFor(planFor({ ...p, ...x }, w)).join(',')) d({ t: 'week', w, ov: { assign: {}, note: '', seen: true } })
     const f = freezePatch({ ...s, profile: { ...p, ...x } }, todayIso, true)
     if (f) d({ t: 'fuel', patch: f })
   }
-  const toggleDay = (k: number) => {
-    const days = p.days.includes(k) ? p.days.filter((x) => x !== k) : [...p.days, k]
-    if (days.length < 2 || days.length > 6) { haptic.warn(); setDayWarn(true); return }
-    setDayWarn(false); patch({ days: days.sort() })
-  }
-  // The program in one line, from the same source as Today and Plan. A build week of this block, without a race
-  // or an early deload, so the line describes the choice above it, not this week's event.
-  const programLine = (x: Partial<P>) => program({ ...p, ...x, race: null, deloads: [] }, isDeload(w) ? w - 1 : w, s.logs).line
-  const prio = p.priority ?? 'balanced'
 
-  // ---------- Competition: a kind, then a date or "No date yet" ----------
+  // ---------- Your goal: one row per thing set in onboarding, each opens its sheet ----------
   const race = p.race?.date ? p.race : null
-  const raceKind: RaceKind | null = race?.kind ?? p.plannedRace ?? null
-  const kinds = RACE_KINDS.filter((k) => p.mode === 'hybrid' || !RACE_TRAINS[k] || k === raceKind)
-  const trains = !!raceKind && p.mode === 'hybrid' && RACE_TRAINS[raceKind]
-  const pickRace = (k: RaceKind) => (race ? patch({ race: { kind: k, date: race.date }, plannedRace: undefined }) : patch({ race: null, plannedRace: k }))
-  const raceDate = (date: string) => raceKind && date && patch({ race: { kind: raceKind, date }, plannedRace: undefined })
-  const raceLine = (() => {
-    if (!raceKind) return p.mode === 'hybrid' ? 'Pick one: a race date makes the 2 weeks before it lighter.' : `Pick one for a countdown. ${SAME}`
-    if (!race) return trains ? 'No date yet. Add it and the 2 weeks before it get lighter.' : `No date yet. ${SAME}`
-    if (race.date < todayIso) return `This date has passed. ${SAME}`
-    const N = weekIndexOf(p.startDate, parseIso(race.date)) + 1 // the plan week of the event, week 1 = the first
-    const away = awayText(weeksAway(race.date))
-    if (!trains) return `${away} ${SAME}`
-    // Dates, not plan week numbers: "13 weeks away" next to "weeks 15 and 16" read as two clocks
-    return N - (w + 1) <= 1 ? `${away} Your plan is lighter until race day.` : `${away} From ${fmtDay(dateOf(p.startDate, N - 2, 0))}, the 2 weeks before it get lighter.`
-  })()
-
-  // ---------- Target: a kind and a length that ends on a deload week ----------
-  const tg = p.target ?? null
-  const tgEnded = !!tg && tg.date < todayIso
-  const tKinds = targetKinds(p.mode)
-  const tList: TargetKind[] = tg && !tKinds.includes(tg.kind) ? [...tKinds, tg.kind] : tKinds
-  const choices = targetChoices(p.startDate)
-  const setTarget = (kind: TargetKind, weeks: TargetWeeks) => patch({ target: makeTarget(p.startDate, kind, weeks) })
+  const raceKind = race?.kind ?? p.plannedRace ?? null
+  const tg = p.target && p.target.date >= todayIso ? p.target : null
+  const rt = p.retarget
+  const ramp = rampNow(p, w, s.logs)
+  const goalNote = rt && w < rt.from ? `Your new plan starts ${fmtDay(dateOf(p.startDate, rt.from, 0))}. This week stays as planned.`
+    : ramp ? `Your new plan ramps in: week ${ramp.k + 1} of ${ramp.weeks}.` : null
+  const openGoal = (k: GoalKind) => { haptic.tap(); setGoalSheet(k) }
 
   // ---------- Body: stays on the phone ----------
   const bodyDone = (b: Partial<BodyStats>): b is BodyStats => !!(b.sex && b.age && b.heightCm && b.weightKg)
@@ -112,7 +93,12 @@ export default function Profile() {
   const num = (v: number | null, lo: number, hi: number, step = 1) => (v == null ? undefined : clamp(Math.round(v / step) * step, lo, hi))
   /** The first + or - on an empty number lands on a typical value (the goal: today's weight), not on the range minimum. */
   const first = (prev: number | undefined, v: number | null, step: number, anchor: number | undefined) => (prev == null && v != null && v <= step && anchor != null ? anchor : v)
-  const goalLow = bodyDone(bd) && bd.goalKg != null && goalAllowed(bd, bd.goalKg) === 'too-low'
+  // Units (engine/units.ts): height in cm or ft and in, weight in kg or lb. Storage stays cm and kg.
+  const un = unitsOf(p)
+  const setUnits = (x: Partial<Units>) => { haptic.pick(); d({ t: 'patch', p: { units: { ...un, ...x } } }) }
+  const lb = un.weight === 'lb', ftin = un.height === 'ftin'
+  const dir = bodyDir(p.body)
+  const noGoalAge = bd.age != null && bd.age < 18
 
   // ---------- Daily targets: the calorie and protein target's settings (docs/nutrition.md section 8) ----------
   const nu = s.nutrition ?? {}
@@ -126,51 +112,52 @@ export default function Profile() {
   const healthLine = flags == null ? 'Not answered yet' : flags.length ? flags.map((f) => HEALTH_LABEL[f]).join(', ') : HEALTH_NONE
   const ACTIVITY: [Activity, string][] = [['sitting', 'Sitting'], ['part', 'On my feet part of the day'], ['most', 'On my feet most of the day']]
 
-  const su = p.signup
-
   return (
     <div className="screen pf">
       <div className="tile row gap-12 pf-head">
         <span className="ico-circle"><Icon n="profile" s={24} /></span>
         <div className="stack grow">
           <span className="display pf-name">{p.name || 'Hybridman'}</span>
-          <span className="tile-sub">{p.mode === 'hybrid' ? 'Strength + running' : 'Strength only'} · {p.days.length} days · {SETUP_LABEL[p.setup]}</span>
+          <span className="tile-sub">{focusLabel(p)} · {p.days.length} days · {SETUP_LABEL[p.setup]}</span>
         </div>
       </div>
 
-      <Section t="Your coach">
-        <div className="coach-card">
-          <img src="/media/diogo-coach.jpg" alt="Diogo" />
-          <div className="stack gap-8 pf-pad">
-            <span className="tile-title">Diogo · PHYSIQUE by Diogo</span>
-            <span className="pf-line">Your plan follows Diogo’s coaching method: how loads rise, when to deload, how lifting and running share your week.</span>
-            <a className="btn soft" href={COACH_URL} target="_blank" rel="noopener noreferrer" onClick={() => haptic.tap()}>Train 1-to-1 with Diogo</a>
-          </div>
+      {/* Everything set in onboarding, in one place. Each row opens a sheet: a draft, what changes, then Confirm. */}
+      <Section t="Your goal">
+        <div className="pf-goal">
+          {goalNote && <p className="pf-line pf-ink pf-goal-note" role="status"><Icon n="calendar" s={16} />{goalNote}</p>}
+          <GoalRow icon="program" t="Focus" v={focusLabel(p)} onOpen={() => openGoal('focus')} />
+          <GoalRow icon="calendar" t="Training days" v={`${dayList(p.days)} · ${p.days.length} days`} onOpen={() => openGoal('days')} />
+          <GoalRow icon="flag" t="Competition" v={raceKind ? `${RACE_LABEL[raceKind]} · ${race ? fmtDay(race.date) : 'no date yet'}` : 'None'} onOpen={() => openGoal('race')} />
+          <GoalRow icon="target" t="Target" v={tg ? `${TARGET_LABEL[tg.kind]} · by ${fmtDay(tg.date)}` : 'None'} onOpen={() => openGoal('target')} />
+          {!noGoalAge && !noGoal && (
+            <GoalRow icon="goalweight" t="Body goal"
+              v={!p.body ? 'Add your body numbers' : dir === 'keep' ? 'Keep my weight' : `${dir === 'lose' ? 'Lose' : 'Gain'} weight · ${lb ? `${kgToLb(p.body.goalKg!)} lb` : `${+p.body.goalKg!.toFixed(1)} kg`}`}
+              onOpen={() => openGoal('body')} />
+          )}
         </div>
       </Section>
 
       <Section t="Training">
         <div className="stack gap-12 pf-pad">
-          <span className="pf-lbl">What you train</span>
-          <div className="seg">
-            {(['strength', 'hybrid'] as Mode[]).map((m) => <button key={m} className={p.mode === m ? 'on' : ''} onClick={() => patch({ mode: m })}>{m === 'strength' ? 'Strength only' : 'Strength + running'}</button>)}
-          </div>
-          <span className="pf-lbl mt-8">Training days</span>
-          <div className="days">
-            {DAY_SHORT.map((dn, k) => <button key={k} className={`day-btn ${p.days.includes(k) ? 'on' : ''}`} style={{ height: 44 }} onClick={() => toggleDay(k)}>{dn.slice(0, 2)}</button>)}
-          </div>
-          {dayWarn && <span className="pf-line" role="status">Pick 2 to 6 days.</span>}
-          <span className="pf-lbl mt-8">Lifting experience</span>
+          <span className="pf-lbl">Lifting experience</span>
           <div className="seg">
             {(['beginner', 'intermediate', 'advanced'] as Experience[]).map((x) => <button key={x} className={p.experience === x ? 'on' : ''} onClick={() => patch({ experience: x, ...(p.signup ? { signup: { ...p.signup, experienceFrom: 'profile' as const } } : {}) })}>{EXP_LABEL[x]}</button>)}
           </div>
-          {p.mode === 'strength' && <span className="pf-line">{programLine({})}</span>}
           <span className="pf-lbl mt-8">Equipment</span>
           <div className="seg">
             {(['gym', 'home', 'dumbbells'] as EquipmentSetup[]).map((x) => <button key={x} className={p.setup === x ? 'on' : ''} onClick={() => patch({ setup: x })}>{SETUP_LABEL[x]}</button>)}
           </div>
           {p.mode === 'hybrid' && (
             <>
+              <div className="row between mt-8">
+                <span className="pf-lbl">Run 30 min non-stop</span>
+                <div className="seg" style={{ width: 170 }}>
+                  <button className={p.runBase !== false ? 'on' : ''} onClick={() => patch({ runBase: true })}>Yes</button>
+                  <button className={p.runBase === false ? 'on' : ''} onClick={() => patch({ runBase: false })}>Not yet</button>
+                </div>
+              </div>
+              {p.runBase === false && <span className="pf-line">{walkStage(p, s.logs) == null ? 'Run-walk complete: you now run continuously.' : `Run-walk stage ${walkStage(p, s.logs)! + 1} of ${WALK_STAGES.length}.`}</span>}
               <div className="row between mt-8">
                 <span className="pf-lbl">Recent 5 km time</span>
                 {p.fiveK != null
@@ -191,91 +178,34 @@ export default function Profile() {
         </div>
       </Section>
 
-      {p.mode === 'hybrid' && (
-        <Section t="Goal">
-          <div className="stack gap-12 pf-pad">
-            <span className="pf-lbl">What matters most right now</span>
-            <div className="seg">
-              {(['strength', 'balanced', 'run'] as Priority[]).map((x) => <button key={x} className={prio === x ? 'on' : ''} onClick={() => patch({ priority: x })}>{x === 'strength' ? 'Strength' : x === 'balanced' ? 'Balanced' : 'Running'}</button>)}
-            </div>
-            <span className="pf-line">{programLine({ priority: prio })}</span>
-            <div className="row between mt-8">
-              <span className="pf-lbl">Run 30 min non-stop</span>
-              <div className="seg" style={{ width: 170 }}>
-                <button className={p.runBase !== false ? 'on' : ''} onClick={() => patch({ runBase: true })}>Yes</button>
-                <button className={p.runBase === false ? 'on' : ''} onClick={() => patch({ runBase: false })}>Not yet</button>
-              </div>
-            </div>
-            {p.runBase === false && <span className="pf-line">{walkStage(p, s.logs) == null ? 'Run-walk complete: you now run continuously.' : `Run-walk stage ${walkStage(p, s.logs)! + 1} of ${WALK_STAGES.length}.`}</span>}
-          </div>
-        </Section>
-      )}
-
-      {/* Every member: a strength meet or a show keeps its date for the countdown, with no training change */}
-      <Section t="Competition">
-        <div className="stack gap-12 pf-pad">
-          <div className="chip-row">
-            {kinds.map((k) => <button key={k} className={`chip ${raceKind === k ? 'on' : ''}`} aria-pressed={raceKind === k} onClick={() => pickRace(k)}>{RACE_LABEL[k]}</button>)}
-          </div>
-          {raceKind && (
-            <div className="pf-date">
-              <label className="pf-field">
-                <Icon n="calendar" s={18} />
-                <input type="date" aria-label={`${RACE_LABEL[raceKind]} date`} value={race?.date ?? ''} min={todayIso} onChange={(e) => raceDate(e.target.value)} />
-              </label>
-              <button className={`chip ${race ? '' : 'on'}`} aria-pressed={!race} onClick={() => patch({ race: null, plannedRace: raceKind })}>No date yet</button>
-            </div>
-          )}
-          <p className="pf-line">{raceLine}</p>
-          {raceKind && <button className="btn ghost sm pf-remove" onClick={() => patch({ race: null, plannedRace: undefined })}>Remove competition</button>}
-        </div>
-      </Section>
-
-      {/* Every member: a target and its length, ending on a deload week. Heavier, faster and longer train it. */}
-      <Section t="Target">
-        <div className="stack gap-12 pf-pad">
-          <div className="chip-row">
-            {tList.map((k) => <button key={k} className={`chip ${tg?.kind === k ? 'on' : ''}`} aria-pressed={tg?.kind === k} onClick={() => setTarget(k, tg?.weeks ?? 15)}>{TARGET_LABEL[k]}</button>)}
-          </div>
-          {tg && (
-            <div className="pf-weeks">
-              {choices.map((c) => {
-                const on = !tgEnded && tg.weeks === c.weeks
-                return (
-                  <button key={c.weeks} className={`pf-wk ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setTarget(tg.kind, c.weeks)}>
-                    <Qty size="s" v={c.weeks} u="weeks" />
-                    <span className="when">{fmtDay(on ? tg.date : c.date)}</span>
-                  </button>
-                )
-              })}
-            </div>
-          )}
-          <p className="pf-line">{!tg ? 'Pick one. It ends on a deload week, so you test fresh.' : tgEnded ? `Ended ${fmtDay(tg.date)}. ${SAME}` : targetEffect(p, tg.kind).line}</p>
-          {tg && <button className="btn ghost sm pf-remove" onClick={() => patch({ target: undefined })}>Remove target</button>}
-        </div>
-      </Section>
-
       {/* Body numbers: on this phone only, never sent to support */}
       <Section t="Your body">
         <div className="pf-pad pf-rows">
           <div className="pf-row">
             <span className="lbl">Sex</span>
             <div className="seg pf-sex">
-              {([['male', 'Male'], ['female', 'Female'], ['both', 'Show me both']] as const).map(([x, l]) => <button key={x} className={bd.sex === x ? 'on' : ''} aria-pressed={bd.sex === x} onClick={() => { haptic.pick(); setBody({ sex: x }) }}>{l}</button>)}
+              {([['male', 'Male'], ['female', 'Female']] as const).map(([x, l]) => <button key={x} className={bd.sex === x ? 'on' : ''} aria-pressed={bd.sex === x} onClick={() => { haptic.pick(); setBody({ sex: x }) }}>{l}</button>)}
             </div>
           </div>
           {/* Age 16 to 80, the onboarding's range */}
           <BodyRow icon="age" label="Age" u="years"><Stepper label="Age" value={bd.age ?? null} step={1} placeholder="Add" onChange={(v) => setBody({ age: num(first(bd.age, v, 1, 30), 16, 80) })} /></BodyRow>
-          <BodyRow icon="height" label="Height" u="cm"><Stepper label="Height" value={bd.heightCm ?? null} step={1} placeholder="Add" onChange={(v) => setBody({ heightCm: num(first(bd.heightCm, v, 1, bd.sex === 'female' ? 165 : 175), 120, 230) })} /></BodyRow>
-          <BodyRow icon="weight" label="Weight" u="kg"><Stepper label="Weight" value={bd.weightKg ?? null} step={0.5} decimals={1} placeholder="Add" onChange={(v) => setBody({ weightKg: num(first(bd.weightKg, v, 0.5, bd.sex === 'female' ? 65 : 75), 30, 250, 0.5) })} /></BodyRow>
-          {/* No goal weight under 18 (R1), as in the onboarding, nor with an eating disorder or a pregnancy (section 3) */}
-          {!(bd.age != null && bd.age < 18) && !noGoal && (
-            <>
-              <BodyRow icon="goalweight" label="Goal weight" u="kg"><Stepper label="Goal weight" value={bd.goalKg ?? null} step={0.5} decimals={1} placeholder="None" onChange={(v) => setBody({ goalKg: num(first(bd.goalKg, v, 0.5, bd.weightKg), 30, 250, 0.5) })} /></BodyRow>
-              {goalLow && <p className="pf-line pf-note" role="status">That goal is below the range we support for your height.</p>}
-              {bd.goalKg != null && <button className="btn ghost sm pf-remove pf-nogoal" onClick={() => { haptic.pick(); setBody({ goalKg: undefined }) }}>No weight goal</button>}
-            </>
+          {ftin ? (
+            <BodyRow icon="height" label="Height" sub={bd.heightCm ? fmtFtIn(cmToIn(bd.heightCm)) : undefined} u="in">
+              <Stepper label="Height" value={bd.heightCm ? cmToIn(bd.heightCm) : null} step={1} placeholder="Add" onChange={(v) => { const x = num(first(bd.heightCm ? cmToIn(bd.heightCm) : undefined, v, 1, bd.sex === 'female' ? 65 : 69), 48, 90); setBody({ heightCm: x == null ? undefined : inToCm(x) }) }} />
+            </BodyRow>
+          ) : (
+            <BodyRow icon="height" label="Height" u="cm"><Stepper label="Height" value={bd.heightCm ?? null} step={1} placeholder="Add" onChange={(v) => setBody({ heightCm: num(first(bd.heightCm, v, 1, bd.sex === 'female' ? 165 : 175), 120, 230) })} /></BodyRow>
           )}
+          {lb ? (
+            <BodyRow icon="weight" label="Weight" u="lb"><Stepper label="Weight" value={bd.weightKg ? kgToLb(bd.weightKg) : null} step={1} placeholder="Add" onChange={(v) => { const x = num(first(bd.weightKg ? kgToLb(bd.weightKg) : undefined, v, 1, bd.sex === 'female' ? 143 : 165), 66, 550); setBody({ weightKg: x == null ? undefined : lbToKg(x) }) }} /></BodyRow>
+          ) : (
+            <BodyRow icon="weight" label="Weight" u="kg"><Stepper label="Weight" value={bd.weightKg ?? null} step={0.5} decimals={1} placeholder="Add" onChange={(v) => setBody({ weightKg: num(first(bd.weightKg, v, 0.5, bd.sex === 'female' ? 65 : 75), 30, 250, 0.5) })} /></BodyRow>
+          )}
+          <div className="pf-row">
+            <span className="lbl">Units</span>
+            <div className="seg pf-unit"><button className={!ftin ? 'on' : ''} aria-pressed={!ftin} onClick={() => setUnits({ height: 'cm' })}>cm</button><button className={ftin ? 'on' : ''} aria-pressed={ftin} onClick={() => setUnits({ height: 'ftin' })}>ft in</button></div>
+            <div className="seg pf-unit"><button className={!lb ? 'on' : ''} aria-pressed={!lb} onClick={() => setUnits({ weight: 'kg' })}>kg</button><button className={lb ? 'on' : ''} aria-pressed={lb} onClick={() => setUnits({ weight: 'lb' })}>lb</button></div>
+          </div>
           <p className="pf-line pf-foot">{bodyDone(bd) || !Object.keys(bd).length ? `Stays on this phone. ${SAME}` : 'Add sex, age, height and weight to save.'}</p>
         </div>
       </Section>
@@ -386,21 +316,6 @@ export default function Profile() {
         </Section>
       )}
 
-      {su && (
-        <Section t="How you found us">
-          <div className="pf-pad">
-            <div className="chip-row">
-              {SOURCE_ORDER.map((k) => (
-                <button key={k} className={`chip ${su.source === k ? 'on' : ''}`} aria-pressed={su.source === k}
-                  onClick={() => { haptic.pick(); d({ t: 'patch', p: { signup: { ...su, source: k, sourceText: k === 'other' ? su.sourceText : undefined } } }) }}>
-                  <Icon n={k === 'store' ? 'googleplay' : k} s={16} />{k === 'other' && su.source === 'other' && su.sourceText ? `Other: ${su.sourceText}` : SOURCE_LABEL[k]}
-                </button>
-              ))}
-            </div>
-          </div>
-        </Section>
-      )}
-
       <Section t="Your data">
         <div className="stack gap-8 pf-pad">
           <span className="pf-line">Your plan and history are saved on this phone only. Save a backup file to keep them if you change or reset your phone.</span>
@@ -417,6 +332,14 @@ export default function Profile() {
         }} />
       </Section>
 
+      <Section t="Your coach">
+        <a className="li pf-coach" href={COACH_URL} target="_blank" rel="noopener noreferrer" onClick={() => haptic.tap()}>
+          <img src="/media/diogo-avatar.jpg" alt="" />
+          <div className="grow stack"><span className="t">Train 1-to-1 with Diogo</span><span className="s">Your plan follows his method: loads, deloads, lifting and running.</span></div>
+          <Icon n="chevron" s={16} />
+        </a>
+      </Section>
+
       <Section t="About">
         <button className="li" onClick={() => { haptic.tap(); setSheet('rules') }}><span className="ico-circle sm"><Icon n="info" s={18} /></span><span className="grow t">How your plan works</span><Icon n="chevron" s={16} /></button>
         <button className="li" onClick={() => { haptic.tap(); setSheet('glossary') }}><span className="ico-circle sm"><Icon n="library" s={18} /></span><span className="grow t">Glossary</span><Icon n="chevron" s={16} /></button>
@@ -425,6 +348,9 @@ export default function Profile() {
       </Section>
       <p className="center tiny dim"><span style={{ whiteSpace: 'nowrap' }}>Hybridman: Muscles &amp; Miles</span> · <span style={{ whiteSpace: 'nowrap' }}>Method PHYSIQUE by Diogo</span>{APP_VERSION && APP_VERSION !== '0.0.0' ? <><br />v{APP_VERSION}</> : null}</p>
 
+      <Sheet open={!!goalSheet} onClose={() => setGoalSheet(null)}>
+        {goalSheet && <GoalSheet key={goalSheet} kind={goalSheet} onDone={() => setGoalSheet(null)} />}
+      </Sheet>
       <Sheet open={sheet === 'hr'} onClose={() => setSheet(null)}><HrSetupForm value={p.hr} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
       <Sheet open={sheet === 'health'} onClose={() => setSheet(null)}>
         <HealthForm sex={sexF} value={flags ?? null} layout="sheet" onDone={(f) => { d({ t: 'fuel', patch: healthPatch(s, f, todayIso) }); setSheet(null) }} />
@@ -490,13 +416,24 @@ function Section({ t, children }: { t: string; children: ReactNode }) {
 }
 
 /** One body number: icon, label, stepper, unit. */
-function BodyRow({ icon, label, u, children }: { icon: IconName; label: string; u: string; children: ReactNode }) {
+function BodyRow({ icon, label, sub, u, children }: { icon: IconName; label: string; sub?: string; u: string; children: ReactNode }) {
   return (
     <div className="pf-row">
       <span className="ico-circle sm"><Icon n={icon} s={18} /></span>
-      <span className="lbl">{label}</span>
+      <span className="lbl">{label}{sub && <span className="sub">{sub}</span>}</span>
       {children}
       <span className="u">{u}</span>
     </div>
+  )
+}
+
+/** One goal row: icon, what it is, its value, a chevron. Opens its sheet. */
+function GoalRow({ icon, t, v, onOpen }: { icon: IconName; t: string; v: string; onOpen: () => void }) {
+  return (
+    <button className="li" onClick={onOpen}>
+      <span className="ico-circle sm"><Icon n={icon} s={18} /></span>
+      <div className="grow stack"><span className="t">{t}</span><span className="s">{v}</span></div>
+      <Icon n="chevron" s={16} />
+    </button>
   )
 }

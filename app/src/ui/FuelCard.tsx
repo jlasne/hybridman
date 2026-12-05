@@ -12,12 +12,13 @@ import { useStore } from '../store'
 import { addDays, fmtDay, iso, parseIso, todayLocal } from '../engine/dates'
 import { checkInDueDate, checkInPatch, checkInStatus, doctorOkPatch, fuelTarget, healthPatch } from '../engine/fuel'
 import { GRACE_DAYS, HELPLINE, type Need, type NutritionTarget } from '../engine/nutrition'
+import { unitsOf } from '../engine/units'
 
 /** "2,650": en-US grouping. */
 const fmt = (n: number) => n.toLocaleString('en-US')
 /** A number with its unit inside a card line ("250 kcal", "0.2 kg", "195 g") reads in white bold, like the why lines.
  *  A rate ("2.2 g per kg", "2.2 g of protein per kg") stays plain. "4-week" never breaks at its hyphen. */
-const NUM = /\d[\d,.]*(?: to \d[\d,.]*)? (?:kcal|kg|g)\b(?! per\b)(?! of protein per\b)|\d+-week/g
+const NUM = /\d[\d,.]*(?: to \d[\d,.]*)? (?:kcal|kg|lb|g)\b(?! per\b)(?! of protein per\b)|\d+-week/g
 function Strong({ text }: { text: string }) {
   const out: ReactNode[] = []
   let at = 0
@@ -142,7 +143,7 @@ export function FuelCard({ lime, onProfile }: { lime: boolean; onProfile: () => 
       </Sheet>
       <Sheet open={sheet === 'check'} onClose={close}>
         {sheet === 'check' && (
-          <CheckInForm sex={sex} contraception={s.nutrition?.contraception} kg={body?.weightKg ?? null} layout="sheet"
+          <CheckInForm sex={sex} contraception={s.nutrition?.contraception} kg={body?.weightKg ?? null} layout="sheet" lb={unitsOf(s.profile).weight === 'lb'}
             onDone={(r) => { d({ t: 'fuel', patch: checkInPatch(s, r, todayIso) }); haptic.win(); close() }} />
         )}
       </Sheet>

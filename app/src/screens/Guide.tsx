@@ -1,19 +1,21 @@
 // The numbers guide (v1.7, spec section 5). After the reveal, before session 1: one question per screen, each with
 // "I don't know", then her first session with the loads the engine now sets. The steps come from engine/guide.ts
-// (guideSteps): one per lift family in her week, then running for hybrids, then the 5 km time after "30 min or more".
+// (guideFlow): one per lift family in her week, then pull-ups and dips when her kit has the bar (v1.8), then running for
+// hybrids, then the 5 km time after "30 min or more". Every screen ends on the same pair: a grey "I don't know" button and
+// the lime Continue, side by side, always in view.
 // Every answer is saved at once (guidePatch), so a member who leaves comes back to the next missing step.
 // Back revisits the answers given in this visit; a new answer replaces the old one. Styles: ./guide.css.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useStore } from '../store'
 import { useBack } from '../back'
 import { Icon, Qty, haptic, type IconName } from '../ui/kit'
 import { KgStepper, REPS, anchor, kgStep, useHold } from '../ui/MaxAsk'
 import { byId, isPerHand, type Pattern } from '../data/exercises'
-import { DAY_LONG, dateOf, fmtClock, fmtDay, fmtPace, iso, lc, todayLocal } from '../engine/dates'
-import { BASE_MAP, knownMax, suggest } from '../engine/progress'
+import { DAY_LONG, dateOf, fmtClock, fmtDay, fmtDur, fmtPace, iso, lc, todayLocal } from '../engine/dates'
+import { BASE_MAP, bwMax, knownMax, suggest } from '../engine/progress'
 import {
-  FIVEK_ANCHOR, RUN_ANSWERS, RUN_ANSWER_LABEL, fiveKAnswer, fiveKPaces, firstSession, guidePatch, guideSteps, liftAnswer, liftPreview,
-  runAnswer, upcomingSessions, type GuideStep, type LiftStep,
+  DIP_SLOT_MIN, FIVEK_ANCHOR, RUN_ANSWERS, RUN_ANSWER_LABEL, bwAnswer, bwPreview, bwUndo, fiveKAnswer, fiveKPaces, firstSession,
+  guideCount, guideFlow, guidePatch, liftAnswer, liftPreview, runAnswer, upcomingSessions, type BwStep, type GuideStep, type LiftStep,
 } from '../engine/guide'
 import type { Log, MaxEntry, PlannedSession, Profile, RunAnswer, RunPlan } from '../engine/types'
 import './guide.css'
@@ -28,6 +30,7 @@ const LIFT_PHOTO: Record<string, string> = {
   'goblet-squat': '/media/lunge.jpg',
   'db-bench': '/media/ex/incline-db-press.jpg',
   'db-rdl': '/media/ex/db-kickback.jpg',
+  dip: '/media/ex/triceps-pushdown.jpg',
 }
 const PATTERN_PHOTO: Partial<Record<Pattern, string>> = {
   squat: '/media/ex/back-squat.jpg', hinge: '/media/ex/trap-bar-deadlift.jpg', lunge: '/media/lunge.jpg', hpush: '/media/ex/incline-db-press.jpg',
@@ -40,11 +43,16 @@ const RUN_ICON: Record<RunAnswer, IconName> = { '30+': 'run', '10-30': 'clock', 
 const FIVEK_MIN = 720 // 12:00
 const FIVEK_MAX = 3600 // 60:00
 const FIVEK_STEP = 15
+/** The 5 km quick picks, in seconds: 20, 25, 30 and 35 min. */
+const FIVEK_PICKS = [1200, 1500, 1800, 2100]
+/** The rep quick picks of a pull-up or dip screen. 0 is "I can't yet". */
+const BW_PICKS = [0, 5, 10, 15]
+const BW_MAX = 60
 
 // ---------------------------------------------------------------- helpers
 const kg = (x: number) => `${+x.toFixed(1)}`
 const I = (i: number): CSSProperties => ({ ['--i' as string]: i })
-const stepKey = (st: GuideStep) => (st.k === 'lift' ? `lift-${st.exId}` : st.k)
+const stepKey = (st: GuideStep) => (st.k === 'lift' ? `lift-${st.exId}` : st.k === 'bw' ? `bw-${st.exId}` : st.k)
 
 /** "Today", "Tomorrow", "Thursday" (this week), else "Mon, Dec 14". */
 function dayWord(p: Profile, s: PlannedSession, today = todayLocal()): string {
@@ -62,26 +70,16 @@ function undo(p: Profile, st: GuideStep): Partial<Profile> {
     const keep = <T,>(r: Record<string, T> | undefined) => Object.fromEntries(Object.entries(r ?? {}).filter(([id]) => !ids.has(id)))
     return { maxes: keep(p.maxes), maxSkip: keep(p.maxSkip) as Profile['maxSkip'], guided: undefined }
   }
+  if (st.k === 'bw') return { ...bwUndo(p, st.exId), guided: undefined }
   if (st.k === 'run') return { run: undefined, runBase: undefined, fiveK: null, fiveKSkip: undefined, guided: undefined }
   return { fiveK: null, fiveKSkip: undefined, guided: undefined }
-}
-
-/** How many questions her guide holds in all, answered or not: the "2 of 4" in the eyebrow. The steps of the profile with
- *  every guide answer taken out, plus the 5 km time once she said "30 min or more". */
-function questionCount(p: Profile, logs: Log[]): number {
-  const v3 = p.signup?.v === 3
-  const blank: Profile = {
-    ...p, maxes: v3 ? {} : p.maxes, maxSkip: v3 ? {} : p.maxSkip, guided: undefined, fiveKSkip: undefined,
-    run: undefined, runBase: p.run != null ? undefined : p.runBase, fiveK: p.run != null ? null : p.fiveK,
-  }
-  return guideSteps(blank, logs).filter((x) => x.k !== '5k').length + (p.run === '30+' ? 1 : 0)
 }
 
 /** The first run session under a running answer: "Tuesday: easy run, 30 min", "Tuesday: run-walk, 8 × 1 min run". */
 function runLine(p: Profile, logs: Log[], a: RunAnswer): string | null {
   const s = upcomingSessions({ ...p, ...runAnswer(a) }, logs).find((x) => x.kind === 'run' && x.run)
   if (!s?.run) return null
-  return `${dayWord(p, s)}: ${lc(s.title)}, ${s.run.walk != null ? s.run.summary : `${s.run.totalMin} min`}${a === 'unknown' ? ' by feel' : ''}`
+  return `${dayWord(p, s)}: ${lc(s.title)}, ${s.run.walk != null ? s.run.summary : fmtDur(s.run.totalMin)}${a === 'unknown' ? ' by feel' : ''}`
 }
 
 // ---------------------------------------------------------------- the guide
@@ -94,7 +92,7 @@ export default function Guide({ onDone, onExit }: { onDone: () => void; onExit?:
   const lock = useRef(0) // a new screen takes answers 350 ms after it lands: a double tap never answers 2 screens
   const drafts = useRef<Record<string, Draft>>({}) // what she typed and did not save yet, kept when she goes back
 
-  const steps = p ? guideSteps(p, s.logs) : []
+  const steps = p ? guideFlow(p, s.logs) : []
   const step: GuideStep | null = cur != null ? trail[cur] ?? null : steps[0] ?? null
   const final = !step && trail.length > 0
   const canBack = (cur != null ? cur > 0 : trail.length > 0) || !!onExit
@@ -134,8 +132,8 @@ export default function Guide({ onDone, onExit }: { onDone: () => void; onExit?:
     setCur(cur + 1 < next.length ? cur + 1 : null)
   }
 
-  const total = questionCount(p, s.logs)
-  const answered = total - steps.length
+  const { total, left } = guideCount(p, s.logs)
+  const answered = total - left
   const pos = Math.min(total, Math.max(1, cur != null ? answered - (trail.length - cur) + 1 : answered + 1))
   const frame = { dir, canBack, onBack: back, k: final ? 1 : (pos - 1) / Math.max(1, total), eyebrow: final ? null : `Before session 1 · ${pos} of ${total}` }
 
@@ -150,21 +148,26 @@ export default function Guide({ onDone, onExit }: { onDone: () => void; onExit?:
     const prev = draft && 'r' in draft ? draft : saved
     return <LiftScreen key={key} {...frame} p={base} logs={s.logs} step={step} prev={prev} onDraft={keep} onAnswer={(e) => answer(step, (b) => liftAnswer(b, step, e))} />
   }
+  if (step.k === 'bw') {
+    const saved = cur != null ? bwMax(p, step.exId) : null
+    const prev = draft && 'reps' in draft ? draft.reps : saved
+    return <BwScreen key={key} {...frame} p={base} logs={s.logs} step={step} prev={prev} onDraft={keep} onAnswer={(n) => answer(step, (b) => bwAnswer(b, step.exId, n))} />
+  }
   if (step.k === 'run') return <RunScreen key={key} {...frame} p={base} logs={s.logs} prev={cur != null ? p.run ?? null : null} onAnswer={(a) => answer(step, () => runAnswer(a))} />
   const prev = draft && 'sec' in draft ? draft.sec : cur != null ? p.fiveK : null
   return <FiveKScreen key={key} {...frame} prev={prev} onDraft={keep} onAnswer={(sec) => answer(step, () => fiveKAnswer(sec))} />
 }
 
 /** An answer typed but not saved yet: a lift set, or a 5 km time. */
-type Draft = { w: number | null; r: number } | { sec: number | null }
+type Draft = { w: number | null; r: number } | { sec: number | null } | { reps: number | null }
 
 // ---------------------------------------------------------------- frame
 interface FrameProps { dir: 1 | -1; canBack: boolean; onBack: () => void; k: number; eyebrow: string | null }
 
 /** One guide screen: the photo fills the top, the question sits low, the buttons at the bottom. */
-function Frame({ dir, canBack, onBack, k, eyebrow, photo, py, title, long, children, foot }: FrameProps & { photo: string; py?: string; title: ReactNode; long?: boolean; children: ReactNode; foot?: ReactNode }) {
+function Frame({ dir, canBack, onBack, k, eyebrow, photo, py, title, long, children, foot, compact }: FrameProps & { photo: string; py?: string; title: ReactNode; long?: boolean; children: ReactNode; foot?: ReactNode; compact?: boolean }) {
   return (
-    <div className="gd">
+    <div className={`gd ${compact ? 'compact' : ''}`}>
       <main className={`gd-body ${dir < 0 ? 'back' : ''}`}>
         <div key={photo} className="gd-photo" aria-hidden="true" style={{ ['--img' as string]: `url(${photo})`, ['--py' as string]: py ?? '24%' }} />
         {eyebrow && <span className="eyebrow gd-in" style={I(0)}>{eyebrow}</span>}
@@ -182,6 +185,19 @@ function Frame({ dir, canBack, onBack, k, eyebrow, photo, py, title, long, child
   )
 }
 
+/** The way forward of a number screen, always in view, one lime element. Nothing typed: one full-width lime "I don't
+ *  know", the obvious next tap. A valid number: the lime Continue, with "I don't know" beside it as a cyan link. */
+function AskFoot({ ready, onGo, onSkip }: { ready: boolean; onGo: () => void; onSkip: () => void }) {
+  const skip = () => { haptic.tap(); onSkip() }
+  if (!ready) return <div className="gd-two one"><button className="btn lime" onClick={skip}>I don’t know</button></div>
+  return (
+    <div className="gd-two">
+      <button className="gd-link" onClick={skip}>I don’t know</button>
+      <button className="btn lime" onClick={() => { haptic.hit(); onGo() }}>Continue</button>
+    </div>
+  )
+}
+
 // ---------------------------------------------------------------- 1. a lift
 function LiftScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameProps & { p: Profile; logs: Log[]; step: LiftStep; prev: { w: number | null; r: number } | null; onDraft: (d: Draft) => void; onAnswer: (e: MaxEntry | null) => void }) {
   const ex = byId(step.exId)
@@ -193,16 +209,13 @@ function LiftScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameP
     const load = <b>{kg(pv.sg.weight!)} kg × {pv.sg.reps}{isPerHand(byId(pv.exId)) ? ' per hand' : ''}</b>
     const name = byId(pv.exId).name
     const day = dayWord(p, pv.session)
-    return <>{entry ? '' : 'Not sure? '}{day}: {name} {load}.</>
+    return entry ? <>{day}: {name} {load}.</> : <>I don’t know: {name} starts at {load}.</>
   })() : null
   const setWeight = (v: number | null) => { setW(v); onDraft({ w: v, r }) }
   const setReps = (n: number) => { haptic.pick(); setR(n); onDraft({ w, r: n }) }
   return (
     <Frame {...frame} photo={photoOf(step.exId)} long={ex.name.length > 12} title={<>Your <em>best</em> {ex.name}?</>}
-      foot={<>
-        <button className="btn lime" disabled={!w} onClick={() => { if (!entry) return; haptic.hit(); onAnswer(entry) }}>Continue</button>
-        <button className="btn ghost" onClick={() => { haptic.tap(); onAnswer(null) }}>I don’t know</button>
-      </>}>
+      foot={<AskFoot ready={!!entry} onGo={() => entry && onAnswer(entry)} onSkip={() => onAnswer(null)} />}>
       <div className="gd-in" style={I(2)}>
         <KgStepper big value={w} step={kgStep(ex)} first={anchor(ex)} label={`${ex.name} weight`} unit={step.perHand ? 'kg / hand' : 'kg'} onChange={setWeight} />
       </div>
@@ -243,34 +256,133 @@ function RunScreen({ p, logs, prev, onAnswer, ...frame }: FrameProps & { p: Prof
   )
 }
 
-// ---------------------------------------------------------------- 3. the 5 km time (after "30 min or more")
-function FiveKScreen({ prev, onDraft, onAnswer, ...frame }: FrameProps & { prev: number | null; onDraft: (d: Draft) => void; onAnswer: (sec: number | null) => void }) {
-  const [sec, setSec] = useState<number | null>(prev)
-  const bump = (dx: number) => {
-    haptic.pick()
-    const v = sec == null ? FIVEK_ANCHOR : Math.min(FIVEK_MAX, Math.max(FIVEK_MIN, sec + dx))
-    setSec(v)
-    onDraft({ sec: v })
+// ---------------------------------------------------------------- 2b. pull-ups and dips (v1.8)
+/** "How many strict pull-ups?": the most reps in one set. The stepper, 4 quick picks (the first is "I can't yet", 0), and
+ *  the payoff: her first session with the move at about 70% of it (progress.ts bwMax), or the move that takes its place. */
+function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameProps & { p: Profile; logs: Log[]; step: BwStep; prev: number | null; onDraft: (d: Draft) => void; onAnswer: (n: number | null) => void }) {
+  const pull = step.exId === 'pull-up'
+  const [n, setN] = useState<number | null>(prev)
+  const set = (v: number | null) => { setN(v); onDraft({ reps: v }) }
+  const pv = useMemo(() => bwPreview(p, logs, step.exId, n), [p, logs, step.exId, n])
+  const dipSlot = useMemo(() => !pull && !!bwAnswer(p, 'dip', DIP_SLOT_MIN).swaps, [p, pull])
+  const word = pull ? 'pull-ups' : 'dips'
+  const rule = pull ? 'Strict, in one set. Your first sets start at 70% of it.'
+    : dipSlot ? `In one set. ${DIP_SLOT_MIN} or more: dips take your triceps slot, at 70% of it.` : 'In one set. Your first dip sets start at 70% of it.'
+  const at = pv ? <><b>{byId(pv.exId).name} {pv.sg.sets} × {pv.sg.reps}</b></> : null
+  const day = pv ? dayWord(p, pv.session) : ''
+  let pay: ReactNode
+  if (n == null) pay = pv ? <>I don’t know: {day}, {at}.</> : <>I don’t know: your first sets aim for the bottom of the range.</>
+  else if (n === 0 && pull) pay = pv ? <>{day}: {at} in place of pull-ups, until your first one.</> : <>No pull-ups in your plan yet. When they come, slow negatives come first.</>
+  else if (n === 0) pay = dipSlot ? <>Fine. Your plan keeps its triceps move.</> : <>Fine. Dips stay out of your plan.</>
+  else if (!pull && dipSlot && n < DIP_SLOT_MIN) pay = <>Dips join your plan at {DIP_SLOT_MIN} or more. Your plan keeps its triceps move.</>
+  else if (pv) pay = <>{day}: {at}{pv.replaced ? `, in place of ${byId(pv.replaced).name}` : ''}.</>
+  else pay = <>{pull ? 'Your first pull-up sets' : 'Swap dips in from Program: your first sets'}: <b>{Math.max(1, Math.round(n * 0.7))} reps each</b>.</>
+  const less = useHold(() => { haptic.pick(); set(n == null ? 5 : Math.max(0, n - 1)) })
+  const more = useHold(() => { haptic.pick(); set(n == null ? 5 : Math.min(BW_MAX, n + 1)) })
+  const type = (raw: string) => {
+    const t = raw.replace(/\D/g, '').slice(0, 2)
+    set(t === '' ? null : Math.min(BW_MAX, parseInt(t, 10)))
   }
+  return (
+    <Frame {...frame} photo={photoOf(step.exId)} py={pull ? '18%' : '24%'} title={pull ? <>How many <em>strict</em> pull-ups?</> : <>How many <em>dips</em>?</>}
+      foot={<AskFoot ready={n != null} onGo={() => n != null && onAnswer(n)} onSkip={() => onAnswer(null)} />}>
+      <p className="gd-sub gd-in" style={I(2)}>{rule}</p>
+      <div className="gd-kg gd-in" style={I(3)}>
+        <button className="gd-round" aria-label={`1 less ${word}`} {...less}><Icon n="minus" s={24} /></button>
+        <label className={`gd-kg-val ${n == null ? 'empty' : ''}`}>
+          <input inputMode="numeric" enterKeyHint="done" value={n == null ? '' : String(n)} placeholder="--" aria-label={`Most ${word} in one set`}
+            onChange={(e) => type(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+          <span className="u">reps</span>
+        </label>
+        <button className="gd-round" aria-label={`1 more ${word}`} {...more}><Icon n="plus" s={24} /></button>
+      </div>
+      <div className="gd-reps gd-picks-bw gd-in" style={I(4)} role="group" aria-label={`Quick picks, ${word}`}>
+        {BW_PICKS.map((v) => (
+          <button key={v} className={`gd-rep ${n === v ? 'on' : ''}`} aria-pressed={n === v} onClick={() => { haptic.pick(); set(v) }}>{v === 0 ? 'I can’t yet' : v}</button>
+        ))}
+      </div>
+      <p className="gd-pay gd-in" style={I(5)} aria-live="polite">{pay}</p>
+    </Frame>
+  )
+}
+
+// ---------------------------------------------------------------- 3. the 5 km time (after "30 min or more")
+/** 25:30 -> "2530", 9:05 -> "905": the digits a time is typed with. */
+const toDigits = (sec: number) => `${Math.floor(sec / 60)}${String(sec % 60).padStart(2, '0')}`
+/** Digits typed on the keypad fill mm:ss from the right: 2, 25, 253, 2530 -> 25:30. Valid: 4 digits, seconds 59 at most,
+ *  12:00 to 60:00. */
+function readDigits(dg: string): { sec: number | null; err: string | null } {
+  if (!dg) return { sec: null, err: null }
+  const pad = dg.padStart(4, '0')
+  const m = +pad.slice(0, 2), ss = +pad.slice(2)
+  if (dg.length < 4) return { sec: null, err: null }
+  if (ss > 59) return { sec: null, err: 'Seconds go up to 59.' }
+  const sec = m * 60 + ss
+  if (sec < FIVEK_MIN || sec > FIVEK_MAX) return { sec: null, err: 'Enter a time from 12:00 to 60:00.' }
+  return { sec, err: null }
+}
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'del'] as const
+
+/** The 5 km time: a keypad that fills mm:ss from the right, 4 quick picks, and 15 s steps. Pace preview below. */
+function FiveKScreen({ prev, onDraft, onAnswer, ...frame }: FrameProps & { prev: number | null; onDraft: (d: Draft) => void; onAnswer: (sec: number | null) => void }) {
+  const [dg, setDg] = useState(prev ? toDigits(prev) : '')
+  const fresh = useRef(prev != null) // a pick, a step or her saved time: the next digit starts a new time
+  const { sec, err } = readDigits(dg)
+  const put = (next: string, isFresh = false) => { fresh.current = isFresh; setDg(next); onDraft({ sec: readDigits(next).sec }) }
+  const key = (k: (typeof KEYS)[number]) => {
+    haptic.pick()
+    if (k === 'clear') return put('')
+    if (k === 'del') return put(fresh.current ? '' : dg.slice(0, -1))
+    if (fresh.current) return put(k === '0' ? '' : k)
+    if (dg.length >= 4 || (!dg && k === '0')) return
+    put(dg + k)
+  }
+  const bump = (dx: number) => { haptic.pick(); put(toDigits(sec == null ? FIVEK_ANCHOR : Math.min(FIVEK_MAX, Math.max(FIVEK_MIN, sec + dx))), true) }
   const less = useHold(() => bump(-FIVEK_STEP))
   const more = useHold(() => bump(FIVEK_STEP))
+  const keyRef = useRef(key)
+  useLayoutEffect(() => { keyRef.current = key })
+  const goRef = useRef(() => {})
+  useLayoutEffect(() => { goRef.current = () => { if (sec != null) { haptic.hit(); onAnswer(sec) } } })
+  useEffect(() => { // a hardware keyboard types too
+    const on = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return
+      if (/^[0-9]$/.test(e.key)) { e.preventDefault(); keyRef.current(e.key as (typeof KEYS)[number]) }
+      else if (e.key === 'Backspace') { e.preventDefault(); keyRef.current('del') }
+      else if (e.key === 'Enter') goRef.current()
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [])
+  const pad = dg.padStart(4, '0')
+  const lead = 4 - dg.length // untyped digits show faint
+  const digit = (i: number) => <span className={i < lead ? 'z' : ''}>{pad[i]}</span>
   const pc = sec ? fiveKPaces(sec) : null
   return (
-    <Frame {...frame} photo={RUN_PHOTO} py="30%" title={<>Your 5 km <em>time</em>?</>}
-      foot={<>
-        <button className="btn lime" disabled={sec == null} onClick={() => { if (sec == null) return; haptic.hit(); onAnswer(sec) }}>Continue</button>
-        <button className="btn ghost" onClick={() => { haptic.tap(); onAnswer(null) }}>I don’t know</button>
-      </>}>
-      <div className="gd-kg gd-in" style={I(2)}>
-        <button className="gd-round" aria-label="15 seconds faster" {...less}><Icon n="minus" s={24} /></button>
-        <div className={`gd-kg-val ${sec == null ? 'empty' : ''}`} role="status" aria-label="5 km time">
-          <span className="gd-clock">{sec == null ? '--:--' : fmtClock(sec)}</span><span className="u">min</span>
+    <Frame {...frame} compact photo={RUN_PHOTO} py="30%" title={<>Your 5 km <em>time</em>?</>}
+      foot={<AskFoot ready={sec != null} onGo={() => sec != null && onAnswer(sec)} onSkip={() => onAnswer(null)} />}>
+      <div className="gd-kg gd-5k gd-in" style={I(2)}>
+        <button className="gd-round" aria-label="15 seconds faster" {...less}><Icon n="minus" s={22} /></button>
+        <div className={`gd-kg-val ${dg ? '' : 'empty'} ${err ? 'err' : ''}`} role="status" aria-live="polite" aria-label={`5 km time ${sec != null ? fmtClock(sec) : dg ? `${pad.slice(0, 2)}:${pad.slice(2)}` : 'empty'}`}>
+          <span className="gd-clock">{dg ? <>{digit(0)}{digit(1)}<span className={lead >= 2 ? 'z' : ''}>:</span>{digit(2)}{digit(3)}</> : '--:--'}</span><span className="u">min</span>
         </div>
-        <button className="gd-round" aria-label="15 seconds slower" {...more}><Icon n="plus" s={24} /></button>
+        <button className="gd-round" aria-label="15 seconds slower" {...more}><Icon n="plus" s={22} /></button>
       </div>
-      <p className="gd-pay gd-in" style={I(3)} aria-live="polite">
-        {pc ? <>Easy runs at <b>{fmtPace(pc.easy)} /km</b>. Intervals at <b>{fmtPace(pc.intervals)} /km</b>.</>
-          : <>Not sure? Your runs go by feel.</>}
+      <div className="gd-reps gd-picks gd-in" style={I(3)} role="group" aria-label="Quick picks">
+        {FIVEK_PICKS.map((v) => (
+          <button key={v} className={`gd-rep ${sec === v ? 'on' : ''}`} aria-pressed={sec === v} onClick={() => { haptic.pick(); put(toDigits(v), true) }}>{fmtClock(v)}</button>
+        ))}
+      </div>
+      <div className="gd-pad gd-in" style={I(4)} role="group" aria-label="Keypad">
+        {KEYS.map((k) => (
+          <button key={k} className={`gd-key ${k.length > 1 ? 'fn' : ''}`} aria-label={k === 'del' ? 'Delete a digit' : k === 'clear' ? 'Clear' : k} onClick={() => key(k)}>
+            {k === 'del' ? <Icon n="back" s={20} /> : k === 'clear' ? 'Clear' : k}
+          </button>
+        ))}
+      </div>
+      <p className={`gd-pay gd-in ${err ? 'err' : ''}`} style={I(5)} aria-live="polite">
+        {err ?? (pc ? <>Easy runs at <b>{fmtPace(pc.easy)} /km</b>. Intervals at <b>{fmtPace(pc.intervals)} /km</b>.</>
+          : dg ? <>Type 4 digits: 2 5 3 0 is 25:30.</> : <>I don’t know: your runs go by feel.</>)}
       </p>
     </Frame>
   )
@@ -287,7 +399,10 @@ function liftRows(p: Profile, logs: Log[], s: PlannedSession): { rows: Row[]; li
     const sg = suggest(p, logs, pe, s.week)
     const sets = `${sg.sets} set${sg.sets > 1 ? 's' : ''}`
     if (ex.loadType === 'time') return { name: ex.name, sub: sets, qty: <Qty v={sg.reps} u="s" size="s" /> }
-    if (ex.loadType !== 'weight') return { name: ex.name, sub: sets, qty: <Qty v={sg.reps} u="reps" size="s" /> }
+    if (ex.loadType !== 'weight') {
+      const max = bwMax(p, pe.exId)
+      return { name: ex.name, sub: max ? `${sets} · 70% of your ${max}` : sets, qty: <Qty v={sg.reps} u="reps" size="s" /> }
+    }
     if (sg.weight == null) return { name: ex.name, sub: `${sets} · you pick, 2 or 3 reps left`, qty: <Qty v={sg.reps} u="reps" size="s" /> }
     const km = sg.tag === 'start' ? knownMax(p, pe.exId) : null
     if (!km && light == null) light = sg.reps

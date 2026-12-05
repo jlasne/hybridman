@@ -33,7 +33,22 @@ export interface Profile {
   run?: RunAnswer // the numbers guide: how long she can run non-stop. Mapped onto runBase and fiveK (guide.ts runAnswer)
   fiveKSkip?: true // the numbers guide: "I don't know" on the 5 km time. Runs by feel, never asked again
   guided?: string // ISO date the numbers guide was finished (guide.ts guidePatch): never asked again, even when the week changes
+  // ---------- v1.8 (optional: older saves load unchanged) ----------
+  retarget?: Retarget // the last goal change made in Profile: when it starts and how the plan ramps (engine/retarget.ts)
+  units?: Units // the units she picked for her body numbers (onboarding, Profile). Values are always stored in cm and kg
 }
+
+/** Display units for height and body weight (engine/units.ts). Storage stays metric: BodyStats is cm and kg.
+ *  Lifting loads stay in kg. Missing on old saves: engine/units.ts unitsOf() keeps cm and kg when a body is saved, else the phone's region. */
+export interface Units { height: 'cm' | 'ftin'; weight: 'kg' | 'lb' }
+
+/** The settings that shape the plan, as they were before a goal change. null = not set (JSON keeps null, drops undefined). */
+export interface PlanShape { mode: Mode; days: number[]; priority: Priority | null; race: Race | null; target: Target | null }
+/** A weekly cap that ramps: week k of the ramp (0-based) allows ref x rate^(k+1). ref: minutes or sets. */
+export interface Ramp { ref: number; rate: number; weeks: number }
+/** A goal change (engine/retarget.ts). Weeks before `from` keep `before`; from `from`, the new settings, with run minutes
+ *  and hard sets ramped so neither jumps more than about 20% a week (plan.ts planFor, rampCap). */
+export interface Retarget { date: string; from: number; before: PlanShape; run?: Ramp; sets?: Ramp }
 
 /** Body numbers for the daily calorie and protein target (src/engine/nutrition.ts). Kilograms and centimetres.
  *  sex 'both' = the "Show me both" answer: the average of the two formulas, every check-in question (docs/nutrition.md R2, R14). */

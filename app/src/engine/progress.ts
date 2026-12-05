@@ -2,6 +2,7 @@
 // Each suggestion carries a one-sentence explanation built from the member's own numbers.
 import { byId, type Exercise } from '../data/exercises'
 import { zoneLabel } from './coach'
+import { lc } from './dates'
 import { blockNum } from './plan'
 import type { ExerciseLog, Log, PlannedExercise, PlannedSession, Profile, StrengthLog } from './types'
 
@@ -47,7 +48,7 @@ const BASE_EX = { squat: 'back-squat', bench: 'bench', deadlift: 'deadlift' } as
 /** Dumbbell lifts (not barbell): a dumbbell set only feeds other dumbbell lifts, never a barbell load. */
 const isDb = (ex: Exercise) => ex.equipment.includes('dumbbell') && !ex.equipment.includes('barbell')
 
-const setText = (m: { w: number; r: number }) => (m.r <= 1 ? `your ${kg(m.w)} max` : `your ${kg(m.w)} × ${m.r} set`)
+const setText = (m: { w: number; r: number }) => (m.r <= 1 ? `your ${kg(m.w)} max` : `your ${kg(m.w)} × ${m.r}`)
 
 /** The estimated max a first session starts from, and where it comes from (for the why line).
  *  1. The member's own set on this exact lift (Profile.maxes). 2. A barbell max, from onboarding or a set on
@@ -109,6 +110,19 @@ export function suggest(p: Profile, logs: Log[], pe: PlannedExercise, week: numb
   return sg
 }
 
+/** Pull-ups and dips (v1.8): the numbers guide stores the reps she can do in one set as Profile.maxes[exId] with w 0
+ *  (body weight). null: not asked or "I don't know". 0: "I can't yet" (the guide swaps her pull-ups to an easier move). */
+export function bwMax(p: Profile, exId: string): number | null {
+  const m = p.maxes?.[exId]
+  return m && m.w === 0 ? m.r : null
+}
+/** First reps per set from a bodyweight max: about 70% of it, 1 at least, the top of the range at most. */
+export const bwStart = (max: number, repMax: number) => Math.max(1, Math.min(repMax, Math.round(max * 0.7)))
+/** The easier pull-up for a member with a bar and no cable: slow negatives, 3 per set at first. */
+export const NEGATIVE = 'negative-pull-up'
+const NEG_REPS = 3
+const NEG_GRADUATE = 5 // negatives on every set before the "try 1 strict pull-up" line
+
 /** A light, safe first weight: the empty bar, light dumbbells, a light machine setting. Beginners, every "I don't know"
  *  (maxSkip) at any level, and a v1.7 main lift with no number. */
 export function startWeight(ex: Exercise): number {
@@ -129,11 +143,24 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   const unit = ex.loadType === 'time' ? 's' : ' reps'
 
   if (ex.loadType !== 'weight') {
-    if (!last) return { weight: null, reps: pe.repMin, sets: pe.sets, tag: 'start', why: `First time: aim for ${pe.repMin}${unit} per set, with 2 to 3 more left in the tank.` }
+    if (!last) {
+      // v1.8: pull-ups and dips from the numbers guide. A max: about 70% of it per set. "I can't yet": slow negatives.
+      const max = bwMax(p, ex.id)
+      if (max) {
+        const r = Math.max(1, Math.round(bwStart(max, pe.repMax) * (deload ? 0.8 : 1)))
+        return { weight: null, reps: r, sets: pe.sets, tag: 'start', why: `First time: ${r} reps per set, about 70% of your ${max}. End each set with 2 or 3 reps left.` }
+      }
+      if (max === 0 || ex.id === NEGATIVE) {
+        const move = ex.id === NEGATIVE ? 'pull-up' : lc(ex.name)
+        return { weight: null, reps: NEG_REPS, sets: pe.sets, tag: 'start', why: `Slow negatives: start at the top, lower in 5 seconds, ${NEG_REPS} per set. They build your first ${move}.` }
+      }
+      return { weight: null, reps: pe.repMin, sets: pe.sets, tag: 'start', why: `First time: aim for ${pe.repMin}${unit} per set, with 2 to 3 more left in the tank.` }
+    }
     const minDone = Math.min(...last.sets.filter((s) => s.done).map((s) => s.r))
     if (pe.ret) return { weight: null, reps: Math.max(1, Math.round(minDone * pe.ret.factor)), sets: pe.sets, tag: 'return', why: `Comeback: ${Math.round(pe.ret.factor * 100)}% of your last ${minDone}${unit}. Easy reps today, you build back fast.` }
     if (deload) return { weight: null, reps: Math.max(pe.repMin, Math.round(minDone * 0.8)), sets: pe.sets, tag: 'deload', why: `Deload: about 80% of last time’s ${minDone}${unit}, 1 fewer set. You absorb 4 weeks of work.` }
     const t = minDone + ex.increment
+    if (ex.id === NEGATIVE && minDone >= NEG_GRADUATE) return { weight: null, reps: t, sets: pe.sets, tag: 'reps', why: `${minDone} slow negatives on every set: try 1 strict pull-up first today. Got it? Swap back to Pull-up in Program.` }
     return { weight: null, reps: t, sets: pe.sets, tag: 'reps', why: `Beat last time: your lowest set was ${minDone}${unit}. Aim for ${t}${unit} on every set.` }
   }
 

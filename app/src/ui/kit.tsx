@@ -3,7 +3,7 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics'
 import { GLOSSARY, type Term } from '../data/glossary'
 import type { Icon as PhIcon, IconWeight } from '@phosphor-icons/react'
 import {
-  ArrowsLeftRightIcon, BarbellIcon, BatteryChargingIcon, BooksIcon, BuildingsIcon, CakeIcon, CalendarBlankIcon, CameraIcon, CaretLeftIcon,
+  AppStoreLogoIcon, ArrowsLeftRightIcon, BarbellIcon, BatteryChargingIcon, BooksIcon, BuildingsIcon, CakeIcon, CalendarBlankIcon, CameraIcon, CaretLeftIcon,
   CaretRightIcon, ChartBarIcon, ChatCircleIcon, CheckIcon, DotsThreeIcon, DownloadSimpleIcon, EggIcon, EnvelopeSimpleIcon, FireIcon,
   FlagCheckeredIcon, FlagPennantIcon, GenderFemaleIcon, GenderIntersexIcon, GenderMaleIcon, GlobeIcon, GooglePlayLogoIcon, HandGrabbingIcon,
   HeartbeatIcon, HouseIcon, InfoIcon, InstagramLogoIcon, LightningIcon, LinkSimpleIcon, ListBulletsIcon, LockSimpleIcon, MagnifyingGlassIcon,
@@ -34,7 +34,7 @@ export type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | '
   | 'list' | 'flag' | 'physique' | 'fist'
   // v1.7: the 3 tabs, the source answers (brand glyphs, one color), the body questions, targets and dashboard tiles
   | 'program' | 'dashboard'
-  | 'instagram' | 'tiktok' | 'youtube' | 'googleplay' | 'newsletter' | 'site' | 'friend' | 'gym' | 'diogo' | 'other'
+  | 'instagram' | 'tiktok' | 'youtube' | 'googleplay' | 'appstore' | 'newsletter' | 'site' | 'friend' | 'gym' | 'diogo' | 'other'
   | 'sex' | 'male' | 'female' | 'age' | 'height' | 'weight' | 'goalweight'
   | 'target' | 'protein' | 'scale' | 'lift' | 'deload' | 'lock'
 
@@ -56,7 +56,7 @@ const P: Record<IconName, [PhIcon, IconWeight]> = {
   list: [ListBulletsIcon, 'bold'], flag: [FlagCheckeredIcon, 'fill'], physique: [MedalIcon, 'fill'], fist: [HandGrabbingIcon, 'fill'], // a medal for a show; a grip on the bar for streetlifting
   program: [StackIcon, 'fill'], dashboard: [SquaresFourIcon, 'fill'],
   // Source: official brand glyphs, drawn in one color (white or ink-2), never in the brand's own colors
-  instagram: [InstagramLogoIcon, 'fill'], tiktok: [TiktokLogoIcon, 'fill'], youtube: [YoutubeLogoIcon, 'fill'], googleplay: [GooglePlayLogoIcon, 'fill'],
+  instagram: [InstagramLogoIcon, 'fill'], tiktok: [TiktokLogoIcon, 'fill'], youtube: [YoutubeLogoIcon, 'fill'], googleplay: [GooglePlayLogoIcon, 'fill'], appstore: [AppStoreLogoIcon, 'fill'],
   newsletter: [EnvelopeSimpleIcon, 'fill'], site: [GlobeIcon, 'fill'], friend: [UsersThreeIcon, 'fill'], gym: [BuildingsIcon, 'fill'],
   diogo: [UserCircleIcon, 'fill'], other: [DotsThreeIcon, 'bold'],
   // Body (the calorie target): one question per screen
