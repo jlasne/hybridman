@@ -31,13 +31,18 @@
 .dash-pending { gap: 14px; }
 .dash-pending .tile-sub { margin-top: 2px; }
 
-/* ---------- Daily fuel (ui/FuelCard.tsx): the calorie and protein target. 2 big numbers, the range line, the card
-   lines on a hairline, one button per need, "Why this number", the disclaimer. Numbers stay white: no red or green.
+/* ---------- Daily fuel (ui/FuelCard.tsx): the calorie and protein target. 2 big numbers, a safety line when one
+   holds, one button per need, the disclaimer (R7: the other lines sit behind the info icon). Numbers stay white: no red or green.
    Lime only on the one button that unlocks the plan, when "Add the date" is not on screen. */
 .fuel { gap: 14px; padding: 18px 16px 14px; }
 .fuel-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 36px; }
 .fuel-name { font: 700 26px/.95 var(--display); font-stretch: var(--wdth-title); letter-spacing: 0; text-transform: uppercase; padding-top: 4px; }
-.fuel-top > .chip { margin-top: 4px; }
+.fuel-top .chip { margin-top: 4px; }
+/* R7 (beta 6): the info icon opens the sheet with the range, the deficit or surplus line and "Why this number" */
+.fuel-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+.fuel-tools .chip { margin-top: 0; }
+.fuel .fuel-info { margin: -2px -4px 0 0; color: var(--muted); }
+.fuel-sheet .fuel-more { padding-top: 0; border-top: 0; }
 .fuel-nums { display: grid; grid-template-columns: auto 1fr; gap: 12px; margin-top: 2px; } /* "about 2,850 kcal" takes the room it needs */
 .fuel .qty .pre { margin-right: -1px; } /* "about" before the calorie number (copy rule: about before every kcal) */
 .fuel .nowrap, .fuel-sheet .nowrap { white-space: nowrap; }

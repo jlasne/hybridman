@@ -632,6 +632,7 @@ button.li:disabled::before { display: none; }
 
 /* Effort (RPE): answers in a row; the chosen one is cyan */
 .rpe-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.rpe-row.rpe-six { grid-template-columns: repeat(6, 1fr); gap: 5px; } /* the starting-point question: 5+ to 0 */
 .rpe { height: 52px; border-radius: 14px; background: none; border: 0; box-shadow: inset 0 0 0 1px var(--hair-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 600 17px/1 var(--display); font-variant-numeric: tabular-nums; transition: background-color 180ms linear, color 180ms linear, scale var(--t-press) var(--spring-press); }
 .rpe:active { scale: .94; transition: scale 90ms var(--sink); }
 .rpe small { font: 700 8.5px/1.1 var(--text); color: var(--dim); letter-spacing: .04em; text-transform: uppercase; text-align: center; }
@@ -956,7 +957,6 @@ button.tile:active { scale: .98; background-color: var(--card-2); transition: sc
 .pw-head .stack.center { align-items: center; gap: 6px; min-width: 0; }
 .pw-title { font-size: 28px; font-weight: 700; font-stretch: var(--wdth-title); line-height: .95; }
 .pw-head .tile-foot { margin-top: 0; }
-.pw-away .toggle { margin-left: 4px; }
 .pw-days { display: flex; flex-direction: column; gap: 8px; }
 .pw-day { display: flex; align-items: flex-start; gap: 10px; }
 .pw-date { flex: none; width: 46px; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 14px; color: var(--muted); }
@@ -970,8 +970,6 @@ button.tile:active { scale: .98; background-color: var(--card-2); transition: sc
 /* rest: the calm blue dot, a quiet outline so the week reads as 7 equal days */
 .pw-rest { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border-radius: var(--r-card); box-shadow: inset 0 0 0 1px var(--line); font: 400 14px/1.3 var(--text); color: var(--muted); }
 .pw-rest::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
-.pw-dropped { gap: 12px; margin-left: 56px; }
-.pw-dropped .ico-circle { color: var(--muted); }
 
 /* Plan: the program on a photo, its numbers, the weeks ahead */
 .prog-card { min-height: 236px; gap: 8px; padding: 20px; border-radius: var(--r-hero); background: linear-gradient(180deg, rgba(12, 13, 14, .1) 0%, rgba(12, 13, 14, .62) 38%, rgba(12, 13, 14, .94) 78%), var(--img, none) 50% 30% / cover no-repeat, var(--card); }

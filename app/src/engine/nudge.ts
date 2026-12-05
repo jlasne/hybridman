@@ -8,6 +8,7 @@
 // then day type, then all days, recency weighted; the time of the last visit for brand-new members), and (2) pick at most
 // one message a day from what HIS USAGE says (sessions logged or not, opens without training, lapses, comebacks,
 // milestones, week progress, race and target dates, check-ins). 7:00 to 21:00 only, rest days quiet, training data only.
+import { isOff } from './away'
 import { addDays, DAY_LONG, iso, lc, mondayOf, parseIso, weekday, weekIndexOf } from './dates'
 import { blockNum, blockWeek, deloadWeek, earlyDeload, firstIso, firstMove, firstPending, firstRoll, racePhase, reconcile, sessionsFor, weekPlan as weekPlanRaw } from './plan'
 import { activePain, comeback, daysBetween, exName, fatigue, FATIGUE_THRESHOLD, recurringPain, walkStage } from './coach'
@@ -1075,6 +1076,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
       const at = atMs(d, min)
       if (at <= nowMs + MS_MIN) continue // never in the past
       const exempt = c.sit === 'race_day' || c.sit === 'race_eve'
+      if (!exempt && isOff(p, d)) continue // "No training" dates (engine/away.ts): coach messages stay quiet
       const evening = c.slot === 'evening' || c.slot === 'raceEve'
       if (!exempt && at < nowMs + (evening ? NUDGE.RECENT_EVENING_MIN : NUDGE.RECENT_DAY_MIN) * MS_MIN) continue // recently seen
       const pk = pickTemplate(deck, c.sit, c.slots, c.ctx, stats, d, c.force)

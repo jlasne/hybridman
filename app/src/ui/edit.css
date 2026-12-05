@@ -1,0 +1,31 @@
+/* "Edit" on a session (ui/EditSession.tsx, founder R2). Inside the session sheet: tiles step up to card-2. */
+.ed-head { display: flex; align-items: center; gap: 10px; margin-left: -6px; min-height: 44px; }
+.ed .tile { background: var(--card-2); }
+.ed .tile .ex-thumb, .ed-thumb { width: 40px; height: 40px; border-radius: 10px; background: var(--card-3); }
+.ed-tile { padding-top: 4px; padding-bottom: 4px; }
+.ed-row { gap: 8px; padding-right: 0; }
+.ed-main { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; background: none; border: 0; padding: 0; color: inherit; text-align: left; }
+.ed-main .tile-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ed-chip { padding: 3px 7px; font-size: 10px; }
+.ed-mini { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--card-3); color: var(--ink-2); transition: scale var(--t-press) var(--spring-press); }
+.ed-mini:active { scale: .92; transition: scale 90ms var(--sink); }
+.ed-ph { background: none; }
+.ed-addrow, .ed-add, .ed-day { width: 100%; gap: 12px; text-align: left; min-height: 56px; }
+.ed-addrow .ico-circle { background: var(--card-3); }
+.ed-day:disabled { opacity: .55; }
+.ed-day.cur { opacity: 1; }
+.ed-group { text-transform: uppercase; letter-spacing: .08em; }
+.ed-opt .ed-thumb { width: 44px; height: 44px; border-radius: 12px; overflow: hidden; }
+.ed .answer-card { background: var(--card-2); }
+/* One calm line when a change makes the week heavy: she decides, nothing blocks (blue, never red) */
+.ed-warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding-left: 12px; box-shadow: inset 2px 0 0 var(--blue); font: 400 14px/1.45 var(--text); color: var(--blue-ink); }
+.ed-warn svg { flex: none; margin-top: 2px; }
+.ed-saved { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--cyan-ink); }
+.ed-foot { margin-top: -4px; }
+.ed-dose { display: flex; flex-direction: column; gap: 12px; }
+.ed-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1; }
+.ed-field .stepper { background: var(--card-3); }
+.ed-pair { display: flex; gap: 12px; }
+.ed .btn.ghost { margin-top: -4px; }
+/* The Edit link on the session sheet (screens/SessionPreview.tsx) */
+.sp-edit { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }

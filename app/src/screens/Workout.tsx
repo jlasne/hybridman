@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow, Gloss, type IconName } from '../ui/kit'
 import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL, type Exercise } from '../data/exercises'
-import { ADDED_STEP, addsLoad, bestE1rm, e1rm, history, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
+import { ADDED_STEP, addsLoad, bestE1rm, e1rm, history, startWeight, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
+import { startNext, startWord, strengthLogOf, type StartWord, type StrengthDraft } from '../engine/draft'
 import { completesWeek, plannedExercises } from '../engine/plan'
 import { CoachNotes } from '../ui/CoachNotes'
-import { fmtClock, iso, todayLocal } from '../engine/dates'
+import { dateOf, fmtClock, iso, todayLocal } from '../engine/dates'
+import { awayGonePatch } from '../engine/away'
 import type { PlannedExercise, PlannedSession, StrengthLog } from '../engine/types'
 import { useStore } from '../store'
 import { localStamp } from '../engine/nudge'
@@ -20,6 +22,8 @@ interface ExState { pe: PlannedExercise; sg: Suggestion; rows: Row[]; rpe: numbe
 
 /** [RPE stored, reps left shown]. The question asks reps left, so the answer she taps is the reps left. */
 const RPE_OPTS: [number, string][] = [[6, '4+'], [7, '3'], [8, '2'], [9, '1'], [10, '0']]
+/** The starting-point question (founder R3) splits 4 from 5+: the target is 3 to 4 left. */
+const START_OPTS: [number, string][] = [[5, '5+'], [6, '4'], [7, '3'], [8, '2'], [9, '1'], [10, '0']]
 const GYM = '/media/gym.jpg' // racks and plates, no person: the backdrop for a move without a clip
 const kg = (x: number) => `${+x.toFixed(2)}`
 type Field = 'w' | 'r'
@@ -32,12 +36,19 @@ function initEx(pe: PlannedExercise, sg: Suggestion): ExState {
 export default function Workout({ session, onClose }: { session: PlannedSession; onClose: () => void }) {
   const { s, d } = useStore()
   const p = s.profile!
-  const [started] = useState(() => Date.now())
+  // v1.8 beta 6 (engine/draft.ts): a session left half done comes back as she left it; a done one reopened brings its
+  // logged sets back, done. Its own log never feeds its own suggestions or bests.
+  const [draft0] = useState<StrengthDraft | null>(() => { const dr = s.drafts?.[session.key]; return dr?.kind === 'strength' ? dr : null })
+  const reopen = !!draft0?.base
+  const [prior] = useState(() => s.logs.filter((l) => l.key !== session.key))
+  const [started] = useState(() => Date.now() - (draft0?.elapsedSec ?? 0) * 1000)
   // The start tap (after the check-in): coach messages learn the usual training time from it (engine/nudge.ts)
-  const [startHm] = useState(() => localStamp(new Date(started)))
-  useEffect(() => { d({ t: 'sessionStart', at: startHm }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [startHm] = useState(() => (draft0?.start ? `${iso(todayLocal())}T${draft0.start}` : localStamp(new Date(started))))
+  useEffect(() => { if (!draft0) d({ t: 'sessionStart', at: startHm }) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const now = useNow(1000)
-  const [items, setItems] = useState<ExState[]>(() => session.exercises.map((pe) => initEx(pe, suggest(p, s.logs, pe, session.week))))
+  const [items, setItems] = useState<ExState[]>(() => draft0
+    ? draft0.items.map((x) => ({ pe: x.pe, sg: suggest(p, prior, x.pe, session.week), rows: x.rows, rpe: x.rpe }))
+    : session.exercises.map((pe) => initEx(pe, suggest(p, prior, pe, session.week))))
   const [rest, setRest] = useState<{ until: number; total: number } | null>(null)
   const [toast, setToast] = useState<{ msg: string; icon: IconName } | null>(null)
   const [swapFor, setSwapFor] = useState<number | null>(null)
@@ -51,7 +62,13 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const [focusEx, setFocusEx] = useState(0) // the exercise the set screen starts looking from ("Go to it" in the list)
   const [effortFor, setEffortFor] = useState<number | null>(null) // the exercise whose effort question shows
   const [edit, setEdit] = useState<Field | null>(null) // the number whose stepper is open
-  const bests = useMemo(() => Object.fromEntries(session.exercises.map((pe) => [pe.exId, bestE1rm(history(s.logs, pe.exId))])), []) // eslint-disable-line
+  // The starting point (founder R3): the note before a move with no weight yet (once per move, ever), then after its
+  // first set the reps-left question and one word: up, keep or down
+  const [startNote, setStartNote] = useState<number | null>(null)
+  const [startAsk, setStartAsk] = useState<number | null>(null)
+  const [startSaid, setStartSaid] = useState<{ word: StartWord; w: number } | null>(null)
+  const noted = useRef<Set<string>>(new Set())
+  const bests = useMemo(() => Object.fromEntries(items.map((x) => [x.pe.exId, bestE1rm(history(prior, x.pe.exId))])), []) // eslint-disable-line
   const prs = useRef<Set<string>>(new Set())
 
   const totalSets = items.reduce((a, x) => a + x.rows.length, 0)
@@ -63,7 +80,35 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const ci = order.find((k) => items[k].rows.some((r) => !r.done)) ?? -1
   const cj = ci >= 0 ? items[ci].rows.findIndex((r) => !r.done) : -1
   const resting = !!rest && restLeft > 0
-  const phase: 'effort' | 'rest' | 'set' | 'done' = effortFor != null ? 'effort' : resting ? 'rest' : ci < 0 ? 'done' : 'set'
+  const phase: 'effort' | 'start' | 'rest' | 'set' | 'done' = effortFor != null ? 'effort' : startAsk != null ? 'start' : resting ? 'rest' : ci < 0 ? 'done' : 'set'
+  /** A move with no weight of her own yet: its first session finds the starting point. */
+  const calib = (x: ExState) => x.sg.tag === 'calibrate' && byId(x.pe.exId).loadType === 'weight'
+  // The note shows on the first set of such a move, once per move ever (AppState.startSeen)
+  useEffect(() => {
+    const x = phase === 'set' && cj === 0 ? items[ci] : null
+    if (!x || !calib(x) || x.rows.some((r) => r.done) || noted.current.has(x.pe.exId) || s.startSeen?.includes(x.pe.exId)) return
+    noted.current.add(x.pe.exId)
+    setStartNote(ci)
+  }, [phase, ci, cj]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** "Got it" (or the sheet closed): seen for good. A set with no weight yet takes the coach's light start. */
+  const closeNote = () => {
+    if (startNote == null) return
+    const x = items[startNote], j = x.rows.findIndex((r) => !r.done)
+    d({ t: 'startSeen', id: x.pe.exId })
+    if (j >= 0 && x.rows[j].w == null) setW(startNote, j, startWeight(byId(x.pe.exId)))
+    setStartNote(null)
+  }
+  /** Reps left after the first set: one word, and the sets left move one step with it. */
+  const pickStart = (i: number, v: number) => {
+    haptic.pick()
+    const x = items[i], ex = byId(x.pe.exId)
+    const w = x.rows.find((r) => r.done)?.w ?? 0
+    const word = startWord(v)
+    const next = startNext(w, word, ex.increment)
+    update(i, (y) => ({ ...y, rows: y.rows.map((r) => (r.done ? r : { ...r, w: next })) }))
+    setStartSaid({ word, w: next })
+    window.setTimeout(() => { setStartAsk((k) => (k === i ? null : k)); setStartSaid(null) }, 1600)
+  }
   // a set with no weight yet opens its weight stepper; every new set starts with the steppers closed
   useEffect(() => {
     const x = ci >= 0 ? items[ci] : null
@@ -80,7 +125,13 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     const x = items[i]
     const row = x.rows[j]
     const ex = byId(x.pe.exId)
-    if (!row.done && ex.loadType === 'weight' && (row.w == null || row.w <= 0)) { haptic.warn(); setToast({ msg: 'Enter a weight first', icon: 'warn' }); return 'blocked' }
+    if (!row.done && ex.loadType === 'weight' && (row.w == null || row.w <= 0)) {
+      haptic.warn()
+      // a move with no weight yet: the coach's note, not a bare warning (founder R3)
+      if (calib(x)) { setListOpen(false); setStartNote(i) } else setToast({ msg: 'Enter a weight first', icon: 'warn' })
+      return 'blocked'
+    }
+    const first = calib(x) && !x.rows.some((r) => r.done) && x.rows.length > 1
     const nowDone = !row.done
     update(i, (y) => ({ ...y, rows: y.rows.map((r, k) => (k === j ? { ...r, done: nowDone } : r)) }))
     if (!nowDone) return 'undone'
@@ -95,6 +146,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     const isLast = x.rows.filter((r) => r.done).length + 1 >= x.rows.length
     if (!isLast) setRest({ until: Date.now() + x.pe.rest * 1000, total: x.pe.rest })
     else setRest(null)
+    if (first && !isLast) setStartAsk(i) // the first set of a new move: how it felt sets the next ones
     return isLast ? 'last' : 'logged'
   }
 
@@ -140,9 +192,11 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       const nx: ExState = { ...fresh, pe: { ...o.pe, slot: `${altFor.pe.slot}~${o.ex.id}` }, rows: Array.from({ length: Math.max(1, o.sets) }, () => ({ w: o.sg.weight, r: o.sg.reps, done: false })) }
       setItems((xs) => [...xs.slice(0, i), { ...xs[i], rows: logged }, nx, ...xs.slice(i + 1)])
     } else update(i, () => fresh)
-    // A travel-week session (another setup): "Not in my gym" holds for this trip, never for her home plans (review finding)
-    const away = !!session.setup && session.setup !== p.setup
+    // A "This week is different" session (bodyweight, another gym, or an old travel week): "Not in my gym" holds for that
+    // period only (engine/away.ts), never for her home plans (review finding)
+    const away = !!session.away || (!!session.setup && session.setup !== p.setup)
     if (alt.reason === 'missing' && !away) d({ t: 'patch', p: notInGymPatch(p, from.id, altFor.pe.slot.split('~')[0], o.ex.id, iso(todayLocal())) })
+    else if (alt.reason === 'missing' && session.away) d({ t: 'patch', p: { away: awayGonePatch(p, session.day != null ? iso(dateOf(p.startDate, session.week, session.day)) : iso(todayLocal()), { exId: from.id, slot: altFor.pe.slot.split('~')[0], to: o.ex.id, date: iso(todayLocal()) }) } })
     setFocusEx(logged.length ? i + 1 : i)
     setEffortFor(null)
     setAlt(null)
@@ -167,20 +221,31 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     setToast({ msg: `${byId(altFor.pe.exId).name} skipped today`, icon: 'skip' })
   }
 
+  const readiness = session.readiness ?? draft0?.readiness
+  const draftNow = (): StrengthDraft => ({
+    kind: 'strength', key: session.key, week: session.week, sessionId: session.id, saved: iso(todayLocal()),
+    elapsedSec: Math.round((Date.now() - started) / 1000), start: startHm.slice(11),
+    items: items.map((x) => ({ pe: x.pe, rows: x.rows, rpe: x.rpe })),
+    ...(readiness ? { readiness } : {}), ...(draft0?.base ? { base: draft0.base } : {}),
+  })
+  // Every logged set is kept as a draft at once: closed by Android or left, the session comes back as she left it
+  const sig = items.map((x) => `${x.pe.exId}:${x.rpe}:${x.rows.map((r) => (r.done ? `${r.w}x${r.r}` : '-')).join(',')}`).join('|')
+  useEffect(() => { if (!done && doneSets > 0) d({ t: 'draft', dr: draftNow() }) }, [sig]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const finish = () => {
-    const log: StrengthLog = {
-      type: 'strength', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()),
-      ...(session.readiness ? { readiness: session.readiness } : {}),
-      durationSec: Math.round((Date.now() - started) / 1000), start: startHm.slice(11),
-      exercises: items.filter((x) => x.rows.some((r) => r.done)).map((x) => ({ exId: x.pe.exId, rpe: x.rpe ?? 8, sets: x.rows.filter((r) => r.done).map((r) => ({ w: r.w ?? 0, r: r.r, done: true })) })),
-    }
-    d({ t: 'log', log })
-    if (completesWeek(s.profile!, s.logs, session)) haptic.big(); else haptic.win()
+    const log: StrengthLog = strengthLogOf(draftNow(), Math.round((Date.now() - started) / 1000), iso(todayLocal()))
+    d({ t: 'log', log }) // the draft goes with it (store.tsx)
+    if (completesWeek(s.profile!, prior, session)) haptic.big(); else haptic.win()
+    setConfirmExit(false)
     setDone(log)
   }
+  /** Resume later (founder R1): the sets stay as a draft, the session stays to do. */
+  const later = () => { haptic.tap(); d({ t: 'draft', dr: draftNow() }); onClose() }
+  /** Discard: the draft goes. A reopened session keeps its log as it was. */
+  const discard = () => { haptic.tap(); d({ t: 'draftDrop', key: session.key }); onClose() }
 
   // Close and Android Back: logged sets are never lost without a question. On the summary, Back is Done.
-  const leave = () => (done || !doneSets ? onClose() : setConfirmExit(true))
+  const leave = () => (done ? onClose() : !doneSets ? discard() : setConfirmExit(true))
   useBack(true, leave)
 
   if (done) return <Summary log={done} session={session} prs={[...prs.current]} onClose={onClose} />
@@ -248,11 +313,33 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
         </div>
       )}
 
+      {phase === 'start' && (() => {
+        const x = items[startAsk!], ex = byId(x.pe.exId)
+        return (
+          <div className="set-body" key={`start-${startAsk}`}>
+            <span className="set-eyebrow"><span className="ok"><Icon n="check" s={12} /></span>Set 1 done</span>
+            {startSaid ? <>
+              <h2 className="display d-xl set-name start-word">{startSaid.word === 'up' ? 'Up' : startSaid.word === 'keep' ? 'Keep' : 'Down'}</h2>
+              <p className="set-tip">{startSaid.word === 'keep' ? `Stay at ${kg(startSaid.w)} kg${isPerHand(ex) ? ' each' : ''}.` : `Next set: ${kg(startSaid.w)} kg${isPerHand(ex) ? ' each' : ''}.`}</p>
+            </> : <>
+              <h2 className="display d-l set-name">Reps left in the tank?</h2>
+              <div className="rpe-row set-rpe rpe-six">
+                {START_OPTS.map(([v, l]) => (
+                  <button key={v} className="rpe" aria-label={`${l} reps left`} onClick={() => pickStart(startAsk!, v)}>{l}</button>
+                ))}
+              </div>
+              <button className="btn ghost" onClick={() => { haptic.tap(); setStartAsk(null) }}>Skip</button>
+            </>}
+          </div>
+        )
+      })()}
+
       {phase === 'done' && (
         <div className="set-body" key="done">
           <span className="set-eyebrow"><span className="ok"><Icon n="check" s={12} /></span>{doneSets} of {totalSets} sets</span>
           <h2 className="display d-xl set-name">{session.title} done</h2>
-          <button className="btn lime" onClick={finish}>Finish session</button>
+          <button className="btn lime" onClick={finish}>{reopen ? 'Save session' : 'Finish session'}</button>
+          {reopen && <button className="btn ghost" onClick={openList}>Add sets</button>}
         </div>
       )}
 
@@ -281,7 +368,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                   </button>
                   <div className="grow stack gap-4">
                     <span className="display d-s" style={{ lineHeight: 1.05 }}>{ex.name}</span>
-                    <span className="small muted">{x.sg.sets} × {x.pe.repMin}–{x.pe.repMax} {unit} · {fmtClock(x.pe.rest)} rest</span>
+                    <span className="small muted">{x.sg.sets} × {x.pe.repMin === x.pe.repMax ? x.pe.repMin : `${x.pe.repMin} to ${x.pe.repMax}`} {unit} · {fmtClock(x.pe.rest)} rest</span>
                   </div>
                   <button className="icon-btn" onClick={() => fromList(() => setSwapFor(i))} aria-label="Swap exercise"><Icon n="swap" s={17} /></button>
                 </div>
@@ -363,7 +450,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       <Sheet open={!!alt} onClose={() => setAlt(null)}>
         {alt && altFor && (
           <AltSheet name={byId(altFor.pe.exId).name} reason={alt.reason} options={altOptions}
-            canLater={altLeft(alt.i)} canSkip={items.length > 1 || altFor.rows.some((r) => r.done)} away={!!session.setup && session.setup !== p.setup}
+            canLater={altLeft(alt.i)} canSkip={items.length > 1 || altFor.rows.some((r) => r.done)} away={!!session.away || (!!session.setup && session.setup !== p.setup)}
             onReason={(reason) => setAlt({ ...alt, reason })} onPick={pickAlt} onLater={altLater} onSkip={altSkip} />
         )}
       </Sheet>
@@ -372,16 +459,49 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
 
       <Sheet open={plates != null} onClose={() => setPlates(null)}>{plates != null && <PlateCalc total={plates} />}</Sheet>
 
+      {/* The starting point (founder R3): once per move with no weight yet. One button. */}
+      <Sheet open={startNote != null} onClose={closeNote}>
+        {startNote != null && (() => {
+          const ex = byId(items[startNote].pe.exId)
+          return (
+            <div className="stack gap-12 start-note">
+              <span className="eyebrow">First time on {ex.name}</span>
+              <h3 className="display d-m">Today you find your starting point</h3>
+              <p className="small">Pick a weight you can lift for every rep with 3 to 4 reps left. No need to go to the red. We build from there.</p>
+              <div className="tile row gap-12">
+                <span className="ico-circle sm"><Icon n="dumbbell" s={18} /></span>
+                <span className="grow small">{startHint(ex)}</span>
+              </div>
+              <p className="small muted">After set 1, tap how it felt. You get one word: up, keep or down.</p>
+              <button className="btn lime" onClick={() => { haptic.tap(); closeNote() }}>Got it</button>
+            </div>
+          )
+        })()}
+      </Sheet>
+
+      {/* Leaving mid-session (founder R1): the sets wait as a draft, the session stays to do */}
       <Sheet open={confirmExit} onClose={() => setConfirmExit(false)}>
         <div className="stack gap-12">
           <h3 className="display d-m">Leave this session?</h3>
-          <p className="muted small">{doneSets} {doneSets === 1 ? 'set' : 'sets'} logged. Save {doneSets === 1 ? 'it' : 'them'}, or discard the session.</p>
-          <button className="btn lime" onClick={finish}>Save and finish</button>
-          <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={onClose}>Discard</button>
+          <p className="muted small">{reopen
+            ? 'Your new sets wait here until you finish.'
+            : `${doneSets} ${doneSets === 1 ? 'set' : 'sets'} logged. ${doneSets === 1 ? 'It waits' : 'They wait'} for you, and the session stays on your plan.`}</p>
+          <button className="btn lime" onClick={later}>Resume later</button>
+          <button className="btn ghost" onClick={finish}>Finish now</button>
+          <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={discard}>{reopen ? 'Discard changes' : 'Discard'}</button>
         </div>
       </Sheet>
     </div>
   )
+}
+
+/** The concrete first try for a move with no weight yet: the coach's light start (engine/progress.ts startWeight). */
+function startHint(ex: Exercise): string {
+  const w = startWeight(ex), has = (e: string) => ex.equipment.includes(e as never)
+  if (has('barbell')) return w === 20 ? 'Try the empty bar first: 20 kg.' : `Try ${w} kg first: the bar and a 10 kg plate on each side.`
+  if (has('dumbbell')) return `Try light dumbbells first: ${w} kg${isPerHand(ex) ? ' each' : ''}.`
+  if (has('machine') || has('cable')) return `Try a light setting first: ${w} kg.`
+  return `Try ${w} kg first.`
 }
 
 /** Diogo's clip of the exercise, on the top 66% (his feet stay above the words). A move without a clip shows the gym

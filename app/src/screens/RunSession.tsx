@@ -11,6 +11,7 @@ import { localStamp } from '../engine/nudge'
 import { Summary } from './Summary'
 import { useBack } from '../back'
 import { completesWeek } from '../engine/plan'
+import type { RunDraft } from '../engine/draft'
 import { reducedMotion } from '../ui/fx'
 import './session.css'
 
@@ -26,17 +27,22 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
   const run = session.run!
   const hasZones = !!zones(p.hr)
   const [sheet, setSheet] = useState<null | 'zones' | 'why' | 'leave' | 'steps'>(null)
-  const [hr, setHr] = useState<number | null>(null)
+  const [hr, setHr] = useState<number | null>(() => { const dr = s.drafts?.[session.key]; return dr?.kind === 'run' ? dr.hr : null })
   const now = useNow(250)
-  const [mode, setMode] = useState<'brief' | 'live' | 'log'>('brief')
-  const [idx, setIdx] = useState(0)
-  const [stepStart, setStepStart] = useState(0)
-  const [startAt, setStartAt] = useState(0)
-  const [paused, setPaused] = useState<number | null>(null)
+  // v1.8 beta 6 (engine/draft.ts): a run left half done comes back paused on its step; a done run reopened opens its log
+  const [draft0] = useState<RunDraft | null>(() => { const dr = s.drafts?.[session.key]; return dr?.kind === 'run' ? dr : null })
+  const reopen = !!draft0?.base
+  const [t0] = useState(() => Date.now())
+  const clocked = !!draft0 && !reopen && draft0.elapsedSec > 0 // a guided run already under way
+  const [mode, setMode] = useState<'brief' | 'live' | 'log'>(draft0?.mode ?? 'brief')
+  const [idx, setIdx] = useState(draft0?.idx ?? 0)
+  const [stepStart, setStepStart] = useState(clocked ? t0 - draft0!.stepSec * 1000 : 0)
+  const [startAt, setStartAt] = useState(clocked ? t0 - draft0!.elapsedSec * 1000 : 0)
+  const [paused, setPaused] = useState<number | null>(clocked ? t0 : null)
   const [pausedTotal, setPausedTotal] = useState(0)
-  const [dist, setDist] = useState<number | null>(run.distanceKm)
-  const [mins, setMins] = useState<number | null>(run.totalMin)
-  const [rpe, setRpe] = useState<number>(run.type === 'intervals' ? 8 : 5)
+  const [dist, setDist] = useState<number | null>(draft0 ? draft0.dist : run.distanceKm)
+  const [mins, setMins] = useState<number | null>(draft0 ? draft0.mins : run.totalMin)
+  const [rpe, setRpe] = useState<number>(draft0?.rpe ?? (run.type === 'intervals' ? 8 : 5))
   const [done, setDone] = useState<RunLog | null>(null)
 
   const t = paused ?? now
@@ -62,10 +68,23 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
     haptic.tap()
     if (paused) { const gap = Date.now() - paused; setPausedTotal(pausedTotal + gap); setStepStart(stepStart + gap); setPaused(null) } else setPaused(Date.now())
   }
+  const base = draft0?.base
+  const startHm = draft0?.start ?? base?.start ?? (startAt ? localStamp(new Date(startAt)).slice(11) : undefined)
+  const readiness = session.readiness ?? draft0?.readiness ?? base?.readiness
   const save = () => {
-    const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), ...(startAt ? { start: localStamp(new Date(startAt)).slice(11) } : {}), distanceKm: dist ?? run.distanceKm, rpe, ...(hr ? { avgHr: hr } : {}), ...(session.readiness ? { readiness: session.readiness } : {}), ...(run.walk != null ? { stage: run.walk } : {}) }
-    d({ t: 'log', log }); if (completesWeek(s.profile!, s.logs, session)) haptic.big(); else haptic.win(); setDone(log)
+    const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: base?.date ?? iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), ...(startHm ? { start: startHm } : {}), distanceKm: dist ?? run.distanceKm, rpe, ...(hr ? { avgHr: hr } : {}), ...(readiness ? { readiness } : {}), ...(base?.pain ? { pain: base.pain } : {}), ...(run.walk != null ? { stage: run.walk } : {}) }
+    d({ t: 'log', log }); if (completesWeek(s.profile!, s.logs.filter((l) => l.key !== session.key), session)) haptic.big(); else haptic.win(); setSheet(null); setDone(log)
   }
+  const draftNow = (): RunDraft => ({
+    kind: 'run', key: session.key, week: session.week, sessionId: session.id, saved: iso(todayLocal()), mode: mode === 'log' ? 'log' : 'live',
+    elapsedSec: Math.round(elapsed), idx, stepSec: Math.round(stepEl), dist, mins, hr, rpe,
+    ...(startHm ? { start: startHm } : {}), ...(readiness ? { readiness } : {}), ...(base ? { base } : {}),
+  })
+  // A guided run is kept as a draft at each step: closed by Android or left, it comes back paused where she was
+  useEffect(() => { if (!done && startAt && mode !== 'brief') d({ t: 'draft', dr: draftNow() }) }, [idx, mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** Resume later (founder R1): the run stays to do, the time so far waits. */
+  const later = () => { haptic.tap(); d({ t: 'draft', dr: draftNow() }); onClose() }
+  const discard = () => { haptic.tap(); d({ t: 'draftDrop', key: session.key }); onClose() }
 
   // Close and Android Back: a started run asks before it is lost. Brief: close. Summary: same as Done.
   const leave = () => (done || mode === 'brief' ? onClose() : setSheet('leave'))
@@ -150,8 +169,8 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
 
         {mode === 'log' && (
           <div className="set-body rs-body" key="log">
-            <span className="set-eyebrow">{startAt ? <><span className="ok"><Icon n="check" s={12} /></span>{fmtClock(elapsed)} run</> : 'Your watch'}</span>
-            <h2 className="display d-l set-name">Log your run</h2>
+            <span className="set-eyebrow">{reopen ? 'Logged run' : startAt ? <><span className="ok"><Icon n="check" s={12} /></span>{fmtClock(elapsed)} run</> : 'Your watch'}</span>
+            <h2 className="display d-l set-name">{reopen ? 'Edit your run' : 'Log your run'}</h2>
             <div className="tile rs-form">
               <div className="rs-row"><span className="lbl">Distance</span><Stepper value={dist} step={0.1} decimals={1} placeholder="km" onChange={setDist} /><span className="u">km</span></div>
               <div className="rs-row"><span className="lbl">Time</span><Stepper value={mins} step={1} placeholder="min" onChange={setMins} /><span className="u">min</span></div>
@@ -222,9 +241,11 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
       <Sheet open={sheet === 'leave'} onClose={() => setSheet(null)}>
         <div className="stack gap-12">
           <h3 className="display d-m">Leave this run?</h3>
-          <p className="muted small">{mode === 'live' ? `${fmtClock(elapsed)} done so far. Log it and your next runs adapt to it.` : 'Save it and your next runs adapt to it.'}</p>
-          <button className="btn lime" onClick={mode === 'live' ? logNow : () => { setSheet(null); save() }}>{mode === 'live' ? 'Log this run' : 'Save run'}</button>
-          <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={() => { haptic.tap(); onClose() }}>Discard run</button>
+          <p className="muted small">{reopen ? 'Your changes wait here until you save.'
+            : mode === 'live' ? `${fmtClock(elapsed)} done so far. It waits for you, and the run stays on your plan.` : 'Your numbers wait for you, and the run stays on your plan.'}</p>
+          <button className="btn lime" onClick={later}>Resume later</button>
+          <button className="btn ghost" onClick={mode === 'live' ? logNow : save}>Finish now</button>
+          <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={discard}>{reopen ? 'Discard changes' : 'Discard run'}</button>
         </div>
       </Sheet>
     </div>

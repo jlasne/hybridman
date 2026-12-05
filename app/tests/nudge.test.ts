@@ -1351,5 +1351,16 @@ const schedOf = (x: { day: string; hm: string; sit: Situation; slot?: Nudge['slo
   // Friday is not an unopened session day: the ladder waits for 2 later ones (Sat 9, Mon 11), so never before Tue 12
   ok('moved to Friday: the moved first session never counts toward the ladder', !lq.some((x) => x.situation.startsWith('ladder') && x.day < '2027-01-12'), brief(lq))
 }
+// v1.8 beta 6, "This week is different": a "No training" period keeps coach messages quiet on its dates, other kinds do not
+{
+  const now = st('2026-12-06', '12:00')
+  const s0 = ready(trained(state(SAM), 2), now)
+  const off = { ...s0, profile: { ...SAM, away: [{ kind: 'off' as const, from: '2026-12-07', to: '2026-12-13' }] } }
+  const bw = { ...s0, profile: { ...SAM, away: [{ kind: 'bodyweight' as const, from: '2026-12-07', to: '2026-12-13' }] } }
+  const inP = (l: { day: string }[]) => l.filter((x) => x.day >= '2026-12-07' && x.day <= '2026-12-13')
+  ok('away off: messages on the period dates without it', inP(planAt(s0, now)).length > 0, brief(planAt(s0, now)))
+  ok('away off: no coach message on the period dates', inP(planAt(off, now)).length === 0, brief(planAt(off, now)))
+  ok('away bodyweight: messages keep coming', inP(planAt(bw, now)).length > 0, brief(planAt(bw, now)))
+}
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

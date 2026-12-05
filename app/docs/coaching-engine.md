@@ -1,8 +1,8 @@
 # Hybridman coaching engine: what the app decides, and why
 
-Version 1.5, 4 December 2026. Owner: product team. To validate: Diogo.
+Version 1.8 beta 6, 5 December 2026. Owner: product team. To validate: Diogo.
 
-**tl;dr** The app coaches with fixed, readable rules. No AI decides a load or a run. The member does 3 things: says how they feel, ticks their sets, ends the session. Everything else adapts on its own and explains itself in one sentence. Each rule below lists its trigger, its effect, the reason behind it and the numbers we chose. All numbers are our defaults until Diogo validates them. Each rule has a scenario test (`npm run test:coach`, 140 tests).
+**tl;dr** The app coaches with fixed, readable rules. No AI decides a load or a run. The member does 3 things: says how they feel, ticks their sets, ends the session. Everything else adapts on its own and explains itself in one sentence. Each rule below lists its trigger, its effect, the reason behind it and the numbers we chose. All numbers are our defaults until Diogo validates them. Each rule has a scenario test (`npm run test:coach`, 500 tests).
 
 ---
 
@@ -51,7 +51,7 @@ How to read each rule: **Trigger** (what the app sees) → **Action** (what chan
 | One miss | First session under the range | Same weight, target the bottom of the range | Gives the member a second chance |
 | **Warm-up sets** (new) | Main lift at 30 kg or more | 60 kg+: 40% × 5, 60% × 3, 80% × 1. Under 60 kg: 50% × 8, 75% × 3. Not logged | Prepares joints and nervous system, low fatigue (Fradkin et al., 2010) |
 | **Blocks alternate** (new) | Lifters past year 1 | Odd blocks: main lift 4 to 6 reps (was 6 to 8), 3 min rest. Even blocks: main lift 6 to 8 reps, 2.5 min rest. The hinge day (lower body B) sits 1 rep lower: 5 to 7, and 3 to 5 in a strength block | Periodized programmes beat non-periodized ones for strength (Williams et al., 2017) |
-| **Load re-based on a new rep range** (new) | First session of a block with a different range | New load = estimated max (Epley) converted to the new top reps, × 0.97. In a deload week, −10%, and the why line names that final weight (1.5) | No guessing when reps change |
+| **Load re-based on a new rep range** (new) | First session of a block with a different range | New load = estimated max (Epley) converted to the new top reps, × 0.97. In a deload week, −20% (never under the empty bar), and the why line names that final weight (1.5, 1.8 beta 6) | No guessing when reps change |
 | **Accessory rotation** (new) | New block | Accessory slots switch between the 2 best moves for the member's kit. Main lifts never rotate | Variety keeps progress going, main lifts stay comparable (Kassiano et al., 2022) |
 | Readiness: Tired | Check-in before the session | 1 set less per move (min 2), no load increase | Training tired still counts; chasing records does not |
 | Readiness: Sore | Check-in | Loads held, swap suggested | Avoid loading a sore area |
@@ -60,7 +60,7 @@ How to read each rule: **Trigger** (what the app sees) → **Action** (what chan
 | **Start weight question** (1.5, v1.6 members) | Strength session, main lift with no logged set, no max of its own and no barbell max that maps to it, member past year 1, signed up before 1.7 | 1 question in the check-in, before "How do you feel today?": the heaviest recent set, in kg (step 2.5, the dumbbell step per hand) and reps (1, 3, 5 or 8). "I don't know" starts light and is never asked again. 2 lifts per check-in at most. Accessories are never asked. v1.7 sign-ups answer the numbers guide instead | One set calibrates an accessory. A main lift started blind costs a session |
 | **Numbers guide** (1.7) | v1.7 sign-up, after the plan reveal, before session 1. No session starts until it is done | One question per screen, each with "I don't know": the best recent set (kg and reps) for each lift family in her week (gym and home: back squat, bench press, deadlift; dumbbells: goblet squat, then dumbbell bench and dumbbell RDL per hand). One answer starts every lift of its family through the ratios below (the bench answer starts the overhead press). "I don't know" starts the whole family light. Asked once: never again, even when the week changes. A member with a logged session, or anyone who signed up before 1.7, never sees it (the start weight question covers their missing lifts) | The plan she saw on the reveal does not move. The numbers only set first loads and the graph's rate |
 | **Dumbbell to dumbbell** (1.7) | Dumbbell lift with no barbell number, a dumbbell set on its family | Its start comes from that set through both ratios: dumbbell press = 0.25 / 0.36 of the dumbbell bench set | A dumbbell member never gives a barbell number |
-| **Start weight from a known number** (1.5) | First session on a lift with a known number | Order: the member's own set on that lift, then an onboarding max through its ratio, then a set on the barbell lift through the same ratio. Load = estimated max (Epley) converted to the top of the range, × 0.92: about 3 reps left. Example: 100 kg × 5 gives 85 kg × 8, or 90 kg × 6 in a strength block. Deload −10%, a painful zone −20%. The why line names the set and the weight shown, no RPE | A recent set is a number most lifters know. A tested 1-rep max is rare |
+| **Start weight from a known number** (1.5) | First session on a lift with a known number | Order: the member's own set on that lift, then an onboarding max through its ratio, then a set on the barbell lift through the same ratio. Load = estimated max (Epley) converted to the top of the range, × 0.92: about 3 reps left. Example: 100 kg × 5 gives 85 kg × 8, or 90 kg × 6 in a strength block. Deload −20% (never under the empty bar), a painful zone −20%. The why line names the set and the weight shown, no RPE | A recent set is a number most lifters know. A tested 1-rep max is rare |
 
 **Level (1.7):** the coaching answer alone sets it: "New to training" is beginner, every other answer intermediate. Lifts given in the numbers guide never change the level or the plan. They only refine the graph's monthly rate: all lifts under 60 kg squat, 40 kg bench, 70 kg deadlift give the beginner rate (8%); 2 lifts at 140, 110 or 180 kg and more give the advanced rate (1%).
 
@@ -70,10 +70,45 @@ How to read each rule: **Trigger** (what the app sees) → **Action** (what chan
 
 ## 3. Fatigue and deload
 
+Deload v2 (1.8 beta 6). The old week (90% loads, 1 set less) cut about 25% of sets. Athletes name "too heavy" and "too much volume" as the top reasons a deload fails (Rogerson 2024), and a cut of 25% or less is too small (Travis 2020). All numbers sit in `DELOAD` (`src/engine/plan.ts`).
+
 | Rule | Trigger | Action | Why |
 |---|---|---|---|
-| Planned deload | Every 5th week | 90% loads, 1 set less, runs 25 to 35 min | 4 weeks of build, 1 to absorb it |
-| **Deload brought forward** (new, automatic) | 3 fatigue signals or more in 10 days | The current week becomes a deload. The planned one, if 1 or 2 weeks later, is skipped | Fatigue is a pattern, not one number |
+| Planned deload | Every 5th week | Lifting and running deload in the same week. Same days, same sessions, same main lifts | Strain counts across all sessions (Foster 1998, Meeusen 2013). Keep frequency and multi-joint lifts (Bell 2023) |
+| **Deload brought forward** (automatic) | 3 fatigue signals or more in 10 days | The current week becomes a deload, in its stricter running form. The planned one, if 1 or 2 weeks later, is skipped | Deload when fatigued, whatever the week (Bell 2023: 100% agree). Fatigue is a pattern, not one number |
+| **Taper wins** | A calendar deload on the taper week, race week or week after (weeks to race 1, 0, −1) | Skipped: the taper or after-race rules apply, cuts never stack. A deload 2 weeks out is kept: it keeps speed work, so it works as week 1 of a 2-week taper | Tapers of 8 to 14 days that cut volume 41 to 60% work best (Bosquet 2007, Wang 2023) |
+
+**Lifting in a deload week**
+
+| Item | Rule | Why |
+|---|---|---|
+| Sets | Half, rounded up, 2 at least: main 4 to 2, beginners 3 to 2, other moves 3 to 2, maintenance 2 stays 2. Replaces the comeback and taper set cuts (no stacking) | Coaches cut volume 30 to 50% (Bell 2022, Travis 2020) |
+| Accessories | Lateral raise, biceps and triceps slots leave for the week. Core moves stay | Drop accessories first (Bell 2023: 85.7%, Pritchard 2016) |
+| Load | 80% of the last build-week load, reps at the bottom of the range, never under the light start (the empty bar on a barbell). A load already at that floor stays | About 4 to 6 reps in reserve: "6 at 80% instead of 3 at 90%" (Bell 2022) |
+| Effort | Every deload move says "Stop every set with 4 or more reps left". No focus bonus | Effort drives recovery on its own (Moran-Navarro 2017) |
+| Known-max start, block re-base | 20% lighter, same floor; the why line names the weight shown | Same rule on every path |
+| Bodyweight reps | About 60% of the last lowest set, 1 at least, and 2 under it from 3 reps up. Slow negatives: 3 per set. Timed moves: same seconds; row-erg at an easy effort | A 3-rep floor would send weak members to failure |
+| Pull-ups and dips with a belt | 80% of the total load (body + belt), minus body weight, rounded to the 2.5 kg plate | 80% of the belt alone is about 93% of the real load |
+| Comeback inside a deload | The lower of the comeback factor and 80% | No double cut |
+| Warm-up sets | Kept. They scale from the working weight | The lift stays practised, nothing heavy |
+
+**Resume after the deload.** Progression ignores sets logged in a deload week: "last time", the two-miss rule and the block re-base read build weeks only. Example: 100 kg × 8 in week 4, 80 kg × 6 in the deload, back to 100 kg (or 105 kg if earned) in week 6. A move met only in a deload week resumes from the deload weight / 0.8, rounded down to the plate step. Deload-week intervals never tune the next intervals.
+
+**Running in a deload week**
+
+| Item | Planned deload | Brought forward |
+|---|---|---|
+| Runs | Same number | Same number |
+| Easy and long runs | Build minutes × 0.65 (−35%), or × 0.75 (−25%) when the build week runs under 150 min, rounded down to 5 min so the cut is never smaller than stated (50 min becomes 35, not 40). Floors: easy 20 min, long 30 min, never longer than the build run | × 0.6 (−40%), same floors |
+| Easy pace | Unchanged, zone 2 | Unchanged |
+| Intervals | 400 m reps at 5 km pace, "fast but relaxed", 2 min jog between. Count: half of week 4's interval distance / 400 m, 4 to 8 reps (beginners 4) | Removed: an easy run (× 0.6) ending with 4 strides of 20 s, 60 s walk back |
+| Run-walk | Same stage, 25% fewer repeats, 2 at least | Same |
+| Weekly run cap | Off | Off |
+| Week after | Nothing to add: new-block week 1 runs about 15 to 20% under week 4 | Easy and long runs × 0.9 for 1 week, as the cap still reads the week before the deload (Pfitzinger: 10 to 15% under plan) |
+
+Why: keep intensity and frequency, cut volume (Bosquet 2007, Wang 2023); keep a little speed (McConell 1993: 4 weeks of easy running only made 5 km slower); fatigue-driven version easy only (Pfitzinger, Nuuttila 2022). The old fixed 25 and 35 min gave random cuts from −22% to −77%.
+
+No full week off: 1 week of complete rest left squat strength about 4.5 kg lower (Coleman 2024).
 
 Fatigue signals counted over 10 days:
 - a lifting session averaging RPE 9.5+;
@@ -81,9 +116,9 @@ Fatigue signals counted over 10 days:
 - an interval session rated 9.5/10 or more;
 - a check-in "Tired" or "Sore".
 
-Guards: no early deload in week 1, within 2 weeks of another deload, during a comeback, or in the 2 weeks around a race.
+Guards: no early deload in week 1, within 2 weeks of another deload, during a comeback, or in the taper week, race week and week after. Removing a logged session (1.8 beta 6) undoes an early deload it tipped: the logs left score under 3 on the day it fired, and no session was logged in that week after it.
 
-**Numbers to validate:** 3 signals, 10 days, the RPE thresholds.
+**Numbers to validate:** 3 signals, 10 days, the RPE thresholds; sets × 0.5, load × 0.8, 4 reps in reserve, bodyweight reps × 0.6; runs × 0.65, × 0.75 under 150 min, × 0.6 early, floors 20 and 30 min, run-walk × 0.75, 400 m reps, × 0.9 the week after an early deload. Founder choices (5 Dec 2026): beginners get the full deload in block 1; runners under 150 min a week get runs 25% shorter.
 
 ---
 
@@ -166,6 +201,8 @@ Races shape hybrid plans only. A strength-only member keeps the date for the cou
 | 0 (race week) | Easy runs −50%. Long run → 20-min shakeout. Intervals: half the reps, 400 m max | 1 set less. No leg session in the 3 days before the race. Nothing on race day or after |
 | −1 (week after) | No intervals, runs −40%, all easy | Normal plan |
 
+No calendar deload lands on weeks 1, 0 or −1: the taper wins (section 3).
+
 **Why:** a 2-week taper that cuts volume by 40 to 60% while keeping intensity gives the best race performance (Mujika and Padilla, 2003).
 
 **Limits:** marathon long runs stop at 150 min (hybrid members, not marathon specialists). HYROX, ATHX and DEKA have no station work yet (no videos, not validated by Diogo).
@@ -193,10 +230,19 @@ The anchor is the competition date, else the target date. The dashboard counts d
 
 | Rule | Trigger | Action |
 |---|---|---|
-| Missed session | A planned day passes without a log | The week reshuffles onto free days. If it does not fit, the least important session drops. Never 2 sessions in one day |
+| Missed session | A planned day passes without a log | The week reshuffles onto free days. If it does not fit, the least important session drops. The coach never puts 2 sessions in one day; she can, when she chooses it (Edit, Do another session) |
 | **Sign-up day** (1.3.1) | First week | The sign-up day always gets a session, even if it is not one of the member's days. Week 1 holds at most the weekly session count. Members come to train: A "rest day" on day 1 breaks momentum |
 | **Short first week** (1.3.1) | Sign-up mid-week | Order: lower body, easy run, upper body, then the rest. Intervals come last. The app does not know the member's pace yet. Day 1 must not be a hard session |
-| **Travel week** (new) | 1 tap in Plan: "Away or no gym this week?" | Every session switches to its dumbbell version for that week only |
+| **This week is different** (1.8 beta 6, replaces the travel week) | The member picks a situation and dates in the button at the bottom of the Week screen: "This week" (today to Sunday) or chosen dates, 28 days at most | 4 situations, below. The plan goes back to normal on its own after the last day. Deloads, the taper and every other rule still apply on top |
+| · No training | Dates set as "No training" | Sessions on those days move to free training days after the period in the same week (most important first, never 2 in a day), else they pause. A paused session is never missed: no "Missed" chip, no reshuffle onto a day off, no missed-session message. Coach messages stay quiet on those dates (race day and race eve excepted). The first session back, until one is logged, is lighter: loads at 90% and 1 fewer set, or a run 20% shorter, or intervals with 25% fewer reps. A comeback ramp (12+ days without a log), a deload week or race week already lighten it, so it does not stack |
+| · Bodyweight only | Dates set as "Bodyweight only" | Lifting sessions use the bodyweight kit: push-ups, air squats, single-leg RDLs, pike push-ups, doorframe rows, prone pulls, reverse lunges, planks. A move with no bodyweight version leaves (main lifts never: the slot takes the closest move). Runs as planned |
+| · Another gym | Dates set as "Another gym" and its equipment (Full gym, Home gym, Dumbbells only, Bodyweight) | Lifting sessions use that kit for those dates. Runs as planned |
+| · Less time | Dates set as "Less time" | Lifting sessions keep the main lift and the next 2 moves; accessories and focus finishers go. Runs as planned |
+| · Not in my gym, during a period | "Not in my gym" in a session of a Bodyweight or Another gym period | The swap holds for that period's sessions only. Her home plans and her Profile list stay the same |
+| **Leave or undo a session** (1.8 beta 6) | Leaving mid-session, or a done session from Today or Plan | Every logged set saves as a draft. Leaving: "Resume later" (lime) keeps the draft and the session stays to do; "Finish now" logs the done sets; "Discard" drops them. A done session can be reopened to add sets (its date and check-in stay) or removed after a confirmation. The plan, next loads, fatigue score and coach messages recompute from the logs left. Same for runs |
+| **Starting point** (1.8 beta 6) | First set of a weighted move with no weight history, once per move | A short coach sheet: pick a weight you can lift for every rep with 3 to 4 reps left, a concrete hint (empty bar, light dumbbells). After set 1 she taps reps left: 5 or more is Up, 3 or 4 is Keep, 2 or fewer is Down; the next sets move one step |
+| **Edit a session** (1.8 beta 6) | "Edit session" on the session sheet of any session to come, from Today or Program's week | Swap a move (the in-workout ranking: same pattern, her kit, never a move marked "Not in my gym"), add one (3 sets at the end, the coach's usual range for its kind), remove one (main lifts can be swapped, never removed), change sets (1 to 8), reps or load, or move it to another day. The sets, reps and load screen shows her usual numbers (a build week, before any deload, taper, comeback or pain cut), and only the fields she changes are saved: the others stay with the coach (a new block's rep range, the next loads). Each change asks "Just this session" (that week only) or "All next ones" (every session of that type from that week on). The coach keeps the rest on her choice: a deload halves her sets (2 at least) and takes her load to 80%, the moves she added leave the deload week like the accessories, the taper takes the same share off, a comeback or a painful zone lightens her load, and once she logs the move in a build week, progression runs from her sets (a deload-week log never ends her pick). A day already taken: the 2 sessions trade days, or she keeps both. "Back to the coach's plan" clears her changes |
+| · Heavy week line | A change that adds legs 2 days in a row (or intervals the day after legs, legs the day after the long run), 2 sessions on one day, more sessions than her training days, or 25% more lifting sets in the week | One blue line before she confirms. She decides; nothing is blocked. A week the coach built itself never shows it |
 | **Weekly recap** (new) | Monday to Wednesday | Card with last week's sessions, km and sets, plus what changes this week and why. Closes in 1 tap |
 | Session notes | Any adjustment | Shown on the session preview, the workout and the run brief |
 | **Focus metrics** (1.4) | Member stars up to 2 metrics in Progress | Starred lift: goes first in every session that has it, +1 set. Starred move missing from the plan: 2 sets at the end of the first session of its body region. 5 km time: intervals +1 rep. Longer distances and zone 2 pace: long run (or easy run) +10% time. A starred run is the last session dropped in a busy week. Extra lifting capped at 10% of the week's sets (min 2). Paused on deload, comeback and race weeks. Shown before confirming, and as a note on each session |
@@ -221,7 +267,7 @@ The anchor is the competition date, else the target date. The dashboard counts d
 | After a run | Time, distance, effort, optional heart rate | Prefilled |
 | End of session | "Any pain?" | Optional, default "No pain" |
 | Sign-up | Priority, competition or target, body numbers for the calorie target (sex, age, height, weight, goal weight: stored on the phone only, never sent to support) | 1 question per screen |
-| Anytime | Race date, travel week | Optional |
+| Anytime | Race date, This week is different, edit a session to come | Optional |
 
 ---
 
@@ -237,7 +283,7 @@ The anchor is the competition date, else the target date. The dashboard counts d
 
 1. Priorities: runs per week and caps (section 1).
 2. Two-miss rule, warm-up percentages, block rep ranges, accessory rotation (section 2).
-3. Fatigue signals and threshold (section 3).
+3. Fatigue signals and threshold, deload v2 numbers (section 3).
 4. Comeback percentages (section 4).
 5. Pain limits and the movement-to-zone map (section 5).
 6. Run volume table, 10% cap, run-walk stages (section 6).
@@ -246,6 +292,8 @@ The anchor is the competition date, else the target date. The dashboard counts d
 9. Rules for Build muscle, Lose fat and Stay consistent targets (section 7).
 10. The run-walk start stage for "10 to 30 min" non-stop, and the light start weights at every level (sections 2 and 9).
 11. Session time parts (10 min warm-up, 75 s warm-up sets, 90 s changeovers, 5 min cool-down) and the goal-change ramp (20% a week, 3 weeks at most, half the new plan to start) (section 8).
+12. This week is different: the first session back at 90% with 1 fewer set (runs 20% shorter), the bodyweight moves, "Less time" keeping 3 moves (section 8).
+13. Edit a session: her sets read against the coach's (a deload halves them, the taper takes the same share), the heavy-week line at 25% more sets (section 8).
 
 ---
 
@@ -265,27 +313,39 @@ The anchor is the competition date, else the target date. The dashboard counts d
 | Session time (`strengthTime`, `strengthMinutes`), goal-change weeks and ramp (`planFor`, `rampCap`, `setCuts`, `runRamp`) | `src/engine/plan.ts` |
 | Goal change: record and preview (`retarget`, `retargetPreview`, `rampOf`) | `src/engine/retarget.ts` |
 | Duration format (`fmtDur`) | `src/engine/dates.ts` |
-| Scenario tests (140) | `tests/coach.test.ts`, run `npm run test:coach` |
+| This week is different: periods, kits, the first session back, the week line (`awayOn`, `awaySetup`, `awayProfile`, `backFrom`, `withAway`, `endAway`); applied in `weekPlan` and `reconcile`, quiet coach messages in `planNudges` | `src/engine/away.ts`; sheet `src/ui/AwaySheet.tsx` |
+| Edit a session: her changes, the day moves, the heavy-week line (`editOf`, `applyEdit`, `applyDays`, `editPatch`, `editWarning`); applied in `weekPlan`, her load in `suggest` | `src/engine/edits.ts`; sheet `src/ui/EditSession.tsx` (opened from `src/screens/SessionPreview.tsx`) |
+| Scenario tests (500) | `tests/coach.test.ts`, run `npm run test:coach` |
 
 ---
 
 ## References
 
+- Bell L et al. Deloading practices of strength and physique coaches (interviews). Front Sports Act Living, 2022.
+- Bell L et al. Deloading: a Delphi consensus of strength and physique coaches. Sports Med Open 9:87, 2023.
+- Bosquet L et al. Effects of tapering on performance: a meta-analysis. Med Sci Sports Exerc 39(8), 2007.
 - Bickel CS, Cross JM, Bamman MM. Exercise dosing to retain resistance training adaptations in young and older adults. Med Sci Sports Exerc, 2011.
+- Coleman M et al. Gaining more from doing less? The effects of a one-week deload period during supervised resistance training. PeerJ, 2024.
 - Fradkin AJ, Zazryn TR, Smoliga JM. Effects of warming-up on physical performance: a systematic review with meta-analysis. J Strength Cond Res, 2010.
 - Kassiano W et al. Does varying resistance exercises promote superior muscle hypertrophy and strength gains? A systematic review. J Strength Cond Res, 2022.
+- McConell GK et al. Reduced training volume and intensity in runners (10 trained runners). Int J Sports Med 14(1), 1993.
+- Morán-Navarro R et al. Recovery after resistance training leading or not to failure. Eur J Appl Physiol, 2017.
 - Mujika I, Padilla S. Detraining: loss of training-induced physiological and performance adaptations. Sports Med, 2000.
 - Mujika I, Padilla S. Scientific bases for precompetition tapering strategies. Med Sci Sports Exerc, 2003.
 - Nielsen RO et al. Excessive progression in weekly running distance and risk of running-related injuries. J Orthop Sports Phys Ther, 2014.
+- Rogerson D, ..., Bell L. Deloading practices of competitive strength and physique athletes (survey, n = 246). Sports Med Open, 2024.
 - Schumann M et al. Compatibility of concurrent aerobic and strength training for skeletal muscle size and function: an updated systematic review and meta-analysis. Sports Med, 2022.
 - Seiler S. What is best practice for training intensity and duration distribution in endurance athletes? Int J Sports Physiol Perform, 2010.
 - Silbernagel KG et al. Continued sports activity, using a pain-monitoring model, during rehabilitation in patients with Achilles tendinopathy. Am J Sports Med, 2007.
 - Spiering BA et al. Maintaining physical performance: the minimal dose of exercise needed to preserve endurance and strength over time. J Strength Cond Res, 2021.
+- Travis SK et al. Tapering and peaking maximal strength (narrative review). Sports 8:125, 2020.
+- Wang Z et al. Tapering in endurance athletes: a meta-analysis. PLoS One 18(5):e0282838, 2023.
 - Williams TD et al. Comparison of periodized and non-periodized resistance training on maximal strength: a meta-analysis. Sports Med, 2017.
 - Wilson JM et al. Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises. J Strength Cond Res, 2012.
 
 ## Changelog
 
+- **1.8 beta 6 (5 Dec 2026)**: "This week is different" replaces the travel week: No training (plan pauses, nothing missed, quiet messages, lighter first session back), Bodyweight only, Another gym, Less time, for this week or chosen dates, back to normal on its own. Deload v2: half the sets, loads at 80% (never under the empty bar), 4 reps left, accessories out; runs 35% shorter (25% under 150 min a week), intervals as 400 m reps at 5 km pace; an early deload runs 40% shorter and easy only, then 10% under plan for 1 week; run-walk 25% fewer repeats; no calendar deload on the taper week, race week or week after; progression ignores deload-week sets. Edit a session from Today or Program: swap, add or remove a move, sets, reps or load, another day, for this session or all next ones; deloads, the taper and progression keep working on her choice; one line when the week gets heavy. "Build your own" one tap from Plan. Leave a session as a draft, reopen or remove a done one; the starting-point sheet for a first weight.
 - **1.8 (Dec 2026)**: realistic session time (warm-up, warm-up sets, changeovers, cool-down); durations read "2h30"; goal changes start next Monday once the week is trained, show what changes first, and ramp run minutes and hard sets 20% a week at most.
 
 - **1.7 (4 Dec 2026)**: numbers guide after the reveal, asked once, with "I don't know" on every screen and a hard gate before session 1; light start for "I don't know" at every level; level from the coaching answer alone, guide lifts refine the graph's rate only; dumbbell to dumbbell start weights; race kinds ATHX, DEKA FIT, DEKA MILE, DEKA STRONG (trained like HYROX), powerlifting, streetlifting, physique (countdown only), "No date yet"; targets of 10, 15 or 20 weeks ending on a deload, through the focus rules; countdown and load graph to the competition or target date.

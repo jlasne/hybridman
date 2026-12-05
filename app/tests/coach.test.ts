@@ -4,7 +4,7 @@ import { weekPlan, runPlan, plannedExercises, sessionsFor, baseMins, deloadWeek,
 import { guessExercise } from '../src/engine/focus'
 import { suggest, warmupFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
 import { GLOSSARY } from '../src/data/glossary'
-import { comeback, fatigue, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain, weeksToRace } from '../src/engine/coach'
+import { comeback, fatigue, FATIGUE_THRESHOLD, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain, weeksToRace } from '../src/engine/coach'
 import { projection, inferExperience, rateLevel, loadProjection, graphLift } from '../src/engine/onboarding'
 import { iso, addDays, mondayOf, todayLocal, weekIndexOf, dateOf, parseIso, weekday, fmtDur as fmtDurT } from '../src/engine/dates'
 import { guideSteps, needsSetup, liftAnswer, runAnswer, fiveKAnswer, guidePatch, liftPreview, type GuideStep } from '../src/engine/guide'
@@ -18,6 +18,10 @@ import { programChange as pgChange, draftFor as pgDraft, currentProgram as pgCur
 import { altSuggest, rankAlternatives, swapPlanned, notInGymPatch, undoNotInGymPatch } from '../src/engine/swap'
 import { firstChoices, firstMove, firstPending, firstRoll, signupIso } from '../src/engine/plan'
 import { byId as exById, SETUP_EQUIPMENT as SETUP_EQ, available as exAvailable } from '../src/data/exercises'
+import { putDraft, dropDraft, draftOf, draftSets, removeLog, reopenStrength, reopenRun, strengthLogOf, startWord, startNext, DRAFT_DAYS, type StrengthDraft } from '../src/engine/draft'
+import type { AppState, Away, PlannedSession } from '../src/engine/types'
+import { awayGonePatch, awayOn, currentAway, endAway, thisWeek, validAway, withAway } from '../src/engine/away'
+import { addOptions, addedDose, changeLine, editOf, editPatch, editSets, editWarning, nominalSets, patched, type EditChange, type EditScope } from '../src/engine/edits'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -146,7 +150,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const strW = 5 // block 2 = strength block for intermediates
   const m = plannedExercises(base, 'lower', strW, [])[0]
   ok('strength block: main lift 4-6 reps', m.repMin === 4 && m.repMax === 6, [m.repMin, m.repMax])
-  const logs: Log[] = [sq(4, 0, 100, [8, 8, 8, 8])]
+  const logs: Log[] = [sq(3, 0, 100, [8, 8, 8, 8])]
   const sg = suggest(base, logs, m, strW)
   ok('new rep range: load re-based on estimated max (8 reps at 100 kg -> 6 reps at 100 kg)', sg.weight! >= 100 && sg.tag === 'start' && sg.reps === 6, sg)
   const a0 = plannedExercises(base, 'lower', 0, [])[1].exId, a1 = plannedExercises(base, 'lower', 5, [])[1].exId
@@ -223,7 +227,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const beg = program({ ...str, experience: 'beginner' }, S)
   ok('strength only, beginner: 3 sets of 5 to 8 reps, no strength block', beg.name === 'Strength foundation' && beg.line.includes('3 sets of 5 to 8 reps') && beg.line.includes('top of its range'), beg)
   const dl = program(str, D)
-  ok('deload week: same name, deload line with the deload sets', dl.name === 'Volume block' && dl.line.startsWith('Deload week') && dl.line.includes(`${plannedExercises(str, 'lower', D, [])[0].sets} sets on main lifts at 90%`) && !/run/i.test(dl.line), dl)
+  ok('deload week: same name, deload line with the deload sets', dl.name === 'Volume block' && dl.line.startsWith('Deload week') && dl.line.includes('half the sets, loads at 80%') && dl.line.includes(`${plannedExercises(str, 'lower', D, [])[0].sets} sets on main lifts`) && !/run/i.test(dl.line), dl)
   const bal = program(base, V)
   ok('balanced: name and main-lift dose from the plan', bal.name === 'Balanced hybrid' && bal.line.includes(dose(base, V)) && bal.line.includes('lighter in week 15'), bal)
   const sf: Profile = { ...base, priority: 'strength' }
@@ -267,7 +271,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const hv = suggest(me, [], pe(me, 5, []), 5)
   ok('same set in a strength block: 90 kg x 6', hv.weight === 90 && hv.reps === 6, hv)
   const dl = suggest(me, [], pe(me, 4, []), 4)
-  ok('deload week: 10% lighter, and the text names the weight shown', dl.weight === 75 && dl.why.startsWith(`Starting at ${dl.weight} kg`), dl)
+  ok('deload week: 20% lighter (85 kg x 0.8 = 68, on the 5 kg step: 70), and the text names the weight shown', dl.weight === 70 && dl.why.startsWith(`Starting at ${dl.weight} kg`) && dl.why.includes('20% lighter'), dl)
   const both = suggest({ ...me, baselines: { squat: 150 } }, [], x, F)
   ok('own set on the lift beats an onboarding max', both.weight === 85, both)
   const old = suggest(me, [sq(F - 1, 0, 120, [8, 8, 8, 8])], x, F)
@@ -507,7 +511,8 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
   ok('time: every lifting session 40 to 80 min, on 5s', all.filter((x) => x.kind === 'strength').every((x) => x.durationMin % 5 === 0 && x.durationMin >= 40 && x.durationMin <= 80), all.filter((x) => x.kind === 'strength').map((x) => [x.id, x.durationMin]))
   ok('time: runs keep their planned time, nothing hidden added', all.filter((x) => x.kind === 'run').every((x) => x.durationMin === x.run!.totalMin))
   ok('time: an easy run stays about 30 min (strength first)', dur(hy, 'easy') >= 25 && dur(hy, 'easy') <= 35, dur(hy, 'easy'))
-  ok('time: a deload week is 10 to 30% shorter', ['lower', 'upper', 'full_b'].every((id) => { const a = dur(hy, id, 3), d = dur(hy, id, 4); return d <= a * 0.9 && d >= a * 0.7 }), ['lower', 'upper', 'full_b'].map((id) => [dur(hy, id, 3), dur(hy, id, 4)]))
+  // Half the sets and no accessories; warm-up, warm-up sets and cool-down stay, so the session is 20 to 55% shorter
+  ok('time: a deload week is 20 to 55% shorter', ['lower', 'upper', 'full_b'].every((id) => { const a = dur(hy, id, 3), d = dur(hy, id, 4); return d <= a * 0.8 && d >= a * 0.45 }), ['lower', 'upper', 'full_b'].map((id) => [dur(hy, id, 3), dur(hy, id, 4)]))
   const travel = weekPlan(hy, 1, { assign: {}, note: '', seen: true, setup: 'dumbbells' }, []).filter((x) => x.kind === 'strength')
   ok('time: a travel week stays 40 to 80 min', travel.every((x) => x.durationMin >= 40 && x.durationMin <= 80), travel.map((x) => x.durationMin))
   const lo = wk(hy).find((x) => x.id === 'lower')!
@@ -774,7 +779,7 @@ import { shapeOf as shapeOfP } from '../src/engine/retarget'
   // The coach keeps loads, deloads, paces and the taper on a custom week
   const cw5 = Array.from({ length: 6 }, (_, k) => W + k).find((x) => deloadWeek(own, x))!
   const dl = weekPlan({ ...own, firstDay: null }, cw5, undefined, [])
-  ok('coach keeps: a custom week still deloads (1 fewer set, shorter runs)', dl.every((x) => x.deload) && dl.some((x) => x.notes?.some((n) => n.k === 'deload')))
+  ok('coach keeps: a custom week still deloads (half the sets, shorter runs)', dl.every((x) => x.deload) && dl.some((x) => x.notes?.some((n) => n.k === 'deload')))
   const raceW = W + 3
   const rOwn: Profile = { ...own, firstDay: null, race: { kind: 'hyrox', date: iso(dateOf(start, raceW, 5)) }, custom: { base: 'hyrox', sessions: ['lower', 'upper', 'long'] } }
   ok('coach keeps: the taper on a custom week (race next week: runs 30% shorter)', weekPlan(rOwn, raceW - 1, undefined, []).some((x) => x.notes?.some((n) => n.k === 'taper')))
@@ -898,7 +903,7 @@ import { addedStart, addedMax as addedMaxOf, bodyKg } from '../src/engine/progre
   const light = addedStart(at(g, { w: 5, r: 1 }), 'pull-up', PU)
   ok('added max under one plate of working load: body weight, reps from the estimated max', !!light && light.added === null && light.reps >= 1 && suggest(at(g, { w: 5, r: 1 }), [], PU, 0).weight === null, light)
   const dl = suggest(a20, [], { ...PU, deload: true }, 0)
-  ok('added max: deload takes 10% off the total (lighter or fewer reps than the normal start)', (dl.weight ?? 0) * 100 + dl.reps < (s20.weight ?? 0) * 100 + s20.reps && dl.tag === 'start', dl)
+  ok('added max: deload takes 20% off the total (lighter or fewer reps than the normal start)', (dl.weight ?? 0) * 100 + dl.reps < (s20.weight ?? 0) * 100 + s20.reps && dl.tag === 'start', dl)
   // Review finding (beta 5): a weighted answer never starts worse than "I don't know". 88 kg, +10 kg x 5 on the 5 to 10 slot
   const g88: Profile = { ...g, body: { ...body, weightKg: 88 } }
   const PU10 = { ...PU, repMin: 5, repMax: 10 }
@@ -987,6 +992,399 @@ import { addedStart, addedMax as addedMaxOf, bodyKg } from '../src/engine/progre
   ok('after a logged session: no longer pending, no roll', !firstPending(tue, [lg], '2026-12-10') && firstRoll(tue, [lg], '2026-12-10') === null)
   ok('8 days after sign-up: the roll stops', firstRoll(tue, [], '2026-12-16') === null && firstRoll(tue, [], '2026-12-15') === '2026-12-15')
   ok('a member with no sign-up week (firstDay null) never rolls', firstRoll({ ...tue, firstDay: null }, [], '2026-12-09') === null)
+}
+
+// v1.8 beta 6, founder R1: undo a done session (remove or reopen), leave mid-session as a draft. R3: the starting point.
+{
+  const st = (logs: Log[]): AppState => ({ version: 1, profile: base, logs, weeks: {}, skipped: {} })
+  // Remove a log: the next load recomputes from the logs left (logs drive progression)
+  const B = 11
+  const older = sq(B - 1, 0, 100, [6, 6, 6, 6], 8)
+  const latest = sq(B, 0, 100, [8, 8, 8, 8], 7, { key: `${B}:lower` })
+  const withBoth = st([older, latest])
+  const x = pe(base, B + 1, [older, latest])
+  const sBoth = suggest(base, withBoth.logs, x, B + 1)
+  const removed = removeLog(withBoth, latest.key)
+  ok('remove a log: only that session goes', removed.logs.length === 1 && removed.logs[0] === older, removed.logs.map((l) => l.key))
+  const sAfter = suggest(base, removed.logs, pe(base, B + 1, removed.logs), B + 1)
+  const sOnlyOlder = suggest(base, [older], pe(base, B + 1, [older]), B + 1)
+  ok('remove a log: the next load is what the older history gives', JSON.stringify(sAfter) === JSON.stringify(sOnlyOlder), [sAfter, sOnlyOlder])
+  ok('remove a log: the next load changes (the removed session no longer counts)', sAfter.weight !== sBoth.weight || sAfter.tag !== sBoth.tag || sAfter.reps !== sBoth.reps, [sBoth, sAfter])
+  // Fatigue (early deload, coach messages) reads the logs too: a removed hard session leaves the score
+  const hard: Log[] = [sq(W, 0, 100, [6, 6, 6], 10, { readiness: 'tired' }), run(W, 1, 'easy', 30, 5, 8), sq(W, 2, 100, [6, 6, 6], 10, { key: `${W}:upper`, sessionId: 'upper' })]
+  const f0 = fatigue(hard).score, f1 = fatigue(removeLog(st(hard), `${W}:upper`).logs).score
+  ok('remove a log: the fatigue score recomputes lower', f1 < f0, [f0, f1])
+  // An early deload the removed session tipped goes with it; a deload session already done keeps it
+  const tip: Log[] = [sq(W, 0, 100, [6, 6, 6], 10), run(W, 1, 'easy', 30, 5, 8), sq(W, 2, 100, [6, 6, 6], 10, { key: `${W}:upper`, sessionId: 'upper' })]
+  const day2 = tip[2].date
+  const early: AppState = { ...st(tip), profile: { ...base, deloads: [{ w: W, why: 'test', at: day2 }] } }
+  ok('remove a log: an early deload it tipped is undone', fatigue(tip, day2).score >= FATIGUE_THRESHOLD && !removeLog(early, `${W}:upper`).profile!.deloads, [fatigue(tip, day2).score])
+  const kept: AppState = { ...early, logs: [...tip, sq(W, 4, 80, [6, 6], 6, { key: `${W}:full`, sessionId: 'full' })] }
+  ok('remove a log: an early deload stays once a deload session was logged after it', removeLog(kept, `${W}:upper`).profile!.deloads?.length === 1)
+  ok('remove a log: an older early deload (no day stored) stays', removeLog({ ...early, profile: { ...base, deloads: [{ w: W, why: 'old' }] } }, `${W}:upper`).profile!.deloads?.length === 1)
+  ok('remove a log: its draft goes too', !draftOf(removeLog(putDraft(st([latest]), reopenStrength(latest, { key: latest.key, week: B, id: 'lower', exercises: [] } as never, '2026-12-07')), latest.key), latest.key))
+
+  // Drafts: one per session, stale ones dropped, the log drops it
+  const sess = { key: `${W}:lower`, week: W, id: 'lower', exercises: plannedExercises(base, 'lower', W, []) } as never as Parameters<typeof reopenStrength>[1]
+  const dr: StrengthDraft = { kind: 'strength', key: `${W}:lower`, week: W, sessionId: 'lower', saved: '2026-12-07', elapsedSec: 900, start: '18:05', readiness: 'tired',
+    items: sess.exercises.map((pe, k) => ({ pe, rows: Array.from({ length: pe.sets }, (_, j) => ({ w: 60, r: pe.repMin, done: k === 0 && j < 2 })), rpe: null })) }
+  const s1 = putDraft(st([]), dr)
+  ok('draft: stored by session key', draftOf(s1, dr.key) === dr && draftSets(dr) === 2)
+  const old: StrengthDraft = { ...dr, key: '1:upper', saved: '2026-11-01' }
+  const s2 = putDraft(putDraft(st([]), old), dr)
+  ok(`draft: one older than ${DRAFT_DAYS} days is dropped at the next save`, !draftOf(s2, '1:upper') && !!draftOf(s2, dr.key))
+  ok('draft: dropped on discard', !draftOf(dropDraft(s1, dr.key), dr.key))
+  // Resume later then finish: only the done sets are logged, with the first start and the check-in
+  const lg = strengthLogOf(dr, 1500, '2026-12-08')
+  ok('draft finished: done sets only, moves with none left out', lg.exercises.length === 1 && lg.exercises[0].sets.length === 2, lg.exercises)
+  ok('draft finished: keeps the first start and the check-in', lg.start === '18:05' && lg.readiness === 'tired' && lg.date === '2026-12-08', lg)
+  ok('draft resumed: the session is still to do (no log until she finishes)', s1.logs.length === 0)
+
+  // Reopen a done session: logged sets stay done, planned moves not logged come back to do, the day is kept
+  const done: StrengthLog = { type: 'strength', key: `${W}:lower`, week: W, sessionId: 'lower', date: dIso(W, 0), durationSec: 2400, start: '07:10', readiness: 'sore',
+    exercises: [{ exId: sess.exercises[0].exId, rpe: 8, sets: [{ w: 100, r: 5, done: true }, { w: 100, r: 5, done: true }] }, { exId: 'goblet-squat', rpe: 7, sets: [{ w: 20, r: 10, done: true }] }] }
+  const ro = reopenStrength(done, sess, '2026-12-09')
+  const p0 = sess.exercises[0]
+  ok('reopen: logged sets come back done', ro.items[0].rows.slice(0, 2).every((r) => r.done && r.w === 100), ro.items[0].rows)
+  ok('reopen: a move finished early gets its sets left back, at her last weight', ro.items[0].rows.length === Math.max(2, p0.sets) && ro.items[0].rows.slice(2).every((r) => !r.done && r.w === 100 && r.r === 5), [p0.sets, ro.items[0].rows])
+  ok('reopen: a move swapped in keeps its sets and gets a plan shape', ro.items[1].pe.exId === 'goblet-squat' && ro.items[1].rows.length === 1 && ro.items[1].pe.repMin > 0, ro.items[1])
+  ok('reopen: planned moves not logged come back to do', ro.items.length === 2 + sess.exercises.filter((x) => x.exId !== sess.exercises[0].exId && x.exId !== 'goblet-squat').length && ro.items.slice(2).every((x) => x.rows.every((r) => !r.done)))
+  const added = { ...ro, items: ro.items.map((x, k) => (k === 0 ? { ...x, rows: [...x.rows, { w: 100, r: 4, done: true }] } : x)) }
+  const relog = strengthLogOf(added, 2700, '2026-12-09')
+  ok('reopen then save: the extra set is in, the day, start and check-in stay', relog.exercises[0].sets.length === 3 && relog.date === dIso(W, 0) && relog.start === '07:10' && relog.readiness === 'sore' && relog.key === done.key, relog)
+  ok('reopen then save: moves still not done stay out', relog.exercises.length === 2)
+  const rl: RunLog = run(W, 1, 'easy', 32, 5.4, 5, { avgHr: 142 })
+  const rr = reopenRun(rl, '2026-12-09')
+  ok('reopen a run: the log form comes back filled', rr.mode === 'log' && rr.dist === 5.4 && rr.mins === 32 && rr.hr === 142 && rr.base?.date === rl.date, rr)
+
+  // R3: one word after the first set of a new move, from the reps left (3 to 4 left is the target, never the red)
+  ok('starting point: 5+ reps left is up, 4 or 3 is keep, 2 or fewer is down', startWord(5) === 'up' && startWord(6) === 'keep' && startWord(7) === 'keep' && startWord(8) === 'down' && startWord(10) === 'down')
+  ok('starting point: next sets move one step', startNext(20, 'up', 5) === 25 && startNext(20, 'keep', 5) === 20 && startNext(8, 'down', 2) === 6 && startNext(2, 'down', 2) === 2)
+}
+
+// ---------------------------------------------------------------- v1.8 beta 6: deload v2 (docs/coaching-engine.md section 3)
+import { DELOAD, buildRunMin, deloadRunFactor, deloadKind } from '../src/engine/plan'
+import { bwDeloadReps, deloadLoad } from '../src/engine/progress'
+import { NUDGE_DECK as DECK6 } from '../src/engine/nudgeCopy'
+{
+  const r5t = (x: number) => Math.max(10, Math.round(x / 5) * 5)
+  const f5t = (x: number) => Math.max(10, Math.floor(x / 5) * 5)
+  const str: Profile = { ...base, mode: 'strength', fiveK: null, days: [0, 1, 3, 4] } // lower, upper, lower_b, upper_b
+  const exs = (q: Profile, id: Parameters<typeof plannedExercises>[1], w: number, logs: Log[] = []) => plannedExercises(q, id, w, logs)
+  // Lifting: sets
+  ok('deload v2: main 4 sets to 2, other moves 3 to 2', exs(str, 'lower', 3)[0].sets === 4 && exs(str, 'lower', 4)[0].sets === 2 && exs(str, 'lower', 3)[1].sets === 3 && exs(str, 'lower', 4)[1].sets === 2, exs(str, 'lower', 4).map((e) => e.sets))
+  const beg: Profile = { ...str, experience: 'beginner' }
+  ok('deload v2: beginner main 3 sets to 2', exs(beg, 'lower', 3)[0].sets === 3 && exs(beg, 'lower', 4)[0].sets === 2)
+  const rfp: Profile = { ...base, priority: 'run' }
+  const mid = sessionsFor(rfp).find((id) => id === 'full_a' || id === 'lower') as 'full_a' | 'lower'
+  ok('deload v2: maintenance 2 sets stay 2, never below 2', exs(rfp, mid, 4)[1].sets === 2 && [str, beg, rfp, base].every((q) => sessionsFor(q).filter((id) => !['easy', 'long', 'intervals'].includes(id)).every((id) => exs(q, id, 4).every((e) => e.sets >= 2))))
+  // Accessories out, core kept
+  const acc = (w: number) => exs(str, 'upper', w).some((e) => exById(e.exId).pattern === 'raise')
+  ok('deload v2: accessories leave the deload week only', acc(3) && !acc(4) && acc(5), [acc(3), acc(4), acc(5)])
+  ok('deload v2: core moves stay', exs(str, 'lower', 4).some((e) => exById(e.exId).pattern === 'core'))
+  ok('deload v2: deloadKind', deloadKind(str, 4) === 'planned' && deloadKind(str, 3) === null && deloadKind({ ...str, deloads: [{ w: 2, why: 'x' }] }, 2) === 'early')
+  // Load: 80% of the last build week, bottom of the range
+  const m4 = exs(base, 'lower', 4)[0]
+  const d1 = suggest(base, [sq(3, 0, 100, [8, 8, 8, 8])], m4, 4)
+  ok('deload v2: 80% of 100 kg = 80 kg, reps at the bottom, the why names the weight and 4 or more', d1.weight === 80 && d1.reps === m4.repMin && d1.tag === 'deload' && d1.why.includes('80 kg') && d1.why.includes('4 or more'), d1)
+  // Barbell floor
+  const OHP = { slot: 'upper_b.0', exId: 'ohp', sets: 2, repMin: 6, repMax: 8, rest: 150, main: true, deload: true }
+  const ohp = (kgx: number): StrengthLog => ({ type: 'strength', key: '3:upper_b', week: 3, sessionId: 'upper_b', date: dIso(3, 1), durationSec: 3600, exercises: [{ exId: 'ohp', rpe: 8, sets: [{ w: kgx, r: 8, done: true }] }] })
+  const f1 = suggest(base, [ohp(22.5)], OHP, 4), f2 = suggest(base, [ohp(20)], OHP, 4)
+  ok('deload v2: never under the empty bar (22.5 kg x 0.8 = 18 gives 20, not 17.5)', f1.weight === 20 && /empty bar/.test(f1.why), f1)
+  ok('deload v2: a load already at the floor stays', f2.weight === 20 && deloadLoad(exById('ohp'), 15) === 15, f2)
+  // Block re-base in a deload week: 20% lighter than the plain re-base
+  const reLogs = [sq(3, 0, 100, [8, 8, 8, 8])]
+  const pe9 = exs(base, 'lower', 9)[0]
+  const reD = suggest(base, reLogs, pe9, 9), reN = suggest(base, reLogs, { ...pe9, deload: false }, 9)
+  ok('deload v2: block re-base in a deload week is about 20% lighter', reD.tag === 'start' && reD.weight! <= reN.weight! * 0.8 + 2.5 && reD.weight! >= reN.weight! * 0.8 - 2.5 && reD.why.includes('20% lighter'), [reD, reN.weight])
+  // Bodyweight: about 60%, 2 under the lowest set from 3 reps
+  ok('deload v2: bodyweight reps 10 -> 6, 4 -> 2, 3 -> 1, 2 -> 1, 1 -> 1', [10, 4, 3, 2, 1].map(bwDeloadReps).join() === '6,2,1,1,1', [10, 4, 3, 2, 1].map(bwDeloadReps))
+  const PUP = { slot: 'upper.3', exId: 'pull-up', sets: 2, repMin: 5, repMax: 10, rest: 120, main: false, deload: true }
+  const pu = (w: number, reps: number[]): StrengthLog => ({ type: 'strength', key: `${w}:upper`, week: w, sessionId: 'upper', date: dIso(w, 1), durationSec: 3600, exercises: [{ exId: 'pull-up', rpe: 8, sets: reps.map((r) => ({ w: 0, r, done: true })) }] })
+  const bwd = suggest(base, [pu(3, [10, 10, 11])], PUP, 4)
+  ok('deload v2: pull-ups 10 reps last time -> 6, half the sets', bwd.reps === 6 && bwd.tag === 'deload' && bwd.sets === 2, bwd)
+  const plank = suggest(base, [{ ...sq(3, 0, 0, []), exercises: [{ exId: 'plank', rpe: 6, sets: [{ w: 0, r: 45, done: true }, { w: 0, r: 40, done: true }] }] }], { ...PUP, exId: 'plank', repMin: 30, repMax: 60 }, 4)
+  ok('deload v2: timed moves keep their seconds', plank.reps === 40 && plank.tag === 'deload', plank)
+  // Resume: progression ignores deload-week logs
+  const ed: Profile = { ...base, deloads: [{ w: 2, why: 'fatigue' }] }
+  const pe3 = exs(ed, 'lower', 3)[0]
+  const res = suggest(ed, [sq(1, 0, 100, [8, 8, 8, 8]), sq(2, 0, 80, [6, 6])], pe3, 3)
+  ok('deload v2: the week after a deload resumes from 100 kg (+5 earned), never 80', res.weight === 105 && res.tag === 'up', res)
+  const resB = suggest(base, [sq(3, 0, 100, [8, 8, 8, 8]), sq(4, 0, 80, [6, 6])], exs(base, 'lower', 5)[0], 5)
+  ok('deload v2: block change after the deload re-bases from the build-week sets', resB.tag === 'start' && resB.weight! >= 100, resB)
+  const resP = suggest(ed, [pu(1, [8, 8, 8]), pu(2, [5, 5])], { ...PUP, deload: false }, 3)
+  ok('deload v2: bodyweight resumes from the build week (8 -> 9)', resP.reps === 9, resP)
+  const only = suggest(ed, [sq(2, 0, 80, [6, 6])], pe3, 3)
+  ok('deload v2: a move met only in a deload resumes from deload weight / 0.8 (80 -> 100)', only.weight === 100, only)
+  // No stacking: comeback week 1 inside a deload week
+  const cbd: Profile = { ...base, deloads: [{ w: W, why: 'x' }] }
+  const cbLogs = [sq(W - 5, 0, 100, [8, 8, 8, 8])]
+  const cbe = pe(cbd, W, cbLogs)
+  const cbs = suggest(cbd, cbLogs, cbe, W)
+  ok('deload v2: comeback week 1 in a deload: 2 sets, the lower factor (70%)', cbe.sets === 2 && cbs.weight === 70, [cbe.sets, cbs])
+  // Running: easy and long minutes from the build week
+  const B3 = 14 // block 3 deload (week 14)
+  const mins = (q: Profile, id: 'easy' | 'long', w: number, logs: Log[] = []) => runPlan(q, id, w, logs).totalMin
+  const want = (q: Profile, id: 'easy' | 'long', w: number) => Math.min(baseMins(q, id, w), Math.max(id === 'long' ? 30 : 20, f5t(baseMins(q, id, w) * deloadRunFactor(q, w))))
+  const ids = sessionsFor(base)
+  const bal5: Profile = { ...base, days: [0, 1, 2, 3, 5] } // easy, intervals and long
+  ok('deload v2: balanced intermediate in block 3 runs over 150 min, so -35%', buildRunMin(bal5, B3) >= 150 && deloadRunFactor(bal5, B3) === DELOAD.run, buildRunMin(bal5, B3))
+  ok('deload v2: 4 days with 2 runs stays under 150 min, so -25%', buildRunMin(base, B3) < 150 && deloadRunFactor(base, B3) === DELOAD.runLow, buildRunMin(base, B3))
+  ok('deload v2: easy and long = build minutes x 0.65, rounded down to 5', (['easy', 'long'] as const).filter((id) => ids.includes(id)).every((id) => mins(base, id, B3) === want(base, id, B3) && mins(base, id, B3) < baseMins(base, id, B3)), (['easy', 'long'] as const).map((id) => [mins(base, id, B3), baseMins(base, id, B3)]))
+  const begSf: Profile = { ...base, experience: 'beginner', priority: 'strength' }
+  ok('deload v2: under 150 min a week the cut is 25%, floors 20 and 30 min', buildRunMin(begSf, 4) < 150 && deloadRunFactor(begSf, 4) === DELOAD.runLow && sessionsFor(begSf).filter((id): id is 'easy' | 'long' => id === 'easy' || id === 'long').every((id) => mins(begSf, id, 4) === want(begSf, id, 4) && mins(begSf, id, 4) >= (id === 'long' ? 30 : 20)), [buildRunMin(begSf, 4), mins(begSf, 'easy', 4)])
+  const mara: Profile = { ...base, days: [0, 1, 2, 3, 5], priority: 'run', race: { kind: 'marathon', date: dIso(B3 + 4, 6) } }
+  ok('deload v2: marathon race block, the long run is cut from its real size', deloadWeek(mara, B3) && mins(mara, 'long', B3) === want(mara, 'long', B3) && baseMins(mara, 'long', B3) > 90, [mins(mara, 'long', B3), baseMins(mara, 'long', B3)])
+  // Weekly run minutes 30 to 40% under the build week (no floor applies)
+  const easyLong = (q: Profile, w: number) => weekPlan(q, w, undefined, []).filter((x) => x.id === 'easy' || x.id === 'long').reduce((a, x) => a + x.durationMin, 0)
+  const cut = (q: Profile) => 1 - easyLong(q, B3) / easyLong(q, B3 - 1)
+  ok('deload v2: easy and long run minutes 30 to 40% under the week before (balanced block 3, marathon block)', [bal5, mara].every((q) => cut(q) >= 0.3 && cut(q) <= 0.4), [cut(bal5), cut(mara)])
+  // Planned deload intervals
+  const iv = runPlan(base, 'intervals', B3)
+  const reps = iv.steps.filter((x) => x.kind === 'run')
+  ok('deload v2: intervals 400 m reps at 5 km pace (no +5%), zone 3, 4 to 8 reps, about half of week 4', reps.every((x) => x.distanceM === 400 && x.pace === 300 && x.zone === 3) && reps.length >= 4 && reps.length <= 8 && reps.length === Math.min(8, Math.max(4, Math.round((5 + 2) * 1000 / 2 / 400))), reps.length)
+  ok('deload v2: beginners get 4 reps', runPlan({ ...base, experience: 'beginner' }, 'intervals', B3).steps.filter((x) => x.kind === 'run').length === 4)
+  // Early deload: easy only, strides, x0.6
+  const ear: Profile = { ...base, deloads: [{ w: 12, why: '3 tired check-ins' }] }
+  const eiv = runPlan(ear, 'intervals', 12)
+  ok('deload v2: early deload, intervals become easy + 4 strides of 20 s', eiv.type === 'easy' && eiv.steps.filter((x) => x.label.startsWith('Stride')).length === 4 && eiv.steps.filter((x) => x.label.startsWith('Stride')).every((x) => x.durationSec === 20) && !eiv.steps.some((x) => x.label.startsWith('Rep')), eiv.steps.map((x) => x.label))
+  ok('deload v2: early deload runs x 0.6', deloadRunFactor(ear, 12) === DELOAD.runEarly && (['easy', 'long'] as const).filter((id) => ids.includes(id)).every((id) => mins(ear, id, 12) === want(ear, id, 12)))
+  ok('deload v2: week after an early deload, runs 10% under plan', (['easy', 'long'] as const).filter((id) => ids.includes(id)).every((id) => mins(ear, id, 13) === r5t(baseMins(ear, id, 13) * 0.9)) && runPlan(ear, 'easy', 13).notes!.some((n) => /early deload/.test(n.text)))
+  const tuneLogs = [run(11, 5, 'intervals', 45, 8, 6), run(12, 5, 'intervals', 40, 6, 5)]
+  ok('deload v2: deload-week intervals never tune the next ones', !runPlan(ear, 'intervals', 13, tuneLogs).notes!.some((n) => n.k === 'tune') && runPlan(base, 'intervals', 13, tuneLogs).notes!.some((n) => n.k === 'tune'))
+  // Run-walk
+  const wk: Profile = { ...base, runBase: false }
+  const wr = (w: number) => runPlan(wk, 'easy', w).steps.filter((x) => x.kind === 'run').length
+  ok('deload v2: run-walk, same stage, 25% fewer repeats (8 -> 6)', wr(3) === 8 && wr(4) === 6 && runPlan(wk, 'easy', 4).walk === 0, [wr(3), wr(4)])
+  // Hybrid: one week for both modes
+  ok('deload v2: lifting and running deload in the same week', weekPlan(base, B3, undefined, []).every((x) => x.deload))
+  // Race: the taper wins
+  const rc = (n: number): Profile => ({ ...base, priority: 'strength', race: { kind: 'half', date: dIso(B3 + n, 6) } }) // strength first: no maintenance, main lifts 4 sets
+  ok('deload v2: calendar deload skipped at 1, 0 and -1 weeks to race, kept at 2', !deloadWeek(rc(1), B3) && !deloadWeek(rc(0), B3) && !deloadWeek(rc(-1), B3) && deloadWeek(rc(2), B3))
+  const tw = weekPlan(rc(1), B3, undefined, [])
+  const twL = tw.find((x) => x.id === 'lower')!
+  ok('deload v2: taper week instead: taper notes, no deload note, sets cut once', tw.every((x) => !x.deload) && !tw.some((x) => x.notes?.some((n) => n.k === 'deload')) && twL.notes!.some((n) => n.k === 'taper') && twL.exercises[0].sets === 3, twL.exercises.map((e) => e.sets))
+  ok('deload v2: no deload in the taper, race or after-race weeks of a race plan', Array.from({ length: 30 }, (_, w) => w).every((w) => { const t = weeksToRace(rc(4), w); return t == null || ![1, 0, -1].includes(t) || !deloadWeek(rc(4), w) }))
+  // Copy
+  const d2 = DECK6.find((t) => t.id === 'week_deload.2')!
+  ok('deload v2: week_deload.2 says half the sets at 80%', d2.body.startsWith('Half the sets, loads at 80%'), d2.body)
+  ok('deload v2: no deload copy says 90% or 1 fewer set', !DECK6.filter((t) => t.situation === 'week_deload').some((t) => /90%|fewer set/.test(t.body + t.title)) && !/90%|fewer set/.test(GLOSSARY.find((t) => t.k === 'deload')!.def))
+  const notes = [...weekPlan(base, B3, undefined, []), ...weekPlan(str, 4, undefined, []), ...weekPlan(ear, 12, undefined, [])].flatMap((x) => x.notes ?? []).filter((n) => n.k === 'deload').map((n) => n.text)
+  ok('deload v2: notes say half the sets at 80%, no em dash, sentences under 30 words', notes.length > 0 && notes.every((t) => !/90%|\u2014/.test(t) && t.split(/[.:] /).every((x) => x.split(' ').length < 30)) && notes.some((t) => t.includes('half the sets, loads at 80%')), notes)
+  ok('deload v2: strength-only notes never mention runs', weekPlan(str, 4, undefined, []).every((x) => !(x.notes ?? []).some((n) => /run/i.test(n.text))) && weekPlan({ ...str, deloads: [{ w: 12, why: 'x' }] }, 12, undefined, []).every((x) => !(x.notes ?? []).some((n) => /run/i.test(n.text))))
+}
+
+// v1.8 beta 6: "This week is different" (founder R4, engine/away.ts): 4 kinds, dates, back to normal after
+{
+  const X = W + 2 // a build week (block start), never a deload
+  const fromX = dIso(X, 0), toX = dIso(X, 6)
+  const per = (kind: 'off' | 'bodyweight' | 'gym' | 'short', o: Partial<Away> = {}, p: Profile = base): Profile => ({ ...p, away: [{ kind, from: fromX, to: toX, ...o }] })
+  const plain = weekPlan(base, X, undefined, [])
+  const exIds = (xs: PlannedSession[]) => xs.map((x) => `${x.id}@${x.day}:${x.exercises.map((e) => `${e.exId}x${e.sets}`).join(',')}:${x.run?.totalMin ?? ''}`).join('|')
+  // (1) No training
+  const off = weekPlan(per('off'), X, undefined, [])
+  ok('away off: every session paused, none on a day', off.every((x) => x.day == null && x.away === 'off'), off.map((x) => [x.id, x.day, x.away]))
+  ok('away off: paused why says nothing counts as missed', off.every((x) => /^Paused: no training .* Nothing counts as missed\.$/.test(x.why)), off.map((x) => x.why))
+  ok('away off: nothing to reconcile, so nothing missed (Sunday)', reconcile(per('off'), X, 6, undefined, [], []) === null)
+  ok('away off: the week line comes first and names the day back', weekFocus(per('off'), X, [])[0]?.startsWith('No training') && weekFocus(per('off'), X, [])[0].includes('picks up on'), weekFocus(per('off'), X, []))
+  // Partial period: sessions move to free training days after it, else pause, never stacked
+  const every: Profile = { ...base, days: [0, 1, 2, 3, 4, 5, 6] }
+  const pe1 = weekPlan(every, X, undefined, [])
+  const freeDay = [0, 1, 2, 3, 4, 5, 6].find((k) => !pe1.some((x) => x.day === k))
+  const part = weekPlan({ ...every, away: [{ kind: 'off', from: fromX, to: dIso(X, 1) }] }, X, undefined, [])
+  const daysP = part.filter((x) => x.day != null).map((x) => x.day!)
+  ok('away off, Mon to Tue: no session on those days, none stacked', daysP.every((k) => k > 1) && new Set(daysP).size === daysP.length, part.map((x) => [x.id, x.day]))
+  ok('away off, Mon to Tue: one session moves to the free day after, one pauses', freeDay != null && freeDay > 1 && daysP.includes(freeDay) && part.filter((x) => x.away === 'off' && x.day == null).length === 1, { freeDay, part: part.map((x) => [x.id, x.day, x.away]) })
+  ok('away off: reconcile never moves a session onto a day off', (() => { const r = reconcile({ ...every, away: [{ kind: 'off', from: dIso(X, 3), to: dIso(X, 4) }] }, X, 2, undefined, [], []); return !r || Object.values(r.assign).every((d) => d == null || (d !== 3 && d !== 4)) })())
+  // Auto return and the lighter first session back
+  const back = weekPlan(per('off'), X + 1, undefined, [sq(X - 2, 3, 100, [8, 8, 8, 8])])
+  const norm = weekPlan(base, X + 1, undefined, [sq(X - 2, 3, 100, [8, 8, 8, 8])])
+  const first = back.filter((x) => x.day != null).sort((a, b) => a.day! - b.day!)[0]
+  ok('away: the week after, no session is away and every day holds', back.every((x) => !x.away) && back.filter((x) => x.day != null).length === norm.filter((x) => x.day != null).length)
+  ok('away off: first session back is lighter, with its note', first.notes!.some((n) => n.k === 'return' && n.text.startsWith('First session back after 7 days off') || n.k === 'return' && n.text.startsWith('First run back after 7 days off')), first.notes)
+  if (first.kind === 'strength') {
+    const nf = norm.find((x) => x.id === first.id)!
+    ok('away off: first session back, 1 fewer set and loads at 90%', first.exercises.every((e, i) => e.sets === Math.max(2, nf.exercises[i].sets - 1) && e.ret?.factor === 0.9), first.exercises.map((e) => [e.sets, e.ret?.factor]))
+    const sg = suggest(per('off'), [sq(X - 2, 3, 100, [8, 8, 8, 8])], first.exercises[0], X + 1)
+    ok('away off: first squat back at 90 kg (90% of 100)', sg.weight === 90, sg)
+  }
+  ok('away off: only the first session back is lighter', back.filter((x) => x.notes?.some((n) => n.k === 'return')).length === 1)
+  const after = [sq(X - 2, 3, 100, [8, 8, 8, 8]), { ...sq(X + 1, 0, 90, [8, 8, 8]), key: `${X + 1}:lower` }]
+  ok('away off: once a session is logged after the period, the plan is back to normal', !weekPlan(per('off'), X + 1, undefined, after).some((x) => x.notes?.some((n) => n.k === 'return')))
+  ok('away off: 2 weeks later, back to the usual plan', exIds(weekPlan(per('off'), X + 3, undefined, [])) === exIds(weekPlan(base, X + 3, undefined, [])))
+  // (2) Bodyweight only
+  const bw = weekPlan(per('bodyweight'), X, undefined, [])
+  ok('away bodyweight: every lift is a bodyweight move, main lifts included', bw.filter((x) => x.kind === 'strength').every((x) => x.setup === 'bodyweight' && x.away === 'bodyweight' && x.exercises.length >= 2 && x.exercises.every((e) => exAvailable(exById(e.exId), SETUP_EQ.bodyweight))), bw.map((x) => x.exercises.map((e) => e.exId)))
+  ok('away bodyweight: runs kept as planned', bw.filter((x) => x.kind === 'run').every((x) => x.run!.totalMin === plain.find((y) => y.id === x.id)!.run!.totalMin && x.day === plain.find((y) => y.id === x.id)!.day))
+  ok('away bodyweight: a note names the period', bw.filter((x) => x.kind === 'strength').every((x) => x.notes!.some((n) => n.k === 'travel' && n.text.startsWith('Bodyweight only until'))))
+  ok('away bodyweight: other setups never pick the new bodyweight moves', ['gym', 'home', 'dumbbells'].every((st) => Array.from({ length: 10 }, (_, w) => w).every((w) => weekPlan({ ...base, setup: st as Profile['setup'] }, w, undefined, []).every((x) => x.exercises.every((e) => !['air-squat', 'single-leg-rdl', 'pike-push-up', 'door-row', 'prone-pull'].includes(e.exId))))))
+  // (3) Another gym
+  const db = weekPlan(per('gym', { setup: 'dumbbells' }), X, undefined, [])
+  ok('away gym, dumbbells only: moves fit that kit', db.filter((x) => x.kind === 'strength').every((x) => x.setup === 'dumbbells' && x.away === 'gym' && x.exercises.every((e) => exAvailable(exById(e.exId), SETUP_EQ.dumbbells))), db.map((x) => x.exercises.map((e) => e.exId)))
+  ok('away gym: note says moves picked for dumbbells only', db.filter((x) => x.kind === 'strength').every((x) => x.notes!.some((n) => n.text.startsWith('Another gym until') && n.text.includes('dumbbells only'))))
+  const same = weekPlan(per('gym', { setup: 'gym' }), X, undefined, [])
+  ok('away gym, same kit as home: same moves, still flagged away', exIds(same) === exIds(plain) && same.filter((x) => x.day != null).every((x) => x.away === 'gym'))
+  ok('away gym: back to the usual moves after', exIds(weekPlan(per('gym', { setup: 'dumbbells' }), X + 1, undefined, [])) === exIds(weekPlan(base, X + 1, undefined, [])))
+  // "Not in my gym" during the period holds for the period only
+  const dbP = per('gym', { setup: 'dumbbells' })
+  const up = db.find((x) => x.id === 'upper')
+  if (up) {
+    const slot = up.exercises[0].slot, from = up.exercises[0].exId
+    const gone: Profile = { ...dbP, away: awayGonePatch(dbP, fromX, { exId: from, slot, to: 'push-up', date: fromX }) }
+    const inP = weekPlan(gone, X, undefined, []).find((x) => x.id === 'upper')!
+    const outP = weekPlan(gone, X + 1, undefined, []).find((x) => x.id === 'upper')!
+    ok('away: "Not in my gym" holds in the period', inP.exercises[0].exId === 'push-up', inP.exercises.map((e) => e.exId))
+    ok('away: "Not in my gym" leaves the home plan alone', outP.exercises[0].exId === plain.find((x) => x.id === 'upper')!.exercises[0].exId && !gone.notInGym?.length && !Object.keys(gone.swaps).length)
+  } else ok('away gym: the test plan has an upper session', false, db.map((x) => x.id))
+  // (4) Less time
+  const sh = weekPlan(per('short'), X, undefined, [])
+  ok('away short: 3 moves at most, main lift kept, shorter', sh.filter((x) => x.kind === 'strength').every((x) => { const pl = plain.find((y) => y.id === x.id)!; return x.exercises.length <= 3 && x.exercises.some((e) => e.main) && x.durationMin <= pl.durationMin && x.exercises.length < pl.exercises.length }), sh.map((x) => [x.id, x.exercises.length, x.durationMin]))
+  ok('away short: runs kept', sh.filter((x) => x.kind === 'run').every((x) => x.run!.totalMin === plain.find((y) => y.id === x.id)!.run!.totalMin))
+  ok('away short: the note counts the moves dropped', sh.filter((x) => x.kind === 'strength').every((x) => x.notes!.some((n) => /^Less time until .*: main lift kept, \d extra moves? dropped\./.test(n.text))))
+  // Deload and taper still apply
+  const Dl = W + 1 // deload week
+  const dbw = weekPlan({ ...base, away: [{ kind: 'bodyweight', from: dIso(Dl, 0), to: dIso(Dl, 6) }] }, Dl, undefined, [])
+  ok('away bodyweight in a deload week: deload sets and bodyweight moves', deloadWeek(base, Dl) && dbw.filter((x) => x.kind === 'strength').every((x) => x.deload && x.setup === 'bodyweight' && x.exercises.every((e) => e.sets <= 2)), dbw.map((x) => x.exercises.map((e) => e.sets)))
+  ok('away off in a deload week: paused, first session back not lighter twice', weekPlan({ ...base, away: [{ kind: 'off', from: dIso(Dl, 0), to: dIso(Dl, 2) }] }, Dl, undefined, []).every((x) => !x.notes?.some((n) => n.k === 'return')))
+  // Dates
+  ok('away: "This week" runs today to Sunday', thisWeek('2026-12-09').from === '2026-12-09' && thisWeek('2026-12-09').to === '2026-12-13' && thisWeek('2026-12-13').to === '2026-12-13')
+  ok('away: dates from today on, 28 days at most', validAway({ from: '2026-12-07', to: '2027-01-03' }, '2026-12-07') && !validAway({ from: '2026-12-07', to: '2027-01-04' }, '2026-12-07') && !validAway({ from: '2026-12-06', to: '2026-12-08' }, '2026-12-07') && !validAway({ from: '2026-12-09', to: '2026-12-08' }, '2026-12-07'))
+  const hist: Profile = { ...base, away: [{ kind: 'off', from: '2026-11-02', to: '2026-11-08' }, { kind: 'short', from: '2026-12-07', to: '2026-12-13' }] }
+  const re = withAway(hist, { kind: 'bodyweight', from: '2026-12-09', to: '2026-12-20' }, '2026-12-07')
+  ok('away: a new period replaces the one to come, past ones stay', re.length === 2 && re[0].kind === 'off' && re[1].kind === 'bodyweight', re)
+  const mid = withAway({ ...base, away: [{ kind: 'off', from: '2026-12-07', to: '2026-12-13' }] }, { kind: 'short', from: '2026-12-09', to: '2026-12-13' }, '2026-12-09')
+  ok('away: changing a running period keeps its past days (ends yesterday)', mid.length === 2 && mid[0].kind === 'off' && mid[0].to === '2026-12-08' && awayOn({ away: mid }, '2026-12-07')?.kind === 'off' && awayOn({ away: mid }, '2026-12-10')?.kind === 'short', mid)
+  const ended = endAway(hist, '2026-12-10')
+  ok('away: back to normal now ends it yesterday', ended?.length === 2 && ended[1].to === '2026-12-09' && awayOn({ away: ended }, '2026-12-10') === null)
+  ok('away: a period to come is cancelled outright', endAway(hist, '2026-12-05')?.length === 1)
+  ok('away: currentAway finds the period covering today or the next one', currentAway(hist, '2026-12-05')?.kind === 'short' && currentAway(hist, '2026-12-14') === null)
+  // Old saves: no away field, the old travel week override still reads
+  ok('away: an old save without periods plans as before', exIds(weekPlan({ ...base, away: undefined }, X, undefined, [])) === exIds(plain))
+  ok('away: an old travel week (week override) still gives dumbbell moves', weekPlan(base, X, { assign: {}, note: '', seen: true, setup: 'dumbbells' }, []).filter((x) => x.kind === 'strength').every((x) => x.exercises.every((e) => exAvailable(exById(e.exId), SETUP_EQ.dumbbells))))
+  // Copy: no em dash, sentences under 30 words, strength-only never reads about runs
+  const strOnly: Profile = { ...base, mode: 'strength', days: [0, 2, 4] }
+  const lines = [...(['off', 'bodyweight', 'gym', 'short'] as const).flatMap((k) => [...weekFocus(per(k, { setup: 'home' }), X, []), ...weekPlan(per(k, { setup: 'home' }), X, undefined, []).flatMap((x) => [x.why, ...(x.notes ?? []).map((n) => n.text)])]), ...back.flatMap((x) => (x.notes ?? []).map((n) => n.text))]
+  ok('away copy: no em dash, sentences under 30 words', lines.every((t) => !t.includes('—') && t.split(/[.:] /).every((x) => x.split(' ').length < 30)), lines.filter((t) => t.includes('—')))
+  ok('away copy: strength-only week lines never mention runs', (['off', 'bodyweight', 'gym', 'short'] as const).every((k) => !weekFocus(per(k, { setup: 'home' }, strOnly), X, []).some((t) => /run/i.test(t))))
+}
+
+// ---------- Edit a session or the program (v1.8 beta 6, founder R2, engine/edits.ts) ----------
+{
+  const X = W // a build week (W + 1 is the deload)
+  const T0 = dIso(X, 0)
+  const ids = (xs: PlannedSession[], id: string) => xs.find((x) => x.id === id)!.exercises.map((e) => e.exId)
+  const sessOf = (p: Profile, weeks: Record<number, import('../src/engine/types').WeekOverride>, w: number, id: string, logs: Log[] = []) => weekPlan(p, w, weeks[w], logs).find((x) => x.id === id)!
+  const plainX = weekPlan(base, X, undefined, [])
+  const lower = plainX.find((x) => x.id === 'lower')!
+  const hinge = lower.exercises[1]
+  const alt = rankAlternatives(exById(hinge.exId), 'gym', { exclude: lower.exercises.map((e) => e.exId) })[0].id
+  const run1 = (p: Profile, weeks: Record<number, import('../src/engine/types').WeekOverride>, ch: EditChange, scope: EditScope, w = X, id = 'lower', logs: Log[] = []) => {
+    const x = editPatch(p, weeks, logs, sessOf(p, weeks, w, id, logs), ch, scope, T0)
+    return patched(p, weeks, w, x)
+  }
+  // Swap: just this session, all next ones
+  const once = run1(base, {}, { k: 'swap', slot: hinge.slot, to: alt }, 'once')
+  ok('edit swap once: this session takes the new move', ids(weekPlan(once.p, X, once.weeks[X], []), 'lower')[1] === alt, ids(weekPlan(once.p, X, once.weeks[X], []), 'lower'))
+  ok('edit swap once: next weeks keep the coach move', [X + 2, X + 5].every((w) => ids(weekPlan(once.p, w, once.weeks[w], []), 'lower').join() === ids(weekPlan(base, w, undefined, []), 'lower').join()) && !once.p.edits)
+  ok('edit swap once: stored on the week, the session reads as edited', !!once.weeks[X].edits?.lower && weekPlan(once.p, X, once.weeks[X], []).find((x) => x.id === 'lower')!.edited === true)
+  const all = run1(base, {}, { k: 'swap', slot: hinge.slot, to: alt }, 'all')
+  ok('edit swap all: this week and the next ones', [X, X + 2, X + 6].every((w) => ids(weekPlan(all.p, w, all.weeks[w], []), 'lower')[1] === alt) && all.p.edits?.lower?.from === X)
+  ok('edit swap all: weeks before it keep the coach move', ids(weekPlan(all.p, X - 1, undefined, []), 'lower')[1] !== alt)
+  ok('edit swap all: Profile.swaps untouched', JSON.stringify(all.p.swaps) === '{}')
+  // Remove: a non-main move goes, a main lift never
+  const off = run1(base, {}, { k: 'off', slot: lower.exercises[2].slot }, 'all')
+  const offX = weekPlan(off.p, X + 2, undefined, []).find((x) => x.id === 'lower')!
+  ok('edit remove all: the move leaves every next session, the session is shorter', offX.exercises.length === lower.exercises.length - 1 && !offX.exercises.some((e) => e.slot === lower.exercises[2].slot) && offX.durationMin <= lower.durationMin)
+  const offMain = run1(base, {}, { k: 'off', slot: lower.exercises[0].slot }, 'once')
+  ok('edit remove: a main lift is never removed', weekPlan(offMain.p, X, offMain.weeks[X], []).find((x) => x.id === 'lower')!.exercises[0].main)
+  // Sets, reps, load: the deload and the taper still apply on what she chose
+  const main = lower.exercises[0]
+  const dose = run1(base, {}, { k: 'dose', slot: main.slot, sets: 5, reps: [5, 6], load: 90 }, 'all')
+  const dX = sessOf(dose.p, dose.weeks, X, 'lower').exercises[0]
+  ok('edit dose all: her sets and reps this week', dX.sets === 5 && dX.repMin === 5 && dX.repMax === 6 && dX.load === 90, dX)
+  const sgX = suggest(dose.p, [], dX, X)
+  ok('edit dose: her load leads, the why line says so', sgX.weight === 90 && /Your pick: 90 kg/.test(sgX.why), sgX)
+  const dD = sessOf(dose.p, dose.weeks, X + 1, 'lower').exercises[0]
+  ok('edit dose + deload: half her sets, 80% of her load', deloadWeek(base, X + 1) && dD.deload === true && dD.sets === 3, dD)
+  const sgD = suggest(dose.p, [], dD, X + 1)
+  ok('edit dose + deload: load 80% of her pick, deload tag', sgD.tag === 'deload' && sgD.weight! < 90 && sgD.weight! >= 70, sgD)
+  const logged: Log[] = [sq(X, 0, 90, [6, 6, 6, 6, 6], 7)]
+  const afterLog = sessOf(dose.p, dose.weeks, X + 2, 'lower', logged).exercises[0]
+  ok('edit dose: once she logs the move, progression takes over from her log', afterLog.load == null && suggest(dose.p, logged, afterLog, X + 2).weight! >= 90 && !/Your pick/.test(suggest(dose.p, logged, afterLog, X + 2).why), suggest(dose.p, logged, afterLog, X + 2))
+  ok('edit dose: progression ignores nothing she logged (90 kg x 6 at RPE 7 earns the next step)', suggest(dose.p, logged, { ...afterLog, repMin: 5, repMax: 6 }, X + 2).tag === 'up')
+  // Taper: race next week takes 1 set off her sets too
+  const raceP: Profile = { ...base, race: { kind: '10k', date: dIso(X + 1, 6) } }
+  const tp = run1(raceP, {}, { k: 'dose', slot: main.slot, sets: 6, reps: [6, 8], load: null }, 'all')
+  const coachT = sessOf(raceP, {}, X, 'lower').exercises[0].sets
+  const mineT = sessOf(tp.p, tp.weeks, X, 'lower').exercises[0].sets
+  ok('edit + taper: race next week trims her sets the same share', weeksToRace(raceP, X) === 1 && mineT === editSets(coachT, 6, nominalSets(raceP, X, true)) && mineT < 6 && mineT > coachT, { coachT, mineT })
+  ok('edit + taper: the taper note stays', sessOf(tp.p, tp.weeks, X, 'lower').notes!.some((n) => n.k === 'taper'))
+  // Add a move
+  const addEx = addOptions(base, lower).flatMap((g) => g.moves)[0]
+  const add = run1(base, {}, { k: 'add', move: addedDose(addEx) }, 'all')
+  const aX = sessOf(add.p, add.weeks, X + 2, 'lower')
+  ok('edit add all: the move joins every next session at the end, 3 sets', aX.exercises[aX.exercises.length - 1].exId === addEx.id && aX.exercises[aX.exercises.length - 1].sets === 3 && aX.durationMin >= lower.durationMin)
+  const aD = sessOf(add.p, add.weeks, X + 1, 'lower')
+  ok('edit add + deload: her added move leaves the deload week like the accessories, back after it', !aD.exercises.some((e) => e.exId === addEx.id) && sessOf(add.p, add.weeks, X + 2, 'lower').exercises.some((e) => e.exId === addEx.id))
+  ok('edit sets: never under 2 in a deload (her 2 of 4 stays 2), her own 1 stays 1', editSets(2, 2, 4) === 2 && editSets(1, 1, 3) === 1 && editSets(2, 5, 4) === 3)
+  // Only the fields she touched: a sets-only change leaves the coach's reps and load
+  const setsOnly = run1(base, {}, { k: 'dose', slot: main.slot, sets: 5 }, 'all')
+  const so = setsOnly.p.edits!.lower!.moves![main.slot]
+  ok('edit dose: a sets-only change stores sets only (no reps, no load)', so.sets === 5 && so.reps == null && so.load == null, so)
+  const soX = sessOf(setsOnly.p, setsOnly.weeks, X + 2, 'lower').exercises[0]
+  const coachX2 = sessOf(base, {}, X + 2, 'lower').exercises[0]
+  ok('edit dose: sets-only keeps the coach reps in later weeks', soX.repMin === coachX2.repMin && soX.repMax === coachX2.repMax && soX.load == null)
+  // Her pick survives a deload-week log: progression ignores deload sets, so the pick still leads after it
+  const pick = run1(base, {}, { k: 'dose', slot: main.slot, load: 110 }, 'all')
+  const dlLog: Log[] = [sq(X + 1, 0, 88, [6, 6], 6)]
+  const afterDl = sessOf(pick.p, pick.weeks, X + 2, 'lower', dlLog).exercises[0]
+  ok('edit load: a deload-week log keeps her pick leading the next build week', afterDl.load === 110 && suggest(pick.p, dlLog, afterDl, X + 2).weight === 110, { load: afterDl.load, sg: suggest(pick.p, dlLog, afterDl, X + 2) })
+  ok('edit add: options never repeat a move in the session or one her kit lacks', addOptions(base, lower).flatMap((g) => g.moves).every((e) => !lower.exercises.some((x) => x.exId === e.id) && exAvailable(e, SETUP_EQ.gym)))
+  const addOnce = run1(base, {}, { k: 'add', move: addedDose(addEx) }, 'once')
+  ok('edit add once: this session only', sessOf(addOnce.p, addOnce.weeks, X, 'lower').exercises.some((e) => e.exId === addEx.id) && !sessOf(addOnce.p, addOnce.weeks, X + 2, 'lower').exercises.some((e) => e.exId === addEx.id))
+  const addOff = run1(addOnce.p, addOnce.weeks, { k: 'off', slot: 'lower.w0' }, 'all')
+  ok('edit: a move added just this session stays a this-session change', !addOff.p.edits && !sessOf(addOff.p, addOff.weeks, X, 'lower').exercises.some((e) => e.exId === addEx.id))
+  // Move to another day
+  const plainDays = Object.fromEntries(plainX.map((x) => [x.id, x.day]))
+  const free = [0, 1, 2, 3, 4, 5, 6].find((d) => !plainX.some((x) => x.day === d))!
+  const mvOnce = run1(base, {}, { k: 'day', to: free, stack: false }, 'once')
+  ok('edit move once: this week only', sessOf(mvOnce.p, mvOnce.weeks, X, 'lower').day === free && weekPlan(mvOnce.p, X + 2, undefined, []).find((x) => x.id === 'lower')!.day === plainDays.lower)
+  const busy = plainX.find((x) => x.id !== 'lower' && x.day != null)!
+  const mvAll = run1(base, {}, { k: 'day', to: busy.day!, stack: false }, 'all')
+  ok('edit move all onto a busy day: the 2 sessions trade days, this week and next', [X, X + 2].every((w) => { const pl = weekPlan(mvAll.p, w, mvAll.weeks[w], []); return pl.find((x) => x.id === 'lower')!.day === busy.day && pl.find((x) => x.id === busy.id)!.day === plainDays.lower }))
+  const mvStack = run1(base, {}, { k: 'day', to: busy.day!, stack: true }, 'all')
+  ok('edit move all, keep both: 2 sessions that day', [X, X + 2].every((w) => weekPlan(mvStack.p, w, mvStack.weeks[w], []).filter((x) => x.day === busy.day).length === 2))
+  ok('edit move: the warning names 2 sessions in a day', /^2 sessions on /.test(editWarning({ p: base, weeks: {} }, mvStack, X, []) ?? ''), editWarning({ p: base, weeks: {} }, mvStack, X, []))
+  // Heavy week: legs 2 days in a row warns once, the coach's own week never
+  const legDays = plainX.filter((x) => x.kind === 'strength' && x.id !== 'lower' && /lower|full/.test(x.id) && x.day != null)
+  const nextToLeg = (() => { for (let d = 0; d < 7; d++) if (!plainX.some((x) => x.day === d && x.id !== 'lower')) { const prev = plainX.find((x) => x.day === (d + 6) % 7); const nxt = plainX.find((x) => x.day === (d + 1) % 7); if ((prev && /lower|full/.test(prev.id) && prev.id !== 'lower') || (nxt && /lower|full/.test(nxt.id) && nxt.id !== 'lower')) return d } return null })()
+  const legsP: Profile = { ...base, mode: 'strength', days: [0, 2, 4, 5] }
+  const lp = weekPlan(legsP, X, undefined, [])
+  const lb = lp.find((x) => x.id === 'lower_b')!, la = lp.find((x) => x.id === 'lower')!
+  const after = (() => { const x = editPatch(legsP, {}, [], la, { k: 'day', to: (lb.day! + 1) % 7, stack: false }, 'once', T0); return patched(legsP, {}, X, x) })()
+  const warn = editWarning({ p: legsP, weeks: {} }, after, X, [])
+  ok('edit warning: legs 2 days in a row, one line', !!warn && /legs 2 days in a row/.test(warn) && !warn.includes('—'), { warn, legDays: legDays.length, nextToLeg })
+  ok('edit warning: a swap that changes nothing heavy says nothing', editWarning({ p: base, weeks: {} }, all, X, []) === null)
+  const heavy = run1(base, {}, { k: 'dose', slot: main.slot, sets: 8, reps: [6, 8], load: null }, 'once')
+  const heavy2 = run1(heavy.p, heavy.weeks, { k: 'dose', slot: lower.exercises[1].slot, sets: 8, reps: [8, 10], load: null }, 'once')
+  ok('edit warning: 25% more lifting sets in the week', /lifting sets this week, \d+% more than the coach’s plan/.test(editWarning({ p: base, weeks: {} }, heavy2, X, []) ?? ''), editWarning({ p: base, weeks: {} }, heavy2, X, []))
+  // Reset
+  const rs1 = run1(dose.p, dose.weeks, { k: 'reset' }, 'all')
+  ok('edit reset all: back to the coach plan', !rs1.p.edits && sessOf(rs1.p, rs1.weeks, X + 2, 'lower').exercises[0].sets === main.sets && !sessOf(rs1.p, rs1.weeks, X, 'lower').edited)
+  const rs2 = run1(once.p, once.weeks, { k: 'reset' }, 'once')
+  ok('edit reset once: the week edit goes', !rs2.weeks[X].edits && ids(weekPlan(rs2.p, X, rs2.weeks[X], []), 'lower')[1] === hinge.exId)
+  ok('edit all over once: the new rule shows this week', (() => { const r = run1(once.p, once.weeks, { k: 'swap', slot: hinge.slot, to: lower.exercises[1].exId === alt ? hinge.exId : rankAlternatives(exById(hinge.exId), 'gym', { exclude: [...lower.exercises.map((e) => e.exId), alt] })[0].id }, 'all'); return ids(weekPlan(r.p, X, r.weeks[X], []), 'lower')[1] === r.p.edits!.lower!.moves![hinge.slot].exId })())
+  // Another week's override (reconcile) keeps her edits; old saves load
+  const ovE = once.weeks[X]
+  const rc = reconcile(once.p, X, 6, ovE, [], [])
+  ok('edit: the missed-session rework keeps her edits', !rc || !!rc.edits?.lower)
+  ok('edit: an old save (no edits fields) plans as before', JSON.stringify(weekPlan({ ...base, edits: undefined }, X, { assign: {}, note: '', seen: true }, [])) === JSON.stringify(weekPlan(base, X, { assign: {}, note: '', seen: true }, [])) && editOf(base, X, undefined, 'lower') === null)
+  ok('edit: no change, no edited flag', plainX.every((x) => !x.edited && x.exercises.every((e) => !e.edited)))
+  // Copy
+  const chs: EditChange[] = [{ k: 'swap', slot: hinge.slot, to: alt }, { k: 'off', slot: hinge.slot }, { k: 'add', move: addedDose(addEx) }, { k: 'dose', slot: main.slot, sets: 5, reps: [5, 6], load: 90 }, { k: 'day', to: 2, stack: false }, { k: 'reset' }]
+  const cl = [...chs.map((c) => changeLine(lower, c)), warn ?? '', sgX.why, sgD.why]
+  ok('edit copy: no em dash, sentences under 30 words', cl.every((t) => !t.includes('—') && t.split(/[.:] /).every((x) => x.split(' ').length < 30)), cl)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

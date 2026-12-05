@@ -28,7 +28,7 @@ function loadLine(o: AltOption): string {
 
 export function AltSheet({ name, reason, options, canLater, canSkip, away = false, onReason, onPick, onLater, onSkip }: {
   name: string
-  /** A travel-week session (its setup differs from her usual one): "Not in my gym" holds for this trip only. */
+  /** A "This week is different" session (engine/away.ts): "Not in my gym" holds for that period only. */
   away?: boolean
   reason: SwapReason | null
   options: AltOption[]
@@ -45,7 +45,7 @@ export function AltSheet({ name, reason, options, canLater, canSkip, away = fals
         <span className="eyebrow">Swap · {name}</span>
         <h3 className="display d-m">What’s in the way?</h3>
         <div className="answer-list">
-          {REASONS.map(([r, ic, sub0]) => { const sub = away && r === 'missing' ? 'Swap it for this trip' : sub0; return (
+          {REASONS.map(([r, ic, sub0]) => { const sub = away && r === 'missing' ? 'Swap it until you are back' : sub0; return (
             <button key={r} className="answer-card" onClick={() => { haptic.pick(); onReason(r) }}>
               <span className="ico"><Icon n={ic} s={20} /></span>
               <span className="t">{SWAP_REASON_LABEL[r]}<span className="s">{sub}</span></span>
@@ -78,7 +78,7 @@ export function AltSheet({ name, reason, options, canLater, canSkip, away = fals
         </div>
       ) : <p className="small muted">No other move of this pattern fits your equipment.</p>}
       <p className="small muted alt-note">
-        {reason === 'missing' && !away ? `${name} leaves your future plans. You can bring it back in Profile.` : reason === 'missing' ? 'For this trip only. Your home plan stays the same.' : 'For this session only. Your plan stays the same.'}
+        {reason === 'missing' && !away ? `${name} leaves your future plans. You can bring it back in Profile.` : reason === 'missing' ? 'Until you are back. Your usual plan stays the same.' : 'For this session only. Your plan stays the same.'}
       </p>
       {reason === 'taken' && canLater && <button className="btn ghost" onClick={() => { haptic.tap(); onLater() }}><Icon n="repeat" s={16} /> Do it later in the session</button>}
       {reason === 'cant' && canSkip && <button className="btn ghost" onClick={() => { haptic.tap(); onSkip() }}><Icon n="skip" s={16} /> Skip it today</button>}

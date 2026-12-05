@@ -1,27 +1,29 @@
 // Program (v1.7, spec 7; v1.8 declutter): the week, the plan and the exercises in one tab, switched by a segmented
-// control. Week: day by day, every session with its title and size (the why line lives in the session preview).
-// Plan: the program, the next deload, the weeks ahead (deloads, the competition or target), the log and the rules.
+// control. Week: day by day from the day she joined, every session with its title and size (the why line lives in the
+// session preview), then "Do another session" and "This week is different?" (beta 6, founder R4 and R5).
+// Plan (founder R6): the program, the current block's 5 weeks (the next block shows in its last week), the programs
+// and the log. The rules live in Profile (HowItWorks, below).
 // Exercises: the library, her program's moves first (Library.tsx).
 // Android Back: Plan or Exercises go back to Week first, then the tab goes back to Today (App.tsx).
 import { useMemo, useState, type CSSProperties } from 'react'
-import { Icon, Qty, Sheet, Why, haptic, type IconName } from '../ui/kit'
-import { DAY_SHORT, dateOf, fmtDay, fmtDur, fmtShort, parseIso, todayLocal, weekday } from '../engine/dates'
+import { Icon, Qty, Sheet, Toast, Why, haptic, type IconName } from '../ui/kit'
+import { DAY_LONG, DAY_SHORT, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekday } from '../engine/dates'
+import { AWAY_LABEL, awayRange, currentAway, isOff } from '../engine/away'
+import { AwaySheet } from '../ui/AwaySheet'
 import { BLOCK_LEN, META, blockNum, blockWeek, deloadWeek, program, weekFocus, weekPlan } from '../engine/plan'
 import { anchorOf } from '../engine/target'
 import type { Log, PlannedSession, Profile } from '../engine/types'
 import { currentWeek, useStore } from '../store'
 import { useBack } from '../back'
-import { SessionPreview } from './SessionPreview'
+import { DoneActions, SessionPreview } from './SessionPreview'
 import { ExerciseList } from './Library'
 import { LogDetail, logSummary } from '../ui/LogDetail'
 import Programs from './Programs'
-import { programLabel, visiblePresets } from '../engine/programs'
+import { programLabel } from '../engine/programs'
 import './program.css'
 
 type View = 'week' | 'plan' | 'exercises'
 const VIEWS: [View, string][] = [['week', 'Week'], ['plan', 'Plan'], ['exercises', 'Exercises']]
-/** Weeks listed under "Weeks ahead": this one and the 5 after it (a full block, so a deload is always in it). */
-const AHEAD = 6
 
 /** "Dec 7 to 13", "Dec 28 to Jan 3": US dates, no dash. */
 function range(a: Date, b: Date): string {
@@ -37,17 +39,16 @@ const short = (line: string) => line.split(/(?<=\.)\s+/).slice(0, 2).join(' ')
 const planned = (xs: PlannedSession[]) => xs.filter((x) => x.day != null)
 const minutes = (xs: PlannedSession[]) => planned(xs).reduce((a, x) => a + x.durationMin, 0)
 
-export default function Plan({ onStart, onOpen }: { onStart: (s: PlannedSession) => void; onOpen: (exId: string) => void }) {
+export default function Plan({ onStart, onOpen }: { onStart: (s: PlannedSession, resume?: boolean) => void; onOpen: (exId: string) => void }) {
   const { s } = useStore()
   const p = s.profile!
   const cw = currentWeek(p)
   const [view, setView] = useState<View>('week')
   const [w, setW] = useState(cw)
   const [preview, setPreview] = useState<PlannedSession | null>(null)
-  const [rules, setRules] = useState(false)
   const [logOpen, setLogOpen] = useState<Log | null>(null)
   const [history, setHistory] = useState(false)
-  const [programs, setPrograms] = useState(false) // v1.8: Programs by goal, over the tab
+  const [programs, setPrograms] = useState<false | 'list' | 'build'>(false) // v1.8: Programs by goal, over the tab; 'build': Build your own (founder R2)
   const tIdx = weekday(todayLocal())
   // Android Back on Plan or Exercises: the week first
   useBack(view !== 'week', () => setView('week'))
@@ -63,16 +64,21 @@ export default function Plan({ onStart, onOpen }: { onStart: (s: PlannedSession)
         ))}
       </div>
 
-      {view === 'week' && <WeekView p={p} w={w} cw={cw} setW={setW} onPreview={setPreview} onLog={setLogOpen} />}
-      {view === 'plan' && <PlanView p={p} cw={cw} onWeek={openWeek} onRules={() => { haptic.tap(); setRules(true) }} onHistory={() => { haptic.tap(); setHistory(true) }} onPrograms={() => { haptic.tap(); setPrograms(true) }} />}
+      {view === 'week' && <WeekView p={p} w={w} cw={cw} setW={setW} onPreview={setPreview} onLog={setLogOpen} onStart={(x) => onStart(x)} />}
+      {view === 'plan' && <PlanView p={p} cw={cw} onWeek={openWeek} onHistory={() => { haptic.tap(); setHistory(true) }} onPrograms={(build) => { haptic.tap(); setPrograms(build ? 'build' : 'list') }} />}
       {view === 'exercises' && <ExerciseList onOpen={onOpen} />}
 
       <Sheet open={!!preview} onClose={() => setPreview(null)}>
-        {preview && <SessionPreview s={preview} onStart={preview.week === cw ? () => { const x = preview; setPreview(null); onStart(x) } : undefined} startLabel={preview.day === tIdx ? 'Start session' : 'Train it today'} />}
+        {preview && <SessionPreview s={preview} onStart={preview.week === cw ? () => { const x = preview; setPreview(null); onStart(x) } : undefined} startLabel={preview.day === tIdx ? 'Start session' : 'Train it today'}
+          onReopen={(x) => { setPreview(null); onStart(x, true) }} onEdited={setPreview} />}
       </Sheet>
-      <Sheet open={rules} onClose={() => setRules(false)}><HowItWorks /></Sheet>
-      {programs && <Programs onClose={() => setPrograms(false)} />}
-      <Sheet open={!!logOpen} onClose={() => setLogOpen(null)}>{logOpen && <LogDetail log={logOpen} />}</Sheet>
+      {programs && <Programs build={programs === 'build'} onClose={() => setPrograms(false)} />}
+      {/* A done session (founder R1): add sets or remove it. Reopening needs its planned session; an old log only removes. */}
+      <Sheet open={!!logOpen} onClose={() => setLogOpen(null)}>{logOpen && <>
+        <LogDetail log={logOpen} />
+        <DoneActions log={logOpen} session={weekPlan(p, logOpen.week, s.weeks[logOpen.week], s.logs).find((x) => x.key === logOpen.key)}
+          onReopen={(x) => { setLogOpen(null); onStart(x, true) }} onRemoved={() => setLogOpen(null)} />
+      </>}</Sheet>
       <Sheet open={history} onClose={() => setHistory(false)}>
         <div className="stack gap-12">
           <span className="eyebrow">History</span>
@@ -93,21 +99,15 @@ export default function Plan({ onStart, onOpen }: { onStart: (s: PlannedSession)
 }
 
 // ---------------------------------------------------------------- Week: day by day
-function WeekView({ p, w, cw, setW, onPreview, onLog }: { p: Profile; w: number; cw: number; setW: (w: number) => void; onPreview: (x: PlannedSession) => void; onLog: (l: Log) => void }) {
-  const { s, d } = useStore()
+function WeekView({ p, w, cw, setW, onPreview, onLog, onStart }: { p: Profile; w: number; cw: number; setW: (w: number) => void; onPreview: (x: PlannedSession) => void; onLog: (l: Log) => void; onStart: (x: PlannedSession) => void }) {
+  const { s } = useStore()
   const plan = useMemo(() => weekPlan(p, w, s.weeks[w], s.logs), [p, w, s.weeks, s.logs])
   const logOf = new Map(s.logs.map((l) => [l.key, l]))
   const tIdx = weekday(todayLocal())
   const bw = blockWeek(w)
   const deload = deloadWeek(p, w)
   const focus = useMemo(() => weekFocus(p, w, s.logs), [p, w, s.logs])
-  const ov = s.weeks[w]
-  const away = ov?.setup === 'dumbbells'
   const count = planned(plan).length
-  const toggleAway = () => {
-    haptic.tap()
-    d({ t: 'week', w, ov: { assign: ov?.assign ?? {}, note: ov?.note ?? '', seen: ov?.seen ?? true, setup: away ? undefined : 'dumbbells' } })
-  }
   const go = (x: number) => { haptic.tap(); setW(Math.max(0, x)) }
 
   return (
@@ -131,21 +131,15 @@ function WeekView({ p, w, cw, setW, onPreview, onLog }: { p: Profile; w: number;
 
       {/* One week line at most: the most important event (an early deload, the race countdown, a comeback, then a goal ramp) */}
       {focus.length > 0 && <Why icon="calendar">{focus[0]}</Why>}
-      {w >= cw && plan.some((x) => x.kind === 'strength') && p.setup !== 'dumbbells' && (
-        <button className="tile row gap-12 pw-away" role="switch" aria-checked={away} onClick={toggleAway}>
-          <Icon n="home" s={18} />
-          <span className="grow tile-title">{away ? 'Travel week: dumbbells only' : 'Away or no gym this week?'}</span>
-          <span className={`toggle ${away ? 'on' : ''}`} />
-        </button>
-      )}
 
       <div className="pw-days stagger" key={w}>
         {DAY_SHORT.map((dn, k) => {
           const ss = plan.filter((x) => x.day === k)
           const isToday = w === cw && k === tIdx
-          const before = w === 0 && p.firstDay != null && k < p.firstDay
+          // Founder R5: the days before she joined are not shown; rest days stay
+          if (w === 0 && p.firstDay != null && k < p.firstDay && !ss.length) return null
           return (
-            <div key={k} className={`pw-day ${isToday ? 'is-today' : ''}`}>
+            <div key={k} className={`pw-day ${isToday ? 'is-today' : ''} ${ss.length ? '' : 'is-rest'}`}>
               <div className="pw-date"><span className="tiny">{dn}</span><span className="num">{dateOf(p.startDate, w, k).getDate()}</span></div>
               {ss.length ? (
                 <div className="grow stack gap-8">
@@ -155,7 +149,7 @@ function WeekView({ p, w, cw, setW, onPreview, onLog }: { p: Profile; w: number;
                     return (
                       <button key={x.key} className="tile pw-sess" onClick={() => { haptic.tap(); if (log) onLog(log); else onPreview(x) }}>
                         <div className="row gap-12">
-                          <div className={`sess-badge ${x.kind === 'run' ? 'run' : 'str'} ${log ? 'done' : ''}`} style={{ width: 40, height: 40 }}><Icon n={log ? 'check' : x.kind === 'run' ? 'run' : 'dumbbell'} s={19} /></div>
+                          <div className={`sess-badge ${x.kind === 'run' ? 'run' : 'str'} ${log ? 'done' : ''}`} style={{ width: 36, height: 36 }}><Icon n={log ? 'check' : x.kind === 'run' ? 'run' : 'dumbbell'} s={19} /></div>
                           <div className="grow stack"><span className="tile-title">{x.title}</span><span className="tile-sub">{log ? logSummary(log) : planSub(x)}</span></div>
                           {log ? <span className="chip cyan">See log</span> : missed ? <span className="chip">Missed</span> : isToday ? <span className="chip on">Today</span> : null}
                         </div>
@@ -163,18 +157,73 @@ function WeekView({ p, w, cw, setW, onPreview, onLog }: { p: Profile; w: number;
                     )
                   })}
                 </div>
-              ) : <div className="pw-rest"><span>{before ? 'Before you joined' : 'Rest'}</span></div>}
+              ) : <div className="pw-rest"><span>Rest</span></div>}
             </div>
           )
         })}
-        {plan.filter((x) => x.day == null && !logOf.has(x.key)).map((x) => (
-          <div key={x.key} className="tile row gap-12 pw-dropped">
-            <span className="ico-circle sm"><Icon n="skip" s={18} /></span>
-            <div className="grow stack"><span className="tile-title">{x.title}</span><span className="tile-sub">{x.why}</span></div>
-          </div>
-        ))}
       </div>
+      {/* Founder R5: one button instead of the list of sessions left over; it opens a picker */}
+      {w === cw && <DoAnother plan={plan} done={logOf} tIdx={tIdx} onStart={onStart} />}
+      {w >= cw && <AwayEntry p={p} runs={plan.some((x) => x.kind === 'run')} />}
     </div>
+  )
+}
+
+/** "This week is different" (founder R4): a discreet button at the very bottom of the week. A period set or to come
+ *  reads as its summary. The sheet and the rules: ui/AwaySheet.tsx, engine/away.ts. */
+function AwayEntry({ p, runs }: { p: Profile; runs: boolean }) {
+  const { d } = useStore()
+  const [open, setOpen] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+  const today = iso(todayLocal())
+  const cur = currentAway(p, today)
+  return (
+    <>
+      <button className={`pw-diff ${cur ? 'on' : ''}`} onClick={() => { haptic.tap(); setOpen(true) }}>
+        <Icon n={cur?.kind === 'off' ? 'moon' : 'calendar'} s={16} />
+        {cur ? <><span className="grow">{AWAY_LABEL[cur.kind]} · {awayRange(cur)}</span><span>Change</span></> : <span>This week is different?</span>}
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <AwaySheet p={p} today={today} runs={runs} onClose={() => setOpen(false)}
+          onSave={(away, msg) => { d({ t: 'patch', p: { away } }); setOpen(false); setToast(msg) }} />
+      </Sheet>
+      {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
+    </>
+  )
+}
+
+/** "Do another session" (founder R5): this week's sessions still to come, plus the ones that did not fit the week. A
+ *  missed one is not listed: the week's rework moves it. A pick starts it now, as "Train it today" does: logged today, it
+ *  sits on today and the rest of the week reworks around it (engine/plan.ts weekPlan, reconcile). Nothing left: no button. */
+function DoAnother({ plan, done, tIdx, onStart }: { plan: PlannedSession[]; done: Map<string, Log>; tIdx: number; onStart: (x: PlannedSession) => void }) {
+  const { s } = useStore()
+  const [open, setOpen] = useState(false)
+  // "No training" (founder R4): nothing to pick on a day off, and a paused session is not "Not in your week"
+  const left = plan.filter((x) => !done.has(x.key) && x.away !== 'off' && (x.day == null || x.day > tIdx)).sort((a, b) => (a.day ?? 7) - (b.day ?? 7))
+  if (!left.length || isOff(s.profile!, iso(todayLocal()))) return null
+  const when = (x: PlannedSession) => x.day == null ? 'Not in your week' : DAY_LONG[x.day]
+  return (
+    <>
+      <button className="tile pw-another" onClick={() => { haptic.tap(); setOpen(true) }}>
+        <Icon n="plus" s={18} /><span>Do another session</span>
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <div className="stack gap-12">
+          <span className="eyebrow">Do another session</span>
+          <h3 className="display d-m">Pick one for today</h3>
+          <p className="small muted">It starts now. Your week reworks around it.</p>
+          <div className="tile">
+            {left.map((x) => (
+              <button key={x.key} className="li" onClick={() => { haptic.tap(); setOpen(false); onStart(x) }}>
+                <div className={`sess-badge ${x.kind === 'run' ? 'run' : 'str'}`} style={{ width: 36, height: 36 }}><Icon n={x.kind === 'run' ? 'run' : 'dumbbell'} s={17} /></div>
+                <div className="grow stack"><span className="tile-title">{x.title}</span><span className="tile-sub">{when(x)} · {planSub(x)}</span></div>
+                {s.drafts?.[x.key] ? <span className="chip cyan">Resume</span> : <Icon n="chevron" s={16} />}
+              </button>
+            ))}
+          </div>
+        </div>
+      </Sheet>
+    </>
   )
 }
 
@@ -185,25 +234,46 @@ function planSub(x: PlannedSession): string {
 }
 
 // ---------------------------------------------------------------- Plan: the program and the weeks ahead
-function PlanView({ p, cw, onWeek, onRules, onHistory, onPrograms }: { p: Profile; cw: number; onWeek: (w: number) => void; onRules: () => void; onHistory: () => void; onPrograms: () => void }) {
+function PlanView({ p, cw, onWeek, onHistory, onPrograms }: { p: Profile; cw: number; onWeek: (w: number) => void; onHistory: () => void; onPrograms: (build?: boolean) => void }) {
   const { s } = useStore()
   const prog = useMemo(() => program(p, cw, s.logs), [p, cw, s.logs])
   const bw = blockWeek(cw)
+  const b0 = cw - bw // the block's first week
+  const last = bw === BLOCK_LEN - 1 // the block's last week: the next block shows, with its intro line
   const anchor = anchorOf(p)
-  // The next deload: this week, or the first one after it (an early deload counts)
-  const next = Array.from({ length: 2 * BLOCK_LEN }, (_, k) => cw + k).find((x) => deloadWeek(p, x)) ?? cw + BLOCK_LEN - bw - 1
-  const toDeload = next - cw
-  const weeks = useMemo(() => {
-    const xs = Array.from({ length: AHEAD }, (_, k) => cw + k)
-    if (anchor && anchor.week >= cw + AHEAD) xs.push(anchor.week)
-    return xs.map((x) => ({
-      x, deload: deloadWeek(p, x), name: program(p, x, s.logs).name,
-      n: planned(weekPlan(p, x, s.weeks[x], s.logs)).length,
-    }))
-  }, [p, cw, s.weeks, s.logs, anchor?.week]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = (from: number) => Array.from({ length: BLOCK_LEN }, (_, k) => from + k).map((x) => ({
+    x, deload: deloadWeek(p, x), name: program(p, x, s.logs).name,
+    n: planned(weekPlan(p, x, s.weeks[x], s.logs)).length,
+    logged: new Set(s.logs.filter((l) => l.week === x).map((l) => l.key)).size,
+  }))
+  const weeks = useMemo(() => rows(b0), [p, b0, s.weeks, s.logs]) // eslint-disable-line react-hooks/exhaustive-deps
+  const nextWeeks = useMemo(() => (last ? rows(b0 + BLOCK_LEN) : []), [p, b0, last, s.weeks, s.logs]) // eslint-disable-line react-hooks/exhaustive-deps
   const photo = p.mode === 'hybrid' ? '/media/run.jpg' : '/media/gym.jpg'
-  const logs = s.logs.length
 
+  const list = (xs: typeof weeks) => (
+    <div className="tile prog-weeks">
+      {xs.map(({ x, deload, name, n, logged }) => {
+        const isAnchor = anchor != null && anchor.week === x
+        const past = x < cw
+        // A check only on a week whose sessions were all logged; this week's row keeps the "today" mark (one blue deload shape)
+        const icon: IconName = isAnchor ? (anchor.kind === 'race' ? 'trophy' : 'target') : past ? (n > 0 && logged >= n ? 'check' : 'calendar') : x === cw ? 'today' : deload ? 'deload' : 'calendar'
+        const sub = isAnchor ? `${anchor.label} · ${fmtDay(anchor.date)}` : deload ? 'Deload week: half the sets' : name
+        return (
+          <button key={x} className={`li ${deload && !isAnchor && x !== cw ? 'is-deload' : ''} ${isAnchor ? 'is-anchor' : ''} ${past ? 'is-past' : ''}`} onClick={() => onWeek(x)}>
+            <span className="ico-circle sm"><Icon n={icon} s={18} /></span>
+            <span className="grow stack">
+              <span className="tile-title">{x === cw ? 'This week' : `Week ${blockWeek(x) + 1}`} · {fmtShort(dateOf(p.startDate, x, 0))}</span>
+              <span className="tile-sub">{sub}</span>
+            </span>
+            {past ? <Qty v={logged} u="done" size="s" /> : <Qty v={n} u={n === 1 ? 'session' : 'sessions'} size="s" />}
+            <Icon n="chevron" s={16} />
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  // Founder R6: the current block only (5 weeks). The next one appears in the block's last week, introduced in one line.
   return (
     <div className="stack gap-12">
       <div className="tile tile-photo prog-card" style={{ '--img': `url(${photo})` } as CSSProperties}>
@@ -213,53 +283,36 @@ function PlanView({ p, cw, onWeek, onRules, onHistory, onPrograms }: { p: Profil
         <div className="block-bar">{Array.from({ length: BLOCK_LEN }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === BLOCK_LEN - 1 ? 'deload' : ''}`} />)}</div>
       </div>
 
-      {/* "This week" (sessions and time) lives on the Week tab: the plan shows what is ahead */}
-      <div className="tile-grid">
-        <div className={`tile stat-tile tone-blue ${logs > 0 ? '' : 'wide'}`}>
-          <Icon n="deload" s={22} />
-          {toDeload === 0 ? <Qty v={90} u="% loads" /> : <Qty v={toDeload} u={toDeload === 1 ? 'week' : 'weeks'} />}
-          <span className="tile-title">{toDeload === 0 ? 'Deload week' : 'To your deload'}</span>
-          <span className="tile-sub">{toDeload === 0 ? '1 set less, shorter runs.' : `${fmtShort(dateOf(p.startDate, next, 0))}: 90% loads, 1 set less.`}</span>
-        </div>
-        {logs > 0 && (
-          <button className="tile stat-tile" onClick={onHistory}>
-            <Icon n="list" s={22} />
-            <Qty v={logs} u="logged" />
-            <span className="tile-title">Your sessions</span>
-            <span className="tile-sub">Every set and run</span>
+      {/* The card names the block; a title only when the next block shows under it */}
+      {last && <h3 className="sec-title">Block {blockNum(cw) + 1}</h3>}
+      {list(weeks)}
+
+      {last && <>
+        <h3 className="sec-title">Block {blockNum(cw) + 2}</h3>
+        <Why icon="calendar">Starts {fmtDay(dateOf(p.startDate, b0 + BLOCK_LEN, 0))}. Full sets again, and your loads pick up from your last build week.</Why>
+        {list(nextWeeks)}
+      </>}
+
+      {/* v1.8: the program library and Build your own (Programs.tsx); every logged session */}
+      <div className="tile prog-links">
+        <button className="li" onClick={() => onPrograms()}>
+          <span className="ico-circle sm"><Icon n="plan" s={18} /></span>
+          <span className="grow stack"><span className="tile-title">Programs by goal</span><span className="tile-sub">{programLabel(p)}, or build your own</span></span>
+          <Icon n="chevron" s={16} />
+        </button>
+        {/* Founder R2: Build your own, one tap from Plan */}
+        <button className="li" onClick={() => onPrograms(true)}>
+          <span className="ico-circle sm"><Icon n="pencil" s={18} /></span>
+          <span className="grow stack"><span className="tile-title">Build your own</span><span className="tile-sub">Your days, sessions and moves</span></span>
+          <Icon n="chevron" s={16} />
+        </button>
+        {s.logs.length > 0 && (
+          <button className="li" onClick={onHistory}>
+            <span className="ico-circle sm"><Icon n="list" s={18} /></span>
+            <span className="grow stack"><span className="tile-title">Your sessions</span><span className="tile-sub">Every set and run</span></span>
+            <Icon n="chevron" s={16} />
           </button>
         )}
-      </div>
-      {/* v1.8: the program library and Build your own (Programs.tsx) */}
-      <button className="tile li prog-programs" onClick={onPrograms}>
-        <span className="ico-circle sm"><Icon n="plan" s={18} /></span>
-        <span className="grow stack"><span className="tile-title">Programs by goal</span><span className="tile-sub">{programLabel(p)} · {visiblePresets(s).length} programs, or build your own</span></span>
-        <Icon n="chevron" s={16} />
-      </button>
-      <button className="tile li prog-rules" onClick={onRules}>
-        <span className="ico-circle sm"><Icon n="info" s={18} /></span>
-        <span className="grow stack"><span className="tile-title">How your plan works</span><span className="tile-sub">{RULES.length} rules behind every load and run</span></span>
-        <Icon n="chevron" s={16} />
-      </button>
-
-      <h3 className="sec-title">Weeks ahead</h3>
-      <div className="tile prog-weeks">
-        {weeks.map(({ x, deload, name, n }) => {
-          const isAnchor = anchor != null && anchor.week === x
-          const icon: IconName = isAnchor ? (anchor.kind === 'race' ? 'trophy' : 'target') : deload ? 'deload' : x === cw ? 'today' : 'calendar'
-          const sub = isAnchor ? `${anchor.label} · ${fmtDay(anchor.date)}` : deload ? 'Deload · 90% loads, 1 set less' : name
-          return (
-            <button key={x} className={`li ${deload && !isAnchor ? 'is-deload' : ''} ${isAnchor ? 'is-anchor' : ''}`} onClick={() => onWeek(x)}>
-              <span className="ico-circle sm"><Icon n={icon} s={18} /></span>
-              <span className="grow stack">
-                <span className="tile-title">{x === cw ? 'This week' : `Week ${x + 1}`} · {fmtShort(dateOf(p.startDate, x, 0))}</span>
-                <span className="tile-sub">{sub}</span>
-              </span>
-              <Qty v={n} u={n === 1 ? 'session' : 'sessions'} size="s" />
-              <Icon n="chevron" s={16} />
-            </button>
-          )
-        })}
       </div>
     </div>
   )
@@ -273,7 +326,7 @@ const RULES: [string, string][] = [
   ['Load holds', 'All reps done but RPE 9 or more: same weight once more. Inside the range: same weight, add reps.'],
   ['Load steps back', 'Missed reps 2 sessions in a row at the same weight: −5%. One bad day is noise, two is a signal.'],
   ['Warm-up', 'Main lifts start with 2 to 3 lighter ramp-up sets, calculated from your work weight. Session times include them, plus 10 min of general warm-up.'],
-  ['Deload', 'Every 5th week: 90% of your loads, 1 fewer set, shorter runs. Brought forward if 3 fatigue signals stack up in 10 days: hard lifting sessions, easy runs that felt hard, tired or sore check-ins.'],
+  ['Deload', 'Every 5th week: half the sets, loads at 80%, 4 reps left in the tank, runs 35% shorter (25% under 150 min a week). Brought forward if 3 fatigue signals stack up in 10 days: hard lifting sessions, easy runs that felt hard, tired or sore check-ins. Then runs are 40% shorter and easy only. No deload in the taper week, race week or week after.'],
   ['Comeback', 'After 12 days off or more, loads restart at 60 to 80% and runs at 40 to 70% of your usual, then climb back about 10% a week.'],
   ['Pain', 'Report pain at the end of a session: moves that load the zone are swapped or lightened, runs shortened, until 2 sessions in a row are pain-free. 3 reports in 3 weeks: see a physical therapist.'],
   ['Lifting and running', 'Never legs two days in a row. No hard run the day after legs. No legs the day after a long run. Easy runs go after leg days to help recovery.'],
@@ -283,7 +336,10 @@ const RULES: [string, string][] = [
   ['Competition', 'Running and hybrid races: 8 weeks out, a race block with longer long runs and lifting at maintenance. Last 2 weeks: a taper, 30% then 50% less running, no heavy legs 3 days before. Strength meets and physique shows: a countdown, your training stays the same.'],
   ['Target', 'It ends on a deload week, 10, 15 or 20 weeks out, so you test fresh. Lift heavier: your squat goes first with 1 extra set. Run faster: 1 extra interval. Run longer: your long run grows 10% in build weeks. Other targets: your training stays the same.'],
   ['Goal change', 'A new goal starts today if you have not trained this week, else next Monday. Week 1 starts at half the new plan at least, then running or lifting rises about 20% a week over 1 to 3 weeks. Deload and race weeks pause the climb. Less training applies at once.'],
-  ['Missed sessions', 'The week reshuffles onto your free days. If it doesn’t fit, the least important session drops. Never two sessions in one day to catch up.'],
+  ['Missed sessions', 'The week reshuffles onto your free days. If it doesn’t fit, the least important session drops. The coach never puts two sessions in one day to catch up. You can, when you choose it.'],
+  ['Your edits', 'Edit any session to come: swap, add or remove a move, change sets, reps or load, or move it to another day. Just this session or all next ones. Deloads, the taper and progression still apply on what you chose.'],
+  ['Undo a session', 'A done session can be reopened to add sets, or removed. Leave mid-session and your sets wait as a draft. Your next loads follow what stays logged.'],
+  ['This week is different', 'No training, bodyweight only, another gym or less time, for this week or chosen dates. No training: sessions move or pause, nothing counts as missed, the first session back is lighter. Back to normal on its own after.'],
 ]
 
 export function HowItWorks() {

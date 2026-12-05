@@ -4,7 +4,8 @@
 // guide, the day done, or the rest day with the next session. Profile sits behind the avatar, Support beside it.
 import { useEffect, useMemo, useState } from 'react'
 import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
-import { DAY_LONG, DAY_SHORT, dateOf, fmtDate, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
+import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDate, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
+import { awayOn, isOff } from '../engine/away'
 import { blockWeek, deloadWeek, firstChoices, firstMove, firstPending, firstRoll, program, rampNow, reconcile, weekPlan, BLOCK_LEN } from '../engine/plan'
 import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import { countdown, pendingRace } from '../engine/target'
@@ -39,7 +40,7 @@ const away = (days: number, weeks: number) => (days >= 14 ? `${weeks} weeks` : `
 /** "2,650": en-US grouping, as the fuel card. */
 const fmtN = (n: number) => n.toLocaleString('en-US')
 
-export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s: PlannedSession) => void; onProfile: () => void; onDashboard?: (card: DashCard) => void }) {
+export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s: PlannedSession, resume?: boolean) => void; onProfile: () => void; onDashboard?: (card: DashCard) => void }) {
   const { s, d } = useStore()
   const p = s.profile!
   const w = currentWeek(p)
@@ -62,6 +63,7 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
   // Her first session is still ahead (engine/plan.ts firstPending). When its day passed with nothing logged, it rolls to
   // today, quietly: no "week adjusted" note, no miss on the strip. The week then starts today.
   const pendingFirst = firstPending(p, s.logs, todayIso)
+  const offNow = isOff(p, todayIso) ? awayOn(p, todayIso) : null
   const roll = firstRoll(p, s.logs, todayIso)
   useEffect(() => { if (roll) d({ t: 'patch', p: firstMove(p, roll) }) }, [roll]) // eslint-disable-line
   useEffect(() => {
@@ -76,7 +78,7 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
     const wtr = weeksToRace(p, w)
     if (wtr != null && wtr >= -1 && wtr <= 1) return
     const f = fatigue(s.logs)
-    if (f.score >= FATIGUE_THRESHOLD) d({ t: 'patch', p: { deloads: [...(p.deloads ?? []), { w, why: f.reasons.join(', ') }] } })
+    if (f.score >= FATIGUE_THRESHOLD) d({ t: 'patch', p: { deloads: [...(p.deloads ?? []), { w, why: f.reasons.join(', '), at: iso(todayLocal()) }] } })
   }, [w, s.logs.length]) // eslint-disable-line
 
   const plan = useMemo(() => weekPlan(p, w, s.weeks[w], s.logs), [p, w, s.weeks, s.logs])
@@ -304,7 +306,8 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
             </div>
             <h2 className="td-title">{todo.title}</h2>
             <SessionQty x={todo} />
-            <button className="btn lime" onClick={(e) => { e.stopPropagation(); haptic.hit(); onStart(todo) }}><Icon n="play" s={16} /> Start {todo.kind === 'run' ? 'run' : 'session'}</button>
+            {/* A session left half done (founder R1): its sets wait as a draft (engine/draft.ts), Start becomes Resume */}
+            <button className="btn lime" onClick={(e) => { e.stopPropagation(); haptic.hit(); onStart(todo) }}><Icon n="play" s={16} /> {s.drafts?.[todo.key] ? 'Resume' : 'Start'} {todo.kind === 'run' ? 'run' : 'session'}</button>
             {pendingFirst
               ? <button className="btn ghost" onClick={(e) => { e.stopPropagation(); openLater() }}>Not today</button>
               : <button className="btn ghost" onClick={(e) => { e.stopPropagation(); haptic.tap(); setCantTrain(true) }}>Can’t train today?</button>}
@@ -312,17 +315,27 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
         ) : doneToday.length ? (
           <div className="td-hero">
             <div className="td-photo" aria-hidden><img src={poster(doneToday[0])} alt="" /></div>
-            <div className="td-hero-top"><span className="td-tag on"><Icon n="check" s={13} /> Done</span></div>
+            <div className="td-hero-top">
+              <span className="td-tag on"><Icon n="check" s={13} /> Done</span>
+              <span className="grow" />
+              {/* Founder R1: the done session opens to add sets or remove it */}
+              <button className="td-round" onClick={() => open(doneToday[0])} aria-label="The whole session, add sets or remove it"><Icon n="list" s={18} /></button>
+            </div>
             <h2 className="td-title">{doneToday.map((x) => x.title).join(' + ')}</h2>
             <LogQty logs={s.logs.filter((l) => doneToday.some((x) => x.key === l.key))} />
             <p className="td-line">Sleep and protein do the rest.</p>
+            <button className="link td-edit" onClick={() => { haptic.tap(); open(doneToday[0]) }}>Add sets or remove</button>
             {nextS && <NextRow x={nextS} label={when(nextS)} onOpen={() => open(nextS)} />}
           </div>
         ) : (
           <div className="td-hero td-rest">
             <div className="td-photo" aria-hidden><img src="/media/gym.jpg" alt="" /></div>
             <div className="td-hero-top"><span className="td-tag blue"><Icon n="moon" s={13} /> Rest day</span></div>
-            {pendingFirst && nextS ? <>
+            {offNow ? <>
+              {/* "No training" dates (engine/away.ts): nothing is missed, the plan picks up after */}
+              <h2 className="td-title">Time off</h2>
+              <p className="td-line">Your plan picks up on {fmtDay(addDays(parseIso(offNow.to), 1))}. Nothing counts as missed.</p>
+            </> : pendingFirst && nextS ? <>
               <h2 className="td-title">You start {when(nextS) === 'Tomorrow' ? 'tomorrow' : DAY_LONG[nextS.day!]}</h2>
               <p className="td-line">A 20 to 30 min walk today is a good warm-up for your first week.</p>
             </> : <>
@@ -336,6 +349,7 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
 
       <Sheet open={!!preview} onClose={() => setPreview(null)}>
         {preview && <SessionPreview s={preview} startLabel={preview.week === w && preview.day === tIdx ? 'Start session' : 'Train it today'}
+          onReopen={(x) => { setPreview(null); onStart(x, true) }} onEdited={setPreview}
           onStart={preview.week === w ? () => { const x = preview; setPreview(null); onStart(x) } : undefined} />}
       </Sheet>
 
@@ -466,7 +480,7 @@ function LogQty({ logs }: { logs: Log[] }) {
   return (
     <div className="td-qtys">
       {min >= 60 ? <Qty v={fmtDur(min)} size="m" /> : <Qty v={min} u="min" size="m" />}
-      {sets > 0 && <Qty v={sets} u="sets" size="m" />}
+      {sets > 0 && <Qty v={sets} u={sets === 1 ? 'set' : 'sets'} size="m" />}
       {km > 0 && <Qty v={+km.toFixed(1)} u="km" size="m" />}
     </div>
   )
@@ -480,7 +494,7 @@ function NextRow({ x, label, onOpen }: { x: PlannedSession; label: string; onOpe
       <span className="grow stack">
         <span className="td-next-when">Next · {label}</span>
         <span className="tile-title">{x.title}</span>
-        <span className="tile-sub">{fmtDur(x.durationMin, 5)} · {x.run ? `${+x.run.distanceKm.toFixed(1)} km` : `${x.exercises.length} exercises`}</span>
+        <span className="tile-sub">{fmtDur(x.durationMin, 5)} · {x.run ? `${+x.run.distanceKm.toFixed(1)} km` : `${x.exercises.length} ${x.exercises.length === 1 ? 'exercise' : 'exercises'}`}</span>
       </span>
       <Icon n="chevron" s={16} />
     </button>

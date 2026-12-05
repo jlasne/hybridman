@@ -157,7 +157,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                 <span className="tile-label">Next {lc(session.title)}</span>
                 {nextDate && <span className="sm-when">{nextDate}</span>}
               </div>
-              {nextDeload && <p className="sm-deload">Deload week: 90% loads and 1 fewer set, so the next block starts fresh.</p>}
+              {nextDeload && <p className="sm-deload">Deload week: half the sets, loads at 80%, so the next block starts fresh.</p>}
               {nextSess.exercises.map((pe) => {
                 const sg = suggest(p, logs, pe, nextW)
                 const ex = byId(pe.exId)

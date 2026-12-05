@@ -28,11 +28,13 @@ The app explains every load it suggests. These are the rules it applies now.
 ## 2. Training blocks and deload
 
 - Blocks of 5 weeks: 4 weeks of build, 1 week of deload.
-- Deload week: 90% of the load, 1 set less.
-- Deload runs: easy run 25 min, long run 35 min, intervals cut to 4 × 400 m.
+- Deload week (v2, 1.8 beta 6): half the sets (2 at least), loads at 80% of the last build week (never under the empty bar), 4 or more reps left, accessories out. Same days and main lifts.
+- Deload runs: 35% shorter than the build week (25% when the week runs under 150 min), floors 20 min easy and 30 min long. Intervals: 400 m reps at 5 km pace, half of week 4's distance, 4 to 8 reps (beginners 4).
+- Deload brought forward by fatigue: runs 40% shorter, easy only with 4 strides, then runs 10% under plan for 1 week.
+- No calendar deload on the taper week, race week or week after: the taper wins.
 - Build weeks: easy run 30 to 40 min, long run 45 to 60 min, intervals 5 × 800 m up to 5 × 1000 m.
 
-**Questions:** block length, deload depth, and whether the deload is fixed or triggered by fatigue.
+**Numbers to validate:** sets × 0.5, load × 0.8, 4 reps in reserve, bodyweight reps × 0.6, runs × 0.65 / 0.75 / 0.6, floors 20 and 30 min, 400 m reps at 5 km pace. Founder choices: full deload for beginners in block 1, the lighter run cut under 150 min a week. Still open: deload of one mode only, race taper depth, meet peaking.
 
 ## 3. The hybrid week (lifting + running)
 

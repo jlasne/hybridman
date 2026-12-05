@@ -5,6 +5,7 @@ import { suggest } from './engine/progress'
 import { zones } from './engine/hr'
 import { applyFuel, migrateFuel, startNutrition, type FuelPatch } from './engine/fuel'
 import { applySched, formedFlag, localStamp, onRestore, recordDeliveries, recordOpen, recordSessionStart, recordTap, toScheduled, type Nudge } from './engine/nudge'
+import { dropDraft, putDraft, removeLog, type SessionDraft } from './engine/draft'
 import type { AppState, Log, Profile, WeekOverride, SessionId, ExerciseLog, TrackedMetric, MetricEntry, NutritionData } from './engine/types'
 
 const KEY = 'hybridman.v1'
@@ -34,13 +35,18 @@ export type Action =
   | { t: 'tap'; id: number; nowMs: number } // a coach message was tapped
   | { t: 'nudgeSched'; list: Nudge[]; nowMs: number } // what the rebuild handed to Android
   | { t: 'sessionStart'; at: string } // the start tap of a session
+  // v1.8 beta 6 (engine/draft.ts): a session left half done, a done session reopened or removed, the starting-point note
+  | { t: 'draft'; dr: SessionDraft }
+  | { t: 'draftDrop'; key: string }
+  | { t: 'logDel'; key: string } // the plan, the loads and the coach messages recompute from the logs left
+  | { t: 'startSeen'; id: string }
 
 function reducer(s: AppState, a: Action): AppState {
   switch (a.t) {
     // the sign-up visit is the first habit sample (coach messages, spec 2.1)
     case 'profile': return { ...EMPTY, profile: a.p, ...(a.n ? { nutrition: a.n } : {}), nudge: recordOpen(undefined, localStamp(new Date())) }
     case 'patch': return s.profile ? { ...s, profile: { ...s.profile, ...a.p } } : s
-    case 'log': return { ...s, logs: [...s.logs.filter((l) => l.key !== a.log.key), a.log] }
+    case 'log': return dropDraft({ ...s, logs: [...s.logs.filter((l) => l.key !== a.log.key), a.log] }, a.log.key) // a logged session leaves no draft
     case 'week': return { ...s, weeks: { ...s.weeks, [a.w]: a.ov } }
     case 'seen': return s.weeks[a.w] ? { ...s, weeks: { ...s.weeks, [a.w]: { ...s.weeks[a.w], seen: true } } } : s
     case 'skip': return { ...s, skipped: { ...s.skipped, [a.key]: true } }
@@ -58,6 +64,10 @@ function reducer(s: AppState, a: Action): AppState {
     case 'tap': return { ...s, nudge: recordTap(s.nudge, a.id, a.nowMs) }
     case 'nudgeSched': return { ...s, nudge: applySched(s.nudge, a.list.map(toScheduled), a.nowMs, formedFlag(s, new Date(a.nowMs))) }
     case 'sessionStart': return { ...s, nudge: recordSessionStart(s.nudge, a.at) }
+    case 'draft': return putDraft(s, a.dr)
+    case 'draftDrop': return dropDraft(s, a.key)
+    case 'logDel': return removeLog(s, a.key)
+    case 'startSeen': return (s.startSeen ?? []).includes(a.id) ? s : { ...s, startSeen: [...(s.startSeen ?? []), a.id] }
   }
 }
 

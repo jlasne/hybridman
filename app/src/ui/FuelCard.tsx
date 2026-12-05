@@ -1,6 +1,7 @@
 // The daily calorie and protein target on the Dashboard (docs/nutrition.md R6 to R14, section 8 "App wiring").
-// One tile: the 2 numbers ("about" before kcal), the range line, the card lines (or the reason when a safety rule holds
-// the target), one button per thing the target needs, "Why this number", and the disclaimer under every number. The
+// One tile: the 2 numbers ("about" before kcal), the reason when a safety rule holds the target, one button per thing the
+// target needs, and the disclaimer under every number. v1.8 beta 6 (founder R7): the range line, the deficit or surplus
+// line, the protein rate and "Why this number" sit behind the info icon in the header (one sheet). The
 // helpline tile follows whenever the target says so. v1.8: rows to the food journal and the weekly weigh-ins (opt-in, gated). No red or green, no streaks,
 // no "calories burned". Body and nutrition data stay on the phone: nothing here logs or leaves the device.
 // Reads: fuelTarget (engine/fuel.ts). Writes: d({ t: 'fuel', patch }). Styles: screens/dashboard.css (.fuel-).
@@ -67,14 +68,17 @@ export function FuelCard({ lime, onProfile, onFood, onWeight }: { lime: boolean;
   const cells = cellsOf(t)
   const rangeHead = cells.some((c) => c.k === 'kcal' && c.range)
   const stacked = cells.length < 2 || cells.some((c) => c.range)
-  // A safety rule names the case in one line. Under 18 keeps its protein line (or the reason to answer the health question).
-  const lines = t.excluded && t.excluded !== 'under-18' ? (t.exclusionLine ? [t.exclusionLine] : []) : t.card
+  // R7: the card shows the 2 targets only. A safety rule still names the case in one line on the card (flagged members);
+  // every other line (range, deficit or surplus, protein rate, meet pace) moves to the info sheet.
+  const lines = t.excluded && t.exclusionLine ? [t.exclusionLine] : []
+  const more = [...(t.rangeLine && !rangeHead ? [t.rangeLine] : []), ...t.card.filter((l) => !lines.includes(l))]
   const status = checkInStatus(t)
   // Due: the cut runs 7 more days, then she eats at maintenance until she answers (R14)
   const dueBy = status === 'due' ? checkInDueDate(s) : null
   const shown = dueBy ? [...lines, `Your 4-week check-in is due. Answer it by ${fmtDay(addDays(parseIso(dueBy), GRACE_DAYS))} to keep your current target.`] : lines
   const first = t.needs.find((n) => UNLOCKS.includes(n))
-  const whyTitle = t.why.length ? 'Why this number' : 'Fueling tips' // the number hidden: tips only
+  const whyTitle = t.why.length ? 'Why this number' : more.length ? 'About your target' : 'Fueling tips' // the number hidden: tips only
+  const hasInfo = more.length > 0 || t.why.length > 0 || t.tips.length > 0
 
   const acts: { k: string; label: string; lime: boolean; go: () => void }[] = t.needs.map((n) => ({
     k: n,
@@ -96,7 +100,10 @@ export function FuelCard({ lime, onProfile, onFood, onWeight }: { lime: boolean;
       <section className="tile fuel" aria-label="Daily fuel">
         <div className="fuel-top">
           <span className="fuel-name">Daily fuel</span>
-          {t.rough && cells.some((c) => c.k === 'kcal') ? <span className="chip">Rough estimate</span> : <span className="ico-circle sm"><Icon n="protein" s={18} /></span>}
+          <span className="fuel-tools">
+            {t.rough && cells.some((c) => c.k === 'kcal') && <span className="chip">Rough estimate</span>}
+            {hasInfo && <button type="button" className="icon-btn fuel-info" aria-label="About this number" onClick={() => open('why')}><Icon n="info" s={18} /></button>}
+          </span>
         </div>
 
         {cells.length > 0 && (
@@ -109,8 +116,6 @@ export function FuelCard({ lime, onProfile, onFood, onWeight }: { lime: boolean;
             ))}
           </div>
         )}
-        {t.rangeLine && !rangeHead && <p className="fuel-range">{t.rangeLine}</p>}
-
         {shown.length > 0 && (
           <div className="fuel-lines">
             {shown.map((l, i) => <p key={i}><Strong text={l} /></p>)}
@@ -125,19 +130,13 @@ export function FuelCard({ lime, onProfile, onFood, onWeight }: { lime: boolean;
 
         {onFood && onWeight && <FoodRows onFood={onFood} onWeight={onWeight} />}
 
-        {(t.why.length > 0 || t.tips.length > 0) && (
-          <button type="button" className="li fuel-whyrow" onClick={() => open('why')}>
-            <span className="grow t">{whyTitle}</span>
-            <Icon n="chevron" s={16} />
-          </button>
-        )}
         <NutritionNote />
       </section>
 
       {t.helpline && <Helpline />}
 
       <Sheet open={sheet === 'why'} onClose={close}>
-        {sheet === 'why' && <WhySheet t={t} title={whyTitle} />}
+        {sheet === 'why' && <WhySheet t={t} title={whyTitle} more={more} />}
       </Sheet>
       <Sheet open={sheet === 'health'} onClose={close}>
         {/* Opened only when the target asks for the health screen (a first answer, or a new loss goal): nothing is
@@ -197,8 +196,9 @@ function FoodRows({ onFood, onWeight }: { onFood: () => void; onWeight: () => vo
   )
 }
 
-/** "Why this number": the split with her own numbers, the fueling tips, the disclaimer. "Fueling tips" when the number is hidden. */
-function WhySheet({ t, title }: { t: NutritionTarget; title: string }) {
+/** The info sheet (R7): the lines the card used to show (range, deficit or surplus, protein rate), then "Why this number"
+ *  (the split with her own numbers), the fueling tips, the disclaimer. "Fueling tips" when the number is hidden. */
+function WhySheet({ t, title, more }: { t: NutritionTarget; title: string; more: string[] }) {
   const row = (l: string, i: number) => {
     // "Resting burn: about 2,100 kcal a day, ..." reads as a label and its line; long sentences stay whole
     const m = /^([^:]{2,14}): (.+)$/.exec(l)
@@ -213,7 +213,13 @@ function WhySheet({ t, title }: { t: NutritionTarget; title: string }) {
   return (
     <div className="stack gap-16 fuel-sheet">
       <h3 className="display d-m">{title}</h3>
-      {t.why.length > 0 && <div className="fuel-whylist">{t.why.map(row)}</div>}
+      {more.length > 0 && <div className="fuel-lines fuel-more">{more.map((l, i) => <p key={i}><Strong text={l} /></p>)}</div>}
+      {t.why.length > 0 && (
+        <div className="stack gap-8">
+          {more.length > 0 && <span className="tiny dim">How we got there</span>}
+          <div className="fuel-whylist">{t.why.map(row)}</div>
+        </div>
+      )}
       {t.tips.length > 0 && (
         <div className="stack gap-8">
           {t.why.length > 0 && <span className="tiny dim">Fueling tips</span>}

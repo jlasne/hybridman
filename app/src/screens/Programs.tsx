@@ -23,10 +23,11 @@ import './programs.css'
 
 type Detail = { draft: ProgramDraft; build: boolean; start: ProgramDraft }
 
-export default function Programs({ onClose }: { onClose: () => void }) {
-  const [detail, setDetail] = useState<Detail | null>(null)
+/** build (founder R2): opened from Program > Plan's "Build your own" link, straight on her program's build view. */
+export default function Programs({ onClose, build = false }: { onClose: () => void; build?: boolean }) {
   const { s } = useStore()
   const p = s.profile!
+  const [detail, setDetail] = useState<Detail | null>(() => { if (!build) return null; const d = draftFor(p, currentProgram(p)); return { draft: d, build: true, start: d } })
   // Android Back: the detail goes back to the library, the library back to Program
   useBack(true, () => (detail ? setDetail(null) : onClose()))
   const open = (id: ProgramId, build: boolean) => {

@@ -1,0 +1,12 @@
+/* "This week is different" (ui/AwaySheet.tsx) and its entry at the bottom of the Week screen (screens/Plan.tsx) */
+.away-line { margin: 0; font: 400 15px/1.45 var(--text); color: var(--ink-2); text-wrap: pretty; }
+.away-sheet .btn.ghost { margin-top: -4px; }
+.away-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.away-field { min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--card-2); color: var(--muted); }
+.away-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--cyan); }
+.away-field input { width: 100%; min-width: 0; height: 28px; padding: 0; background: none; border: 0; outline: none; color: var(--ink); font: 700 15px/1 var(--text); font-variant-numeric: tabular-nums; color-scheme: dark; }
+/* The entry: discreet, at the very bottom of the week. A period set reads as its summary, in blue (a calm week). */
+.pw-diff { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 4px; padding: 10px 12px; border: 0; border-radius: 14px; background: none; color: var(--muted); font: 600 14px/1.3 var(--text); text-align: center; transition: scale var(--t-press) var(--spring-press); }
+.pw-diff:active { scale: .97; transition: scale 90ms var(--sink); }
+.pw-diff.on { justify-content: flex-start; background: var(--blue-tint); color: var(--blue-ink); text-align: left; }
+.pw-diff.on .grow { color: var(--ink); }

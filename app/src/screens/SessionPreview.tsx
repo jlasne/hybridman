@@ -8,21 +8,32 @@ import { byId } from '../data/exercises'
 import { maxesToAsk, suggest, TAG_LABEL, type Tag } from '../engine/progress'
 import { guideFlow, guideSteps } from '../engine/guide'
 import { DAY_LONG, dateOf, fmtClock, fmtDur, fmtPace, fmtShort } from '../engine/dates'
-import type { PlannedSession } from '../engine/types'
-import { useStore } from '../store'
+import type { Log, PlannedSession } from '../engine/types'
+import { currentWeek, useStore } from '../store'
+import { useState } from 'react'
+import { iso, todayLocal } from '../engine/dates'
+import { reopenRun, reopenStrength } from '../engine/draft'
+import { EditSession } from '../ui/EditSession'
 
 /** Tags the why line already says ("Starting at 85 kg", "First time: pick a weight"): no chip for them. */
 const QUIET = new Set<Tag>(['start', 'calibrate'])
 
-export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSession; onStart?: () => void; startLabel?: string }) {
+/** onReopen: a done session opens again to add sets (a run: its log), after its draft is stored (engine/draft.ts).
+ *  onRemoved: a done session was removed; the plan and the next loads recompute from the logs left. */
+/** onEdited (founder R2): "Edit" shows on a session to come; the sheet hands back the session as edited. */
+export function SessionPreview({ s: sess, onStart, startLabel, onReopen, onRemoved, onEdited }: { s: PlannedSession; onStart?: () => void; startLabel?: string; onReopen?: (x: PlannedSession) => void; onRemoved?: () => void; onEdited?: (x: PlannedSession) => void }) {
   const { s } = useStore()
   const p = s.profile!
+  const [editing, setEditing] = useState(false)
   const log = s.logs.find((l) => l.key === sess.key)
   const done = !!log
+  const draft = s.drafts?.[sess.key]
   const steps = done ? 0 : guideSteps(p, s.logs).length // the hard gate: the guide comes before session 1
   const asks = steps ? guideFlow(p, s.logs).length : 0 // every guide screen she will see (pull-ups and dips included)
   const ask = done || steps ? [] : maxesToAsk(p, s.logs, sess)
   const when = sess.day != null ? `${DAY_LONG[sess.day]}, ${fmtShort(dateOf(p.startDate, sess.week, sess.day))}` : 'Not scheduled'
+  const canEdit = !!onEdited && !done && !draft && sess.week >= currentWeek(p)
+  if (editing && canEdit) return <EditSession sess={sess} onDone={(x) => { setEditing(false); onEdited!(x) }} />
   return (
     <div className="stack gap-12 sp">
       <span className="eyebrow">{when} · {fmtDur(sess.durationMin)}</span>
@@ -38,7 +49,7 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
               <div><Qty v={log.distanceKm.toFixed(1)} u="km" size="m" /><span className="tile-sub">Distance</span></div>
               {log.distanceKm > 0 && <div><Qty v={fmtPace(log.durationSec / log.distanceKm)} u="/km" size="m" /><span className="tile-sub">Pace</span></div>}
             </> : <>
-              <div><Qty v={log.exercises.reduce((a, e) => a + e.sets.length, 0)} u="sets" size="m" /><span className="tile-sub">Work</span></div>
+              <div><Qty v={log.exercises.reduce((a, e) => a + e.sets.length, 0)} u={log.exercises.reduce((a, e) => a + e.sets.length, 0) === 1 ? 'set' : 'sets'} size="m" /><span className="tile-sub">Work</span></div>
               <div><Qty v={(log.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0) / 1000).toFixed(1)} u="t" size="m" /><span className="tile-sub">Volume</span></div>
             </>}
           </div>
@@ -102,10 +113,42 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
       {onStart && !done && asks > 0 && <p className="small muted mt-8">First, {asks} {asks > 1 ? 'questions set' : 'question sets'} your starting numbers.</p>}
       {onStart && !done && (
         <button className="btn lime mt-8" onClick={() => { haptic.hit(); onStart() }}>
-          {steps > 0 ? <>Set my starting numbers</> : <><Icon n="play" s={16} /> {startLabel ?? 'Start session'}</>}
+          {steps > 0 ? <>Set my starting numbers</> : <><Icon n="play" s={16} /> {draft ? `Resume ${sess.kind === 'run' ? 'run' : 'session'}` : startLabel ?? 'Start session'}</>}
         </button>
       )}
+      {canEdit && <button className="btn ghost sp-edit" onClick={() => { haptic.tap(); setEditing(true) }}><Icon n="pencil" s={16} /> Edit session</button>}
       {done && <div className="chip on" style={{ alignSelf: 'flex-start' }}><Icon n="check" s={12} /> Done</div>}
+      {log && onReopen && <DoneActions log={log} session={sess} onReopen={onReopen} onRemoved={onRemoved} />}
+    </div>
+  )
+}
+
+/** Founder R1: a done session opens again (strength: add sets; run: its log), or goes after one question. The plan,
+ *  the next loads and the coach messages recompute from the logs left. No lime: a done session has no next action.
+ *  session: the planned session behind the log (needed to reopen); without it only Remove shows. */
+export function DoneActions({ log, session, onReopen, onRemoved }: { log: Log; session?: PlannedSession | null; onReopen?: (x: PlannedSession) => void; onRemoved?: () => void }) {
+  const { s, d } = useStore()
+  const draft = s.drafts?.[log.key]
+  const [confirmDel, setConfirmDel] = useState(false)
+  const reopen = () => {
+    if (!session) return
+    haptic.hit()
+    const today = iso(todayLocal())
+    if (!draft) d({ t: 'draft', dr: log.type === 'run' ? reopenRun(log, today) : reopenStrength(log, session, today) })
+    onReopen?.(session)
+  }
+  const remove = () => { haptic.warn(); d({ t: 'logDel', key: log.key }); setConfirmDel(false); onRemoved?.() }
+  return confirmDel ? (
+    <div className="tile stack gap-8 sp-remove">
+      <span className="tile-title">Remove this session?</span>
+      <span className="small muted">{log.type === 'run' ? 'This run leaves' : 'These sets leave'} your history. Your plan and next loads update.</span>
+      <button className="btn soft" onClick={() => { haptic.tap(); setConfirmDel(false) }}>Keep it</button>
+      <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={remove}>Remove session</button>
+    </div>
+  ) : (
+    <div className="stack gap-8 mt-8">
+      {session && onReopen && <button className="btn soft" onClick={reopen}><Icon n={log.type === 'run' ? 'run' : 'plus'} s={16} /> {draft ? 'Resume editing' : log.type === 'run' ? 'Edit run' : 'Add sets'}</button>}
+      <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={() => { haptic.tap(); setConfirmDel(true) }}>Remove session</button>
     </div>
   )
 }

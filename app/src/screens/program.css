@@ -1,7 +1,21 @@
 /* Program, v1.8 declutter (Plan.tsx). The base Program styles stay in styles.css ("v1.7 Program and navigation").
-   Here: the travel week as one thin row, the deload chip in the week foot, the rules as a link row. */
-.pw-away { min-height: 52px; padding: 10px 16px; align-items: center; }
-.pw-away > svg { flex: none; color: var(--muted); }
-.pw-away .tile-title { font-weight: 600; }
-.prog-rules { flex-direction: row; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; }
-.prog-rules .tile-sub { margin-top: 2px; }
+   Here: the beta 6 week (founder R5) and the plan (founder R6). "This week is different": ui/away.css. */
+/* The week fits one 390 x 844 screen: a tighter head, a rest day as a thin line, 56 px session tiles */
+.program .top { margin-bottom: 16px; }
+.pw-head { gap: 10px; padding: 10px 16px; }
+.pw-head .tile-foot { padding-top: 8px; }
+.pw-days { gap: 5px; }
+.pw-date { min-height: 52px; }
+.pw-day.is-rest .pw-date { min-height: 36px; flex-direction: row; gap: 6px; }
+.pw-day.is-rest .pw-date .num { font-size: 17px; }
+.pw-day.is-rest .pw-rest { min-height: 36px; }
+.pw-sess { padding: 8px 14px; }
+/* "Do another session": a quiet tile under the week, its picker in a sheet */
+.pw-another { flex-direction: row; align-items: center; justify-content: center; gap: 8px; min-height: 48px; margin-top: -4px; padding: 10px 16px; font: 700 15px/1 var(--text); color: var(--ink); }
+.pw-another > svg { flex: none; color: var(--cyan); }
+.pw-another + .pw-diff { margin-top: -8px; }
+/* The plan: the block's weeks, then the links (programs, your sessions) in one tile. 50 px rows: one screen at 390 x 844 */
+.prog-card { min-height: 0; padding: 40px 20px 18px; }
+.prog-weeks .li, .prog-links .li { min-height: 50px; padding: 5px 0; }
+.prog-weeks .li.is-past .tile-title, .prog-weeks .li.is-past .qty .num { color: var(--muted); }
+.prog-links { padding-top: 2px; padding-bottom: 2px; }

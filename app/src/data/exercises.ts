@@ -105,22 +105,31 @@ export const EXERCISES: Exercise[] = [
   { id: 'dip', name: 'Dip', pattern: 'hpush', equipment: ['dipbar'], loadType: 'bodyweight', increment: 1, compound: true, muscles: ['Chest', 'Triceps', 'Shoulders'], cues: ['Lock out on the bars, shoulders down', 'Lean forward a little, lower until the shoulders reach elbow height', 'Press back up to a full lockout'] },
   { id: 'negative-pull-up', name: 'Negative Pull-up', pattern: 'vpull', equipment: ['pullupbar'], loadType: 'bodyweight', increment: 1, compound: true, muscles: ['Lats', 'Biceps'], cues: ['Jump or step up, chin over the bar', 'Lower in 5 seconds to a full hang', 'Step back up, no swing'], video: '/media/ex/pull-up.mp4', poster: '/media/ex/pull-up.jpg' },
   { id: 'bench-dip', name: 'Bench Dip', pattern: 'triceps', equipment: ['bench'], loadType: 'bodyweight', increment: 1, compound: false, muscles: ['Triceps'], cues: ['Hands on the bench edge, legs long', 'Lower until the elbows reach 90°', 'Press up to straight arms'] },
+  // v1.8 beta 6: "Bodyweight only" weeks (engine/away.ts). Last in the list and in no PATTERN_PREF, so the plans of the
+  // other setups never pick them: only the bodyweight kit reaches them (pickFor's fallback), and swaps list them.
+  { id: 'air-squat', name: 'Air Squat', pattern: 'squat', equipment: ['bodyweight'], loadType: 'bodyweight', increment: 1, compound: true, muscles: ['Quads', 'Glutes'], cues: ['Feet shoulder width, arms forward', 'Sit back and down, chest up', 'Stand tall, squeeze the glutes'] },
+  { id: 'single-leg-rdl', name: 'Single-leg RDL', pattern: 'hinge', equipment: ['bodyweight'], loadType: 'bodyweight', increment: 1, compound: true, muscles: ['Hamstrings', 'Glutes'], cues: ['Soft knee on the standing leg', 'Hinge until the body is level, back leg long', 'Drive the hip forward to stand'] },
+  { id: 'pike-push-up', name: 'Pike Push-up', pattern: 'vpush', equipment: ['bodyweight'], loadType: 'bodyweight', increment: 1, compound: true, muscles: ['Shoulders', 'Triceps'], cues: ['Hips high, body in an upside-down V', 'Lower the head between the hands', 'Press back up to straight arms'] },
+  { id: 'door-row', name: 'Doorframe Row', pattern: 'hpull', equipment: ['bodyweight'], loadType: 'bodyweight', increment: 1, compound: true, muscles: ['Back', 'Biceps'], cues: ['Hold both sides of a sturdy doorframe', 'Lean back, arms long, feet close', 'Pull the chest to the frame, squeeze the shoulder blades'] },
+  { id: 'prone-pull', name: 'Prone Pull', pattern: 'vpull', equipment: ['bodyweight'], loadType: 'bodyweight', increment: 1, compound: false, muscles: ['Lats', 'Upper back'], cues: ['Lie face down, arms long overhead', 'Lift the arms, pull the elbows to the ribs', 'Pause 1 second, reach back out'] },
 ]
 
 export const byId = (id: string) => EXERCISES.find((e) => e.id === id)!
 
-export type EquipmentSetup = 'gym' | 'home' | 'dumbbells'
+export type EquipmentSetup = 'gym' | 'home' | 'dumbbells' | 'bodyweight' // bodyweight: away periods only (engine/away.ts), never a profile setup
 
 export const SETUP_EQUIPMENT: Record<EquipmentSetup, Equipment[]> = {
   gym: ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'bench', 'rack', 'pullupbar', 'dipbar', 'sandbag', 'rower'],
   home: ['barbell', 'dumbbell', 'bodyweight', 'bench', 'rack', 'pullupbar'],
   dumbbells: ['dumbbell', 'bodyweight', 'bench'],
+  bodyweight: ['bodyweight'],
 }
 
 export const SETUP_LABEL: Record<EquipmentSetup, string> = {
   gym: 'Full gym',
   home: 'Home gym',
   dumbbells: 'Dumbbells only',
+  bodyweight: 'Bodyweight',
 }
 
 // Preference order per pattern: first available wins

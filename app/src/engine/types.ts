@@ -22,7 +22,7 @@ export interface Profile {
   priority?: Priority // hybrid only: which quality the plan grows first
   race?: Race | null // optional target race
   runBase?: boolean // false = cannot run 30 min non-stop yet: run-walk until graduation
-  deloads?: { w: number; why: string }[] // deload weeks brought forward by the fatigue check
+  deloads?: { w: number; why: string; at?: string }[] // deload weeks brought forward by the fatigue check (at: the day it fired, v1.8 beta 6)
   focus?: FocusTarget[] // up to 2 starred metrics that shape the sessions
   signup?: Signup // onboarding answers that do not drive the plan (segments, attribution)
   projection?: Projection[] // the week-12 estimate shown in onboarding: 1 or 2 panels
@@ -47,6 +47,31 @@ export interface Profile {
   // v1.8 beta 5: pull-ups and dips asked as ADDED weight in the numbers guide: exercise id -> her best set with a load on
   // the belt (w = added kg, r = reps). The reps fallback stays in maxes (w 0). progress.ts addedStart reads it.
   addedMax?: Record<string, MaxEntry>
+  // v1.8 beta 6: "This week is different" (engine/away.ts). Periods with dates; the plan reads the one covering a day and
+  // goes back to normal after its last day. Past ones stay, so a paused week never reads as missed.
+  away?: Away[]
+  // v1.8 beta 6: "Edit" on a session, "All next ones" (engine/edits.ts). Session type -> her changes, from week `from` on.
+  // The coach keeps loads, progression, deloads and the taper on what she chose. "Just this session" lives in WeekOverride.edits.
+  edits?: Partial<Record<SessionId, SessionEdit & { from: number }>>
+}
+
+/** One move changed by the member (founder R2, engine/edits.ts). Every field optional: a missing one keeps the coach's. */
+export interface MoveEdit {
+  exId?: string // swapped to this move
+  sets?: number // her build-week sets: a deload halves them, the taper takes 1 off (plan.ts editSets)
+  reps?: [number, number] // her rep range (seconds on a timed move)
+  load?: number // her kg for the next session (weighted moves). Once she logs the move, progression takes over
+  off?: true // removed (never a main lift)
+}
+/** A move she added at the end of a session. */
+export interface AddedMove { exId: string; sets: number; repMin: number; repMax: number }
+/** Her changes to one session: by slot key ("lower.1", added moves "lower.a0" or "lower.w0"), the moves added, the day. */
+export interface SessionEdit {
+  moves?: Record<string, MoveEdit>
+  add?: AddedMove[]
+  day?: number // moved to this weekday (0 = Monday). "Just this session" moves through WeekOverride.assign instead
+  stack?: true // "All next ones" day move onto a day that has a session: she kept both (else the other one takes her old day)
+  set?: string // ISO date of the last change: a load she picked holds until she logs that move on or after it
 }
 
 /** The 8 program presets of the library (engine/programs.ts PRESETS). Each one is a mix of the profile fields above. */
@@ -116,6 +141,19 @@ export interface MaxEntry { w: number; r: number; date: string }
 /** A move marked "Not in my gym" in the workout (engine/swap.ts). slot and to: the swap it wrote, undone with it. */
 export interface NotInGym { exId: string; slot?: string; to?: string; date: string }
 
+/** "This week is different" (v1.8 beta 6, engine/away.ts). off: no training (the plan pauses, nothing counts as missed,
+ *  coach messages stay quiet, the first session back is lighter). bodyweight: bodyweight versions, runs kept. gym: another
+ *  gym, its setup for those dates. short: less time, main lifts kept, extra moves dropped. ISO dates, both included. */
+export type AwayKind = 'off' | 'bodyweight' | 'gym' | 'short'
+export interface Away {
+  kind: AwayKind
+  from: string
+  to: string
+  setup?: EquipmentSetup // gym: the equipment of that gym
+  notInGym?: NotInGym[] // "Not in my gym" during the period: holds for these dates only
+  set?: string // ISO date it was set
+}
+
 export type CoachHistory = 'coach' | 'program' | 'self' | 'new'
 export type Source = 'instagram' | 'tiktok' | 'youtube' | 'diogo' | 'friend' | 'gym' | 'store' | 'newsletter' | 'site' | 'other' // store = Google Play, site = hybridman.app
 export type LiftKey = 'squat' | 'bench' | 'deadlift'
@@ -179,11 +217,13 @@ export interface PlannedExercise {
   rest: number
   main: boolean
   hold?: boolean // readiness: no load increase today
-  deload?: boolean // deload week: 90% loads
+  deload?: boolean // deload week: half the sets, 80% loads
   ret?: { factor: number; since: string; week: number; weeks: number; gap: number } // comeback ramp after a break
   pain?: BodyZone // move kept despite a painful zone: lighter, pain-free range
   painSwap?: { from: string; zone: BodyZone } // move swapped away from a painful zone
   focus?: 'first' | 'finisher' // starred metric: moved first with 1 extra set, or added at the end
+  load?: number // v1.8 beta 6: the kg she picked in "Edit" (progress.ts suggest builds from it until she logs the move)
+  edited?: true // v1.8 beta 6: she changed or added this move (engine/edits.ts)
 }
 
 export interface RunStep {
@@ -226,7 +266,9 @@ export interface PlannedSession {
   adjustNote?: string
   deload?: boolean
   notes?: CoachNote[] // coaching adjustments applied by the engine, each with its reason
-  setup?: EquipmentSetup // equipment for this week (travel week can differ)
+  setup?: EquipmentSetup // equipment for this session (an away period can differ)
+  away?: AwayKind // v1.8 beta 6: the session falls in a "This week is different" period (paused when its day is null)
+  edited?: true // v1.8 beta 6: she edited this session (engine/edits.ts)
 }
 
 export interface SetLog { w: number; r: number; done: boolean }
@@ -267,7 +309,8 @@ export interface WeekOverride {
   assign: Partial<Record<SessionId, number | null>>
   note: string
   seen: boolean
-  setup?: EquipmentSetup // travel week: equipment for this week only
+  setup?: EquipmentSetup // legacy travel week (dumbbells only for that week): still read, no longer set
+  edits?: Partial<Record<SessionId, SessionEdit>> // v1.8 beta 6: "Edit", "Just this session" (engine/edits.ts). Optional
 }
 
 export interface AppState {
@@ -285,6 +328,8 @@ export interface AppState {
   nutrition?: NutritionData // v1.7: the calorie and protein target (engine/fuel.ts). Old saves without it load unchanged
   nudge?: NudgeState // v1.8: coach messages, the local usage log (engine/nudge.ts). Every field optional; old saves load unchanged
   paywall?: PaywallLog // v1.8: when the paywall showed and was skipped (screens/Paywall.tsx). Optional; old saves load unchanged
+  drafts?: Record<string, import('./draft').SessionDraft> // v1.8 beta 6: sessions left half done, by session key (engine/draft.ts). Optional
+  startSeen?: string[] // v1.8 beta 6: exercise ids whose starting-point note she has seen (Workout.tsx). Optional
 }
 
 /** The paywall's own log (v1.8, docs/paywall.md). Dates are ISO days. No purchase or body data: access lives in billing.ts. */

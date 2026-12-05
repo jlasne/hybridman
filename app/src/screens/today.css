@@ -61,6 +61,7 @@ button.td-banner-main:active { scale: .98; transition: scale 90ms var(--sink); }
 
 /* ---------- A line of words inside the hero */
 .td-line { font: 400 14px/1.45 var(--text); color: var(--ink-2); text-wrap: pretty; }
+.td-edit { align-self: flex-start; font-size: 14px; position: relative; }
 
 /* ---------- The hero: a photo card that fills the screen. The photo fades into the card grey under the words. */
 .td-hero {

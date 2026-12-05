@@ -72,8 +72,10 @@ function Shell() {
   // The hard gate: until the numbers guide is done, starting a session opens the guide (screens/Guide.tsx).
   // A v1.6 member with numbers, maxSkip answers or logs never needs it (engine/guide.ts needsSetup).
   // After the guide, every session starts with a 3-second check-in: the plan adapts to how the member feels.
-  const start = (x: PlannedSession) => {
+  const start = (x: PlannedSession, resume?: boolean) => {
     if (s.profile && needsSetup(s.profile, s.logs)) { haptic.tap(); setGuide(true); return }
+    // A session left half done, or a done one reopened (engine/draft.ts): straight back in, the check-in was answered
+    if (resume || s.drafts?.[x.key]) { setActive(x); return } // resume: the draft was stored in this same tap
     setPending(x)
   }
 

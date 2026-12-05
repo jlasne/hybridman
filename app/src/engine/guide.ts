@@ -15,6 +15,7 @@ export const GUIDE_LIFT: Record<EquipmentSetup, Record<LiftKey, string>> = {
   gym: { squat: 'back-squat', bench: 'bench', deadlift: 'deadlift' },
   home: { squat: 'back-squat', bench: 'bench', deadlift: 'deadlift' },
   dumbbells: { squat: 'goblet-squat', bench: 'db-bench', deadlift: 'db-rdl' },
+  bodyweight: { squat: 'air-squat', bench: 'push-up', deadlift: 'single-leg-rdl' }, // never asked: away periods only
 }
 const KEYS: LiftKey[] = ['squat', 'bench', 'deadlift']
 

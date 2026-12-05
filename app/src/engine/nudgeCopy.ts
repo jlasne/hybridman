@@ -50,7 +50,7 @@ export const NUDGE_DECK: Template[] = [
   {"situation":"week_close_none","id":"week_close_none.2","title":"A weekend session?","body":"{Session} today, {min} min, if it fits your weekend. Pick Tired at the check-in for a shorter one.","slots":["Session","min"]},
   {"situation":"week_close_none","id":"week_close_none.3","title":"Today: {session}, {min} min","body":"A good one to end the week on. Tap to start whenever suits you.","slots":["session","min"]},
   {"situation":"week_deload","id":"week_deload.1","title":"Deload week starts today","body":"Same sessions, dialed back. Today: {session}, {min} min.","slots":["session","min"]},
-  {"situation":"week_deload","id":"week_deload.2","title":"Lighter week, on purpose","body":"Loads at 90%, 1 fewer set. {Session} today, {min} min.","slots":["Session","min"]},
+  {"situation":"week_deload","id":"week_deload.2","title":"Lighter week, on purpose","body":"Half the sets, loads at 80%. {Session} today, {min} min.","slots":["Session","min"]},
   {"situation":"week_deload","id":"week_deload.3","title":"Week {week}: deload","body":"A lighter week to absorb the work. Today: {session}, {min} min.","slots":["week","session","min"],"gate":["recentWork"]},
   {"situation":"week_deload","id":"week_deload.4","title":"Recovery week, {name}","body":"This week turns your recent work into progress. {Session} today, {min} min.","slots":["name","Session","min"],"gate":["recentWork"]},
   {"situation":"week_deload","id":"week_deload.5","title":"Your deload starts early","body":"Your recent sessions point to a lighter week, so it starts now. Today: {session}, {min} min.","slots":["session","min"],"gate":["earlyDeload"]},

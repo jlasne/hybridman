@@ -678,12 +678,19 @@ under them.
 
 **Program.** The segmented control (`.seg.prog-seg`) switches 3 views; Week is the default.
 - **Week:** a head tile (this week, next week or week N; the dates as "Dec 7 to 13"; the 5-week block bar; sessions and
-  hours), the week's focus lines, the travel toggle, then 7 days. A day is its date and its session tiles (each with
-  its why line), or a quiet "Rest" line with the blue dot. A tap opens the session preview (a sheet); a logged session
-  opens its log.
-- **Plan:** the program on Diogo's photo (its name, its line, the block bar), 2 to 4 stat tiles (this week, to your
-  deload in blue, your sessions, how your plan works), then "Weeks ahead": this week and the 5 after it, plus the
-  competition or target week, each a row that opens that week.
+  hours), the week's focus line, then the days. A day is its date and its session tiles, or a thin "Rest" line with
+  the blue dot. Week 1 starts on the day she joined: the days before are not shown. A tap opens the session preview (a
+  sheet); a logged session opens its log. A session to come has a cyan "Edit session" link under its lime Start
+  (founder R2): the sheet turns into its moves, each with swap and remove, then "Add a move" and "Move to another day";
+  every change ends on "Just this session" (lime) or "All next ones" (cyan link), with one blue line when the week gets
+  heavy. Under the days, on this week only, "Do another session": a quiet tile whose
+  sheet lists the week's sessions still to come and the ones that did not fit; a pick starts it now. Then, at the very
+  bottom, a discreet "This week is different?" button (a period set reads as its summary on a blue tint, a calm
+  week). A 4-session week fits one 390 x 844 screen.
+- **Plan:** the program on Diogo's photo (its name, its line, the block bar), the current block's 5 weeks (each a row
+  that opens that week; done weeks muted, the deload in blue, the competition or target week when it falls inside),
+  then one tile with Programs by goal, Build your own (straight to her program's build view) and Your sessions. Nothing beyond the block: in its last week, the next block
+  shows under it with one intro line. How your plan works lives in Profile.
 - **Exercises:** the search, the filter chips ("In your program" first, then All and the patterns), one tile of moves.
   A row opens the exercise on top.
 
