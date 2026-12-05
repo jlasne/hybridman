@@ -108,7 +108,7 @@ Explosive power is the quality cardio hits hardest. Do your box jumps and burpee
 Interference grows with cardio volume. Easy runs build your engine at the lowest cost to your legs. Your hard run gets the rest of your energy.
 
 **5. Eat 1.6 g of protein per kg of body weight a day.**
-A 2018 meta-analysis of 49 trials and 1,863 people found that muscle gains plateau around 1.6 g per kg. For an 80 kg athlete, that's 130 g a day. 4 meals of 30 to 35 g get you there.
+A 2018 meta-analysis of 49 trials and 1,863 people found that muscle gains plateau around 1.6 g per kg. For an 80 kg athlete, that's 130 g a day. 4 meals of 30 to 35 g get you there. Per meal, timing and bedtime protein: [protein for hybrid athletes](/letters/protein-for-hybrid-athletes).
 
 **6. Pick 1 goal per block.**
 Push muscle for 8 to 12 weeks and hold your running. Then switch. Over a year, both go up. [Lifters starting to run](/resources/made-for-you/lifters-new-to-running) get the step-by-step version.
