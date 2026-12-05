@@ -107,6 +107,9 @@
    to 148 px (204 with 3 answers or fewer) and the list sits low, in the thumb zone (founder note: fill the screen). */
 .obx-cards { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
 .obx-cards.fill { justify-content: flex-end; } /* the answers sit low, in the thumb zone */
+/* No big empty band (founder): the answers grow to share the free height, up to a comfortable card size */
+.obx-cards.fill > .obx-card:not(.open) { flex: 1 1 0; max-height: 128px; }
+.obx-cards.fill.big > .obx-card:not(.open) { max-height: 240px; }
 .obx-card {
   position: relative; isolation: isolate; flex: 0 0 auto; display: flex; flex-direction: column; min-height: 64px;
   border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi);
@@ -220,7 +223,7 @@
 /* Stat tiles (days, graph): an icon, then a big number with a small unit, then its words. They grow to fill. */
 .obx-stats { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(118px, 1fr); gap: 12px; }
 .obx-stats > .wide { grid-column: 1 / -1; }
-.obx-daysx .obx-stats.fill { align-content: end; grid-auto-rows: minmax(118px, 180px); }
+.obx-daysx .obx-stats.fill { align-content: stretch; grid-auto-rows: minmax(118px, 1fr); }
 .obx-stats.three { flex: none; margin-top: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; gap: 10px; }
 .obx-stat { gap: 12px; min-width: 0; }
 .obx-stat > svg { flex: none; color: #fff; }

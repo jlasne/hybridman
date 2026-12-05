@@ -75,6 +75,17 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
   const review = useMemo(() => (w > 0 ? weekReview(s, w - 1) : null), [s, w])
   const showRecap = !!review && tIdx <= 2 && (last.length > 0 || review.planned > 0) && !s.dismissed?.[recapKey]
   const doneKeys = new Set(s.logs.map((l) => l.key))
+  // The strip: 2 days back, today, 4 days ahead (founder), across week edges
+  const strip = useMemo(() => {
+    const plans = new Map<number, ReturnType<typeof weekPlan>>([[w, plan]])
+    const planOf = (wk: number) => { if (!plans.has(wk)) plans.set(wk, wk < 0 ? [] : weekPlan(p, wk, s.weeks[wk], s.logs)); return plans.get(wk)! }
+    return [-2, -1, 0, 1, 2, 3, 4].map((o) => {
+      const i = tIdx + o
+      const wk = w + Math.floor(i / 7)
+      const k = ((i % 7) + 7) % 7
+      return { o, k, x: planOf(wk).find((y) => y.day === k) }
+    })
+  }, [p, w, tIdx, plan, s.weeks, s.logs])
   const today = plan.filter((x) => x.day === tIdx)
   const todo = today.find((x) => !doneKeys.has(x.key))
   const doneToday = today.filter((x) => doneKeys.has(x.key))
@@ -152,14 +163,13 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
             <Icon n="chevron" s={16} />
           </button>
           <div className="week-strip">
-            {DAY_SHORT.map((dn, k) => {
-              const x = plan.find((y) => y.day === k)
+            {strip.map(({ o, k, x }) => {
               const done = x && doneKeys.has(x.key)
-              const miss = x && !done && k < tIdx
+              const miss = x && !done && o < 0
               return (
-                <button key={k} className={`ws-day ${k === tIdx ? 'today' : ''}`} onClick={() => { if (x) open(x) }} disabled={!x}
+                <button key={o} className={`ws-day ${o === 0 ? 'today' : ''}`} onClick={() => { if (x) open(x) }} disabled={!x}
                   aria-label={`${DAY_LONG[k]}${x ? `: ${x.title}${done ? ', done' : ''}` : ', rest day'}`}>
-                  <span className="tiny" style={{ color: k === tIdx ? 'var(--ink)' : 'var(--dim)' }}>{dn[0]}</span>
+                  <span className="tiny" style={{ color: o === 0 ? 'var(--ink)' : 'var(--dim)' }}>{DAY_SHORT[k][0]}</span>
                   <span className={`ws-dot ${x ? (x.kind === 'run' ? 'run' : 'str') : ''} ${done ? 'done' : ''} ${miss ? 'miss' : ''}`}>
                     {x ? (done ? <Icon n="check" s={14} /> : <Icon n={x.kind === 'run' ? 'run' : 'dumbbell'} s={14} />) : ''}
                   </span>

@@ -81,7 +81,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [source, setSource] = useState<SourcePick | null>(null)
   const [sourceText, setSourceText] = useState('')
   const [name, setName] = useState('')
-  const [remind, setRemind] = useState(false)
+  const [remind, setRemind] = useState(native) // coach messages on by default (founder): permission asked at the end
 
   const hybrid = goal != null && goal !== 'only'
   // The target is asked only with no competition ("No competition for now"); before the answer it counts in the progress
@@ -118,7 +118,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   }, [adult, draft, health, today])
 
   const questions: Scr[] = ['goal', 'coach', 'setup', 'days', 'race', ...(noRace ? ['target' as Scr] : []), 'graph', 'sex', 'age', 'height', 'weight',
-    ...(adult ? ['goaldir', ...(goalDir !== 'keep' ? ['goalkg'] : [])] as Scr[] : []), 'health', ...(asksCheckIn ? ['checkin' as Scr] : []), 'source', 'name']
+    ...(adult ? ['goaldir', ...(goalDir !== 'keep' ? ['goalkg'] : [])] as Scr[] : []), 'health', ...(asksCheckIn ? ['checkin' as Scr] : []), 'source']
   const flow: Scr[] = ['welcome', ...questions, 'build', 'reveal']
   const qi = questions.indexOf(scr)
   // A stable denominator, so the bar never moves back while she answers: a step that may still be asked counts until the
@@ -156,7 +156,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     if (s === 'welcome') return
     if (s === 'checkin' && ciBack.current?.()) return // the check-in steps back through its questions first
     haptic.tap()
-    if (s === 'build' || s === 'reveal') { go('name', -1); return }
+    if (s === 'build' || s === 'reveal') { const f0 = flowRef.current; go(f0[f0.indexOf('build') - 1], -1); return }
     const f = flowRef.current
     go(f[Math.max(0, f.indexOf(s) - 1)], -1)
   }
@@ -196,7 +196,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     const p = s0.profile!
     d({ t: 'profile', p, n: s0.nutrition })
     // The profile action resets the rest of the state: reminders go after it
-    if (remind) d({ t: 'set', patch: { reminders: { ...DEFAULT_REMINDERS, on: true } } })
+    if (remind) askReminderPermission().then((ok) => d({ t: 'set', patch: { reminders: { ...DEFAULT_REMINDERS, on: ok } } }))
     onDone(false, p)
   }
 
