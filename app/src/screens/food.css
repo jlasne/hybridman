@@ -149,6 +149,9 @@ p.fd-credit { color: var(--muted); text-decoration: none; }
 .wt-chart { display: block; width: 100%; overflow: visible; }
 .wt-chart text { font: 400 10.5px var(--text); fill: var(--muted); }
 .wt-chart text.strong { fill: var(--ink); font-weight: 700; }
+/* b5 (R15): the meet line under the trend, one short line, cyan icon (structure) */
+.wt-meet { display: flex; align-items: flex-start; gap: 8px; }
+.wt-meet svg { flex: none; margin-top: 2px; color: var(--cyan); }
 .wt-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 400 11.5px/1.2 var(--text); color: var(--muted); }
 .wt-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .wt-legend i { flex: none; display: inline-block; }

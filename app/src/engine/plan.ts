@@ -1,6 +1,6 @@
 // Plan engine. Every rule here is a default suggestion that Diogo validates.
 import { alternatives, available, byId, candidatesFor, pickFor, SETUP_EQUIPMENT, type EquipmentSetup, type Exercise, type Pattern } from '../data/exercises'
-import { DAY_LONG, fmtDur, fmtPace, fmtShort, lc, parseIso, weekIndexOf } from './dates'
+import { addDays, DAY_LONG, dateOf, fmtDur, fmtPace, fmtShort, iso, lc, parseIso, weekday, weekIndexOf } from './dates'
 import { activePain, comeback, intervalTune, learnedEasyPace, RACE_LABEL, RACE_LONG_BONUS, RACE_LONG_CAP, raceDay, refDate, RUN_STRESS, stressOf, TARGET_LABEL, TARGET_TRAINS, WALK_STAGES, walkStage, weeksToRace, zoneLabel, type Comeback } from './coach'
 import { zones } from './hr'
 import type { BodyZone, CoachNote, FocusTarget, Log, PlannedExercise, PlannedSession, Priority, Profile, RunLog, RunPlan, RunStep, SessionId, WeekOverride } from './types'
@@ -328,8 +328,11 @@ function painFree(ex: Exercise, eq: ReturnType<typeof eqOf>, pain: BodyZone[], u
 const eqOf = (setup: EquipmentSetup) => SETUP_EQUIPMENT[setup]
 
 /** Accessory moves rotate between the 2 best options every block, main lifts stay so progress stays comparable. */
-function choose(s: Slot, eq: ReturnType<typeof eqOf>, w: number): Exercise {
-  const c = candidatesFor(s.pattern, eq, s.prefer)
+function choose(s: Slot, eq: ReturnType<typeof eqOf>, w: number, gone?: Set<string>): Exercise {
+  const all = candidatesFor(s.pattern, eq, s.prefer)
+  // "Not in my gym" (Profile.notInGym) leaves those moves out, unless nothing else fits: a slot is never empty
+  const kept = gone?.size ? all.filter((e) => !gone.has(e.id)) : all
+  const c = kept.length ? kept : all
   if (!c.length) return pickFor(s.pattern, eq, s.prefer)
   if (s.main || c.length < 2) return c[0]
   return c[blockNum(w) % 2]
@@ -361,13 +364,14 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
   const pain = activePain(logs, refDate(p, w))
   const wtr = weeksToRace(p, w)
   const heavy = blockKind(p, w) === 'strength'
-  const used = new Set<string>()
+  const gone = new Set((p.notInGym ?? []).map((n) => n.exId)) // v1.8 beta 5: marked "Not in my gym" in a session
+  const used = new Set<string>(gone) // pain swaps skip them too
   const drops = p.custom?.drops ?? []
   // Build your own: removed moves go, main lifts never (the slot index stays the template's, so keys hold)
   return slots.map((s, i) => ({ s, i })).filter(({ s, i }) => s.main || !drops.includes(`${id}.${i}`)).map(({ s, i }) => {
     const slot = `${id}.${i}`
     const swapped = p.swaps[slot] ? byId(p.swaps[slot]) : null
-    let ex = swapped && available(swapped, eq) ? swapped : choose(s, eq, w)
+    let ex = swapped && available(swapped, eq) && !gone.has(swapped.id) ? swapped : choose(s, eq, w, gone)
     let painSwap: PlannedExercise['painSwap']
     let painKeep: BodyZone | undefined
     const hit = stressOf(ex).find((z) => pain.includes(z))
@@ -466,7 +470,7 @@ export function liftBonuses(p: Profile, w: number, logs: Log[], setup?: Equipmen
         for (const id of hosts) if (budget >= 1 && !get(id).first.includes(exId)) { get(id).first.push(exId); budget-- }
       } else {
         const ex = byId(exId), host = focusHost(p, ex)
-        if (host && available(ex, eq) && !stressOf(ex).some((z) => pain.includes(z)) && budget >= 2 && !get(host).finish.includes(exId)) { get(host).finish.push(exId); budget -= 2 }
+        if (host && available(ex, eq) && !p.notInGym?.some((n) => n.exId === exId) && !stressOf(ex).some((z) => pain.includes(z)) && budget >= 2 && !get(host).finish.includes(exId)) { get(host).finish.push(exId); budget -= 2 }
       }
     }
   }
@@ -732,14 +736,45 @@ export function strengthTime(exercises: PlannedExercise[], beginner = false): { 
 export const strengthMinutes = (exercises: PlannedExercise[], beginner = false) =>
   exercises.length ? Math.round(strengthTime(exercises, beginner).total / 60 / 5) * 5 : 0
 
+// ---------- First session (v1.8 beta 5) ----------
+// The sign-up day offers the first session, never forces it. "Not today" moves it to a day she picks (Profile.firstOn),
+// and while nothing is logged it rolls to the day she opens the app, for FIRST_ROLL_DAYS after sign-up. The week starts
+// on that day, so the sign-up day is never a missed session and no day gets 2 sessions.
+export const FIRST_ROLL_DAYS = 7
+/** The sign-up date (ISO), for a profile with a sign-up week (firstDay set). */
+export const signupIso = (p: Profile): string | null => (p.firstDay == null ? null : iso(dateOf(p.startDate, 0, p.firstDay)))
+/** The date of her first session (ISO): the day she picked with "Not today", else the sign-up day. */
+export const firstIso = (p: Profile): string | null => (p.firstDay == null ? null : p.firstOn ?? signupIso(p))
+const sinceSignup = (p: Profile, today: string) => Math.round((parseIso(today).getTime() - parseIso(signupIso(p)!).getTime()) / 864e5)
+/** Her first session is still ahead: nothing logged, and today within FIRST_ROLL_DAYS of sign-up or not past the day
+ *  she moved it to. */
+export function firstPending(p: Profile, logs: Log[], today: string): boolean {
+  if (p.firstDay == null || logs.length) return false
+  const k = sinceSignup(p, today)
+  return k >= 0 && (k <= FIRST_ROLL_DAYS || today <= firstIso(p)!)
+}
+/** The new first-session date when it should roll to today (its day passed with nothing logged, within FIRST_ROLL_DAYS
+ *  of sign-up), else null. Later, a missed first session is a missed session like any other (reconcile). */
+export const firstRoll = (p: Profile, logs: Log[], today: string): string | null =>
+  firstPending(p, logs, today) && firstIso(p)! < today && sinceSignup(p, today) <= FIRST_ROLL_DAYS ? today : null
+/** The profile patch that puts her first session on `to` (ISO). Back on the sign-up day clears the field. */
+export const firstMove = (p: Profile, to: string): Partial<Profile> => ({ firstOn: to === signupIso(p) ? undefined : to })
+/** The days "Not today" offers: tomorrow and the n - 1 days after it (ISO). */
+export const firstChoices = (today: string, n = 4): string[] => Array.from({ length: n }, (_, i) => iso(addDays(parseIso(today), i + 1)))
+
 // ---------- Week ----------
 export function baseAssign(p: Profile, w = 1): Partial<Record<SessionId, number | null>> {
   const ids = sessionsFor(p)
-  // Week 1 can start mid-week: only days from sign-up onward, most important sessions first
-  // The sign-up day always gets a session: members come to train, not to read "rest day"
-  if (w === 0 && p.firstDay != null && (p.firstDay > 0 || !p.days.includes(p.firstDay))) {
-    const later = p.days.filter((d) => d > p.firstDay!)
-    const days = [p.firstDay, ...later].slice(0, ids.length)
+  // Weeks before her first session are empty (a first session moved past the sign-up week)
+  const fIso = p.firstOn && p.firstDay != null ? parseIso(p.firstOn) : null
+  const fw = fIso ? weekIndexOf(p.startDate, fIso) : 0
+  const fd = fIso ? weekday(fIso) : p.firstDay
+  if (p.firstDay != null && w < fw) return Object.fromEntries(ids.map((id) => [id, null]))
+  // Week 1 can start mid-week: only days from sign-up (or the day she moved her first session to) onward, most important
+  // sessions first. That day always gets a session: members come to train, not to read "rest day"
+  if (w === fw && fd != null && (fd > 0 || !p.days.includes(fd))) {
+    const later = p.days.filter((d) => d > fd)
+    const days = [fd, ...later].slice(0, ids.length)
     // A short first week tries both sides gently: easy run before intervals, before the app knows your pace
     const keep = [...ids].sort((a, b) => FIRST_WEEK.indexOf(a) - FIRST_WEEK.indexOf(b)).slice(0, days.length)
     const out: Partial<Record<SessionId, number | null>> = assign(keep, days)

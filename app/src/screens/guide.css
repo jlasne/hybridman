@@ -154,3 +154,7 @@
   .gd-key { height: 42px; }
   .gd-5k .gd-clock { font-size: 56px; }
 }
+
+/* ---------- v1.8 beta 5: pull-ups and dips. The switch between the added-weight question and the reps fallback: a quiet
+   text link under the payoff, 44 px tall to tap, never a second button */
+.gd-mode { align-self: flex-start; min-height: 44px; margin-top: 4px; padding: 0; background: none; color: var(--ink-2); font: 700 15px/1.2 var(--text); text-decoration: underline; text-decoration-color: var(--hair-2); text-underline-offset: 4px; }

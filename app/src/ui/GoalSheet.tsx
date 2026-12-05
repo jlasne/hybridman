@@ -12,8 +12,8 @@ import { DAY_SHORT, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndex
 import { RACE_KINDS, RACE_LABEL, RACE_TRAINS, TARGET_LABEL } from '../engine/coach'
 import { SAME, makeTarget, targetChoices, targetEffect, targetKinds } from '../engine/target'
 import { weeklyTime, weeksAway } from '../engine/onboarding'
-import { bodyPatch, freezePatch, fuelTarget } from '../engine/fuel'
-import { MODE_BAND, goalAllowed } from '../engine/nutrition'
+import { applyFuel, bodyPatch, freezePatch, fuelTarget, makeWeightPatch, type FuelPatch } from '../engine/fuel'
+import { MODE_BAND, goalAllowed, meetLineOf, meetPreview, meetRace } from '../engine/nutrition'
 import { kgToLb, lbToKg, unitsOf } from '../engine/units'
 import type { BodyStats, Mode, Priority, Profile, Race, RaceKind, Target, TargetKind, TargetWeeks } from '../engine/types'
 
@@ -233,6 +233,7 @@ function BodyGoal({ onDone }: { onDone: () => void }) {
   const lb = u.weight === 'lb'
   const [dir, setDir] = useState<BodyDir>(bodyDir(b))
   const [goal, setGoal] = useState<number | null>(b?.goalKg ?? null)
+  const [mw, setMw] = useState(!!s.nutrition?.makeWeight) // R15: "Make weight for my meet"
   if (!b || !b.sex || !b.age || !b.heightCm || !b.weightKg) {
     return (
       <div className="stack gap-12 gl">
@@ -257,16 +258,26 @@ function BodyGoal({ onDone }: { onDone: () => void }) {
   const inBand = goalKg != null && !wrongWay && Math.abs(goalKg - b.weightKg) <= MODE_BAND * b.weightKg
   const next: BodyStats = { ...b, goalKg }
   if (next.goalKg == null) delete next.goalKg
-  const dirty = (b.goalKg ?? null) !== (goalKg ?? null)
+  // R15: a dated powerlifting or streetlifting meet offers the switch; off without a goal
+  const meetR = meetRace(p, todayIso)
+  const meetOn = !!meetR && mw && goalKg != null && !inBand
+  const dirty = (b.goalKg ?? null) !== (goalKg ?? null) || (!!meetR && meetOn !== !!s.nutrition?.makeWeight)
   const ok = dirty && !wrongWay && !tooLow
   // What changes: the daily fuel, before and after, when both are plain numbers
   const kcal = (st: typeof s) => { const t = fuelTarget(st, todayIso)?.target; return t && !t.kcalHidden && !t.excluded && t.kcal != null ? t.kcal : null }
+  const patch: FuelPatch = (() => {
+    const bp = bodyPatch(s, next, todayIso)
+    return meetR ? { ...bp, nutrition: { ...bp.nutrition, ...makeWeightPatch(meetOn).nutrition } } : bp
+  })()
+  const nextS = applyFuel(s, patch)
   const before = kcal(s)
-  const after = ok ? kcal({ ...s, profile: { ...p, body: next } }) : null
+  const after = ok ? kcal(nextS) : null
+  // The meet line as the Dashboard will show it, else the preview with weekly weigh-ins (before the check-in, say)
+  const meetTxt = meetOn && !tooLow && !wrongWay ? (fuelTarget(nextS, todayIso)?.target.meetLine ?? (() => { const m = meetPreview(nextS.profile!, b.weightKg, goalKg!, todayIso); return m ? meetLineOf(p, m) : null })()) : null
   const shown = (kg: number) => (lb ? kgToLb(kg) : +kg.toFixed(1))
   const save = () => {
     haptic.win()
-    d({ t: 'fuel', patch: bodyPatch(s, next, todayIso) })
+    d({ t: 'fuel', patch })
     onDone()
   }
   // The same icons as the onboarding: flame for losing, fist for gaining, the scale for keeping
@@ -294,6 +305,14 @@ function BodyGoal({ onDone }: { onDone: () => void }) {
           <span className="u">{u.weight}</span>
         </div>
       )}
+      {dir !== 'keep' && meetR && (
+        <button className="li gl-meet" role="switch" aria-checked={meetOn} onClick={() => { haptic.pick(); setMw(!mw) }}>
+          <span className="ico-circle sm"><Icon n="trophy" s={18} /></span>
+          <span className="grow stack"><span className="t">Make weight for my meet</span><span className="s">{fmtDay(meetR.date)}</span></span>
+          <span className={`toggle ${meetOn ? 'on' : ''}`} />
+        </button>
+      )}
+      {meetTxt && <p className="gl-line" role="status">{meetTxt}</p>}
       {tooLow && <p className="gl-line gl-ink" role="status">That goal is below the range we support for your height.</p>}
       {wrongWay && <p className="gl-line gl-ink" role="status">{dir === 'lose' ? 'Pick a weight under today’s.' : 'Pick a weight over today’s.'}</p>}
       {inBand && <p className="gl-line gl-ink" role="status">Within 2% of today: you eat at maintenance.</p>}

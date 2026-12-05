@@ -90,7 +90,7 @@ export function fuelState(n: NutritionData | undefined, today: Date | string): N
     today: isoOf(today), log: logOn(n), feedbackSpan: true, correction: logOn(n) ? x.correction : undefined,
     goalSet: x.goalSet, goalStartKg: x.goalStartKg, weightDate: x.weightDate, activity: x.activity, bodyFatPct: x.bodyFatPct,
     health: x.health, doctorOk: x.doctorOk, contraception: x.contraception, checkIns: x.checkIns, paused: x.paused,
-    frozen: x.frozen, showKcal: x.showKcal,
+    frozen: x.frozen, showKcal: x.showKcal, makeWeight: x.makeWeight,
   })
 }
 
@@ -147,13 +147,18 @@ export function freezePatch(s: AppState, today: Date | string, force = false): F
   return { nutrition: { frozen: loads } }
 }
 
+/** "Make weight for my meet" (R15): the goal weight paces to the dated strength meet in Profile.race. Off: the usual pace.
+ *  The engine ignores it without a dated powerlifting or streetlifting meet ahead, without a goal, or with an eating
+ *  disorder (nutrition.ts meetOf). */
+export const makeWeightPatch = (on: boolean): FuelPatch => ({ nutrition: { makeWeight: on ? true : undefined } })
+
 /** A goal weight set or changed: goalSet = today (a new goal is a manual restart: the health screen and the check-in are
  *  asked again for a loss, a fast-loss pause ends), goalStartKg = today's weight. Removing the goal clears both. */
 export function goalPatch(body: BodyStats, today: Date | string): FuelPatch {
   return {
     nutrition: body.goalKg != null && body.goalKg > 0
       ? { goalSet: isoOf(today), goalStartKg: body.weightKg, paused: undefined }
-      : { goalSet: undefined, goalStartKg: undefined },
+      : { goalSet: undefined, goalStartKg: undefined, makeWeight: undefined }, // no goal, no weight class (R15)
   }
 }
 

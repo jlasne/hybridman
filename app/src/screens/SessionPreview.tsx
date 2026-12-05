@@ -76,7 +76,7 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
                   <div className="row between gap-8">
                     <span className="tile-title">{ex.name}</span>
                     <span className="sp-load">
-                      {sg.weight != null && <Qty v={+sg.weight.toFixed(1)} u="kg" size="s" />}
+                      {sg.weight != null && <Qty v={`${ex.loadType !== 'weight' ? '+' : ''}${+sg.weight.toFixed(1)}`} u="kg" size="s" />}
                       <Qty v={sg.sets} x={time ? `${sg.reps} s` : sg.reps} size="s" />
                     </span>
                   </div>

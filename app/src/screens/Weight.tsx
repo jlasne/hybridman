@@ -101,11 +101,13 @@ export default function Weight({ onClose, focus = false }: { onClose: () => void
           </section>
         )}
 
-        {sum.points.length >= 2 ? <TrendTile sum={sum} show={show} U={U} compact={!!card || short} />
+        {/* R15: a goal paced to a strength meet adds one short line (nutrition.ts meetLineOf) */}
+        {sum.points.length >= 2 ? <TrendTile sum={sum} show={show} U={U} compact={!!card || short} note={t.meetLine} />
           : (
             <section className="tile">
               <span className="tile-title">How it works</span>
               <p className="fd-sub">Weigh in once a week, on {DAY_LONG[day]} morning, before food. Your trend shows from the second weigh-in. One weigh-in moves it about halfway, so a salty dinner never decides alone.</p>
+              {t.meetLine && <p className="fd-sub wt-meet"><Icon n="trophy" s={14} />{t.meetLine}</p>}
             </section>
           )}
         {/* A card takes the bars' place: one message at a time, and the screen never scrolls */}
@@ -180,7 +182,7 @@ function TuneSheet({ check, line, logs, onAnswer }: { check: WeighInCheck; line:
 
 /** The trend tile: 3 numbers (trend since the first weigh-in, the plan for today, what is left), then the chart: raw dots,
  *  the trend line, the dashed plan line, the goal hairline. White and grey only. */
-function TrendTile({ sum, show, U, compact }: { sum: WeightSummary; show: (kg: number) => string; U: string; compact: boolean }) {
+function TrendTile({ sum, show, U, compact, note }: { sum: WeightSummary; show: (kg: number) => string; U: string; compact: boolean; note?: string | null }) {
   const toU = (kg: number) => Number(show(kg))
   const pts = sum.points
   const ch = sum.change ?? 0
@@ -216,7 +218,9 @@ function TrendTile({ sum, show, U, compact }: { sum: WeightSummary; show: (kg: n
         <circle cx={x(lastT.date)} cy={y(toU(lastT.trend))} r={4.5} fill="#fff" />
         {labels.map((dd, i) => <text key={dd + i} x={Math.min(W - pr - 30, x(dd))} y={H - 4}>{fmtShort(dd)}</text>)}
       </svg>
-      {!compact && <div className="wt-legend"><span><i className="wt-lg-dot" />Weigh-in</span><span><i className="wt-lg-line" />Trend {show(lastT.trend)} {U}</span>{sum.plan.length > 1 && <span><i className="wt-lg-dash" />Plan</span>}</div>}
+      {note && <p className="fd-sub wt-meet"><Icon n="trophy" s={14} />{note}</p>}
+      {/* The meet line takes the legend's place, so the screen never scrolls */}
+      {!compact && !note && <div className="wt-legend"><span><i className="wt-lg-dot" />Weigh-in</span><span><i className="wt-lg-line" />Trend {show(lastT.trend)} {U}</span>{sum.plan.length > 1 && <span><i className="wt-lg-dash" />Plan</span>}</div>}
     </section>
   )
 }

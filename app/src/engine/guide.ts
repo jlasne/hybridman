@@ -100,7 +100,7 @@ const hasStrength = (p: Profile, today: Date) => weekPlan({ ...p, firstDay: null
 export function bwSteps(p: Profile, logs: Log[], today = todayLocal()): BwStep[] {
   if (logs.length || legacyStarted(p) || (p.guided && p.guided !== iso(today))) return []
   const eq = SETUP_EQUIPMENT[p.setup]
-  const open = BW_MOVES.filter((m) => eq.includes(m.eq) && p.maxes?.[m.exId] == null && !p.maxSkip?.[m.exId])
+  const open = BW_MOVES.filter((m) => eq.includes(m.eq) && p.maxes?.[m.exId] == null && p.addedMax?.[m.exId] == null && !p.maxSkip?.[m.exId])
   return open.length && hasStrength(p, today) ? open.map((m) => ({ k: 'bw' as const, exId: m.exId })) : []
 }
 
@@ -119,7 +119,7 @@ export function guideFlow(p: Profile, logs: Log[], today = todayLocal()): GuideS
 export function guideCount(p: Profile, logs: Log[], today = todayLocal()): { total: number; left: number } {
   const v3 = p.signup?.v === 3
   const blank: Profile = {
-    ...p, maxes: v3 ? {} : p.maxes, maxSkip: v3 ? {} : p.maxSkip, guided: undefined, fiveKSkip: undefined,
+    ...p, maxes: v3 ? {} : p.maxes, maxSkip: v3 ? {} : p.maxSkip, addedMax: v3 ? {} : p.addedMax, guided: undefined, fiveKSkip: undefined,
     run: undefined, runBase: p.run != null ? undefined : p.runBase, fiveK: p.run != null ? null : p.fiveK,
   }
   const all = guideFlow(blank, logs, today)
@@ -138,18 +138,27 @@ function slotsWhere(p: Profile, hit: (exId: string) => boolean): string[] {
   return [...out]
 }
 
-/** The patch a pull-up or dip answer writes. reps: the most she can do in one strict set (0 = "I can't yet"); null = "I don't
- *  know" (maxSkip: the first session aims for the bottom of the range, never asked again). A number lands on maxes[exId] with
- *  w 0 (body weight): progress.ts bwMax starts her first sets at about 70% of it.
- *  Pull-ups at 0: every planned pull-up becomes the easier move (easierPull) through swaps, which she can undo in Program.
- *  Dips at DIP_SLOT_MIN or more: dips take her triceps slot (swaps). Fewer: her plan keeps its triceps move. */
-export function bwAnswer(p: Profile, exId: BwMove, reps: number | null, today = todayLocal()): Partial<Profile> {
-  if (reps == null) return { maxSkip: { ...p.maxSkip, [exId]: true } }
-  const r = Math.max(0, Math.round(reps))
-  const out: Partial<Profile> = { maxes: { ...p.maxes, [exId]: { w: 0, r, date: iso(today) } } }
+/** A pull-up or dip answer: the most reps in one strict set at body weight (a number, 0 = "I can't yet"), her best set with
+ *  ADDED weight ({ w: added kg, r: reps }, v1.8 beta 5, the main question), or null for "I don't know". */
+export type BwAns = number | { w: number; r: number } | null
+
+/** The patch a pull-up or dip answer writes. Added weight (the main question): addedMax[exId], { w added kg, r }, which
+ *  progress.ts addedStart turns into her first loads on the total (body weight + added). Reps (the fallback): maxes[exId]
+ *  with w 0 (body weight), progress.ts bwMax starts her first sets at about 70% of it. null = "I don't know" (maxSkip: the
+ *  first session aims for the bottom of the range, never asked again).
+ *  Pull-ups at 0 reps: every planned pull-up becomes the easier move (easierPull) through swaps, which she can undo in Program.
+ *  Dips at DIP_SLOT_MIN reps or more, or with added weight: dips take her triceps slot (swaps). Fewer: her plan keeps its
+ *  triceps move. */
+export function bwAnswer(p: Profile, exId: BwMove, ans: BwAns, today = todayLocal()): Partial<Profile> {
+  if (ans == null) return { maxSkip: { ...p.maxSkip, [exId]: true } }
+  const loaded = typeof ans === 'object' && ans.w > 0
+  const r = Math.max(typeof ans === 'object' ? 1 : 0, Math.round(typeof ans === 'object' ? ans.r : ans))
+  const out: Partial<Profile> = loaded
+    ? { addedMax: { ...p.addedMax, [exId]: { w: +(ans as { w: number }).w.toFixed(2), r, date: iso(today) } } }
+    : { maxes: { ...p.maxes, [exId]: { w: 0, r, date: iso(today) } } }
   let slots: string[] = [], to = ''
-  if (exId === 'pull-up' && r === 0) { slots = slotsWhere(p, (id) => id === 'pull-up'); to = easierPull(p) }
-  if (exId === 'dip' && r >= DIP_SLOT_MIN && SETUP_EQUIPMENT[p.setup].includes('dipbar')) { slots = slotsWhere(p, (id) => byId(id).pattern === 'triceps'); to = 'dip' }
+  if (exId === 'pull-up' && !loaded && r === 0) { slots = slotsWhere(p, (id) => id === 'pull-up'); to = easierPull(p) }
+  if (exId === 'dip' && (loaded || r >= DIP_SLOT_MIN) && SETUP_EQUIPMENT[p.setup].includes('dipbar')) { slots = slotsWhere(p, (id) => byId(id).pattern === 'triceps'); to = 'dip' }
   if (slots.length) out.swaps = { ...p.swaps, ...Object.fromEntries(slots.map((sl) => [sl, to])) }
   return out
 }
@@ -163,14 +172,14 @@ export function bwUndo(p: Profile, exId: BwMove): Partial<Profile> {
   const plain: Profile = { ...p, swaps: Object.fromEntries(Object.entries(p.swaps ?? {}).filter(([, to]) => !ours(to))) }
   const wrote = new Set(slotsWhere(plain, exId === 'pull-up' ? (id) => id === 'pull-up' : (id) => byId(id).pattern === 'triceps'))
   const swaps = Object.fromEntries(Object.entries(p.swaps ?? {}).filter(([sl, to]) => !(wrote.has(sl) && ours(to))))
-  return { maxes: drop(p.maxes), maxSkip: drop(p.maxSkip) as Profile['maxSkip'], swaps }
+  return { maxes: drop(p.maxes), maxSkip: drop(p.maxSkip) as Profile['maxSkip'], addedMax: drop(p.addedMax), swaps }
 }
 
 /** The live payoff of a pull-up or dip screen: the first upcoming session with the move, or the move this answer put in
  *  its place, and its reps under this answer. replaced: the move it took over from (dips) or replaced (pull-ups at 0). */
 export interface BwPreview { session: PlannedSession; exId: string; sg: Suggestion; replaced: string | null }
-export function bwPreview(p: Profile, logs: Log[], exId: BwMove, reps: number | null, today = todayLocal()): BwPreview | null {
-  const a = bwAnswer(p, exId, reps, today)
+export function bwPreview(p: Profile, logs: Log[], exId: BwMove, ans: BwAns, today = todayLocal()): BwPreview | null {
+  const a = bwAnswer(p, exId, ans, today)
   const q: Profile = { ...p, ...a }
   const swapped = Object.entries(a.swaps ?? {}).filter(([sl, to]) => p.swaps?.[sl] !== to).map(([sl]) => sl)
   for (const s of upcomingSessions(q, logs, {}, today)) {

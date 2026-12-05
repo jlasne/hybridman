@@ -11,11 +11,12 @@ import { useBack } from '../back'
 import { Icon, Qty, haptic, type IconName } from '../ui/kit'
 import { KgStepper, REPS, anchor, kgStep, useHold } from '../ui/MaxAsk'
 import { byId, isPerHand, type Pattern } from '../data/exercises'
-import { DAY_LONG, dateOf, fmtClock, fmtDay, fmtDur, fmtPace, iso, lc, todayLocal } from '../engine/dates'
-import { BASE_MAP, bwMax, knownMax, suggest } from '../engine/progress'
+import { DAY_LONG, dateOf, fmtClock, fmtDay, fmtPace, iso, lc, todayLocal } from '../engine/dates'
+import { BASE_MAP, addedMax, addedText, bwMax, knownMax, suggest } from '../engine/progress'
+import { kgToLb, lbToKg, unitsOf } from '../engine/units'
 import {
   DIP_SLOT_MIN, FIVEK_ANCHOR, RUN_ANSWERS, RUN_ANSWER_LABEL, bwAnswer, bwPreview, bwUndo, fiveKAnswer, fiveKPaces, firstSession,
-  guideCount, guideFlow, guidePatch, liftAnswer, liftPreview, runAnswer, upcomingSessions, type BwStep, type GuideStep, type LiftStep,
+  guideCount, guideFlow, guidePatch, liftAnswer, liftPreview, runAnswer, type BwAns, type BwStep, type GuideStep, type LiftStep,
 } from '../engine/guide'
 import type { Log, MaxEntry, PlannedSession, Profile, RunAnswer, RunPlan } from '../engine/types'
 import './guide.css'
@@ -73,13 +74,6 @@ function undo(p: Profile, st: GuideStep): Partial<Profile> {
   if (st.k === 'bw') return { ...bwUndo(p, st.exId), guided: undefined }
   if (st.k === 'run') return { run: undefined, runBase: undefined, fiveK: null, fiveKSkip: undefined, guided: undefined }
   return { fiveK: null, fiveKSkip: undefined, guided: undefined }
-}
-
-/** The first run session under a running answer: "Tuesday: easy run, 30 min", "Tuesday: run-walk, 8 × 1 min run". */
-function runLine(p: Profile, logs: Log[], a: RunAnswer): string | null {
-  const s = upcomingSessions({ ...p, ...runAnswer(a) }, logs).find((x) => x.kind === 'run' && x.run)
-  if (!s?.run) return null
-  return `${dayWord(p, s)}: ${lc(s.title)}, ${s.run.walk != null ? s.run.summary : fmtDur(s.run.totalMin)}${a === 'unknown' ? ' by feel' : ''}`
 }
 
 // ---------------------------------------------------------------- the guide
@@ -149,17 +143,21 @@ export default function Guide({ onDone, onExit }: { onDone: () => void; onExit?:
     return <LiftScreen key={key} {...frame} p={base} logs={s.logs} step={step} prev={prev} onDraft={keep} onAnswer={(e) => answer(step, (b) => liftAnswer(b, step, e))} />
   }
   if (step.k === 'bw') {
-    const saved = cur != null ? bwMax(p, step.exId) : null
-    const prev = draft && 'reps' in draft ? draft.reps : saved
-    return <BwScreen key={key} {...frame} p={base} logs={s.logs} step={step} prev={prev} onDraft={keep} onAnswer={(n) => answer(step, (b) => bwAnswer(b, step.exId, n))} />
+    const am = cur != null ? addedMax(p, step.exId) : null
+    const saved: BwDraft | null = am ? { mode: 'added', w: am.w, r: am.r, reps: null } : cur != null && bwMax(p, step.exId) != null ? { mode: 'reps', w: null, r: 5, reps: bwMax(p, step.exId) } : null
+    const prev = draft && 'mode' in draft ? draft : saved
+    return <BwScreen key={key} {...frame} p={base} logs={s.logs} step={step} prev={prev} onDraft={keep} onAnswer={(a) => answer(step, (b) => bwAnswer(b, step.exId, a))} />
   }
-  if (step.k === 'run') return <RunScreen key={key} {...frame} p={base} logs={s.logs} prev={cur != null ? p.run ?? null : null} onAnswer={(a) => answer(step, () => runAnswer(a))} />
+  if (step.k === 'run') return <RunScreen key={key} {...frame} prev={cur != null ? p.run ?? null : null} onAnswer={(a) => answer(step, () => runAnswer(a))} />
   const prev = draft && 'sec' in draft ? draft.sec : cur != null ? p.fiveK : null
   return <FiveKScreen key={key} {...frame} prev={prev} onDraft={keep} onAnswer={(sec) => answer(step, () => fiveKAnswer(sec))} />
 }
 
-/** An answer typed but not saved yet: a lift set, or a 5 km time. */
-type Draft = { w: number | null; r: number } | { sec: number | null } | { reps: number | null }
+/** A pull-up or dip answer typed but not saved yet: which question (added weight first, reps as the fallback) and both
+ *  values, so switching back and forth keeps what she typed. w: added kg. */
+type BwDraft = { mode: 'added' | 'reps'; w: number | null; r: number; reps: number | null }
+/** An answer typed but not saved yet: a lift set, a 5 km time, or a pull-up or dip answer. */
+type Draft = { w: number | null; r: number } | { sec: number | null } | BwDraft
 
 // ---------------------------------------------------------------- frame
 interface FrameProps { dir: 1 | -1; canBack: boolean; onBack: () => void; k: number; eyebrow: string | null }
@@ -230,10 +228,9 @@ function LiftScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameP
 }
 
 // ---------------------------------------------------------------- 2. running (hybrid)
-function RunScreen({ p, logs, prev, onAnswer, ...frame }: FrameProps & { p: Profile; logs: Log[]; prev: RunAnswer | null; onAnswer: (a: RunAnswer) => void }) {
+function RunScreen({ prev, onAnswer, ...frame }: FrameProps & { prev: RunAnswer | null; onAnswer: (a: RunAnswer) => void }) {
   const [on, setOn] = useState<RunAnswer | null>(prev)
   const picked = useRef(false)
-  const lines = useMemo(() => Object.fromEntries(RUN_ANSWERS.map((a) => [a, runLine(p, logs, a)])) as Record<RunAnswer, string | null>, [p, logs])
   const pick = (a: RunAnswer) => {
     if (picked.current) return
     picked.current = true
@@ -247,7 +244,7 @@ function RunScreen({ p, logs, prev, onAnswer, ...frame }: FrameProps & { p: Prof
         {RUN_ANSWERS.map((a, i) => (
           <button key={a} className={`answer-card gd-in ${on === a ? 'on' : ''}`} style={I(2 + i)} aria-pressed={on === a} onClick={() => pick(a)}>
             <span className="ico"><Icon n={RUN_ICON[a]} s={22} /></span>
-            <span className="t">{RUN_ANSWER_LABEL[a]}{lines[a] && <span className="s">{lines[a]}</span>}</span>
+            <span className="t">{RUN_ANSWER_LABEL[a]}</span>
             <span className="tick"><Icon n="check" s={14} /></span>
           </button>
         ))}
@@ -256,52 +253,92 @@ function RunScreen({ p, logs, prev, onAnswer, ...frame }: FrameProps & { p: Prof
   )
 }
 
-// ---------------------------------------------------------------- 2b. pull-ups and dips (v1.8)
-/** "How many strict pull-ups?": the most reps in one set. The stepper, 4 quick picks (the first is "I can't yet", 0), and
- *  the payoff: her first session with the move at about 70% of it (progress.ts bwMax), or the move that takes its place. */
-function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameProps & { p: Profile; logs: Log[]; step: BwStep; prev: number | null; onDraft: (d: Draft) => void; onAnswer: (n: number | null) => void }) {
+// ---------------------------------------------------------------- 2b. pull-ups and dips (v1.8, added weight in beta 5)
+/** Added weight per + or - press: a 2.5 kg plate, or 5 lb. The first press lands on 10 kg (20 lb). */
+const ADD_STEP = { kg: 2.5, lb: 5 }
+const ADD_FIRST = { kg: 10, lb: 20 }
+
+/** "Your best weighted pull-up?": the weight on the belt (kg or lb, her unit) and the reps of that set, because programs
+ *  calibrate these moves on added load (progress.ts addedStart, on body weight + added). "Enter reps instead" switches to
+ *  the bodyweight question: the most reps in one set, with 4 quick picks (the first is "I can't yet", 0). The payoff: her
+ *  first session with the move under this answer, or the move that takes its place. */
+function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameProps & { p: Profile; logs: Log[]; step: BwStep; prev: BwDraft | null; onDraft: (d: Draft) => void; onAnswer: (a: BwAns) => void }) {
   const pull = step.exId === 'pull-up'
-  const [n, setN] = useState<number | null>(prev)
-  const set = (v: number | null) => { setN(v); onDraft({ reps: v }) }
-  const pv = useMemo(() => bwPreview(p, logs, step.exId, n), [p, logs, step.exId, n])
+  const u = unitsOf(p).weight
+  const [d, setD] = useState<BwDraft>(prev ?? { mode: 'added', w: null, r: 5, reps: null })
+  const put = (x: Partial<BwDraft>) => { const nd = { ...d, ...x }; setD(nd); onDraft(nd) }
+  const added = d.mode === 'added'
+  const ans: BwAns = added ? (d.w ? { w: d.w, r: d.r } : null) : d.reps
+  const pv = useMemo(() => bwPreview(p, logs, step.exId, ans), [p, logs, step.exId, added, d.w, d.r, d.reps]) // eslint-disable-line react-hooks/exhaustive-deps
   const dipSlot = useMemo(() => !pull && !!bwAnswer(p, 'dip', DIP_SLOT_MIN).swaps, [p, pull])
   const word = pull ? 'pull-ups' : 'dips'
-  const rule = pull ? 'Strict, in one set. Your first sets start at 70% of it.'
-    : dipSlot ? `In one set. ${DIP_SLOT_MIN} or more: dips take your triceps slot, at 70% of it.` : 'In one set. Your first dip sets start at 70% of it.'
-  const at = pv ? <><b>{byId(pv.exId).name} {pv.sg.sets} × {pv.sg.reps}</b></> : null
+  const move = pull ? 'pull-up' : 'dip'
   const day = pv ? dayWord(p, pv.session) : ''
+  const sets = pv ? <b>{byId(pv.exId).name} {pv.sg.sets} × {pv.sg.reps}</b> : null
+  // Loads in the session stay in kg (the app's lifting unit): an lb member also sees her own unit beside it
+  const load = pv?.sg.weight ? <b>{addedText(pv.sg.weight)}{u === 'lb' ? ` (${kgToLb(pv.sg.weight)} lb)` : ''}</b> : null
+  const n = d.reps
   let pay: ReactNode
-  if (n == null) pay = pv ? <>I don’t know: {day}, {at}.</> : <>I don’t know: your first sets aim for the bottom of the range.</>
-  else if (n === 0 && pull) pay = pv ? <>{day}: {at} in place of pull-ups, until your first one.</> : <>No pull-ups in your plan yet. When they come, slow negatives come first.</>
+  if (ans == null) pay = pv ? <>I don’t know: {day}, {sets}.</> : <>I don’t know: your first sets aim for the bottom of the range.</>
+  else if (added) {
+    if (!pv) pay = <>{pull ? 'Your first pull-up sets' : 'Swap dips in from Program: your first sets'} start from this set.</>
+    else if (pv.sg.weight) pay = <>{day}: {sets} at {load}{pv.replaced ? `, in place of ${byId(pv.replaced).name}` : ''}.</>
+    else pay = <>{day}: {sets} at body weight{pv.replaced ? `, in place of ${byId(pv.replaced).name}` : ''}. The belt comes next.</>
+  }
+  else if (n === 0 && pull) pay = pv ? <>{day}: {sets} in place of pull-ups, until your first one.</> : <>No pull-ups in your plan yet. When they come, slow negatives come first.</>
   else if (n === 0) pay = dipSlot ? <>Fine. Your plan keeps its triceps move.</> : <>Fine. Dips stay out of your plan.</>
-  else if (!pull && dipSlot && n < DIP_SLOT_MIN) pay = <>Dips join your plan at {DIP_SLOT_MIN} or more. Your plan keeps its triceps move.</>
-  else if (pv) pay = <>{day}: {at}{pv.replaced ? `, in place of ${byId(pv.replaced).name}` : ''}.</>
-  else pay = <>{pull ? 'Your first pull-up sets' : 'Swap dips in from Program: your first sets'}: <b>{Math.max(1, Math.round(n * 0.7))} reps each</b>.</>
-  const less = useHold(() => { haptic.pick(); set(n == null ? 5 : Math.max(0, n - 1)) })
-  const more = useHold(() => { haptic.pick(); set(n == null ? 5 : Math.min(BW_MAX, n + 1)) })
+  else if (!pull && dipSlot && n != null && n < DIP_SLOT_MIN) pay = <>Dips join your plan at {DIP_SLOT_MIN} or more. Your plan keeps its triceps move.</>
+  else if (pv) pay = <>{day}: {sets}{pv.replaced ? `, in place of ${byId(pv.replaced).name}` : ''}.</>
+  else pay = <>{pull ? 'Your first pull-up sets' : 'Swap dips in from Program: your first sets'}: <b>{Math.max(1, Math.round((n ?? 0) * 0.7))} reps each</b>.</>
+  // The added weight shows in her unit; it is stored in kg
+  const shown = d.w == null ? null : u === 'lb' ? kgToLb(d.w) : d.w
+  const setW = (v: number | null) => put({ w: v == null ? null : u === 'lb' ? lbToKg(v) : v })
+  const less = useHold(() => { haptic.pick(); put({ reps: n == null ? 5 : Math.max(0, n - 1) }) })
+  const more = useHold(() => { haptic.pick(); put({ reps: n == null ? 5 : Math.min(BW_MAX, n + 1) }) })
   const type = (raw: string) => {
     const t = raw.replace(/\D/g, '').slice(0, 2)
-    set(t === '' ? null : Math.min(BW_MAX, parseInt(t, 10)))
+    put({ reps: t === '' ? null : Math.min(BW_MAX, parseInt(t, 10)) })
   }
+  const flip = () => { haptic.tap(); put({ mode: added ? 'reps' : 'added' }) }
+  const title = added ? <>Your best <em>weighted</em> {move}?</> : pull ? <>How many <em>strict</em> pull-ups?</> : <>How many <em>dips</em>?</>
+  const rule = added ? 'The weight on your belt, on top of your body weight.'
+    : pull ? 'Strict, in one set. Your first sets start at 70% of it.'
+    : dipSlot ? `In one set. ${DIP_SLOT_MIN} or more: dips take your triceps slot, at 70% of it.` : 'In one set. Your first dip sets start at 70% of it.'
   return (
-    <Frame {...frame} photo={photoOf(step.exId)} py={pull ? '18%' : '24%'} title={pull ? <>How many <em>strict</em> pull-ups?</> : <>How many <em>dips</em>?</>}
-      foot={<AskFoot ready={n != null} onGo={() => n != null && onAnswer(n)} onSkip={() => onAnswer(null)} />}>
+    <Frame {...frame} photo={photoOf(step.exId)} py={pull ? '18%' : '24%'} long={added} title={title}
+      foot={<AskFoot ready={ans != null} onGo={() => ans != null && onAnswer(ans)} onSkip={() => onAnswer(null)} />}>
       <p className="gd-sub gd-in" style={I(2)}>{rule}</p>
-      <div className="gd-kg gd-in" style={I(3)}>
-        <button className="gd-round" aria-label={`1 less ${word}`} {...less}><Icon n="minus" s={24} /></button>
-        <label className={`gd-kg-val ${n == null ? 'empty' : ''}`}>
-          <input inputMode="numeric" enterKeyHint="done" value={n == null ? '' : String(n)} placeholder="--" aria-label={`Most ${word} in one set`}
-            onChange={(e) => type(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
-          <span className="u">reps</span>
-        </label>
-        <button className="gd-round" aria-label={`1 more ${word}`} {...more}><Icon n="plus" s={24} /></button>
-      </div>
-      <div className="gd-reps gd-picks-bw gd-in" style={I(4)} role="group" aria-label={`Quick picks, ${word}`}>
-        {BW_PICKS.map((v) => (
-          <button key={v} className={`gd-rep ${n === v ? 'on' : ''}`} aria-pressed={n === v} onClick={() => { haptic.pick(); set(v) }}>{v === 0 ? 'I can’t yet' : v}</button>
-        ))}
-      </div>
+      {added ? (
+        <>
+          <div className="gd-in" style={I(3)}>
+            <KgStepper big value={shown} step={ADD_STEP[u]} first={ADD_FIRST[u]} label={`Added weight on ${word}`} unit={`${u} added`} onChange={setW} />
+          </div>
+          <div className="gd-reps gd-in" style={I(4)} role="group" aria-label={`Reps of that ${move} set`}>
+            {REPS.map((r) => (
+              <button key={r} className={`gd-rep ${d.r === r ? 'on' : ''}`} aria-pressed={d.r === r} onClick={() => { haptic.pick(); put({ r }) }}>{r} rep{r > 1 ? 's' : ''}</button>
+            ))}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="gd-kg gd-in" style={I(3)}>
+            <button className="gd-round" aria-label={`1 less ${word}`} {...less}><Icon n="minus" s={24} /></button>
+            <label className={`gd-kg-val ${n == null ? 'empty' : ''}`}>
+              <input inputMode="numeric" enterKeyHint="done" value={n == null ? '' : String(n)} placeholder="--" aria-label={`Most ${word} in one set`}
+                onChange={(e) => type(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+              <span className="u">reps</span>
+            </label>
+            <button className="gd-round" aria-label={`1 more ${word}`} {...more}><Icon n="plus" s={24} /></button>
+          </div>
+          <div className="gd-reps gd-picks-bw gd-in" style={I(4)} role="group" aria-label={`Quick picks, ${word}`}>
+            {BW_PICKS.map((v) => (
+              <button key={v} className={`gd-rep ${n === v ? 'on' : ''}`} aria-pressed={n === v} onClick={() => { haptic.pick(); put({ reps: v }) }}>{v === 0 ? 'I can’t yet' : v}</button>
+            ))}
+          </div>
+        </>
+      )}
       <p className="gd-pay gd-in" style={I(5)} aria-live="polite">{pay}</p>
+      <button className="gd-mode gd-in" style={I(6)} onClick={flip}>{added ? 'Enter reps instead' : 'Enter added weight instead'}</button>
     </Frame>
   )
 }
@@ -400,6 +437,9 @@ function liftRows(p: Profile, logs: Log[], s: PlannedSession): { rows: Row[]; li
     const sets = `${sg.sets} set${sg.sets > 1 ? 's' : ''}`
     if (ex.loadType === 'time') return { name: ex.name, sub: sets, qty: <Qty v={sg.reps} u="s" size="s" /> }
     if (ex.loadType !== 'weight') {
+      const am = addedMax(p, pe.exId)
+      if (am && sg.weight) return { name: ex.name, sub: `${sets} · from your ${addedText(am.w)} × ${am.r}`, qty: <Qty v={`+${kg(sg.weight)}`} u="kg" x={sg.reps} size="s" /> }
+      if (am) return { name: ex.name, sub: `${sets} · body weight, from your ${addedText(am.w)} × ${am.r}`, qty: <Qty v={sg.reps} u="reps" size="s" /> }
       const max = bwMax(p, pe.exId)
       return { name: ex.name, sub: max ? `${sets} · 70% of your ${max}` : sets, qty: <Qty v={sg.reps} u="reps" size="s" /> }
     }

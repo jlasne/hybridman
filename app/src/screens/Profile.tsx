@@ -3,7 +3,8 @@ import { Icon, Qty, Sheet, Stepper, haptic, type IconName } from '../ui/kit'
 import { HEALTH_LABEL, HEALTH_NONE, bodyPatch, checkInDueDate, deleteBodyPatch, doctorOkPatch, freezePatch, fuelTarget, healthPatch, migrateFuel, type FuelPatch } from '../engine/fuel'
 import { type Activity } from '../engine/nutrition'
 import { HealthForm, NutritionNote } from '../ui/HealthForm'
-import { SETUP_LABEL, type EquipmentSetup } from '../data/exercises'
+import { SETUP_LABEL, byId, type EquipmentSetup } from '../data/exercises'
+import { undoNotInGymPatch } from '../engine/swap'
 import { DAY_SHORT, dateOf, fmtClock, fmtPace, fmtDay } from '../engine/dates'
 import type { AppState, BodyStats, Experience, Profile as P, Units } from '../engine/types'
 import { RACE_LABEL, TARGET_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
@@ -161,6 +162,21 @@ export default function Profile() {
           <div className="seg">
             {(['gym', 'home', 'dumbbells'] as EquipmentSetup[]).map((x) => <button key={x} className={p.setup === x ? 'on' : ''} onClick={() => patch({ setup: x })}>{SETUP_LABEL[x]}</button>)}
           </div>
+          {!!p.notInGym?.length && (
+            <>
+              {/* v1.8 beta 5: moves she marked "Not in my gym" in a session (engine/swap.ts). Undo brings each back */}
+              <span className="pf-lbl mt-8">Not in my gym</span>
+              <div className="stack gap-8">
+                {p.notInGym.map((n) => (
+                  <div key={n.exId} className="row between gap-12">
+                    <span className="pf-line pf-ink">{byId(n.exId)?.name ?? n.exId}</span>
+                    <button className="chip" onClick={() => { haptic.pick(); d({ t: 'patch', p: undoNotInGymPatch(p, n.exId) }) }}>Bring it back</button>
+                  </div>
+                ))}
+              </div>
+              <span className="pf-line">Your plans leave these moves out.</span>
+            </>
+          )}
           {p.mode === 'hybrid' && (
             <>
               <div className="row between mt-8">

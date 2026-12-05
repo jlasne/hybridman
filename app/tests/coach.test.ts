@@ -15,6 +15,9 @@ import { kgToLb, lbToKg, cmToIn, inToCm, defaultUnits, unitsOf, fmtHeight, fmtWe
 import { goalPace } from '../src/engine/nutrition'
 import { SOURCE_ASK, sourceSave } from '../src/engine/onboarding'
 import { programChange as pgChange, draftFor as pgDraft, currentProgram as pgCurrent } from '../src/engine/programs'
+import { altSuggest, rankAlternatives, swapPlanned, notInGymPatch, undoNotInGymPatch } from '../src/engine/swap'
+import { firstChoices, firstMove, firstPending, firstRoll, signupIso } from '../src/engine/plan'
+import { byId as exById, SETUP_EQUIPMENT as SETUP_EQ, available as exAvailable } from '../src/data/exercises'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -817,6 +820,173 @@ import { shapeOf as shapeOfP } from '../src/engine/retarget'
   const beg: Profile = { ...adv, experience: 'beginner' }
   const begOut = { ...beg, ...pgChange({ profile: beg }, pgDraft(beg, 'balanced', T0), T0)! }
   ok('a real beginner who picks Hybrid balanced: still a beginner, labeled Hybrid balanced', pgCurrent(beg, T0) === 'beginner' && begOut.experience === 'beginner' && pgCurrent(begOut, T0) === 'balanced', begOut)
+}
+
+// ---------- v1.8 beta 5: in-workout alternatives (engine/swap.ts) ----------
+{
+  const ids = (xs: { id: string }[]) => xs.map((e) => e.id)
+  // Leg press taken in a full gym: squat-pattern moves first, weighted, best first, 2 to 4
+  const gym = rankAlternatives(exById('leg-press'), 'gym')
+  ok('alternatives: 2 to 4, all the same pattern for a squat move in a full gym', gym.length >= 2 && gym.length <= 4 && gym.every((e) => e.pattern === 'squat'), ids(gym))
+  ok('alternatives: the coach\'s first choice leads (back squat for a leg press)', gym[0]?.id === 'back-squat', ids(gym))
+  // Dumbbells only: every alternative fits the kit, no barbell, no machine
+  const db = rankAlternatives(exById('bench'), 'dumbbells')
+  ok('alternatives with dumbbells only: all fit the kit, a weighted dumbbell press first', db.length >= 2 && db.every((e) => exAvailable(e, SETUP_EQ.dumbbells)) && db[0].id === 'db-bench', ids(db))
+  ok('alternatives with dumbbells only: never a barbell or machine move', !db.some((e) => e.equipment.some((q) => q === 'barbell' || q === 'machine' || q === 'cable')), ids(db))
+  // Home gym: lat pulldown (cable) has pull-ups on the bar, never a machine
+  const home = rankAlternatives(exById('lat-pulldown'), 'home')
+  ok('alternatives in a home gym: pull-up first for a lat pulldown, no machine or cable', home[0]?.id === 'pull-up' && !home.some((e) => e.equipment.includes('machine') || e.equipment.includes('cable')), ids(home))
+  // Weighted before bodyweight for a weighted move; moves already in the session and avoided moves left out
+  const hp = rankAlternatives(exById('bench'), 'gym')
+  ok('alternatives: weighted moves rank above bodyweight ones for a weighted lift', hp.findIndex((e) => e.loadType !== 'weight') < 0 || hp.findIndex((e) => e.loadType !== 'weight') > hp.findIndex((e) => e.loadType === 'weight'), ids(hp))
+  const ex2 = rankAlternatives(exById('bench'), 'gym', { exclude: ['db-bench'], avoid: ['incline-db-press'] })
+  ok('alternatives: never a move already in the session or marked Not in my gym', !ex2.some((e) => e.id === 'db-bench' || e.id === 'incline-db-press'), ids(ex2))
+  // Load: a dumbbell swap never carries the barbell load
+  const p0: Profile = { ...base, mode: 'strength', setup: 'gym' }
+  const upper = weekPlan(p0, W, undefined, []).find((x) => x.id === 'upper' || x.id === 'full_a')!
+  const benchPe = upper.exercises.find((e) => e.exId === 'bench')!
+  const swapped = swapPlanned(p0, upper, benchPe, 'db-bench', [])
+  const sgBar = suggest(p0, [], benchPe, W), sgDb = suggest(p0, [], swapped, W)
+  ok('swap load: dumbbell bench starts well under the barbell bench load', swapped.exId === 'db-bench' && swapped.slot === benchPe.slot && sgDb.weight != null && sgBar.weight != null && sgDb.weight < sgBar.weight * 0.6, { bar: sgBar.weight, db: sgDb.weight })
+  // Review finding (beta 5): a move with no history or max takes its load from the move it replaces, never the light start
+  const inc = swapPlanned(p0, upper, benchPe, 'incline-db-press', [])
+  const fromBar = { ...sgBar, weight: 72.5, reps: 6 }
+  const sgInc = altSuggest(p0, [], benchPe, fromBar, [], inc, W)
+  ok('swap load: incline dumbbell press from a 72.5 kg bench x 6 is about 27 kg each at 6 reps, not 8 kg x 4', sgInc.weight != null && sgInc.weight >= 24 && sgInc.weight <= 30 && sgInc.reps === Math.min(inc.repMax, Math.max(inc.repMin, 6)), { sgInc, inc })
+  const dbPe = { ...swapped }
+  const sgInc2 = altSuggest(p0, [], dbPe, { ...sgDb, weight: 26, reps: 6 }, [], inc, W)
+  ok('swap load: incline dumbbell press from dumbbell bench 26 kg each is about 22 kg each', sgInc2.weight === 22, sgInc2)
+  ok('swap load: a logged set wins over the plan (24 kg each x 8 done)', altSuggest(p0, [], dbPe, { ...sgDb, weight: 26, reps: 6 }, [{ w: 24, r: 8 }], inc, W).weight === 20)
+  ok('swap load: a move with a known max keeps its own numbers (dumbbell bench from the bench max)', altSuggest(p0, [], benchPe, fromBar, [], swapped, W).weight === sgDb.weight)
+  // Not in my gym: weekPlan leaves the move out, everywhere, and undo brings it back
+  const pg: Profile = { ...base, mode: 'strength', days: [0, 1, 3, 4], setup: 'gym' }
+  const has = (p: Profile, id: string) => [0, 1, 2].some((k) => weekPlan(p, W + k, undefined, []).some((x) => x.exercises.some((e) => e.exId === id)))
+  ok('Not in my gym: leg press is in the plan before', has(pg, 'leg-press'))
+  const lpW = [0, 1, 2].map((k) => W + k).find((w) => weekPlan(pg, w, undefined, []).some((x) => x.exercises.some((e) => e.exId === 'leg-press')))!
+  const slot = weekPlan(pg, lpW, undefined, []).flatMap((x) => x.exercises).find((e) => e.exId === 'leg-press')!.slot
+  const marked = { ...pg, ...notInGymPatch(pg, 'leg-press', slot, 'hack-squat', '2026-12-07') }
+  ok('Not in my gym: weekPlan never plans leg press again', !has(marked, 'leg-press'), marked.notInGym)
+  ok('Not in my gym: her pick takes the slot', weekPlan(marked, lpW, undefined, []).flatMap((x) => x.exercises).find((e) => e.slot === slot)?.exId === 'hack-squat')
+  const other = { ...pg, notInGym: [{ exId: 'leg-press', date: '2026-12-07' }] }
+  ok('Not in my gym with no swap: the slot takes the next move that fits', !has(other, 'leg-press') && weekPlan(other, lpW, undefined, []).flatMap((x) => x.exercises).some((e) => e.slot === slot), other.notInGym)
+  const undone = { ...marked, ...undoNotInGymPatch(marked, 'leg-press') }
+  ok('Undo Not in my gym: leg press comes back, the swap it wrote goes', has(undone, 'leg-press') && undone.notInGym === undefined && !(slot in undone.swaps), undone)
+  // A slot never goes empty: marking every squat move still plans a squat
+  const allSq = { ...pg, notInGym: ['back-squat', 'leg-press', 'hack-squat', 'goblet-squat'].map((exId) => ({ exId, date: '2026-12-07' })) }
+  ok('Not in my gym on every squat move: the main squat slot still has a move', weekPlan(allSq, W, undefined, []).filter((x) => x.kind === 'strength').every((x) => x.exercises.length > 0))
+}
+
+// ---------- v1.8 beta 5: pull-ups and dips asked as ADDED weight (guide.ts bwAnswer, progress.ts addedStart) ----------
+import { addedStart, addedMax as addedMaxOf, bodyKg } from '../src/engine/progress'
+{
+  const mon = iso(mondayOf(today))
+  const v3: Signup = { v: 3, at: mon, coach: 'self', source: null, experienceFrom: 'default', weeklyMin: 180 }
+  const body = { sex: 'male' as const, age: 30, heightCm: 180, weightKg: 80 }
+  const g: Profile = { name: 'T', mode: 'strength', days: [0, 1, 3, 4], experience: 'advanced', setup: 'gym', fiveK: null, baselines: {}, startDate: mon, firstDay: null, swaps: {}, signup: v3, body }
+  const PU = { slot: 'x', exId: 'pull-up', sets: 4, repMin: 5, repMax: 8, rest: 150, main: false }
+  const DIP = { ...PU, exId: 'dip' }
+  const at = (p: Profile, ans: Parameters<typeof bwAnswer>[2], exId: 'pull-up' | 'dip' = 'pull-up') => ({ ...p, ...bwAnswer(p, exId, ans) })
+
+  // The added-load max drives the weighted prescription, on the total load (body weight + added)
+  const a20 = at(g, { w: 20, r: 5 })
+  const s20 = suggest(a20, [], PU, 0)
+  ok('added max: stored in addedMax, never in maxes (the reps form)', a20.addedMax?.['pull-up']?.w === 20 && a20.addedMax['pull-up'].r === 5 && a20.maxes?.['pull-up'] == null && bwMax(a20, 'pull-up') === null, a20)
+  ok('added max +20 kg x 5 at 80 kg: first sets +5 kg x 8 (share of the 117 kg total, minus body weight)', s20.weight === 5 && s20.reps === 8 && s20.tag === 'start' && /\+20 kg × 5/.test(s20.why), s20)
+  ok('added max: a heavier set gives a heavier load (+40 x 3: +15 kg)', suggest(at(g, { w: 40, r: 3 }), [], PU, 0).weight === 15, suggest(at(g, { w: 40, r: 3 }), [], PU, 0))
+  ok('added max: the same set weighs more for a lighter member (total-load math, 60 kg: +7.5 kg)', suggest(at({ ...g, body: { ...body, weightKg: 60 } }, { w: 20, r: 5 }), [], PU, 0).weight === 7.5)
+  ok('added max: dips use their own max', suggest(at(a20, { w: 30, r: 5 }, 'dip'), [], DIP, 0).weight === 12.5 && suggest(a20, [], DIP, 0).weight == null)
+  const light = addedStart(at(g, { w: 5, r: 1 }), 'pull-up', PU)
+  ok('added max under one plate of working load: body weight, reps from the estimated max', !!light && light.added === null && light.reps >= 1 && suggest(at(g, { w: 5, r: 1 }), [], PU, 0).weight === null, light)
+  const dl = suggest(a20, [], { ...PU, deload: true }, 0)
+  ok('added max: deload takes 10% off the total (lighter or fewer reps than the normal start)', (dl.weight ?? 0) * 100 + dl.reps < (s20.weight ?? 0) * 100 + s20.reps && dl.tag === 'start', dl)
+  // Review finding (beta 5): a weighted answer never starts worse than "I don't know". 88 kg, +10 kg x 5 on the 5 to 10 slot
+  const g88: Profile = { ...g, body: { ...body, weightKg: 88 } }
+  const PU10 = { ...PU, repMin: 5, repMax: 10 }
+  const s88 = suggest(at(g88, { w: 10, r: 5 }), [], PU10, 0)
+  const s88none = suggest(g88, [], PU10, 0)
+  ok('added max +10 x 5 at 88 kg: a belt load at the bottom of the range, never fewer reps than "I don\'t know"', (s88.weight ?? 0) >= 2.5 && s88.reps >= s88none.reps, [s88, s88none])
+  const tiny = addedStart(at(g88, { w: 2.5, r: 6 }), 'pull-up', PU10)
+  ok('added max under one plate even at the bottom: body weight, never fewer reps than she did with the load', !!tiny && (tiny.added !== null || tiny.reps >= 6), tiny)
+  ok('added max: no body weight on the profile uses 75 kg', bodyKg({ ...g, body: undefined }) === 75 && addedMaxOf(g, 'pull-up') === null)
+  const log = (w: number, reps: number[], rpe = 8): StrengthLog => ({ type: 'strength', key: '0:upper', week: 0, sessionId: 'upper', date: mon, durationSec: 1800, exercises: [{ exId: 'pull-up', rpe, sets: reps.map((r) => ({ w, r, done: true })) }] })
+  const up = suggest(a20, [log(5, [8, 8, 8, 8])], PU, 1)
+  ok('added load logged: top of the range on every set at RPE 8 adds 2.5 kg', up.weight === 7.5 && up.reps === 5 && up.tag === 'up', up)
+  const ch = suggest(a20, [log(5, [8, 7, 6, 6])], PU, 1)
+  ok('added load logged: short of the range keeps the load and chases reps', ch.weight === 5 && ch.reps === 7 && ch.tag === 'reps', ch)
+  const belt = suggest(a20, [log(0, [8, 8, 8, 8])], PU, 1)
+  ok('body-weight sets at the top of the range after an added answer: the belt comes in (+2.5 kg, bottom of the range)', belt.weight === 2.5 && belt.reps === 5 && belt.tag === 'up', belt)
+  ok('body-weight sets short of the range after an added answer: the reps rules (chase reps)', suggest(a20, [log(0, [8, 7, 6, 6])], PU, 1).weight === null && suggest(a20, [log(0, [8, 7, 6, 6])], PU, 1).reps === 7)
+  ok('body-weight sets at the top but RPE 9.5: no belt yet', suggest(a20, [log(0, [8, 8, 8, 8], 9.5)], PU, 1).weight === null)
+  ok('reps answer only (no added max), sets at the top: the reps rules still apply', suggest(at(g, 8), [log(0, [8, 8, 8, 8])], PU, 1).weight === null && suggest(at(g, 8), [log(0, [8, 8, 8, 8])], PU, 1).reps === 9)
+
+  // The reps fallback still works
+  const r8 = at(g, 8)
+  const sr = suggest(r8, [], PU, 0)
+  ok('reps fallback: 8 reps, stored in maxes with w 0, first sets of 6 at body weight', bwMax(r8, 'pull-up') === 8 && r8.addedMax == null && sr.weight === null && sr.reps === 6, sr)
+  ok('reps fallback: 0 still swaps pull-ups to the easier move; added weight never does', !!at(g, 0).swaps && Object.keys(at(g, 0).swaps!).length > 0 && !bwAnswer(g, 'pull-up', { w: 10, r: 3 }).swaps)
+
+  // No max keeps the default
+  const none = suggest(g, [], PU, 0)
+  ok('no max: body weight, the bottom of the range', none.weight === null && none.reps === 5, none)
+  const skip = at(g, null)
+  ok('"I don\'t know": the default start, not asked again', suggest(skip, [], PU, 0).reps === 5 && !bwSteps(skip, []).some((x) => x.exId === 'pull-up'))
+
+  // The guide: answered once, Back takes it out, dips with added weight take the triceps slot
+  ok('added answer: pull-ups not asked again', !bwSteps(a20, []).some((x) => x.exId === 'pull-up'))
+  const back = { ...a20, ...bwUndo(a20, 'pull-up') }
+  ok('added answer: Back (bwUndo) takes it out, the step comes back', addedMaxOf(back, 'pull-up') === null && bwSteps(back, []).some((x) => x.exId === 'pull-up'))
+  ok('added answer on dips: dips take the triceps slot', Object.values(bwAnswer(g, 'dip', { w: 10, r: 5 }).swaps ?? {}).includes('dip'))
+  const pv = bwPreview(g, [], 'pull-up', { w: 40, r: 3 })
+  ok('added answer: the guide preview shows a load on the belt', !!pv && pv.exId === 'pull-up' && (pv.sg.weight ?? 0) > 0, pv && pv.sg)
+  ok('guide count: an added answer counts as answered', guideCount(a20, []).total === guideCount(g, []).total && guideCount(a20, []).left === guideCount(g, []).left - 1, [guideCount(a20, []), guideCount(g, [])])
+}
+
+// v1.8 beta 5: the first session on sign-up day is offered, never forced ("Not today", and the quiet roll)
+{
+  const S0 = '2026-12-07' // a Monday
+  const tue: Profile = { ...base, startDate: S0, firstDay: 1, days: [0, 2, 4, 5], baselines: {} } // signs up on Tuesday Dec 8
+  const on = (q: Profile, w: number) => weekPlan(q, w, undefined, []).filter((x) => x.day != null)
+  const daysOf = (xs: { day: number | null }[]) => xs.map((x) => x.day!)
+  const unique = (xs: number[]) => new Set(xs).size === xs.length
+  ok('first session: sign-up day has a session before any move', daysOf(on(tue, 0)).includes(1), daysOf(on(tue, 0)))
+  ok('first session: "Not today" offers tomorrow and the 3 days after', JSON.stringify(firstChoices('2026-12-08')) === JSON.stringify(['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']), firstChoices('2026-12-08'))
+  // Postpone to tomorrow (Wednesday)
+  const t1: Profile = { ...tue, ...firstMove(tue, '2026-12-09') }
+  const w1 = on(t1, 0)
+  ok('postpone to tomorrow: the first session is on Wednesday', daysOf(w1).includes(2) && Math.min(...daysOf(w1)) === 2, daysOf(w1))
+  ok('postpone to tomorrow: nothing left on the sign-up day', !daysOf(w1).includes(1), daysOf(w1))
+  ok('postpone to tomorrow: never 2 sessions on one day', unique(daysOf(w1)), w1.map((x) => [x.id, x.day]))
+  ok('postpone to tomorrow: the next weeks are untouched', JSON.stringify(on(t1, 1).map((x) => [x.id, x.day])) === JSON.stringify(on(tue, 1).map((x) => [x.id, x.day])))
+  // Postpone 3 days (Friday)
+  const t3: Profile = { ...tue, ...firstMove(tue, '2026-12-11') }
+  const w3 = on(t3, 0)
+  ok('postpone 3 days: the first session is on Friday, nothing before', Math.min(...daysOf(w3)) === 4 && daysOf(w3).includes(4), daysOf(w3))
+  ok('postpone 3 days: the week reflows to the days left (Fri, Sat, Sun at most), one session a day', unique(daysOf(w3)) && w3.length <= 3 && w3.length >= 2, w3.map((x) => [x.id, x.day]))
+  ok('postpone 3 days: no 2 leg sessions on back-to-back days', !w3.some((x) => (x.id === 'lower' || x.id === 'lower_b') && w3.some((y) => y !== x && (y.id === 'lower' || y.id === 'lower_b' || y.id === 'intervals' || y.id === 'long') && Math.abs(y.day! - x.day!) === 1)), w3.map((x) => [x.id, x.day]))
+  // No double session on any choice
+  ok('no double session for any "Not today" choice', firstChoices('2026-12-08').every((c) => { const q = { ...tue, ...firstMove(tue, c) }; return [0, 1].every((w) => unique(daysOf(on(q, w)))) }))
+  // Across the week edge: a Sunday sign-up moved to Monday
+  const sun: Profile = { ...tue, firstDay: 6 }
+  const sm: Profile = { ...sun, ...firstMove(sun, '2026-12-14') }
+  ok('Sunday sign-up moved to Monday: the sign-up week is empty, the first session is on Monday', on(sm, 0).length === 0 && daysOf(on(sm, 1)).includes(0) && unique(daysOf(on(sm, 1))), [daysOf(on(sm, 0)), daysOf(on(sm, 1))])
+  ok('first session moved back to the sign-up day clears the field', firstMove(tue, signupIso(tue)!).firstOn === undefined && signupIso(tue) === '2026-12-08')
+  // No miss counted for the sign-up day: nothing logged on Tuesday, she opens on Wednesday
+  ok('first session pending on sign-up day and the day after', firstPending(tue, [], '2026-12-08') && firstPending(tue, [], '2026-12-09'))
+  ok('first session not done: no roll on the sign-up day itself', firstRoll(tue, [], '2026-12-08') === null)
+  const r = firstRoll(tue, [], '2026-12-09')
+  ok('first session not done: it rolls to the next open day', r === '2026-12-09', r)
+  const rolled: Profile = { ...tue, ...firstMove(tue, r!) }
+  ok('rolled: Today offers a session on Wednesday', daysOf(on(rolled, 0)).includes(2), daysOf(on(rolled, 0)))
+  ok('rolled: no missed session, so no "week adjusted" note', reconcile(rolled, 0, 2, undefined, [], []) === null)
+  ok('without the roll the sign-up day would read as missed (the guard matters)', reconcile(tue, 0, 2, undefined, [], []) !== null)
+  ok('rolled: never 2 sessions on one day', unique(daysOf(on(rolled, 0))))
+  // A first session moved to Friday is not missed on Wednesday or Thursday
+  ok('moved to Friday: no roll and no missed session on Wednesday', firstRoll(t3, [], '2026-12-09') === null && reconcile(t3, 0, 2, undefined, [], []) === null)
+  // Once a session is logged, or 8 days after sign-up, a missed session is a missed session again
+  const lg: Log = { type: 'run', key: '0:easy', week: 0, sessionId: 'easy', date: '2026-12-09', durationSec: 1800, distanceKm: 5, rpe: 5 }
+  ok('after a logged session: no longer pending, no roll', !firstPending(tue, [lg], '2026-12-10') && firstRoll(tue, [lg], '2026-12-10') === null)
+  ok('8 days after sign-up: the roll stops', firstRoll(tue, [], '2026-12-16') === null && firstRoll(tue, [], '2026-12-15') === '2026-12-15')
+  ok('a member with no sign-up week (firstDay null) never rolls', firstRoll({ ...tue, firstDay: null }, [], '2026-12-09') === null)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

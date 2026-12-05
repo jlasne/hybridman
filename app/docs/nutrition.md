@@ -1,8 +1,8 @@
 # Hybridman nutrition targets: what the app suggests, and why
 
-Version 1.1, 5 December 2026 (1.1 adds section 8, App wiring). Owner: product team. To validate: Diogo.
+Version 1.2, 5 December 2026 (1.1 adds section 8, App wiring; 1.2 adds R15, a weight class for a meet). Owner: product team. To validate: Diogo.
 
-**tl;dr** The app shows one daily calorie target and one protein target. There is no meal logging. The number comes from the member's body, the week's planned sessions and the goal. Safety rules run first and can switch the cut off. Every number below is our suggestion until Diogo validates it. Each number has a source, or is marked UNSOURCED. Code: `src/engine/nutrition.ts`, app glue in `src/engine/fuel.ts`. Tests: `npm run test:nutrition` (`tests/nutrition.test.ts`, 139 tests, then `tests/fuel.test.ts`, 80 tests).
+**tl;dr** The app shows one daily calorie target and one protein target. There is no meal logging. The number comes from the member's body, the week's planned sessions and the goal. Safety rules run first and can switch the cut off. Every number below is our suggestion until Diogo validates it. Each number has a source, or is marked UNSOURCED. Code: `src/engine/nutrition.ts`, app glue in `src/engine/fuel.ts`. Tests: `npm run test:nutrition` (`tests/nutrition.test.ts`, 139 tests, then `tests/fuel.test.ts`, 118 tests).
 
 ---
 
@@ -31,6 +31,7 @@ Version 1.1, 5 December 2026 (1.1 adds section 8, App wiring). Owner: product te
 8. **Protein** (R11).
 9. **Rounding and copy** (R12).
 10. **Weigh-in loop** (R13) and **under-fueling check-in** (R14).
+11. **Weight class for a meet** (R15): an optional pace that lands on the class weight by a strength meet.
 
 ---
 
@@ -221,6 +222,22 @@ Why: IOC REDs 2023 (CAT2): missing 3 or more cycles and bone stress injuries are
 
 Source: https://doi.org/10.1136/bjsports-2023-106994
 
+### R15. Weight class for a meet (v1.8 beta 5)
+
+**tl;dr** A member with a dated powerlifting or streetlifting meet and a loss or gain goal can turn on one switch: "Make weight for my meet". The goal weight becomes her class weight. The plan paces the cut or the surplus to reach it a week before the meet, inside every rule above. When a safe pace cannot get there, the app says so plainly and suggests another class or a later meet. No water cut, ever.
+
+- **Where:** one switch row under the goal weight dial (onboarding) and under the goal weight stepper (Profile, Your body goal). No new screen. Off by default. Shown only with a dated powerlifting or streetlifting meet ahead (`WEIGH_IN_KINDS`); physique shows and running or hybrid races never show it. Stored as `NutritionData.makeWeight`.
+- **Arrival:** the class weight is due `MEET_ARRIVE_DAYS` (7) days before the meet. That week runs at maintenance with the line "Meet on {date}: you eat at maintenance and drink as usual, to arrive fueled." No dehydration, no water or sodium manipulation, no last-week cut.
+- **Pace:** each week, the kcal a day that closes the gap by the arrival date: gap / weeks left x 1,100. It is never above the R8 cut or the R9 surplus for that week. So every existing rule holds: 0.5% a week, the 250 to 500 kcal band, the 480 kcal surplus cap, the 250 kcal cap without weigh-in feedback, the 21-day rule, the floors (R10), the race windows, the check-in and every exclusion. A paced cut never goes under 250 kcal: with more time than it needs, the member arrives early and holds at maintenance (the R7 goal-reached rule). A paced surplus never goes under 100 kcal (`MEET_MIN_SURPLUS`). After the meet date, the usual pace resumes.
+- **Can she make it?** The app steps the safe pace (the R8 or R9 plan, no pacing) from today to the arrival date, in weekly steps, with weigh-in feedback as the cut has it now. During the 21-day wait, the first weeks (the weeks left of the wait) go at 250 kcal, then the full cut, assuming she keeps weighing in. Floors are left out, as in the predicted weight.
+  - Reached: "Your plan reaches {class} by {arrival date}, a week before your meet."
+  - Not reached: "At a safe pace you reach about {kg} by your meet on {date}. Aim for a heavier class, or a meet from {date}." (gain: "a lighter class"). The later date is the safe-pace goal date plus 7 days. With weekly weigh-ins off, when they alone would make it: "Weekly weigh-ins allow a faster safe pace."
+- **Where it shows:** the Dashboard's daily fuel card (one line after the protein rate), the Weight screen (one line in the trend tile), the goal editor before she saves. The cut line ends "paced to your meet" while the pace is slower than R8 or R9.
+- **Who never gets it:** an eating disorder answer (no goal at all, and the switch goes with the goal: `healthPatch`), under 18 (no goal), pregnancy, any exclusion that holds the target at maintenance (kidney disease blocks a paced cut, a paced gain still runs). Removing the goal weight clears the switch (`goalPatch`).
+- **Weigh-in check (R13):** the planned pace is the paced pace, so a slower paced cut is never "corrected" faster.
+
+Why: making weight by rapid loss and dehydration is common in weight-class sports and carries health and performance risks; we keep the slow loss of R8 and plan none of it. UNSOURCED: the 7-day arrival, the 100 kcal minimum surplus, the 3-week wait in the reach estimate.
+
 ---
 
 ## 3. Exclusions
@@ -260,6 +277,7 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
    - Race block, 5 km, 10 km, hybrid: "Race in {n} weeks: you eat 250 kcal less a day, a smaller cut while your training peaks."
    - Race block, half and marathon: "Race in {n} weeks: you eat at maintenance while your long run grows."
    - Taper: "Race in 1 week: you eat at maintenance to arrive fueled." Race week: "Race this week: ..." Week after: "Week after your race: you eat at maintenance while your body recovers."
+   - Paced to a meet (R15): the cut or gain line ends "paced to your meet" in place of "a pace that protects muscle" or "a pace that limits fat gain". Meet week: "Meet on {date}: you eat at maintenance and drink as usual, to arrive fueled."
    - Floor: "Your target stays at {T} to fuel your {n} sessions. Your pace is now {kg} kg a week."
    - Floor, no cut left: "Your training needs all of it: you eat at maintenance to fuel your {n} sessions."
    - Goal refused: "That goal is below the range we support for your height. Your plan fuels your training at about {M} kcal."
@@ -310,6 +328,9 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 10. Long cuts: example 3 needs about 34 weeks. Should the app propose a maintenance break after 16 weeks (industry practice)?
 11. HYROX, ATHX and DEKA race days use a kettlebell-circuit proxy. ATHX uses 8 km of running. Do you know its real running distance?
 12. 2% dead band for "maintain". Right size?
+13. Weight class for a meet (R15): at class weight 7 days before the meet, then maintenance. Is a week right for a 2-hour and a 24-hour weigh-in? Does Diogo want a weight class list per federation (chips) instead of the free dial?
+14. R15 shows for powerlifting and streetlifting only. Add physique shows?
+15. R15 is off by default, one tap to turn on. On by default when the member has a dated meet and picks Lose or Gain?
 
 ---
 
@@ -337,6 +358,7 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 | R4 Monday freeze | The app shell (`App.tsx`), the first time the app is open in a new plan week, even if the Dashboard is never opened | `freezePatch(s, today)`. A plan change from any screen (Profile, the numbers guide, the Dashboard's race date) moves `planKey(profile)`, and the shell then forces `freezePatch(s, today, true)`. Deloads brought forward by the engine, maxes, name, body and heart rate never force it |
 | R6 to R12 the card | Dashboard, under the countdown and target tiles, above "Your stats" | `target.kcal`, `rangeLine`, `lines`, `why` (sheet), `tips` |
 | R7 goal | Onboarding goal weight; Profile goal weight | `bodyPatch` sets the goal date and start weight, clears them when the goal goes |
+| R15 meet | Onboarding goal weight (switch under the dial); Profile, Your body goal (switch under the stepper); the line on the daily fuel card and the Weight screen | `makeWeightPatch`, `NutritionData.makeWeight`; engine `meetOf`, `meetPace`, `meetPlan`, `meetPreview`, `meetLineOf`, `NutritionTarget.meet` and `meetLine`. `goalPatch` clears it with the goal |
 | R10 body fat % | Profile, optional "Body fat %, if you know it" | `{ nutrition: { bodyFatPct } }` |
 | R12 "Show my calorie number" | Profile toggle | `{ nutrition: { showKcal } }`. Off: no calorie figure in any card line, exclusion line or why sheet, only protein and tips |
 | R13 weigh-in log | Progress: "Weekly weigh-in" row on the fuel card, the weight tile, and the Weight screen (`screens/Weight.tsx`) | `WEIGH_IN_LOG = true`, opt-in: `logOn(n)` is true only with `nutrition.log === true`. `weighInPatch` stores the weigh-in (one per day, the plan and maintenance of that day beside it), sets the body weight and `log`, and runs `weighInCheck`: a fast loss in a cut pauses at once, a fast loss outside a cut raises the target at once, a normal step asks "Did you eat close to your target most days?" first (`tunePatch`, at most once every 14 days). `logPatch(false)` stops the loop and keeps the weigh-ins. With the log off, the fast-loss override still runs on typed weights (`checkInPatch`, `bodyPatch`) |

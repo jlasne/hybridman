@@ -130,7 +130,7 @@ export function ExerciseDetail({ id, compact, onOpen }: { id: string; compact?: 
                   <span className="tile-sub">{sg.why}</span>
                 </span>
                 {sg.weight != null
-                  ? <Qty v={+sg.weight.toFixed(1)} u="kg" x={sg.reps} size="s" />
+                  ? <Qty v={`${ex.loadType !== 'weight' ? '+' : ''}${+sg.weight.toFixed(1)}`} u="kg" x={sg.reps} size="s" />
                   : <Qty v={sg.sets} x={ex.loadType === 'time' ? `${sg.reps} s` : sg.reps} size="s" />}
               </div>
             )

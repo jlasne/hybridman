@@ -5,8 +5,8 @@
 // per kg / 7 days, so every member who weighs in gets them, journal or not. Logs show as a tick (weeks with 4+ logged
 // days), the plan as a band. No new weight projection: the plan line only covers the days already past.
 import { addDays, iso, mondayOf, parseIso, weekIndexOf } from './dates'
-import { fuelTarget } from './fuel'
-import { KCAL_PER_KG_WEEK, bmiFloor, projectKg, weightTrend, type Direction, type TrendPoint } from './nutrition'
+import { fuelState, fuelTarget } from './fuel'
+import { KCAL_PER_KG_WEEK, bmiFloor, meetOf, projectKg, weightTrend, type Direction, type TrendPoint } from './nutrition'
 import { loggedDays, type StoredWeighIn } from './food'
 import type { AppState } from './types'
 
@@ -49,10 +49,13 @@ export function weightSummary(s: AppState, today: string): WeightSummary {
     const stop = dir === 'lose' ? Math.max(goal, bmiFloor(p.body.age) * (p.body.heightCm / 100) ** 2) : goal
     const w0 = Math.max(0, weekIndexOf(p.startDate, parseIso(n.goalSet)))
     const fb = n.log ? Infinity : 0
+    // R15: a goal paced to a strength meet draws the paced plan (nutrition.ts meetPace). The meet is read as of the goal
+    // date, so once the meet is past the history band still shows the pace she was given (after it, the usual pace)
+    const meet = meetOf(p, fuelState(n, today), goal, n.goalSet)
     const at = (d: string) => {
       const wk = days(n.goalSet!, d) / 7
-      const a = projectKg(p, dir, n.goalStartKg!, w0, Math.floor(wk), stop, fb)
-      const b = projectKg(p, dir, n.goalStartKg!, w0, Math.floor(wk) + 1, stop, fb)
+      const a = projectKg(p, dir, n.goalStartKg!, w0, Math.floor(wk), stop, fb, meet, n.goalSet)
+      const b = projectKg(p, dir, n.goalStartKg!, w0, Math.floor(wk) + 1, stop, fb, meet, n.goalSet)
       return a + (b - a) * (wk - Math.floor(wk))
     }
     const start = first && first.date > n.goalSet ? first.date : n.goalSet

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow, Gloss, type IconName } from '../ui/kit'
 import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL, type Exercise } from '../data/exercises'
-import { bestE1rm, e1rm, history, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
+import { ADDED_STEP, addsLoad, bestE1rm, e1rm, history, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
 import { completesWeek, plannedExercises } from '../engine/plan'
 import { CoachNotes } from '../ui/CoachNotes'
 import { fmtClock, iso, todayLocal } from '../engine/dates'
@@ -12,6 +12,8 @@ import { ExerciseDetail } from './Library'
 import { Summary } from './Summary'
 import { useBack } from '../back'
 import { reducedMotion } from '../ui/fx'
+import { AltSheet, type AltOption } from '../ui/AltSheet'
+import { altSuggest, notInGymIds, notInGymPatch, rankAlternatives, swapPlanned, type SwapReason } from '../engine/swap'
 
 interface Row { w: number | null; r: number; done: boolean }
 interface ExState { pe: PlannedExercise; sg: Suggestion; rows: Row[]; rpe: number | null }
@@ -39,6 +41,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const [rest, setRest] = useState<{ until: number; total: number } | null>(null)
   const [toast, setToast] = useState<{ msg: string; icon: IconName } | null>(null)
   const [swapFor, setSwapFor] = useState<number | null>(null)
+  const [alt, setAlt] = useState<{ i: number; reason: SwapReason | null } | null>(null) // the in-workout alternative (set screen)
   const [infoFor, setInfoFor] = useState<string | null>(null)
   const [plates, setPlates] = useState<number | null>(null)
   const [confirmExit, setConfirmExit] = useState(false)
@@ -65,7 +68,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   useEffect(() => {
     const x = ci >= 0 ? items[ci] : null
     setEdit(x && byId(x.pe.exId).loadType === 'weight' && x.rows[cj]?.w == null ? 'w' : null)
-  }, [ci, cj]) // eslint-disable-line
+  }, [ci, cj, ci >= 0 ? items[ci].pe.exId : '']) // eslint-disable-line
 
   useEffect(() => {
     if (rest && restLeft === 0) { haptic.hit(); setRest(null) } // rest over: back to the bar
@@ -114,6 +117,56 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   /** From the list: a sheet on top of the list would hide it, so the list closes first. */
   const fromList = (f: () => void) => { haptic.tap(); setListOpen(false); f() }
 
+  // ---------- The in-workout alternative: one tap from the set screen, never blocked ----------
+  const altFor = alt ? items[alt.i] : null
+  const altOptions: (AltOption & { pe: PlannedExercise })[] = useMemo(() => {
+    if (!altFor) return []
+    const others = items.filter((y) => y !== altFor).map((y) => y.pe.exId)
+    return rankAlternatives(byId(altFor.pe.exId), session.setup ?? p.setup, { avoid: notInGymIds(p), exclude: others }).map((ex) => {
+      const pe = swapPlanned(p, session, altFor.pe, ex.id, s.logs)
+      const left = altFor.rows.filter((r) => !r.done).length
+      return { ex, pe, sg: altSuggest(p, s.logs, altFor.pe, altFor.sg, altFor.rows.filter((r) => r.done), pe, session.week), sets: altFor.rows.some((r) => r.done) ? left : pe.sets }
+    })
+  }, [altFor?.pe.exId, alt?.i]) // eslint-disable-line react-hooks/exhaustive-deps
+  const altLeft = (i: number) => items.some((y, k) => k !== i && y.rows.some((r) => !r.done))
+  /** Her pick takes the exercise's place. Sets already logged stay with the first move; the sets left go to the new one. */
+  const pickAlt = (k: number) => {
+    if (!alt || !altFor) return
+    const o = altOptions[k], i = alt.i, from = byId(altFor.pe.exId)
+    const logged = altFor.rows.filter((r) => r.done)
+    const fresh = initEx(o.pe, o.sg)
+    haptic.tap()
+    if (logged.length) {
+      const nx: ExState = { ...fresh, pe: { ...o.pe, slot: `${altFor.pe.slot}~${o.ex.id}` }, rows: Array.from({ length: Math.max(1, o.sets) }, () => ({ w: o.sg.weight, r: o.sg.reps, done: false })) }
+      setItems((xs) => [...xs.slice(0, i), { ...xs[i], rows: logged }, nx, ...xs.slice(i + 1)])
+    } else update(i, () => fresh)
+    // A travel-week session (another setup): "Not in my gym" holds for this trip, never for her home plans (review finding)
+    const away = !!session.setup && session.setup !== p.setup
+    if (alt.reason === 'missing' && !away) d({ t: 'patch', p: notInGymPatch(p, from.id, altFor.pe.slot.split('~')[0], o.ex.id, iso(todayLocal())) })
+    setFocusEx(logged.length ? i + 1 : i)
+    setEffortFor(null)
+    setAlt(null)
+    setToast({ msg: alt.reason === 'missing' && !away ? `${from.name} left out of your plans` : `${o.ex.name} for today`, icon: 'swap' })
+  }
+  /** Taken right now: the exercise moves to the end of the session, the next one comes up. */
+  const altLater = () => {
+    if (!alt) return
+    const i = alt.i
+    setItems((xs) => [...xs.slice(0, i), ...xs.slice(i + 1), xs[i]])
+    setFocusEx(i < items.length - 1 ? i : 0)
+    setAlt(null)
+    setToast({ msg: `${byId(items[i].pe.exId).name} moved to the end`, icon: 'repeat' })
+  }
+  /** Can't do it today: the sets left go (logged sets stay), the next exercise comes up. */
+  const altSkip = () => {
+    if (!alt || !altFor) return
+    const i = alt.i, logged = altFor.rows.filter((r) => r.done)
+    if (logged.length) update(i, (y) => ({ ...y, rows: logged }))
+    else { setItems((xs) => xs.filter((_, k) => k !== i)); setFocusEx(Math.max(0, Math.min(i, items.length - 2))) }
+    setAlt(null)
+    setToast({ msg: `${byId(altFor.pe.exId).name} skipped today`, icon: 'skip' })
+  }
+
   const finish = () => {
     const log: StrengthLog = {
       type: 'strength', key: session.key, week: session.week, sessionId: session.id, date: iso(todayLocal()),
@@ -151,9 +204,10 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
         <button className="glass-btn" onClick={openList} aria-label="The whole session"><Icon n="list" s={20} /></button>
       </div>
 
-      {phase === 'set' && <SetView key={`set-${ci}-${cj}`} x={items[ci]} j={cj} edit={edit}
+      {phase === 'set' && <SetView key={`set-${ci}-${cj}-${items[ci].pe.exId}`} x={items[ci]} j={cj} edit={edit}
         onEdit={(f) => { haptic.pick(); setEdit(edit === f ? null : f) }}
-        onW={(v) => setW(ci, cj, v)} onR={(v) => setR(ci, cj, v)} onDone={logSet} />}
+        onW={(v) => setW(ci, cj, v)} onR={(v) => setR(ci, cj, v)} onDone={logSet}
+        onSwap={() => { haptic.tap(); setEdit(null); setAlt({ i: ci, reason: null }) }} />}
 
       {phase === 'rest' && (() => {
         const x = items[ci], ex = byId(x.pe.exId), r = x.rows[cj]
@@ -169,6 +223,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
               <span className="set-eyebrow">Next: set {cj + 1} of {x.rows.length}</span>
               <div className="qty q-l rest-qty">
                 {ex.loadType === 'weight' && <><span className="num">{r.w != null ? kg(r.w) : '?'}</span><span className="u">{isPerHand(ex) ? 'kg each' : 'kg'}</span><span className="x">×</span></>}
+                {ex.loadType !== 'weight' && (r.w ?? 0) > 0 && <><span className="num">+{kg(r.w!)}</span><span className="u">kg</span><span className="x">×</span></>}
                 <span className="num">{ex.loadType === 'time' ? fmtClock(r.r) : r.r}</span><span className="u">{ex.loadType === 'time' ? 'hold' : 'reps'}</span>
               </div>
               <div className="rest-ctl">
@@ -201,7 +256,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
         </div>
       )}
 
-      {toast && <Toast msg={toast.msg} icon={toast.icon} onDone={() => setToast(null)} />}
+      {toast && <div className="wk-toast"><Toast msg={toast.msg} icon={toast.icon} onDone={() => setToast(null)} /></div>}
 
       {/* The whole session: the v1.6 list (every set, its steppers and check, swap, add a set, effort), now in a sheet */}
       <Sheet open={listOpen} onClose={() => setListOpen(false)}>
@@ -239,13 +294,15 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                   <p className="small ex-why"><Gloss text={x.sg.why} /></p>
                   {x.sg.warmup?.length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>Warm-up, not logged:</span> <span className="muted">{x.sg.warmup.map((u) => `${u.w} kg × ${u.r}`).join(' · ')}</span></p> : null}
                 </div>
-                <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? (isPerHand(ex) ? 'kg / hand' : 'kg') : ''}</span><span>{unit}</span><span /></div>
+                <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? (isPerHand(ex) ? 'kg / hand' : 'kg') : addsLoad(ex.id) ? '+kg' : ''}</span><span>{unit}</span><span /></div>
                 {x.rows.map((r, j) => (
                   <div key={j} className={`set-grid set-row ${r.done ? 'done' : ''}`}>
                     <span className="set-n">{j + 1}</span>
                     {ex.loadType === 'weight'
                       ? <Stepper value={r.w} step={ex.increment} decimals={2} placeholder="kg" onChange={(v) => setW(i, j, v)} />
-                      : <span className="small dim center">{ex.loadType === 'time' ? 'hold' : 'body'}</span>}
+                      : addsLoad(ex.id) // pull-ups and dips: the load on the belt, empty = body weight (progress.ts addedNext)
+                        ? <Stepper value={r.w || null} step={ADDED_STEP} decimals={2} placeholder="body" onChange={(v) => setW(i, j, v)} />
+                        : <span className="small dim center">{ex.loadType === 'time' ? 'hold' : 'body'}</span>}
                     <Stepper value={r.r} step={ex.loadType === 'time' ? 5 : 1} onChange={(v) => setR(i, j, v)} />
                     <button className={`check ${r.done ? 'on' : ''}`} onClick={() => toggleSet(i, j)} aria-label="Set done"><Icon n="check" s={20} w={2.6} /></button>
                   </div>
@@ -303,6 +360,14 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
         )}
       </Sheet>
 
+      <Sheet open={!!alt} onClose={() => setAlt(null)}>
+        {alt && altFor && (
+          <AltSheet name={byId(altFor.pe.exId).name} reason={alt.reason} options={altOptions}
+            canLater={altLeft(alt.i)} canSkip={items.length > 1 || altFor.rows.some((r) => r.done)} away={!!session.setup && session.setup !== p.setup}
+            onReason={(reason) => setAlt({ ...alt, reason })} onPick={pickAlt} onLater={altLater} onSkip={altSkip} />
+        )}
+      </Sheet>
+
       <Sheet open={!!infoFor} onClose={() => setInfoFor(null)}>{infoFor && <ExerciseDetail id={infoFor} compact />}</Sheet>
 
       <Sheet open={plates != null} onClose={() => setPlates(null)}>{plates != null && <PlateCalc total={plates} />}</Sheet>
@@ -333,21 +398,26 @@ function SetMedia({ ex }: { ex: Exercise }) {
 }
 
 /** One set: "Set 2 of 4", the exercise, weight × reps big (a tap on a number opens its stepper), 1 tip, Done. */
-function SetView({ x, j, edit, onEdit, onW, onR, onDone }: { x: ExState; j: number; edit: Field | null; onEdit: (f: Field) => void; onW: (v: number | null) => void; onR: (v: number | null) => void; onDone: () => void }) {
+function SetView({ x, j, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExState; j: number; edit: Field | null; onEdit: (f: Field) => void; onW: (v: number | null) => void; onR: (v: number | null) => void; onDone: () => void; onSwap: () => void }) {
   const ex = byId(x.pe.exId)
   const r = x.rows[j]
-  const weight = ex.loadType === 'weight'
+  const added = ex.loadType !== 'weight' && addsLoad(ex.id) // a pull-up or dip: the weight is the load on the belt
+  const weight = ex.loadType === 'weight' || (added && (r.w ?? 0) > 0)
   // Each set brings the next of Diogo's cues: set 1 the first, set 2 the second, then around again
   const tip = ex.cues.length ? ex.cues[j % ex.cues.length] : null
   return (
     <div className="set-body">
-      <span className="set-eyebrow">Set {j + 1} of {x.rows.length}</span>
+      <div className="set-eyebrow-row">
+        <span className="set-eyebrow">Set {j + 1} of {x.rows.length}</span>
+        {/* The planned move is not there, taken, or not for today: an alternative in one tap (ui/AltSheet.tsx) */}
+        <button className="set-swap" onClick={onSwap} aria-label={`Swap ${ex.name}`}><Icon n="swap" s={15} /> Swap</button>
+      </div>
       <h2 className="display d-xl set-name">{ex.name}</h2>
       <div className="qty q-xxl set-qty">
         {weight && (
           <>
             <button className={`nb ${edit === 'w' ? 'on' : ''} ${r.w == null ? 'empty' : ''}`} onClick={() => onEdit('w')} aria-label="Change the weight" aria-expanded={edit === 'w'}>
-              <span className="num">{r.w == null ? '--' : kg(r.w)}</span><span className="u">{isPerHand(ex) ? 'kg each' : 'kg'}</span>
+              <span className="num">{r.w == null ? '--' : `${added ? '+' : ''}${kg(r.w)}`}</span><span className="u">{isPerHand(ex) ? 'kg each' : 'kg'}</span>
             </button>
             <span className="x">×</span>
           </>
@@ -359,7 +429,7 @@ function SetView({ x, j, edit, onEdit, onW, onR, onDone }: { x: ExState; j: numb
       {edit ? (
         <div className="set-edit" key={edit}>
           {edit === 'w'
-            ? <Stepper value={r.w} step={ex.increment} decimals={2} placeholder="kg" onChange={onW} />
+            ? <Stepper value={r.w} step={added ? ADDED_STEP : ex.increment} decimals={2} placeholder="kg" onChange={onW} />
             : <Stepper value={r.r} step={ex.loadType === 'time' ? 5 : 1} onChange={onR} />}
           <span className="u">{edit === 'w' ? (isPerHand(ex) ? 'kg each' : 'kg') : ex.loadType === 'time' ? 'sec' : 'reps'}</span>
         </div>

@@ -42,6 +42,11 @@ export interface Profile {
   // v1.8 Programs, "Beginner start": { from } = on it, with the level she had before (restored when she leaves it).
   // false = a beginner who picked another program (no longer labeled "Beginner start"). Missing: the old reading.
   beginnerStart?: { from: Experience } | false
+  notInGym?: NotInGym[] // v1.8 beta 5: moves she marked "Not in my gym" during a session; future plans leave them out (engine/swap.ts)
+  firstOn?: string // v1.8 beta 5: ISO date her first session moved to ("Not today", or rolled to the day she opened the app). Missing: the sign-up day (engine/plan.ts firstIso)
+  // v1.8 beta 5: pull-ups and dips asked as ADDED weight in the numbers guide: exercise id -> her best set with a load on
+  // the belt (w = added kg, r = reps). The reps fallback stays in maxes (w 0). progress.ts addedStart reads it.
+  addedMax?: Record<string, MaxEntry>
 }
 
 /** The 8 program presets of the library (engine/programs.ts PRESETS). Each one is a mix of the profile fields above. */
@@ -79,7 +84,7 @@ export interface BodyStats { sex: 'male' | 'female' | 'both'; age: number; heigh
  *  missing field takes the engine's safe default. Stays on the phone, like Profile.body: never in support metadata. */
 export type NutritionData = Pick<NutritionState,
   | 'goalSet' | 'goalStartKg' | 'weightDate' | 'activity' | 'bodyFatPct' | 'health' | 'doctorOk' | 'contraception'
-  | 'checkIns' | 'paused' | 'frozen' | 'showKcal' | 'correction'> & {
+  | 'checkIns' | 'paused' | 'frozen' | 'showKcal' | 'correction' | 'makeWeight'> & {
   off?: true // Profile switch "Calorie and protein targets" off: no card, no health or check-in prompts
   // ---------- v1.8 weigh-ins and food journal (engine/fuel.ts, engine/food.ts). All optional: older saves load unchanged.
   // Body and food data like the rest of this object: on the phone only, never in support metadata. ----------
@@ -107,6 +112,9 @@ export interface Target { kind: TargetKind; weeks: TargetWeeks; date: string } /
 
 /** A recent hard set, as entered (not a tested max). e1rm() turns it into an estimated max. */
 export interface MaxEntry { w: number; r: number; date: string }
+
+/** A move marked "Not in my gym" in the workout (engine/swap.ts). slot and to: the swap it wrote, undone with it. */
+export interface NotInGym { exId: string; slot?: string; to?: string; date: string }
 
 export type CoachHistory = 'coach' | 'program' | 'self' | 'new'
 export type Source = 'instagram' | 'tiktok' | 'youtube' | 'diogo' | 'friend' | 'gym' | 'store' | 'newsletter' | 'site' | 'other' // store = Google Play, site = hybridman.app

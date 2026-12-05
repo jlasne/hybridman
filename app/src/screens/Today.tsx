@@ -4,8 +4,8 @@
 // guide, the day done, or the rest day with the next session. Profile sits behind the avatar, Support beside it.
 import { useEffect, useMemo, useState } from 'react'
 import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
-import { DAY_LONG, DAY_SHORT, dateOf, fmtDate, fmtDay, fmtDur, fmtShort, iso, todayLocal, weekday } from '../engine/dates'
-import { blockWeek, deloadWeek, program, rampNow, reconcile, weekPlan, BLOCK_LEN } from '../engine/plan'
+import { DAY_LONG, DAY_SHORT, dateOf, fmtDate, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
+import { blockWeek, deloadWeek, firstChoices, firstMove, firstPending, firstRoll, program, rampNow, reconcile, weekPlan, BLOCK_LEN } from '../engine/plan'
 import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import { countdown, pendingRace } from '../engine/target'
 import { fuelTarget, weighDayOf } from '../engine/fuel'
@@ -47,6 +47,8 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
   const todayIso = iso(todayLocal())
   const [preview, setPreview] = useState<PlannedSession | null>(null)
   const [cantTrain, setCantTrain] = useState(false)
+  // "Not today" on her first session (v1.8 beta 5): the day picked in the sheet, null when the sheet is closed
+  const [later, setLater] = useState<string | null>(null)
   const [progOpen, setProgOpen] = useState<'program' | 'rules' | null>(null)
   const [noteOpen, setNoteOpen] = useState<'adjusted' | 'physio' | 'review' | 'remind' | null>(null)
   // Coach messages on, but Android reset the permission to "ask" (an app unused for months): the prompt comes back
@@ -57,7 +59,13 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
   const unread = useSupportUnread()
 
   const skippedToday = Object.keys(s.skipped).filter((k) => k.startsWith(`${w}:`))
+  // Her first session is still ahead (engine/plan.ts firstPending). When its day passed with nothing logged, it rolls to
+  // today, quietly: no "week adjusted" note, no miss on the strip. The week then starts today.
+  const pendingFirst = firstPending(p, s.logs, todayIso)
+  const roll = firstRoll(p, s.logs, todayIso)
+  useEffect(() => { if (roll) d({ t: 'patch', p: firstMove(p, roll) }) }, [roll]) // eslint-disable-line
   useEffect(() => {
+    if (roll) return // the roll above rebuilds the week: nothing was missed
     const ov = reconcile(p, w, tIdx, s.weeks[w], s.logs, skippedToday)
     if (ov) d({ t: 'week', w, ov })
   }, [w, tIdx, s.logs.length, skippedToday.length]) // eslint-disable-line
@@ -155,6 +163,24 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
   /** "Today", "Tomorrow", else "Thu, Dec 10". */
   const when = (x: PlannedSession) => (x.day == null ? '' : x.week === w && x.day === tIdx ? 'Today' : x.week * 7 + x.day === w * 7 + tIdx + 1 ? 'Tomorrow' : fmtDay(dateOf(p.startDate, x.week, x.day)))
   const open = (x: PlannedSession) => { haptic.tap(); setPreview(x) }
+  // "Not today": tomorrow and the 3 days after it. Her first session moves to the day she picks and the week starts there.
+  const laterDays = firstChoices(todayIso)
+  const openLater = () => { haptic.tap(); setLater(laterDays[0]) }
+  const laterWeek = useMemo(() => {
+    if (!later) return []
+    const q = { ...p, ...firstMove(p, later) }
+    const lw = weekIndexOf(p.startDate, parseIso(later))
+    return weekPlan(q, lw, undefined, s.logs).filter((x) => x.day != null).sort((a, b) => a.day! - b.day!)
+  }, [later, p, s.logs])
+  const moveFirst = () => {
+    if (!later) return
+    haptic.hit()
+    d({ t: 'patch', p: firstMove(p, later) })
+    // a week reworked before (an older version) would pin the old days: the new start rebuilds them
+    for (let k = 0; k <= weekIndexOf(p.startDate, parseIso(later)); k++) if (s.weeks[k]) d({ t: 'week', w: k, ov: { ...s.weeks[k], assign: {}, note: '', seen: true } })
+    setLater(null)
+  }
+  const dayName = (x: string) => (x === laterDays[0] ? 'Tomorrow' : DAY_LONG[weekday(parseIso(x))])
   const dash = (k: DashCard) => { haptic.tap(); onDashboard?.(k) }
   const zones = physio.map(zoneLabel).join(' and ')
 
@@ -190,7 +216,7 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
           <div className="week-strip">
             {strip.map(({ o, k, x }) => {
               const done = x && doneKeys.has(x.key)
-              const miss = x && !done && o < 0
+              const miss = x && !done && o < 0 && !pendingFirst
               return (
                 <button key={o} className={`ws-day ${o === 0 ? 'today' : ''}`} onClick={() => { if (x) open(x) }} disabled={!x}
                   aria-label={`${DAY_LONG[k]}${x ? `: ${x.title}${done ? ', done' : ''}` : ', rest day'}`}>
@@ -265,12 +291,13 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
               </span>
             </div>
             <button className="btn lime" onClick={() => { haptic.hit(); onStart(first) }}>Set my numbers</button>
+            {pendingFirst && first.week === w && first.day === tIdx && <button className="btn ghost" onClick={openLater}>Not today</button>}
           </div>
         ) : todo ? (
           <div className="td-hero press" onClick={() => open(todo)}>
             <div className="td-photo" aria-hidden><img src={poster(todo)} alt="" /></div>
             <div className="td-hero-top">
-              <span className="td-tag on">Today</span>
+              <span className="td-tag on">{pendingFirst ? 'Your first session' : 'Today'}</span>
               {deload && <span className="td-tag blue">Deload</span>}
               <span className="grow" />
               <button className="td-round" onClick={(e) => { e.stopPropagation(); open(todo) }} aria-label="The whole session"><Icon n="list" s={18} /></button>
@@ -278,7 +305,9 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
             <h2 className="td-title">{todo.title}</h2>
             <SessionQty x={todo} />
             <button className="btn lime" onClick={(e) => { e.stopPropagation(); haptic.hit(); onStart(todo) }}><Icon n="play" s={16} /> Start {todo.kind === 'run' ? 'run' : 'session'}</button>
-            <button className="btn ghost" onClick={(e) => { e.stopPropagation(); haptic.tap(); setCantTrain(true) }}>Can’t train today?</button>
+            {pendingFirst
+              ? <button className="btn ghost" onClick={(e) => { e.stopPropagation(); openLater() }}>Not today</button>
+              : <button className="btn ghost" onClick={(e) => { e.stopPropagation(); haptic.tap(); setCantTrain(true) }}>Can’t train today?</button>}
           </div>
         ) : doneToday.length ? (
           <div className="td-hero">
@@ -293,8 +322,13 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
           <div className="td-hero td-rest">
             <div className="td-photo" aria-hidden><img src="/media/gym.jpg" alt="" /></div>
             <div className="td-hero-top"><span className="td-tag blue"><Icon n="moon" s={13} /> Rest day</span></div>
-            <h2 className="td-title">Recover</h2>
-            <p className="td-line">Muscle and endurance grow on rest days. A 20 to 30 min walk helps.</p>
+            {pendingFirst && nextS ? <>
+              <h2 className="td-title">You start {when(nextS) === 'Tomorrow' ? 'tomorrow' : DAY_LONG[nextS.day!]}</h2>
+              <p className="td-line">A 20 to 30 min walk today is a good warm-up for your first week.</p>
+            </> : <>
+              <h2 className="td-title">Recover</h2>
+              <p className="td-line">Muscle and endurance grow on rest days. A 20 to 30 min walk helps.</p>
+            </>}
             {nextS && <NextRow x={nextS} label={when(nextS)} onOpen={() => open(nextS)} />}
           </div>
         )}
@@ -362,6 +396,24 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
           </div>
         )}
       </Sheet>
+      <Sheet open={!!later} onClose={() => setLater(null)}>
+        {later && (
+          <div className="stack gap-12">
+            <span className="eyebrow">No stress</span>
+            <h3 className="display d-m">When do you want to <em>start</em>?</h3>
+            <div className="stack gap-8" role="radiogroup" aria-label="Your first session">
+              {laterDays.map((x) => (
+                <button key={x} className={`choice td-day ${x === later ? 'on' : ''}`} role="radio" aria-checked={x === later} onClick={() => { haptic.pick(); setLater(x) }}>
+                  <span className="grow stack"><span className="t">{dayName(x)}</span><span className="s">{fmtShort(x)}</span></span>
+                  <span className="tick"><Icon n="check" s={14} /></span>
+                </button>
+              ))}
+            </div>
+            {laterWeek.length > 0 && <p className="muted small">Your first week: {listDays(laterWeek.map((x) => DAY_SHORT[x.day!]))}.</p>}
+            <button className="btn lime" onClick={moveFirst}>Start {dayName(later) === 'Tomorrow' ? 'tomorrow' : `on ${dayName(later)}`}</button>
+          </div>
+        )}
+      </Sheet>
       {food && <Food onClose={() => setFood(false)} />}
       {weigh && <Weight focus onClose={() => setWeigh(false)} />}
     </div>
@@ -391,6 +443,9 @@ function Banner({ icon, t, sub, tone, onOpen, act, onClose, closeLabel }: {
     </div>
   )
 }
+
+/** "Wed", "Wed and Fri", "Wed, Fri and Sun". */
+const listDays = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
 /** The session in numbers: its time, then exercises or kilometres. */
 function SessionQty({ x }: { x: PlannedSession }) {

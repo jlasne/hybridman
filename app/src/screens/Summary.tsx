@@ -172,7 +172,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                       {!plain && <span className="s"><Gloss text={sg.why} /></span>}
                     </div>
                     <div className="stack sm-val">
-                      {sg.weight != null && <Qty size="s" v={sg.weight} u="kg" />}
+                      {sg.weight != null && <Qty size="s" v={`${ex.loadType !== 'weight' ? '+' : ''}${sg.weight}`} u="kg" />}
                       <span className="s">{sg.sets} × {sg.reps}{ex.loadType === 'time' ? ' s' : ''}</span>
                       {chip && <span className={`chip ${sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{TAG_LABEL[sg.tag]}</span>}
                     </div>

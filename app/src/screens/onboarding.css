@@ -103,13 +103,14 @@
 .obx-textlink:active { opacity: .6; }
 
 /* ---------- Answer cards: filled cards on the ground, the chosen one cyan. A tap on a card with more (the competition, the
-   target) opens it: its chips sit inside, under a line. The list is the screen's .fill element: the cards grow from 64
-   to 148 px (204 with 3 answers or fewer) and the list sits low, in the thumb zone (founder note: fill the screen). */
+   target) opens it: its chips sit inside, under a line.
+   b5 spacing rule (founder, every question screen): the answers start right under the title and any free height sits
+   BELOW them, never between the title and the answers. A card is a comfortable 112 px (136 px with 3 answers or fewer)
+   and shrinks to 64 px on a short phone, so nothing scrolls. */
 .obx-cards { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
-.obx-cards.fill { justify-content: flex-end; } /* the answers sit low, in the thumb zone */
-/* No big empty band (founder): the answers grow to share the free height, up to a comfortable card size */
-.obx-cards.fill > .obx-card:not(.open) { flex: 1 1 0; max-height: 128px; }
-.obx-cards.fill.big > .obx-card:not(.open) { max-height: 240px; }
+.obx-body > .obx-cards.fill { flex: 0 1 auto; min-height: 0; justify-content: flex-start; }
+.obx-cards.fill > .obx-card:not(.open) { flex: 0 1 112px; max-height: none; }
+.obx-cards.fill.big > .obx-card:not(.open) { flex-basis: 136px; }
 .obx-card {
   position: relative; isolation: isolate; flex: 0 0 auto; display: flex; flex-direction: column; min-height: 64px;
   border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi);
@@ -145,8 +146,7 @@
 .obx-cards.tiles .chg { position: absolute; top: 18px; right: 14px; }
 .obx-cards.is-picked { pointer-events: none; }
 .obx-cards.is-picked .obx-card:not(.on) { opacity: .4; }
-/* v1.8: answers keep their 64 to 72 px height (design-language.md 13.1) and sit low, near the thumb; the space above stays
-   empty. 3 answers or fewer (setup, sex, weight goal): 72 px, a slightly bigger icon */
+/* 3 answers or fewer (setup, sex, weight goal): a taller card, a slightly bigger icon */
 .obx-cards.big .hd { min-height: 72px; gap: 16px; padding: 12px 18px 12px 14px; }
 .obx-cards.big .ico { width: 48px; height: 48px; }
 .obx-cards.big .t { font-size: 19px; }
@@ -154,7 +154,7 @@
    tile carries Diogo's poster under a veil, the name at the bottom. An open tile takes the full width with its date under
    the name; the last tile then takes a full row too, so no tile sits alone, and the rows shrink to make room. */
 .obx-cards.tiles { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(150px, auto); grid-auto-flow: row dense; align-content: stretch; flex: 1 0 auto; }
-.obx-cards.tiles:has(.open) { grid-auto-rows: minmax(112px, auto); align-content: end; }
+.obx-cards.tiles:has(.open) { grid-auto-rows: minmax(112px, auto); align-content: start; }
 .obx-cards.tiles .obx-card { min-height: 0; max-height: none; overflow: hidden; }
 .obx-cards.tiles .obx-card.open, .obx-cards.tiles:has(.open) > .obx-card:last-child { grid-column: 1 / -1; }
 .obx-cards.tiles .hd { position: relative; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 112px; padding: 14px; }
@@ -204,9 +204,10 @@
 .obx-field input { height: 48px; padding: 0 14px; border: 0; border-radius: 14px; outline: none; background: var(--o-well); box-shadow: inset 0 0 0 1px var(--o-hair); color: #fff; font: 600 16px/1 var(--text); color-scheme: dark; }
 .obx-field input:focus { box-shadow: inset 0 0 0 1.5px var(--ln-cyan); }
 
-/* ---------- Days: 7 circles, a session preview under each picked day, then the week in numbers (tiles that fill) */
+/* ---------- Days (b5): 7 circles, then one tile: a row per training day (session, time), the week's total in its foot.
+   It sits right under the circles; the free height stays below it. */
 .obx-days { flex: none; margin-top: 24px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.obx-day { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; }
+.obx-day { display: flex; flex-direction: column; align-items: center; color: #fff; }
 .obx-day .dc {
   display: grid; place-items: center; width: 44px; max-width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring);
   font: 600 11.5px/1 var(--display); letter-spacing: .01em; text-transform: uppercase; color: var(--o-muted);
@@ -214,16 +215,27 @@
 }
 .obx-day:active .dc { scale: .92; transition: scale 90ms var(--o-sink); }
 .obx-day.on .dc { background: var(--ln-cyan); box-shadow: none; color: #000; }
-.obx-day .prev { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 34px; }
-.obx-day .pi { display: grid; place-items: center; animation: obxPop 783ms var(--o-spring-pop) both; }
-.obx-day .pi.strength { color: #fff; }
-.obx-day .pi.run { color: var(--ln-cyan); }
-.obx-day .pl { font: 700 10px/1 var(--text); color: var(--o-muted); white-space: nowrap; animation: obxFade 300ms linear 120ms both; }
+.obx-wk { flex: none; margin-top: 18px; padding: 4px 16px 0; }
+.obx-wk .rows { margin: 0; padding: 0; list-style: none; }
+.obx-wk .row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 0; }
+.obx-wk .row + .row { box-shadow: inset 0 1px 0 var(--line, rgba(255, 255, 255, .07)); }
+.obx-wk .dn { flex: none; width: 34px; font: 700 11.5px/1 var(--text); letter-spacing: .06em; text-transform: uppercase; color: var(--o-muted); }
+.obx-wk .k { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--o-well); color: #fff; }
+.obx-wk .row.run .k { background: rgba(36, 199, 214, .14); color: var(--ln-cyan); }
+.obx-wk .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 15.5px/1.2 var(--text); }
+.obx-wk .row .qty { flex: none; --q: 20px; }
+.obx-wk .ft { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 -16px; padding: 14px 16px 16px; box-shadow: inset 0 1px 0 var(--line, rgba(255, 255, 255, .07)); }
+.obx-wk .tot { display: inline-flex; align-items: baseline; gap: 8px; }
+.obx-wk .tot .qty { --q: 30px; }
+.obx-wk .tot .w { font: 400 15px/1 var(--text); color: var(--o-ink2); }
+.obx-wk .sub { font: 400 13px/1.3 var(--text); color: var(--o-muted); text-align: right; }
+.obx-wk.empty { flex-direction: row; align-items: center; gap: 12px; min-height: 64px; padding: 12px 16px; }
+.obx-wk.empty > svg { flex: none; color: var(--o-muted); }
+.obx-daysx .obx-split { margin-top: 12px; }
 
 /* Stat tiles (days, graph): an icon, then a big number with a small unit, then its words. They grow to fill. */
 .obx-stats { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(118px, 1fr); gap: 12px; }
 .obx-stats > .wide { grid-column: 1 / -1; }
-.obx-daysx .obx-stats.fill { align-content: stretch; grid-auto-rows: minmax(118px, 1fr); }
 .obx-stats.three { flex: none; margin-top: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; gap: 10px; }
 .obx-stat { gap: 12px; min-width: 0; }
 .obx-stat > svg { flex: none; color: #fff; }
@@ -296,12 +308,25 @@
 
 /* Goal weight: the refusal line under the dial (white, never red) */
 .obx-refused { flex: none; margin-top: 12px; text-align: center; }
+/* Goal weight, b5 (R15): "Make weight for my meet", one switch row under the dial when a dated strength meet is set.
+   A chosen switch is cyan (design language): the ring and tint of a chosen answer, the cyan toggle. */
+.obx-meet { position: relative; flex: none; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; margin-top: 12px; padding: 12px 16px 12px 12px;
+  border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi); text-align: left; color: #fff; transition: background-color 180ms linear, scale 700ms var(--o-spring-press); }
+.obx-meet::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px var(--ln-cyan); opacity: 0; transition: opacity 180ms linear; }
+.obx-meet.on { background: var(--o-cyan-tint); }
+.obx-meet.on::after { opacity: 1; }
+.obx-meet .ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--o-well); color: #fff; transition: background-color 180ms linear, color 180ms linear; }
+.obx-meet.on .ico { background: var(--ln-cyan); color: #000; }
+.obx-meet .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font: 700 16px/1.25 var(--text); }
+.obx-meet .s { font: 400 13px/1.3 var(--text); color: var(--o-muted); }
+.obx-meet:active { scale: .985; transition: scale 90ms var(--o-sink); }
+.obx-dial .help { text-align: center; text-wrap: pretty; } /* the meet line runs on 2 or 3 lines */
 
 /* ---------- Health and check-in (ui/HealthForm.tsx, ui/CheckInForm.tsx, styles in ui/nutrition.css) inside the Frame:
    the onboarding title and button, the forms' answer cards. The cards grow and sit low like the other answers. */
-.obx-nu { margin-top: 20px; }
-.obx-nu .answer-list.fill { flex: 1 0 auto; justify-content: flex-end; }
-.obx-nu .answer-list.fill .nu-opt { flex: 1 0 auto; max-height: 88px; }
+.obx-body > .obx-nu.fill { flex: 0 1 auto; min-height: 0; margin-top: 20px; } /* b5: under the title, free height below */
+.obx-nu .answer-list.fill { flex: 0 1 auto; justify-content: flex-start; }
+.obx-nu .answer-list.fill .nu-opt { flex: 0 1 80px; max-height: none; }
 .obx-nu .nu-note, .obx-ci .nu-note { flex: none; }
 /* The health screen's disclaimer sits in the foot, over Continue: always on screen */
 .obx-foot > .nu-note { margin: 0 0 10px; }
@@ -319,10 +344,11 @@
 .obx-ci > .nu-screen { flex: 1 0 auto; min-height: 0; margin-top: 18px; }
 .obx-ci .nu-head { min-height: 4px; }
 /* 2 or 3 answers: taller cards, like the onboarding's own short lists, so the answers fill the thumb zone */
-.obx-ci .nu-screen.nu-check .answer-list.fill .nu-opt { max-height: 168px; font-size: 18px; }
+.obx-ci .nu-screen .answer-list.fill { flex: 0 0 auto; justify-content: flex-start; } /* b5: right under the question */
+.obx-ci .nu-screen.nu-check .answer-list.fill .nu-opt { flex: 0 1 112px; max-height: none; font-size: 18px; }
 
 /* ---------- Source: 2 columns of tiles with the brand glyphs (one color), they fill the height */
-.obx-src { flex: 1 0 auto; margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(52px, 96px); align-content: end; gap: 8px; }
+.obx-src { flex: 0 1 auto; margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(52px, 72px); align-content: start; gap: 8px; } /* b5: under the title */
 .obx-src .src {
   position: relative; isolation: isolate; display: flex; align-items: center; gap: 10px; min-width: 0;
   padding: 8px 12px 8px 8px; border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi);
@@ -432,8 +458,11 @@
   .obx-title { font-size: 38px; }
   .obx-cards { margin-top: 16px; }
   .obx-days { margin-top: 18px; }
+  .obx-wk { margin-top: 14px; }
+  .obx-wk .row { min-height: 46px; padding-block: 6px; }
+  .obx-wk .ft { padding-block: 12px 14px; }
   .obx-stats { margin-top: 14px; }
-  .obx-src { margin-top: 14px; gap: 6px; grid-auto-rows: minmax(48px, 80px); }
+  .obx-src { margin-top: 14px; gap: 6px; grid-auto-rows: minmax(48px, 64px); }
   .obx-source.other-open .obx-src { grid-auto-rows: minmax(44px, 56px); }
   .obx-source .obx-src + .obx-input { margin-top: 8px; height: 52px; }
   .obx-foot { padding-bottom: calc(var(--bottom, 0px) + 10px); }

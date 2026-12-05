@@ -118,6 +118,45 @@ export function bwMax(p: Profile, exId: string): number | null {
 }
 /** First reps per set from a bodyweight max: about 70% of it, 1 at least, the top of the range at most. */
 export const bwStart = (max: number, repMax: number) => Math.max(1, Math.min(repMax, Math.round(max * 0.7)))
+
+// ---- Added load on pull-ups and dips (v1.8 beta 5) ----
+// Programs calibrate these moves on the load on the belt, not on reps. The numbers guide stores her best set with added
+// weight in Profile.addedMax. The percentage math runs on the TOTAL load she moves (body weight + added): a set of
+// +20 kg × 5 at 80 kg body weight is a 117 kg estimated max, and the working load is that share minus her body weight.
+// A Suggestion's weight on these moves is the ADDED kg (null: body weight only). Logged sets keep w = added kg.
+/** The bodyweight moves that can carry a load on a belt. */
+export const ADDS_LOAD = ['pull-up', 'dip']
+export const addsLoad = (exId: string) => ADDS_LOAD.includes(exId)
+/** The smallest load step on a belt: a 2.5 kg plate. */
+export const ADDED_STEP = 2.5
+/** Body weight for the total-load math when the profile has none (a save from before the body step). */
+const DEFAULT_BODY_KG = 75
+export const bodyKg = (p: Profile) => (p.body?.weightKg && p.body.weightKg > 0 ? p.body.weightKg : DEFAULT_BODY_KG)
+/** Her best set with added weight from the guide, when there is one (w > 0). */
+export const addedMax = (p: Profile, exId: string) => { const m = p.addedMax?.[exId]; return m && m.w > 0 ? m : null }
+/** Added kg from a total load: rounded to the 2.5 kg plate, null when it would be under one plate (body weight only). */
+const toAdded = (total: number, bw: number) => { const a = Math.round((total - bw) / ADDED_STEP) * ADDED_STEP; return a >= ADDED_STEP ? a : null }
+/** "+7.5 kg". */
+export const addedText = (w: number) => `+${+w.toFixed(1)} kg`
+
+/** The first session on a pull-up or dip from an added-load max. k: 0.8 for pain, 0.9 for a deload, on the total load.
+ *  The load comes first: the most reps in the slot's range (top down to bottom) that still carry at least one plate.
+ *  added null: even the bottom of the range falls under one plate, so body weight, with reps from the estimated max
+ *  (about 70% of it), never fewer than the reps she did WITH the load (capped at the top of the range). */
+export function addedStart(p: Profile, exId: string, pe: Pick<PlannedExercise, 'repMax'> & Partial<Pick<PlannedExercise, 'repMin'>>, k = 1): { added: number | null; reps: number; orm: number; from: string } | null {
+  const m = addedMax(p, exId)
+  if (!m) return null
+  const bw = bodyKg(p)
+  const orm = e1rm(bw + m.w, m.r)
+  const from = `your ${addedText(m.w)}${m.r > 1 ? ` × ${m.r}` : ' max'}`
+  for (let r = pe.repMax; r >= Math.min(pe.repMax, pe.repMin ?? pe.repMax); r--) {
+    const added = toAdded((orm / (1 + r / 30)) * 0.92 * k, bw)
+    if (added != null) return { added, reps: r, orm, from }
+  }
+  const maxReps = Math.max(1, Math.round(30 * ((orm * k) / bw - 1)))
+  const proved = k < 1 ? 1 : Math.min(pe.repMax, m.r)
+  return { added: null, reps: Math.max(proved, bwStart(maxReps, pe.repMax)), orm, from }
+}
 /** The easier pull-up for a member with a bar and no cable: slow negatives, 3 per set at first. */
 export const NEGATIVE = 'negative-pull-up'
 const NEG_REPS = 3
@@ -143,6 +182,8 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   const unit = ex.loadType === 'time' ? 's' : ' reps'
 
   if (ex.loadType !== 'weight') {
+    const loaded = addsLoad(ex.id) ? addedNext(p, pe, last) : null
+    if (loaded) return loaded
     if (!last) {
       // v1.8: pull-ups and dips from the numbers guide. A max: about 70% of it per set. "I can't yet": slow negatives.
       const max = bwMax(p, ex.id)
@@ -241,6 +282,44 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   }
   const t = Math.min(pe.repMax, minReps + 1)
   return { weight: lastW, reps: t, sets: pe.sets, tag: 'reps', why: `Same weight, chase reps: last time ${repsList(last)} at ${kg(lastW)}. Reach ${pe.repMax} on every set and the load goes up.` }
+}
+
+/** A pull-up or dip with a load on the belt. First time: from her added-load max (addedStart). After a session with added
+ *  weight: double progression on the added kg (+2.5 kg once every set hits the top of the range at RPE 8.5 or less);
+ *  deload, pain and comeback take their share of the TOTAL load. null: no added load in play, the reps rules apply. */
+function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefined): Suggestion | null {
+  const deload = !!pe.deload
+  if (!last) {
+    const k = (pe.pain ? 0.8 : 1) * (deload ? 0.9 : 1)
+    const st = addedStart(p, pe.exId, pe, k)
+    if (!st) return null
+    const cuts = [pe.pain ? `20% lighter for your ${zoneLabel(pe.pain)}` : '', deload ? '10% lighter for the deload' : ''].filter(Boolean).join(' and ')
+    if (st.added != null) return { weight: st.added, reps: st.reps, sets: pe.sets, tag: 'start', why: `Starting at ${addedText(st.added)} on the belt, from ${st.from}${cuts ? `, ${cuts}` : ''}. ${st.reps} reps should leave ${k < 1 ? '4 or more' : 'about 3'} in the tank.` }
+    return { weight: null, reps: st.reps, sets: pe.sets, tag: 'start', why: `Body weight first: ${st.reps} reps per set, from ${st.from}${cuts ? `, ${cuts}` : ''}. Hit ${pe.repMax} on every set and the belt comes next.` }
+  }
+  const done = last.sets.filter((s) => s.done)
+  const lastW = Math.max(0, ...done.map((s) => s.w ?? 0))
+  if (lastW <= 0) {
+    // Body-weight sets after an added-load answer: the belt comes in once every set reaches the top of the range at
+    // RPE 8.5 or less (the promise of the first session's line). Otherwise the reps rules apply.
+    if (!addedMax(p, pe.exId) || pe.ret || pe.pain || deload || pe.hold || !done.length) return null
+    if (done.length < pe.sets || !done.every((s) => s.r >= pe.repMax) || last.rpe > 8.5) return null
+    return { weight: ADDED_STEP, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `Belt on: you hit ${done.length} × ${pe.repMax} at body weight last time, at RPE ${last.rpe}. Start at ${addedText(ADDED_STEP)} and build the reps back up.` }
+  }
+  const bw = bodyKg(p)
+  const share = (k: number) => toAdded((bw + lastW) * k, bw)
+  const out = (w: number | null, reps: number, tag: Tag, why: string): Suggestion => ({ weight: w, reps, sets: pe.sets, tag, why })
+  const load = (w: number | null) => (w != null ? addedText(w) : 'body weight')
+  if (pe.ret) { const w = share(pe.ret.factor); return out(w, pe.repMin, 'return', `Comeback: ${load(w)}, about ${Math.round(pe.ret.factor * 100)}% of the total you moved before your ${pe.ret.gap}-day break. Easy reps today, the load climbs back fast.`) }
+  if (pe.pain) { const w = share(0.8); return out(w, pe.repMin, 'protect', `Your ${zoneLabel(pe.pain)} hurt recently: ${load(w)}, 20% under your last total. Pain-free range only, stop the set if pain goes above 3 out of 10.`) }
+  if (deload) { const w = share(0.9); return out(w, pe.repMin, 'deload', `Deload: ${load(w)}, 90% of your last total, with 1 fewer set. Your body absorbs 4 weeks of work.`) }
+  const atW = done.filter((s) => s.w === lastW)
+  const allAtMax = atW.length >= Math.min(pe.sets, done.length) && atW.every((s) => s.r >= pe.repMax)
+  const minReps = Math.min(...atW.map((s) => s.r))
+  if (allAtMax && last.rpe <= 8.5 && !pe.hold) { const w = lastW + ADDED_STEP; return out(w, pe.repMin, 'up', `${addedText(ADDED_STEP)}: you hit ${atW.length} × ${pe.repMax} at ${addedText(lastW)} last time, at RPE ${last.rpe}. Time to go heavier.`) }
+  if (allAtMax) return out(lastW, pe.repMax, 'hold', pe.hold ? `Lighter day: same ${addedText(lastW)}, the increase waits for your next session.` : `Same load: all reps done at ${addedText(lastW)}, but RPE ${last.rpe} was close to max. Own it once more before adding weight.`)
+  const t = Math.min(pe.repMax, minReps + 1)
+  return out(lastW, t, 'reps', `Same load, chase reps: last time ${repsList(last)} at ${addedText(lastW)}. Reach ${pe.repMax} on every set and the load goes up.`)
 }
 
 /** True when a first session on this move starts from startWeight() rather than "pick a weight". */

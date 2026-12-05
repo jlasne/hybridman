@@ -1,7 +1,7 @@
 // Member-chosen progress metrics. Lifts and zone 2 pace fill themselves from logged sessions;
 // race times, Hyrox and custom metrics come from results the member logs.
 import { byId } from '../data/exercises'
-import { e1rm, history } from './progress'
+import { addsLoad, bodyKg, e1rm, history } from './progress'
 import { fmtClock, fmtPace } from './dates'
 import { plannedExercises, sessionsFor } from './plan'
 import { zoneOf, zones } from './hr'
@@ -60,7 +60,10 @@ export function series(m: TrackedMetric, s: AppState, all: TrackedMetric[], dept
   if (m.kind === 'lift' && m.exId) {
     const auto = history(s.logs, m.exId).map((h) => {
       const done = h.log.sets.filter((x) => x.done && x.w > 0)
-      const v = m.measure === 'top' ? Math.max(0, ...done.map((x) => x.w)) : Math.max(0, ...done.map((x) => e1rm(x.w, x.r)))
+      // Pull-ups and dips log the ADDED kg (beta 5): the estimated max runs on the total (body weight + added) and shows as
+      // added kg, the way streetlifting counts it. A plain e1rm on the added kg alone would read far too low.
+      const bw = addsLoad(m.exId!) && s.profile ? bodyKg(s.profile) : 0
+      const v = m.measure === 'top' ? Math.max(0, ...done.map((x) => x.w)) : Math.max(0, ...done.map((x) => e1rm(bw + x.w, x.r) - bw))
       return { date: h.date, value: Math.round(v * 10) / 10 }
     }).filter((x) => x.value > 0)
     return [...auto, ...entries].sort((a, b) => a.date.localeCompare(b.date))

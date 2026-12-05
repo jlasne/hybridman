@@ -9,7 +9,7 @@
 // one message a day from what HIS USAGE says (sessions logged or not, opens without training, lapses, comebacks,
 // milestones, week progress, race and target dates, check-ins). 7:00 to 21:00 only, rest days quiet, training data only.
 import { addDays, DAY_LONG, iso, lc, mondayOf, parseIso, weekday, weekIndexOf } from './dates'
-import { blockNum, blockWeek, deloadWeek, earlyDeload, racePhase, reconcile, sessionsFor, weekPlan as weekPlanRaw } from './plan'
+import { blockNum, blockWeek, deloadWeek, earlyDeload, firstIso, firstMove, firstPending, firstRoll, racePhase, reconcile, sessionsFor, weekPlan as weekPlanRaw } from './plan'
 import { activePain, comeback, daysBetween, exName, fatigue, FATIGUE_THRESHOLD, recurringPain, walkStage } from './coach'
 import { anchorOf, countdown } from './target'
 import { guideSteps, needsSetup, upcomingSessions } from './guide'
@@ -626,17 +626,24 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
   // ----- Plan cache -----
   const plans = new Map<string, PlannedSession[]>()
   // the plan as Today will show it on day D (spec 3.1): the comeback ramp depends on the day, so it is part of the key (U6)
-  const planOf = (w: number, ov: WeekOverride | undefined, D: Date = todayD) => {
-    const k = `${w}|${JSON.stringify(ov?.assign ?? null)}|${ov?.setup ?? ''}|${comeback(p, logs, w, D)?.week ?? '-'}`
+  const planOf = (w: number, ov: WeekOverride | undefined, D: Date = todayD, pp: Profile = p) => {
+    const k = `${w}|${JSON.stringify(ov?.assign ?? null)}|${ov?.setup ?? ''}|${comeback(p, logs, w, D)?.week ?? '-'}|${pp.firstOn ?? ''}`
     let x = plans.get(k)
-    if (!x) { x = weekPlan(p, w, ov, logs, D); plans.set(k, x) }
+    if (!x) { x = weekPlan(pp, w, ov, logs, D); plans.set(k, x) }
     return x
   }
+  // First session not done yet (plan.ts firstRoll): on a later day Today offers it on that day, not as a miss. The profile as
+  // Today will patch it on day d, so the messages describe the same plan. A pending first session never counts as a missed
+  // day: no ladder step, missed-session note or weekend close for it.
+  const pOn = (d: string): Profile => { const r = firstRoll(p, logs, d); return r ? { ...p, ...firstMove(p, r) } : p }
+  const pendFirst = (d: string) => firstPending(p, logs, d)
   const stored = (w: number) => planOf(w, s.weeks[w])
   interface DayInfo { d: string; w: number; wd: number; plan: PlannedSession[]; all: PlannedSession[]; open: PlannedSession[] }
   const days = new Map<string, DayInfo | null>()
-  const dayInfo = (d: string): DayInfo | null => {
-    if (days.has(d)) return days.get(d)!
+  // roll false: the plan as stored, without the first-session roll (the lapse count, below)
+  const dayInfo = (d: string, roll = true): DayInfo | null => {
+    const ck = roll ? d : `${d}|raw`
+    if (days.has(ck)) return days.get(ck)!
     const D = parseIso(d), w = weekIndexOf(p.startDate, D), wd = weekday(D)
     let info: DayInfo | null = null
     if (w >= 0) {
@@ -646,16 +653,21 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
         info = { d, w, wd, plan, all, open: all.filter((x) => !done.has(x.key)) }
       } else {
         const skippedToday = d === today ? Object.keys(s.skipped).filter((k) => k.startsWith(`${w}:`)) : []
-        const ov = reconcile(p, w, wd, s.weeks[w], logs, skippedToday) ?? s.weeks[w]
-        const plan = planOf(w, ov, D)
+        const pp = roll ? pOn(d) : p
+        const ov = reconcile(pp, w, wd, s.weeks[w], logs, skippedToday) ?? s.weeks[w]
+        const plan = planOf(w, ov, D, pp)
         const all = plan.filter((x) => x.day === wd)
         info = { d, w, wd, plan, all, open: all.filter((x) => !done.has(x.key) && !(d === today && s.skipped[x.key])) }
       }
     }
-    days.set(d, info)
+    days.set(ck, info)
     return info
   }
   const hadSession = (d: string) => (dayInfo(d)?.all.length ?? 0) > 0
+  // A day that counts toward a lapse: a session in the plan as stored (the roll would put one on every day), and not her
+  // first session while it is still ahead: a first session moved with "Not today" is never an unopened session day
+  const fIso = firstIso(p)
+  const lapseDay = (d: string) => (dayInfo(d, false)?.all.length ?? 0) > 0 && !(d === fIso && pendFirst(d))
   const doneIn = (w: number) => new Set(logs.filter((l) => l.week === w).map((l) => l.key)).size
   const doneIdsIn = (w: number) => new Set(logs.filter((l) => l.week === w).map((l) => l.sessionId)).size
 
@@ -666,7 +678,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
     if (v == null) {
       const k = daysBetween(lastOpenDay, d)
       let unopened = 0
-      for (let i = 1; i < k; i++) if (hadSession(plus(lastOpenDay, i))) unopened++
+      for (let i = 1; i < k; i++) if (lapseDay(plus(lastOpenDay, i))) unopened++
       v = k >= NUDGE.LAPSE_MIN_DAYS && unopened >= NUDGE.LAPSE_SESSION_DAYS
       lapseCache.set(d, v)
     }
@@ -775,7 +787,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
         // the guided start, so the same guide text never repeats within 14 days
         const firstWeek = p.signup?.v === 3 && daysBetween(signupDay, d) <= NUDGE.FIRST_DAYS
         const guide = sit0 === 'ladder_lighter' && !firstWeek && needsSetup(p, logs, D) && !hist.some((h) => h.sit === 'setup_guide' && Math.abs(daysBetween(h.day, d)) < NUDGE.FRESH_DAYS)
-        const nx = upcomingSessions(p, logs, s.weeks, D)[0]
+        const nx = upcomingSessions(pOn(d), logs, s.weeks, D)[0]
         const ctx = baseCtx()
         const slots: Slots = { name, session: nx ? lc(nx.title) : undefined, Session: nx?.title, min: nx ? String(nx.durationMin) : undefined }
         if (nx && nx.durationMin <= NUDGE.LADDER_SHORT_MIN) ctx.add('short')
@@ -854,7 +866,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
     if (sinceSignup >= 1 && sinceSignup <= NUDGE.FIRST_DAYS && p.signup?.v === 3) {
       const D = parseIso(d)
       if (needsSetup(p, logs, D)) {
-        const nx = upcomingSessions(p, logs, s.weeks, D)[0]
+        const nx = upcomingSessions(pOn(d), logs, s.weeks, D)[0]
         cs.push(base('setup_guide', 'open', { stepsText: plural(guideSteps(p, logs, D).length, 'question'), session: nx ? lc(nx.title) : undefined }, baseCtx(), { key: 'guide', multi: true,
           limit: (h, day) => count(h, (e) => e.key === 'guide') < NUDGE.GUIDE_MAX && !h.some((e) => e.key === 'guide' && Math.abs(daysBetween(e.day, day)) < NUDGE.GUIDE_GAP) }))
       } else if (!hasLogs && x && sess) {
@@ -944,13 +956,13 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
       }
     }
     // P12 weekend close
-    if (x && sess && wd >= 5 && !info.plan.some((y) => y.day != null && y.day > wd && !done.has(y.key))) {
+    if (x && sess && wd >= 5 && !pendFirst(d) && !info.plan.some((y) => y.day != null && y.day > wd && !done.has(y.key))) {
       const dn = doneIn(w)
       const slot = cueSlot(d)
       if (slot) cs.push(base(dn >= 1 ? 'week_close_some' : 'week_close_none', slot, { ...sess.slots, doneText: plural(dn, 'session'), doneNext: String(dn + 1) }, sess.ctx))
     }
-    // P13 missed session: the latest unseen miss of this week, once a week
-    if (x && sess) {
+    // P13 missed session: the latest unseen miss of this week, once a week. Never for a first session not done yet
+    if (x && sess && !pendFirst(d)) {
       const mon = iso(mondayOf(parseIso(d)))
       let dStar: string | null = null
       for (let e = plus(d, -1); e >= today && e >= mon; e = plus(e, -1)) {

@@ -3,7 +3,7 @@
 // TZ=America/New_York in the script: under UTC the daylight-saving cases would prove nothing.
 import { readFileSync, existsSync } from 'node:fs'
 import { iso, addDays, parseIso, weekday, weekIndexOf, DAY_LONG } from '../src/engine/dates'
-import { weekPlan, reconcile, META, deloadWeek } from '../src/engine/plan'
+import { weekPlan, reconcile, META, deloadWeek, firstMove, firstRoll } from '../src/engine/plan'
 import { activePain, WALK_STAGES } from '../src/engine/coach'
 import { EXERCISES } from '../src/data/exercises'
 import {
@@ -13,7 +13,7 @@ import {
   type NudgeAppState, type NudgeState, type Nudge, type Template, type NudgeStat, type SentNudge, type Situation, type PlanOpts,
 } from '../src/engine/nudge'
 import { NUDGE_DECK } from '../src/engine/nudgeCopy'
-import type { Log, PlannedSession, Profile, RunLog, StrengthLog } from '../src/engine/types'
+import type { Log, PlannedSession, Profile, RunLog, Signup, StrengthLog } from '../src/engine/types'
 
 // ============ Builders and replay simulator ============
 // Profiles, logs, local stamps and a replay simulator that plays opens, taps, session starts and logs through the real
@@ -876,9 +876,11 @@ function copyProblems(l: { title: string; body: string; day: string }[]): string
   const p = baseProfile({ startDate: '2027-01-11', days: [1, 3, 5], firstDay: 1, signup: { v: 3, at: '2027-01-11', coach: 'new', source: null, experienceFrom: 'default', weeklyMin: 180 }, guided: '2027-01-11', run: '30+', fiveKSkip: true, priority: 'run' })
   const l = planAt({ ...state(p), nudge: recordOpen(undefined, '2027-01-11T12:00') }, '2027-01-11T12:00')
   const first = l.filter((x) => x.situation === 'first_session')
-  const runFirst = weekPlan(p, 0, undefined, []).filter((x) => x.day != null).map((x) => `${x.day}:${x.kind}`)
+  // v1.8 beta 5: a first session not done rolls to the next day (plan.ts firstRoll), so each message reads the plan of its day
+  const kindOn = (d: string) => { const r = firstRoll(p, [], d); const q = r ? { ...p, ...firstMove(p, r) } : p; return weekPlan(q, weekIndexOf(q.startDate, parseIso(d)), undefined, []).find((x) => x.day === weekday(parseIso(d)))?.kind }
+  const runFirst = first.map((x) => `${x.day}:${kindOn(x.day)}`)
   // "set up" (first_session.4, spec copy) is a phrasal verb, not strength sets
-  const runMsgs = first.filter((x) => runFirst.includes(`${weekday(parseIso(x.day))}:run`))
+  const runMsgs = first.filter((x) => kindOn(x.day) === 'run')
   ok('C9 first_session text on a run day has no "load" or "set"', runMsgs.length > 0 && runMsgs.every((x) => !/\bloads?\b|\bsets?\b(?! up)/i.test(x.title + x.body)), [runFirst, first.map((x) => x.body)])
 }
 
@@ -1327,6 +1329,27 @@ const schedOf = (x: { day: string; hm: string; sit: Situation; slot?: Nudge['slo
   const s = { ...P.s, nudge: recordOpen(P.s.nudge, '2026-12-07T18:30') }
   const t0 = Date.now(); for (let i = 0; i < 5; i++) planAt(s, '2026-12-07T18:30'); const ms = (Date.now() - t0) / 5
   ok(`Speed: one 14-day plan for a 5-day member with 29 logs in ${ms.toFixed(0)} ms (under 250 ms on this machine)`, ms < 250, ms)
+}
+// v1.8 beta 5: a first session not done yet is never a miss (plan.ts firstRoll): no missed-session note, no ladder step
+{
+  const sg: Signup = { v: 3, at: '2027-01-05', coach: 'new', source: null, experienceFrom: 'default', weeklyMin: 180 }
+  const p = baseProfile({ startDate: '2027-01-04', firstDay: 1, days: [0, 2, 4, 5], signup: sg, guided: '2027-01-05', run: '30+', fiveKSkip: true })
+  // signs up Tuesday Jan 5, opens once, never trains or opens again
+  const l = planAt({ ...state(p), nudge: recordOpen(undefined, '2027-01-05T12:00') }, '2027-01-05T12:00')
+  const early = l.filter((x) => x.day <= '2027-01-12')
+  ok('first session pending: no missed_session in the first week', !early.some((x) => x.situation === 'missed_session'), brief(l))
+  // the ladder for a member who vanishes stays (its noLogs wording invites session 1), but never on the first session alone
+  ok('first session pending: ladder steps use the first-session wording', l.filter((x) => x.situation.startsWith('ladder')).every((x) => ['ladder_lighter.5', 'ladder_fresh.6'].includes(x.tpl) || x.situation === 'ladder_final_new'), l.map((x) => x.tpl))
+  ok('first session pending: no weekend close in the first week', !early.some((x) => x.situation.startsWith('week_close')), brief(l))
+  // moved to Friday Jan 8 with "Not today": a first-session note that day, nothing about Tuesday
+  const q = { ...p, firstOn: '2027-01-08' }
+  const lq = planAt({ ...state(q), nudge: recordOpen(undefined, '2027-01-05T12:00') }, '2027-01-05T12:00')
+  const qe = lq.filter((x) => x.day <= '2027-01-12')
+  ok('moved to Friday: no session note on Wednesday or Thursday', !qe.some((x) => (x.day === '2027-01-06' || x.day === '2027-01-07') && /^session_|first_session/.test(x.situation)), brief(lq))
+  ok('moved to Friday: the first-session note lands on Friday', qe.some((x) => x.day === '2027-01-08' && x.situation === 'first_session'), brief(lq))
+  ok('moved to Friday: no missed_session in the first week', !qe.some((x) => x.situation === 'missed_session'), brief(lq))
+  // Friday is not an unopened session day: the ladder waits for 2 later ones (Sat 9, Mon 11), so never before Tue 12
+  ok('moved to Friday: the moved first session never counts toward the ladder', !lq.some((x) => x.situation.startsWith('ladder') && x.day < '2027-01-12'), brief(lq))
 }
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)

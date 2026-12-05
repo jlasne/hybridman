@@ -2,11 +2,11 @@
 // Run: npm run test:nutrition (builds and runs tests/nutrition.test.ts, then this file)
 import {
   WEIGH_IN_LOG, applyFuel, bodyPatch, checkInDueDate, checkInPatch, checkInStatus, checkInYes, deleteBodyPatch, doctorOkPatch,
-  freezePatch, fuelState, fuelTarget, fuelWeek, goalPatch, healthOptions, healthPatch, startNutrition, weightPatch, asksContraception,
+  freezePatch, fuelState, fuelTarget, fuelWeek, goalPatch, healthOptions, healthPatch, makeWeightPatch, startNutrition, weightPatch, asksContraception,
   toggleHealth, healthStart, migrateFuel, planKey, HEALTH_LABEL, HEALTH_NONE, HEALTH_SUB, CONTRACEPTION_Q, CONTRACEPTION_SUB, type FuelPatch,
 } from '../src/engine/fuel'
 import { runAnswer } from '../src/engine/guide'
-import { NO_FEEDBACK_DEFICIT, NUTRITION_DISCLAIMER, nutritionTarget, redsQuestions, tenHaaf, weekLoads } from '../src/engine/nutrition'
+import { DEFICIT_MAX, DEFICIT_MIN, MEET_ARRIVE_DAYS, MEET_MIN_SURPLUS, NO_FEEDBACK_DEFICIT, NUTRITION_DISCLAIMER, SURPLUS_MAX, meetPreview, meetRace, nutritionTarget, projectKg, redsQuestions, tenHaaf, weekLoads } from '../src/engine/nutrition'
 import { addDays, iso, parseIso } from '../src/engine/dates'
 import type { AppState, BodyStats, NutritionData, Profile } from '../src/engine/types'
 
@@ -255,6 +255,96 @@ const MON = '2026-12-07' // week 1, Monday
 {
   const txt = [...Object.values(HEALTH_LABEL), ...Object.values(HEALTH_SUB), HEALTH_NONE, CONTRACEPTION_Q, CONTRACEPTION_SUB, NUTRITION_DISCLAIMER]
   ok('form copy: no em dash, short', txt.every((x) => !x.includes(String.fromCharCode(0x2014)) && x.split(' ').length < 30), txt)
+}
+// 15. Weight class for a meet (R15): the goal weight paces to a dated strength meet, inside every safety cap
+{
+  // Strength only, man 30 y, 180 cm, 88 kg, a streetlifting meet; health "None of these", a check-in, weekly weigh-ins
+  const ps: Profile = { name: 'M', mode: 'strength', days: [0, 2, 4], experience: 'intermediate', setup: 'gym', fiveK: null, baselines: {}, startDate: S, firstDay: null, swaps: {} }
+  const meetOn = (date: string): Profile => ({ ...ps, race: { kind: 'streetlifting', date } })
+  const bl: BodyStats = { sex: 'male', age: 30, heightCm: 180, weightKg: 88, goalKg: 83 }
+  const bg: BodyStats = { ...bl, goalKg: 92 }
+  const st = (extra: object = {}) => ({ today: MON, goalSet: S, goalStartKg: 88, weightDate: S, health: { flags: [], date: S }, checkIns: [{ date: S, kg: 88, yes: false }], log: true, makeWeight: true, ...extra })
+  const at = (p: Profile, b: BodyStats, x: object = {}, w = 1, ins: { date: string; kg: number }[] = []) => nutritionTarget(b, p, w, [], ins, st(x))
+  const free = at(ps, bl, { makeWeight: undefined })
+
+  // Safe: 20 weeks out, 5 kg to lose. The pace slows to land on 83 kg a week before the meet
+  const far = at(meetOn('2027-05-01'), bl)
+  const arriveFar = day('2027-05-01', -MEET_ARRIVE_DAYS)
+  const needFar = (5 / ((parseIso(arriveFar).getTime() - parseIso(MON).getTime()) / 86_400_000 / 7)) * 1100
+  ok('meet far away: a slower cut paced to the meet ("meet-pace"), at least 250', far.raw!.why === 'meet-pace' && Math.abs(far.raw!.deficit - needFar) < 1 && far.raw!.deficit >= DEFICIT_MIN && far.raw!.deficit < free.raw!.deficit, { far: far.raw, free: free.raw })
+  ok('meet far away: the plan reaches 83 kg by the arrival date', far.meet != null && far.meet.ok && Math.abs(far.meet.reachKg - 83) < 0.05 && far.meet.arrive === arriveFar && far.meet.mode === 'lose', far.meet)
+  ok('meet far away: the line names the class weight, the arrival date, and goes on the card', far.meetLine === 'Your plan reaches 83 kg by Sat, Apr 24, a week before your meet.' && far.card.includes(far.meetLine!) && far.lines[1].endsWith('paced to your meet.'), { l: far.meetLine, c: far.card })
+  // Week by week, the paced plan lands on the class weight by the arrival date
+  const wArr = Math.floor((parseIso(arriveFar).getTime() - parseIso(S).getTime()) / 86_400_000 / 7)
+  const kgArr = projectKg(meetOn('2027-05-01'), 'lose', 88, 1, wArr - 1, 83, Infinity, far.meet, MON)
+  ok('projectKg with the meet: at class weight by the arrival week', kgArr <= 83.3, kgArr)
+  // 12 weeks out: the pace needed (about 0.43 kg a week) is under the safe pace, still paced
+  const mid = at(meetOn('2027-03-06'), bl)
+  ok('12 weeks out: paced cut under the 0.5% pace, reaches 83 kg', mid.raw!.why === 'meet-pace' && mid.raw!.deficit <= free.raw!.deficit && mid.meet!.ok, mid.raw)
+
+  // Unsafe: 6 weeks out. The cut stays at the safe pace (0.5% a week, 500 kcal cap) and the app says so plainly
+  const near = at(meetOn('2027-01-16'), bl)
+  ok('meet too soon: the cut stays at the safe pace, never above 500', near.raw!.deficit === free.raw!.deficit && near.raw!.deficit <= DEFICIT_MAX && near.raw!.why === free.raw!.why, near.raw)
+  ok('meet too soon: flagged, about 85.8 kg by the meet', near.meet != null && !near.meet.ok && near.meet.reachKg > 85 && near.meet.reachKg < 86.5 && near.meet.later != null && near.meet.later > '2027-01-16', near.meet)
+  ok('meet too soon: plain line with a heavier class or a later meet', /^At a safe pace you reach about 8\d\.\d kg by your meet on Sat, Jan 16\. Aim for a heavier class, or a meet from [A-Z][a-z]{2} \d{1,2}\.$/.test(near.meetLine ?? ''), near.meetLine)
+  // The 500 cap holds for a big member too (example 3: 105 kg would pace 578)
+  const big = at(meetOn('2027-01-16'), { ...bl, weightKg: 105, goalKg: 93 }, { goalStartKg: 105, checkIns: [{ date: S, kg: 105, yes: false }] })
+  ok('105 kg, 12 kg to lose in 6 weeks: deficit capped at 500, flagged', big.raw!.deficit === DEFICIT_MAX && big.raw!.why === 'cap' && big.meet!.ok === false, big.raw)
+  // The 21-day rule: before weigh-ins span 3 weeks, the cut stays at 250 even for a meet
+  const wait = at(meetOn('2027-01-16'), bl, { feedbackSpan: true }, 1, [{ date: MON, kg: 88 }])
+  ok('21-day rule: first weigh-in, the cut stays at 250 for a meet', wait.raw!.deficit === NO_FEEDBACK_DEFICIT && wait.raw!.why === 'no-feedback' && !wait.meet!.ok, wait.raw)
+  // The wait comes first: 3 weeks at 250, then the full cut. 14 weeks out, that still reaches 83 kg (review finding:
+  // the check used to model the weeks with feedback first, then without, and flagged this member as out of reach)
+  const wait14 = at(meetOn('2027-03-21'), bl, { feedbackSpan: true }, 1, [{ date: MON, kg: 88 }])
+  ok('21-day rule: 14 weeks out, 250 now, still on track for the class weight', wait14.raw!.deficit === NO_FEEDBACK_DEFICIT && wait14.meet!.ok && (wait14.meetLine ?? '').startsWith('Your plan reaches 83 kg'), { r: wait14.raw, m: wait14.meet, l: wait14.meetLine })
+  // 4 weeks out with the wait: mostly at 250, so out of reach, and the later meet is after the meet date
+  const wait4 = at(meetOn(day(MON, 33)), bl, { feedbackSpan: true }, 1, [{ date: MON, kg: 88 }])
+  ok('21-day rule: 4 weeks out, flagged, reach about the 250 pace', !wait4.meet!.ok && wait4.meet!.reachKg > 86.5 && wait4.meet!.later != null && wait4.meet!.later > day(MON, 33), wait4.meet)
+  // Weekly weigh-ins off: the 250 cap stays; the line says weigh-ins allow a faster safe pace when that would make it
+  const off = at(meetOn('2027-03-06'), bl, { log: false })
+  ok('weigh-ins off: cut 250, flagged, weigh-ins named as the safe way faster', off.raw!.deficit === NO_FEEDBACK_DEFICIT && off.meet!.ok === false && (off.meetLine ?? '').endsWith('Weekly weigh-ins allow a faster safe pace.'), { r: off.raw, l: off.meetLine })
+  // The meet week: maintenance, no water cut
+  const wk = at(meetOn(day(MON, 5)), bl)
+  ok('meet week: maintenance and plain words, drink as usual', wk.raw!.deficit === 0 && wk.raw!.why === 'meet-week' && wk.direction === 'maintain' && wk.lines.some((l) => l.includes('drink as usual')), { r: wk.raw, l: wk.lines })
+
+  // Gain: up a class. Paced when there is time, the 480 cap otherwise
+  const gFar = at(meetOn('2027-09-04'), bg, { checkIns: [] })
+  const gFree = at(ps, bg, { checkIns: [], makeWeight: undefined })
+  ok('gain, meet far away: smaller surplus paced to the meet, reaches 92 kg', gFar.raw!.why === 'meet-pace' && gFar.raw!.surplus < gFree.raw!.surplus && gFar.raw!.surplus >= MEET_MIN_SURPLUS && gFar.meet!.ok && gFar.lines[1].endsWith('paced to your meet.'), { a: gFar.raw, b: gFree.raw })
+  const gNear = at(meetOn('2027-01-16'), bg, { checkIns: [] })
+  ok('gain, meet too soon: surplus at the safe pace (480 cap), lighter class suggested', gNear.raw!.surplus === gFree.raw!.surplus && gNear.raw!.surplus <= SURPLUS_MAX && !gNear.meet!.ok && (gNear.meetLine ?? '').includes('a lighter class'), { r: gNear.raw, l: gNear.meetLine })
+
+  // Helpline members (eating disorder): none of this. No goal, no meet, no line
+  const ed = at(meetOn('2027-03-06'), bl, { health: { flags: ['eating-disorder'], date: S } })
+  ok('eating disorder: no meet, no line, no cut, helpline', ed.meet === null && ed.meetLine === null && ed.raw!.deficit === 0 && ed.helpline && !ed.card.some((l) => l.includes('meet')), ed)
+  const sEd = app({ ...meetOn('2027-03-06'), body: bl }, started(bl, { makeWeight: true }))
+  const edP = healthPatch(sEd, ['eating-disorder'], MON)
+  ok('eating disorder answer: the goal and "Make weight" both go', edP.body!.goalKg === undefined && 'makeWeight' in edP.nutrition! && edP.nutrition!.makeWeight === undefined, edP)
+  ok('under 18: no goal, no meet', at(meetOn('2027-03-06'), { ...bl, age: 16 }).meet === null)
+  ok('kidney disease: loss blocked, no meet line', at(meetOn('2027-03-06'), bl, { health: { flags: ['kidney'], date: S } }).meetLine === null)
+
+  // No meet: the behavior is unchanged
+  const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b)
+  ok('no meet (makeWeight on, no race): the same target', same(at(ps, bl), free))
+  ok('makeWeight off with a meet: the same target as no meet', same(at(meetOn('2027-03-06'), bl, { makeWeight: undefined }), at(meetOn('2027-03-06'), bl, { makeWeight: undefined })) && at(meetOn('2027-03-06'), bl, { makeWeight: undefined }).raw!.deficit === free.raw!.deficit && at(meetOn('2027-03-06'), bl, { makeWeight: undefined }).meet === null)
+  ok('a running race is not a weigh-in meet: unchanged', same(at({ ...ps, race: { kind: '10k', date: '2027-03-06' } }, bl), at({ ...ps, race: { kind: '10k', date: '2027-03-06' } }, bl, { makeWeight: undefined })))
+  ok('a meet already past: unchanged', at(meetOn('2026-12-01'), bl).meet === null && at(meetOn('2026-12-01'), bl).raw!.deficit === free.raw!.deficit)
+  ok('meetRace: only dated powerlifting and streetlifting meets ahead', meetRace(meetOn('2027-03-06'), MON)?.kind === 'streetlifting' && meetRace({ ...ps, race: { kind: 'powerlifting', date: '2027-03-06' } }, MON) != null && meetRace({ ...ps, race: { kind: 'physique', date: '2027-03-06' } }, MON) === null && meetRace(ps, MON) === null)
+
+  // Glue: the save carries the switch; removing the goal removes it
+  ok('fuelState passes makeWeight', fuelState({ makeWeight: true }, MON).makeWeight === true && fuelState({}, MON).makeWeight === undefined)
+  ok('makeWeightPatch on and off', makeWeightPatch(true).nutrition!.makeWeight === true && 'makeWeight' in makeWeightPatch(false).nutrition! && makeWeightPatch(false).nutrition!.makeWeight === undefined)
+  const { goalKg: _g, ...noGoalB } = bl
+  ok('goal removed: makeWeight cleared', 'makeWeight' in goalPatch(noGoalB, MON).nutrition! && goalPatch(noGoalB, MON).nutrition!.makeWeight === undefined)
+  const sOn = app({ ...meetOn('2027-03-06'), body: bl }, started(bl, { makeWeight: true }))
+  const f = fuelTarget(sOn, MON)!.target
+  ok('fuelTarget: the meet reaches the app target (after the check-in)', f.excluded === 'check-in-needed' || f.meet != null, f.excluded)
+  // The goal screens' preview assumes weekly weigh-ins, like the goal pace line
+  const pv = meetPreview({ ...meetOn('2027-03-06'), body: bl }, 88, 83, MON)
+  ok('meetPreview: 12 weeks out reaches 83 kg; 6 weeks out does not', pv != null && pv.ok && meetPreview({ ...meetOn('2027-01-16'), body: bl }, 88, 83, MON)!.ok === false && meetPreview({ ...ps, body: bl }, 88, 83, MON) === null, pv)
+  // Copy: no em dash, short
+  const lines = [far.meetLine!, near.meetLine!, off.meetLine!, ...wk.lines, ...gNear.card]
+  ok('meet copy: no em dash, sentences under 30 words', lines.every((x) => !x.includes(String.fromCharCode(0x2014)) && x.split(/[.!?] /).every((y) => y.split(' ').length < 30)), lines)
 }
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exitCode = 1

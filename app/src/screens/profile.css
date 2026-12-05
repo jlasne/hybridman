@@ -80,6 +80,10 @@
 .sheet .gl .answer-card.on .ico { background: var(--cyan); }
 .gl-line { font: 400 14px/1.45 var(--text); color: var(--muted); text-wrap: pretty; }
 .gl-line.gl-ink { color: var(--ink-2); }
+/* b5 (R15): "Make weight for my meet", a switch row in the body goal sheet */
+.gl-meet { padding-left: 0; padding-right: 0; }
+.gl-meet .t { font: 600 15px/1.3 var(--text); }
+.gl-meet .s { margin-top: 2px; font: 400 13px/1.35 var(--text); color: var(--muted); }
 .gl-chips > button.chip { background: var(--card-2); }
 .gl-chips > button.chip.on { background: var(--cyan); color: #000; }
 .sheet .gl .pf-field, .sheet .gl .pf-date > .chip:not(.on), .sheet .gl .pf-wk:not(.on) { background: var(--card-2); }

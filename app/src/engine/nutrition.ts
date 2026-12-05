@@ -2,7 +2,7 @@
 // Pure functions: no React, no storage, no clock (the date comes in as an argument).
 // Every number is our suggestion for Diogo to validate. Rules R1 to R14, formulas and sources: docs/nutrition.md
 import { daysBetween, raceDay, weeksToRace } from './coach'
-import { addDays, DAY_LONG, dateOf, fmtDur, iso, parseIso, weekIndexOf } from './dates'
+import { addDays, DAY_LONG, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, weekIndexOf } from './dates'
 import { weekPlan } from './plan'
 import type { BodyStats, Experience, Log, PlannedSession, Priority, Profile, RaceKind, SessionId } from './types'
 
@@ -28,6 +28,7 @@ export type Exclusion = 'no-data' | 'under-18' | 'health-screen' | 'pregnant' | 
   | 'doctor' | 'low-bmi' | 'goal-too-low' | 'reds' | 'reds-restart' | 'paused' | 'check-in-needed' | 'check-in-missed'
 /** What set this week's deficit or surplus (line 2 of the card). */
 export type RateWhy = 'pace' | 'cap' | 'race-block' | 'race-block-long' | 'taper' | 'race' | 'after' | 'no-feedback' | 'floor' | 'floor-zero'
+  | 'meet-pace' | 'meet-week' // R15: a slower pace that lands on the class weight by the meet; the meet week at maintenance
 
 /** What the app remembers between weeks. All optional: a missing field takes the safe default. */
 export interface NutritionState {
@@ -47,6 +48,7 @@ export interface NutritionState {
   feedbackSpan?: boolean // app rule (review L4): weigh-in feedback lifts the 250 kcal cap only once weights span 21 days
   frozen?: WeekLoads // the week's sessions as first read on Monday: dropped sessions never lower the number
   showKcal?: boolean // Settings "Show my calorie number". Default on, off with an eating disorder
+  makeWeight?: boolean // R15: the goal weight is a weight class for the dated strength meet (Profile.race): pace to it
 }
 
 /** One session's load, read from the plan: minutes plus a MET (strength) or km run and walked. */
@@ -100,6 +102,8 @@ export interface NutritionTarget {
   goalRefused: boolean // a goal below the supported range: no minimum is offered (type a new one)
   milestoneKg: number | null; milestoneWeeks: number | null
   goalWeeks: number | null; goalMonth: string | null // "March 2027"
+  meet: MeetPlan | null // R15: the weight class plan for a dated strength meet, while it runs
+  meetLine: string | null // R15: one short line for the card, the Weight screen and the goal editor
   needs: Need[]
   checkInDue: boolean
   logOn: boolean
@@ -138,6 +142,10 @@ export const LONG_RACES: RaceKind[] = ['half', 'marathon'] // no deficit in thei
 export const STATION_MET = 7.5 // R5 proxy: Compendium 02040, vigorous kettlebell circuit
 export const STATION_H = 0.55 // R5: 32.8 min of HYROX stations (Brandt 2025)
 export const KCAL_PER_KG_WEEK = 1100 // 7,700 kcal per kg / 7 days: kcal a day per kg a week
+/** R15: meets with weight classes. A goal weight can pace to one of these when it has a date. */
+export const WEIGH_IN_KINDS: RaceKind[] = ['powerlifting', 'streetlifting']
+export const MEET_ARRIVE_DAYS = 7 // R15: at class weight a week before the meet, then maintenance. UNSOURCED, to validate with Diogo
+export const MEET_MIN_SURPLUS = 100 // R15: the smallest paced surplus, kcal a day. UNSOURCED
 export const LOSS_RATE = 0.005 // R8: 0.5% of body weight a week
 export const DEFICIT_MIN = 250, DEFICIT_MAX = 500 // R8: ACSM/AND/DC 2016
 export const RACE_BLOCK_DEFICIT = 250 // R8, UNSOURCED
@@ -322,14 +330,19 @@ export function surplusPlan(p: Profile, kg: number, w: number): { kcal: number; 
   return { kcal: Math.min(SURPLUS_MAX, pace), why: pace > SURPLUS_MAX ? 'cap' : 'pace' }
 }
 
+/** Weeks with weigh-in feedback in a projection: a number n means weeks 0 to n-1 have it (Infinity: every week, 0: none);
+ *  { after: n } means the first n weeks go without it, then every week has it (the 21-day wait before the full cut). */
+export type FeedbackWeeks = number | { after: number }
+const hasFb = (fb: FeedbackWeeks, k: number) => (typeof fb === 'number' ? k < fb : k >= fb.after)
+
 const crossed = (mode: Direction, kg: number, stopKg: number) => (mode === 'lose' ? kg <= stopKg : mode === 'gain' ? kg >= stopKg : true)
 
 /** Weight after `weeks` weeks at the planned pace, recomputed weekly, stopping at stopKg. Floors are left out,
  *  so the prediction runs ahead of a floor-limited cut: the deficit stops early, the safe direction. */
-export function projectKg(p: Profile, mode: Direction, kg0: number, w0: number, weeks: number, stopKg: number, feedbackWeeks: number): number {
+export function projectKg(p: Profile, mode: Direction, kg0: number, w0: number, weeks: number, stopKg: number, feedbackWeeks: FeedbackWeeks, meet: Meet | null = null, from?: string): number {
   let kg = kg0
   for (let k = 0; k < weeks && !crossed(mode, kg, stopKg); k++) {
-    const rate = mode === 'lose' ? -deficitPlan(p, kg, w0 + k, k < feedbackWeeks).kcal : surplusPlan(p, kg, w0 + k).kcal
+    const rate = planRate(p, mode, kg, w0 + k, hasFb(feedbackWeeks, k), meet, from ? iso(addDays(parseIso(from), 7 * k)) : iso(dateOf(p.startDate, w0 + k, 0)))
     kg += rate / KCAL_PER_KG_WEEK
     if (crossed(mode, kg, stopKg)) kg = stopKg
   }
@@ -344,15 +357,101 @@ export function goalPace(p: Profile, kg: number, dir: 'lose' | 'gain'): number {
 }
 
 /** Weeks to reach targetKg at the planned pace (goal date, milestone). null after 3 years. */
-export function weeksTo(p: Profile, mode: Direction, kg0: number, w0: number, targetKg: number, feedbackWeeks: number): number | null {
+export function weeksTo(p: Profile, mode: Direction, kg0: number, w0: number, targetKg: number, feedbackWeeks: FeedbackWeeks, meet: Meet | null = null, from?: string): number | null {
   if (mode === 'maintain') return null
   let kg = kg0
   for (let k = 0; k <= 156; k++) {
     if (crossed(mode, kg, targetKg)) return k
-    const rate = mode === 'lose' ? -deficitPlan(p, kg, w0 + k, k < feedbackWeeks).kcal : surplusPlan(p, kg, w0 + k).kcal
+    const rate = planRate(p, mode, kg, w0 + k, hasFb(feedbackWeeks, k), meet, from ? iso(addDays(parseIso(from), 7 * k)) : iso(dateOf(p.startDate, w0 + k, 0)))
     kg += rate / KCAL_PER_KG_WEEK
   }
   return null
+}
+
+// ---------- R15 weight class for a meet ----------
+/** A goal weight paced to a dated strength meet: arrive at the class weight `kg` by `arrive`, a week before `date`. */
+export interface Meet { date: string; arrive: string; kg: number }
+/** Where that pace lands. ok: the class weight is reached by `arrive` at a safe pace. reachKg: the weight on `arrive` at
+ *  the fastest safe pace (the R8 or R9 plan). later: when not ok, the first meet date the safe pace reaches (ISO). */
+export interface MeetPlan extends Meet { mode: 'lose' | 'gain'; reachKg: number; ok: boolean; later: string | null }
+
+/** The dated weigh-in meet of a profile (powerlifting, streetlifting) still ahead of today, else null. */
+export function meetRace(p: Profile, today: string): { kind: RaceKind; date: string } | null {
+  const r = p.race
+  return r?.date && WEIGH_IN_KINDS.includes(r.kind) && r.date >= today ? { kind: r.kind, date: r.date } : null
+}
+
+/** The meet a goal weight paces to: "Make weight for my meet" on (st.makeWeight), a dated weigh-in meet ahead, a goal. */
+export function meetOf(p: Profile, st: NutritionState, goalKg: number | null | undefined, today: string): Meet | null {
+  const r = meetRace(p, today)
+  if (!st.makeWeight || !r || goalKg == null || goalKg <= 0) return null
+  return { date: r.date, arrive: iso(addDays(parseIso(r.date), -MEET_ARRIVE_DAYS)), kg: goalKg }
+}
+
+/** R15 pacing: the kcal a day that lands on the class weight by the arrival date, from kg on date `on`. Never more than the
+ *  safe plan (`safe`, R8 or R9: every cap, race window and the 250 kcal cap without feedback stay), never a cut under 250
+ *  (R8 minimum: it then arrives early and holds at maintenance). From the arrival date to the meet: maintenance. */
+export function meetPace(mode: Direction, safe: { kcal: number; why: RateWhy }, kg: number, meet: Meet, on: string): { kcal: number; why: RateWhy } {
+  if (mode === 'maintain' || safe.kcal <= 0 || on > meet.date) return safe // after the meet: the usual pace
+  const left = daysBetween(on, meet.arrive)
+  if (left <= 0) return { kcal: 0, why: 'meet-week' }
+  const need = (Math.abs(kg - meet.kg) / Math.max(1, left / 7)) * KCAL_PER_KG_WEEK
+  if (need >= safe.kcal) return safe
+  return { kcal: Math.min(safe.kcal, Math.max(mode === 'lose' ? DEFICIT_MIN : MEET_MIN_SURPLUS, need)), why: 'meet-pace' }
+}
+
+/** The plan's rate of week w, kcal a day (negative = loss): R8 or R9, then the R15 meet pace when a meet is set. */
+function planRate(p: Profile, mode: Direction, kg: number, w: number, feedback: boolean, meet: Meet | null, on: string): number {
+  if (mode === 'maintain') return 0
+  const safe = mode === 'lose' ? deficitPlan(p, kg, w, feedback) : surplusPlan(p, kg, w)
+  const r = meet ? meetPace(mode, safe, kg, meet, on) : safe
+  return mode === 'lose' ? -r.kcal : r.kcal
+}
+
+/** Where the safe pace stands on the arrival date, day by day in weekly steps (the last step may be shorter). Floors are
+ *  left out, as in projectKg. feedbackWeeks: weeks with weigh-in feedback (R8 cap lifted). */
+function meetReach(p: Profile, mode: 'lose' | 'gain', kg0: number, w: number, today: string, meet: Meet, feedbackWeeks: FeedbackWeeks, stopKg: number): number {
+  let kg = kg0, on = today
+  for (let k = 0; on < meet.arrive && !crossed(mode, kg, stopKg) && k < 160; k++) {
+    const step = Math.min(7, daysBetween(on, meet.arrive))
+    kg += (planRate(p, mode, kg, w + k, hasFb(feedbackWeeks, k), null, on) / KCAL_PER_KG_WEEK) * (step / 7)
+    if (crossed(mode, kg, stopKg)) kg = stopKg
+    on = iso(addDays(parseIso(on), step))
+  }
+  return kg
+}
+
+/** R15 check: can the safe pace bring kg to the class weight by the meet? Pure, for the engine and the goal screens'
+ *  preview (onboarding, Profile), which assume weekly weigh-ins as the goal pace line does (goalPace). */
+export function meetPlan(p: Profile, kg: number, meet: Meet, w: number, today: string, feedbackWeeks: FeedbackWeeks = Infinity, floorKg = 0, dir?: 'lose' | 'gain'): MeetPlan | null {
+  const mode = dir ?? pickMode(meet.kg, kg)
+  if (mode === 'maintain') return null
+  const stop = mode === 'lose' ? Math.max(meet.kg, floorKg) : meet.kg
+  const reachKg = meetReach(p, mode, kg, w, today, meet, feedbackWeeks, stop)
+  const ok = mode === 'lose' ? reachKg <= meet.kg + 0.05 : reachKg >= meet.kg - 0.05
+  let later: string | null = null
+  if (!ok) {
+    const wk = weeksTo(p, mode, kg, w, stop, feedbackWeeks)
+    later = wk != null ? iso(addDays(parseIso(today), wk * 7 + MEET_ARRIVE_DAYS)) : null
+  }
+  return { ...meet, mode, reachKg, ok, later }
+}
+
+/** The goal screens' preview: the meet ahead in p.race with `goalKg` as its class weight, from today's weight. null without
+ *  a dated weigh-in meet. Assumes weekly weigh-ins (feedback), like the "About 18 weeks at 1 lb a week" line. */
+export function meetPreview(p: Profile, kg: number, goalKg: number, today: string): MeetPlan | null {
+  const meet = meetOf(p, { makeWeight: true }, goalKg, today)
+  if (!meet || !p.body) return null
+  return meetPlan(p, kg, meet, Math.max(0, weekIndexOf(p.startDate, parseIso(today))), today, Infinity, bmiFloor(p.body.age) * (p.body.heightCm / 100) ** 2)
+}
+
+/** The meet's one short line. "Your plan reaches 83 kg by Sat, Feb 27, a week before your meet." or, when the safe pace
+ *  falls short: "At a safe pace you reach about 84.6 kg by your meet on Sat, Mar 6. Aim for a heavier class, or a meet
+ *  from Apr 17." Never a water cut or a faster pace. */
+export function meetLineOf(p: Profile, m: MeetPlan): string {
+  if (m.ok) return `Your plan reaches ${wTxt(p, m.kg)} by ${fmtDay(m.arrive)}, a week before your meet.`
+  const other = m.mode === 'lose' ? 'a heavier class' : 'a lighter class'
+  return `At a safe pace you reach about ${wTxt(p, m.reachKg)} by your meet on ${fmtDay(m.date)}. Aim for ${other}${m.later ? `, or a meet from ${fmtShort(m.later)}` : ''}.`
 }
 
 // ---------- R10 floors, R11 protein ----------
@@ -440,7 +539,7 @@ function noTarget(excluded: Exclusion, needs: Need[], line: string): NutritionTa
     kcal: null, kcalHidden: true, kcalRange: null, kcalUpTo: null, proteinG: null, proteinRange: null,
     direction: 'maintain', goalMode: 'maintain', maintenance: 0, base: 0, exerciseKcalPerDay: 0, correction: 0,
     deficit: 0, surplus: 0, weeklyKg: 0, lines: [line], card: [line], rangeLine: null, why: [], tips: [], excluded, exclusionLine: line,
-    goalRefused: false, milestoneKg: null, milestoneWeeks: null, goalWeeks: null, goalMonth: null, needs, checkInDue: false,
+    goalRefused: false, milestoneKg: null, milestoneWeeks: null, goalWeeks: null, goalMonth: null, meet: null, meetLine: null, needs, checkInDue: false,
     logOn: false, calibrated: false, helpline: false, rough: false, sessions: 0, training: null, raw: null,
   }
 }
@@ -509,6 +608,8 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   const goalMode = pickMode(goal, startKg)
   const floorKg = bmiFloor(b.age) * h2
   const stopKg = goalMode === 'lose' ? Math.max(goal!, floorKg) : goal ?? startKg
+  // R15: a goal weight paced to a dated strength meet. Never with an eating disorder or under 18 (no goal there anyway)
+  const meet = adult && !ed && goalMode !== 'maintain' ? meetOf(p, st, goal, today) : null
 
   // Exclusions, in order of precedence (the first one names the case). Loss and gain are blocked separately.
   const exs: Exclusion[] = []
@@ -543,7 +644,7 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   const projMode: Direction = modeNow === 'lose' && !lastCheckIn ? 'maintain' : modeNow // no check-in yet: the cut has not started
   const elapsed = Math.floor(sinceLast / 7)
   const predicted = !fresh && projMode !== 'maintain'
-  const kg = predicted ? projectKg(p, projMode, last.trend, weekIndexOf(p.startDate, parseIso(last.date)), elapsed, stopKg, feedbackAtLast ? 2 : 0) : last.trend
+  const kg = predicted ? projectKg(p, projMode, last.trend, weekIndexOf(p.startDate, parseIso(last.date)), elapsed, stopKg, feedbackAtLast ? 2 : 0, meet, last.date) : last.trend
   const reached = modeNow !== 'maintain' && crossed(modeNow, kg, stopKg)
   const direction0: Direction = reached ? 'maintain' : modeNow
 
@@ -567,7 +668,8 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   let deficit = 0, surplus = 0, why: RateWhy | null = null
   let checkInDue = false
   if (direction0 === 'lose') {
-    const plan = deficitPlan(p, kg, w, feedback)
+    const plan0 = deficitPlan(p, kg, w, feedback)
+    const plan = meet ? meetPace('lose', plan0, kg, meet, today) : plan0
     deficit = plan.kcal; why = plan.why
     const f = floorWith(PROTEIN_DEFICIT * refKg)
     if (deficit > 0 && deficit > m - f) {
@@ -580,7 +682,8 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
       else if (checkInAge > CHECKIN_DAYS) { checkInDue = true; needs.push('check-in') }
     }
   } else if (direction0 === 'gain') {
-    const plan = surplusPlan(p, kg, w)
+    const plan0 = surplusPlan(p, kg, w)
+    const plan = meet ? meetPace('gain', plan0, kg, meet, today) : plan0
     surplus = plan.kcal; why = plan.why
   } else if (!exs.length) {
     const wtr = weeksToRace(p, w)
@@ -637,13 +740,14 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   else if (why === 'taper') line2 = raceLine('you eat at maintenance to arrive fueled.')
   else if (why === 'race') line2 = raceLine('you eat at maintenance to arrive fueled.')
   else if (why === 'after') line2 = 'Week after your race: you eat at maintenance while your body recovers.'
+  else if (why === 'meet-week' && meet) line2 = `Meet on ${fmtDay(meet.date)}: you eat at maintenance and drink as usual, to arrive fueled.`
   else if (why === 'race-block-long') line2 = raceLine('you eat at maintenance while your long run grows.')
   else if (why === 'race-block') line2 = raceLine(`you eat ${fmt(deficitShown)} kcal less a day, a smaller cut while your training peaks.`)
   else if (why === 'floor') line2 = `Your target stays at ${fmt(tShown)} to fuel your ${plural(n, 'session')}. Your pace is now ${wTxt(p, -weeklyKg)} a week.`
   else if (why === 'floor-zero') line2 = `Your training needs all of it: you eat at maintenance to fuel your ${plural(n, 'session')}.`
   else if (why === 'no-feedback') line2 = `Eating ${fmt(deficitShown)} kcal less a day takes off about ${wTxt(p, -weeklyKg)} a week. ${waiting ? 'We keep the cut small until your weigh-ins cover 3 weeks.' : 'Without regular weigh-ins, we keep the cut small.'}`
-  else if (direction === 'lose') line2 = `Eating ${fmt(deficitShown)} kcal less a day takes off about ${wTxt(p, -weeklyKg)} a week, a pace that protects muscle.`
-  else if (direction === 'gain') line2 = `Eating ${fmt(surplusShown)} kcal more a day adds about ${wTxt(p, weeklyKg)} a week, a pace that limits fat gain.`
+  else if (direction === 'lose') line2 = `Eating ${fmt(deficitShown)} kcal less a day takes off about ${wTxt(p, -weeklyKg)} a week, ${why === 'meet-pace' ? 'paced to your meet' : 'a pace that protects muscle'}.`
+  else if (direction === 'gain') line2 = `Eating ${fmt(surplusShown)} kcal more a day adds about ${wTxt(p, weeklyKg)} a week, ${why === 'meet-pace' ? 'paced to your meet' : 'a pace that limits fat gain'}.`
   else if (reached) line2 = COPY.reached
   else line2 = p.mode === 'hybrid' ? COPY.maintain : COPY.maintainStrength
   // Kidney disease with a gain goal: the surplus line, then why there is no protein number
@@ -699,7 +803,15 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   const live = !excluded || excluded === 'kidney' || excluded === 'breastfeeding'
   const goalMove: Direction = live && !reached ? projMode : 'maintain'
   const fbWeeks = logOn ? Infinity : 0
-  const goalWeeks = goalMove !== 'maintain' ? weeksTo(p, goalMove, kg, w, stopKg, fbWeeks) : null
+  const goalWeeks = goalMove !== 'maintain' ? weeksTo(p, goalMove, kg, w, stopKg, fbWeeks, meet, today) : null
+  // R15: can the safe pace make the class weight by the meet? Weigh-in feedback as the cut has it now. During the 21-day
+  // wait the first weeks go without it (250 kcal), then the full cut: { after: weeks left of the wait }, assuming she
+  // keeps weighing in. Said plainly when it cannot, with a heavier (or lighter) class or a later meet.
+  const waitFrom = entries.filter((e) => daysBetween(e.date, today) <= 56)[0]
+  const waitLeft = waiting ? Math.max(1, Math.ceil((21 - (waitFrom ? daysBetween(waitFrom.date, today) : 0)) / 7)) : 0
+  const meetP = meet && goalMove !== 'maintain' ? meetPlan(p, kg, meet, w, today, feedback ? Infinity : waiting ? { after: waitLeft } : 0, floorKg, goalMove) : null
+  let meetLine = meetP ? meetLineOf(p, meetP) : null
+  if (meetP && !meetP.ok && !logOn && meetPlan(p, kg, meet!, w, today, Infinity, floorKg, meetP.mode)?.ok) meetLine = `${meetLine} Weekly weigh-ins allow a faster safe pace.`
   const goalMonth = goalWeeks != null ? monthOf(addDays(parseIso(today), goalWeeks * 7)) : null
   const mile = goalMove === 'lose' && goal! < 0.9 * startKg && kg > 0.9 * startKg ? r1(0.9 * startKg) : null
   const milestoneWeeks = mile != null ? weeksTo(p, 'lose', kg, w, mile, fbWeeks) : null
@@ -719,9 +831,9 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   return {
     kcal: noNumber || ed ? null : tShown, kcalHidden, kcalRange: noNumber ? null : kcalRange, kcalUpTo: noNumber ? null : kcalUpTo,
     proteinG, proteinRange, direction, goalMode, maintenance: mShown, base: baseShown, exerciseKcalPerDay: trainingShown, correction: cShown,
-    deficit: deficitShown, surplus: surplusShown, weeklyKg, lines, card, rangeLine, why: whyLines, tips,
+    deficit: deficitShown, surplus: surplusShown, weeklyKg, lines, card: meetLine ? [...card, meetLine] : card, rangeLine, why: whyLines, tips,
     excluded, exclusionLine: excluded ? line2 : null, goalRefused,
-    milestoneKg: mile, milestoneWeeks, goalWeeks, goalMonth, needs: [...new Set(needs)], checkInDue, logOn, calibrated,
+    milestoneKg: mile, milestoneWeeks, goalWeeks, goalMonth, meet: meetP, meetLine, needs: [...new Set(needs)], checkInDue, logOn, calibrated,
     helpline: ed, rough: training.rough, sessions: n, training,
     raw: {
       kg, predicted, bmi, rmr: rmr.kcal, formula: rmr.formula, pal, base, training: training.perDay, m0, c, m,
