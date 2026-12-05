@@ -5,11 +5,26 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import PageFaq from "@/components/PageFaq";
 import SplitsBand from "@/components/SplitsBand";
-import { upcoming } from "@/lib/races";
+import { upcoming, type Race } from "@/lib/races";
 import JsonLd from "@/components/JsonLd";
 import { breadcrumbLd } from "@/lib/seo";
 
 const ORGANIZERS = { HYROX: "https://hyrox.com", ATHX: "https://athxgames.com", DEKA: "https://www.spartan.com/deka" } as const;
+
+// Race formats, from the official sites (see /resources/side-by-side/hyrox-vs-athx-vs-deka)
+const FORMATS = {
+  HYROX: "8 runs of 1 km, each followed by 1 of 8 workout stations.",
+  ATHX: "Strength, conditioning and endurance zones in 1 race.",
+  DEKA: "10 functional fitness zones, in the FIT, MILE and STRONG formats.",
+} as const;
+
+const longDate = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const raceDates = (r: Race) => {
+  const s = longDate.format(new Date(r.start + "T00:00:00Z"));
+  return r.start === r.end ? s : `${s} to ${longDate.format(new Date(r.end + "T00:00:00Z"))}`;
+};
+
+const RACE_IMAGE = "https://www.hybridman.app/covers/hybrid-race-calendar-2027.jpg";
 
 export const revalidate = 86400;
 
@@ -41,7 +56,12 @@ export default function RacesPage() {
           eventStatus: "https://schema.org/EventScheduled",
           eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
           location: { "@type": "Place", name: r.city, address: { "@type": "PostalAddress", addressLocality: r.city, addressCountry: r.country } },
+          description: `${r.brand} race in ${r.city} from ${raceDates(r)}. ${FORMATS[r.brand]} Dates from the official ${r.brand} calendar.`,
+          image: [RACE_IMAGE],
+          url: `https://www.hybridman.app/races`,
           organizer: { "@type": "Organization", name: r.brand, url: ORGANIZERS[r.brand] },
+          performer: { "@type": "PerformingGroup", name: `${r.brand} athletes` },
+          offers: { "@type": "Offer", url: ORGANIZERS[r.brand] },
         })),
       ]} />
       <SiteHeader base="/" />
