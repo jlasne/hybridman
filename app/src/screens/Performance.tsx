@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { Icon, Why, haptic } from '../ui/kit'
 import { byId, PATTERN_LABEL, type Pattern } from '../data/exercises'
-import { addDays, fmtClock, fmtPace, iso, parseIso, todayLocal } from '../engine/dates'
+import { addDays, fmtClock, fmtPace, fmtShort, iso, parseIso, todayLocal } from '../engine/dates'
 import { ZONE_INFO, zoneText } from '../engine/hr'
 import { distanceBests, liftSeries, loggedExercises, runsWithoutHr, zonePaces, type LiftMeasure } from '../engine/perf'
 import { exportCsv } from '../native'
@@ -14,7 +14,7 @@ type View = 'lifts' | 'zones' | 'distances'
 type Period = 28 | 91 | 365 | 0
 type Pt = { date: string; value: number }
 const PERIODS: [Period, string][] = [[28, '4 weeks'], [91, '3 months'], [365, '1 year'], [0, 'All']]
-const short = (d: string) => parseIso(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const short = (d: string) => fmtShort(d) // US: "Jan 30"
 const since = (p: Period) => (p ? iso(addDays(todayLocal(), -p)) : '')
 
 export default function Performance({ onClose }: { onClose: () => void }) {
@@ -23,7 +23,7 @@ export default function Performance({ onClose }: { onClose: () => void }) {
   const [view, setView] = useState<View>('lifts')
   const [period, setPeriod] = useState<Period>(91)
   const [ex, setEx] = useState<string | null>(null)
-  // Header back and Android Back: the exercise first, then the list, then Progress
+  // Header back and Android Back: the exercise first, then the list, then the Dashboard
   const back = () => (ex ? setEx(null) : onClose())
   useBack(true, back)
   const views: [View, string][] = p.mode === 'hybrid' ? [['lifts', 'Exercises'], ['zones', 'Heart rate'], ['distances', 'Distances']] : [['lifts', 'Exercises']]
@@ -165,7 +165,7 @@ function LiftDetail({ exId, period }: { exId: string; period: Period }) {
       {opts.length > 1 && <div className="seg">{opts.map(([k, l]) => <button key={k} className={m === k ? 'on' : ''} onClick={() => { haptic.pick(); setM(k) }}>{l}</button>)}</div>}
       <p className="tiny dim">{help[m]}</p>
       <Stats pts={pts} fmt={fmt} fmtD={fmt} />
-      <div className="card"><Chart pts={pts} fmt={fmt} /></div>
+      <div className="tile"><Chart pts={pts} fmt={fmt} /></div>
       {rows.length > 0 && <div className="list">
         {[...rows].reverse().map((x, k) => (
           <div key={k} className="li">
@@ -202,7 +202,7 @@ function Zones({ period }: { period: Period }) {
       <div className="seg">{([['pace', 'Pace'], ['bpm', 'Heart rate'], ['km', 'Distance']] as [ZoneMeasure, string][]).map(([k, l]) => <button key={k} className={m === k ? 'on' : ''} onClick={() => { haptic.pick(); setM(k) }}>{l}</button>)}</div>
       <p className="tiny dim">Zone {cur.zone}: {zoneText(p.hr, cur.zone)}. {m === 'pace' ? 'A faster pace in the same zone means your fitness is growing.' : m === 'bpm' ? 'Average heart rate of each run in this zone.' : 'Distance of each run in this zone.'}</p>
       <Stats pts={pts} fmt={fmt} fmtD={fmtD} lowerIsBetter={m === 'pace'} />
-      <div className="card"><Chart pts={pts} fmt={fmt} lowerIsBetter={m === 'pace'} /></div>
+      <div className="tile"><Chart pts={pts} fmt={fmt} lowerIsBetter={m === 'pace'} /></div>
       {rows.length > 0 && <div className="list">
         {[...rows].reverse().map((x, k) => (
           <div key={k} className="li">
@@ -223,7 +223,7 @@ function Distances({ period }: { period: Period }) {
   const { s } = useStore()
   const data = distanceBests(s)
   const [km, setKm] = useState<number | null>(null)
-  if (!data.length) return <Why icon="run">Each run lands on its closest distance: 5 km, 10 km, half marathon and more. Race results you log in Progress count too.</Why>
+  if (!data.length) return <Why icon="run">Each run lands on its closest distance: 5 km, 10 km, half marathon and more. Race results you log in Dashboard count too.</Why>
   const cur = data.find((x) => x.km === km) ?? data.find((x) => x.km === 5) ?? data[0]
   const rows = cur.points.filter((x) => x.date >= since(period))
   const pts = rows.map((x) => ({ date: x.date, value: x.time }))
@@ -232,7 +232,7 @@ function Distances({ period }: { period: Period }) {
       <div className="hscroll">{data.map((d) => <button key={d.km} className={`chip ${cur.km === d.km ? 'on' : ''}`} onClick={() => { haptic.pick(); setKm(d.km) }}>{d.label} · {d.points.length}</button>)}</div>
       <p className="tiny dim">Runs within 10% of {cur.label} count, with the time scaled to the exact distance. Race results count too.</p>
       <Stats pts={pts} fmt={fmtClock} fmtD={fmtClock} lowerIsBetter />
-      <div className="card"><Chart pts={pts} fmt={fmtClock} lowerIsBetter /></div>
+      <div className="tile"><Chart pts={pts} fmt={fmtClock} lowerIsBetter /></div>
       {rows.length > 0 && <div className="list">
         {[...rows].reverse().map((x, k) => (
           <div key={k} className="li">

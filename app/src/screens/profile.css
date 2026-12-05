@@ -1,0 +1,68 @@
+/* v1.7 Profile (Profile.tsx): each section is a condensed title on the ground and one grey tile (STNDR's cards).
+   No lime on the page: the one lime element lives in the sheets it opens (restore, demo). */
+.screen.pf { display: flex; flex-direction: column; gap: 24px; padding-top: 16px; }
+.pf-head { padding: 16px; }
+.pf-name { font-size: 28px; font-weight: 700; font-stretch: var(--wdth-title); line-height: .95; }
+
+.pf-sec { display: flex; flex-direction: column; gap: 10px; }
+.pf-title { padding-left: 2px; font: 700 22px/1 var(--display); font-stretch: var(--wdth-title); text-transform: uppercase; color: var(--ink); }
+.pf-tile { padding: 2px 16px; }
+.pf-pad { padding: 14px 0; }
+.pf-tile > * + * { box-shadow: inset 0 1px 0 var(--line); }   /* a line between the rows and blocks of a tile */
+.pf-tile .li .t { font: 700 15px/1.25 var(--text); color: var(--ink); }
+.pf-tile .li .s { margin-top: 2px; font: 400 13px/1.35 var(--text); color: var(--muted); }
+.pf-tile .li > svg:last-child:not(:first-child) { color: var(--muted); }
+.pf-tile .coach-card { padding-top: 14px; }
+.pf-tile .coach-card img { border-radius: 12px; }
+.pf-tile .coach-card .btn { text-decoration: none; }
+.pf-red { color: var(--red); }
+
+.pf-lbl { font: 400 13px/1.3 var(--text); color: var(--muted); }
+.pf-line { font: 400 13px/1.45 var(--text); color: var(--muted); text-wrap: pretty; }
+.pf-line.pf-ink { color: var(--ink-2); }
+.pf-tile .seg { background: var(--card-2); box-shadow: none; }
+.pf-tile .chip-row > button.chip svg { width: 16px; height: 16px; flex: none; }
+
+/* Competition: the date field and "No date yet" side by side */
+.pf-date { display: flex; align-items: center; gap: 10px; }
+.pf-field { flex: 1; min-width: 0; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 14px; background: var(--card-2); color: var(--muted); }
+.pf-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--cyan); }
+.pf-field input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; color: var(--ink); font: 700 16px/1 var(--text); font-variant-numeric: tabular-nums; color-scheme: dark; }
+.pf-date > .chip { flex: none; height: 36px; padding: 0 14px; background: var(--card-2); box-shadow: none; }
+.pf-date > .chip.on { background: var(--cyan); }
+.pf-remove { align-self: flex-start; margin-left: -8px; }
+
+/* Target: 3 lengths, each with the date it ends on */
+.pf-weeks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pf-wk { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding: 12px; border-radius: 14px; background: var(--card-2); color: var(--ink); text-align: left; transition: scale var(--t-press) var(--spring-press), background-color 160ms linear; }
+.pf-wk:active { scale: .96; transition: scale 90ms var(--sink); }
+.pf-wk .when { font: 400 12px/1.2 var(--text); color: var(--muted); white-space: nowrap; }
+.pf-wk.on { background: var(--cyan-tint); box-shadow: inset 0 0 0 2px var(--cyan); }
+.pf-wk.on .when { color: var(--cyan-ink); }
+
+/* Body: one row per number */
+.pf-rows { padding: 4px 0 14px; }
+.pf-row { display: flex; align-items: center; gap: 12px; min-height: 60px; }
+.pf-row + .pf-row { box-shadow: inset 0 1px 0 var(--line); }
+.pf-row .lbl { flex: 1; min-width: 0; font: 700 15px/1.25 var(--text); color: var(--ink); }
+.pf-row .stepper { flex: none; width: 128px; background: var(--card-2); box-shadow: none; }
+.pf-row .stepper button { width: 36px; color: var(--ink-2); }
+.pf-row .stepper input::placeholder { font: 700 15px/1 var(--text); color: var(--dim); }   /* "Add": an empty number, not a unit */
+.pf-row > .u { flex: none; width: 38px; font: 400 13px/1 var(--text); color: var(--muted); }
+.pf-sex { flex: none; width: 236px; }
+.pf-sex button { padding: 0 4px; }
+.pf-foot { padding-top: 10px; box-shadow: inset 0 1px 0 var(--line); }
+.pf-row .lbl .sub { display: block; margin-top: 2px; font: 400 13px/1.35 var(--text); color: var(--muted); }
+.pf-note { padding: 2px 0 10px; color: var(--ink-2); }   /* the goal refusal: white, never red */
+.pf-nogoal { position: relative; margin-bottom: 8px; }
+.pf-nogoal::after { content: ""; position: absolute; inset: -2px 0; } /* 44 px tap target on the 40 px ghost button */
+.pf-yn { flex: none; width: 128px; }
+/* Narrow phones: the steppers give up a little width so "Goal weight" and "Body fat" keep one line */
+@media (max-width: 369px) {
+  .pf-row { gap: 10px; }
+  .pf-row .stepper, .pf-yn { width: 112px; }
+  .pf-row > .u { width: 32px; }
+}
+
+/* Daily targets: the disclaimer closes the tile */
+.pf-tile .nu-note { font-size: 12.5px; }

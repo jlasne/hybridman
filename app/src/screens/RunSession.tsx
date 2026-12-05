@@ -1,21 +1,30 @@
-import { useEffect, useState } from 'react'
-import { Icon, Ring, Sheet, Stepper, Why, haptic, useNow, Gloss } from '../ui/kit'
+import { useEffect, useRef, useState } from 'react'
+import { Icon, Qty, Sheet, Stepper, Why, haptic, useNow, Gloss } from '../ui/kit'
 import { HrSetupForm, HrWhy } from '../ui/HrZones'
 import { ZONE_INFO, zoneOf, zoneText, zones } from '../engine/hr'
 import { fmtClock, fmtPace, iso, todayLocal } from '../engine/dates'
 import { CoachNotes } from '../ui/CoachNotes'
-import type { PlannedSession, RunLog } from '../engine/types'
+import { WALK_STAGES } from '../engine/coach'
+import type { PlannedSession, RunLog, RunStep } from '../engine/types'
 import { useStore } from '../store'
 import { Summary } from './Summary'
 import { useBack } from '../back'
 import { completesWeek } from '../engine/plan'
+import { reducedMotion } from '../ui/fx'
+import './session.css'
 
+/** The first sentence of a coaching text: the one tip the screen shows. The whole text sits in the run sheet. */
+const firstSentence = (t: string) => t.split(/(?<=[.!?])\s+/)[0]
+const FEEL: [number, string][] = [[3, 'Very easy'], [5, 'Easy'], [7, 'Steady'], [8, 'Hard'], [10, 'All out']]
+
+// v1.7 run player: the set screen's frame (Workout.tsx). Diogo's run clip behind, the current step in big numbers,
+// 1 tip, one lime action. The whole run (steps, zones, the coach's goal, why) is one tap away in a sheet.
 export default function RunSession({ session, onClose }: { session: PlannedSession; onClose: () => void }) {
   const { s, d } = useStore()
   const p = s.profile!
   const run = session.run!
   const hasZones = !!zones(p.hr)
-  const [sheet, setSheet] = useState<null | 'zones' | 'why' | 'leave'>(null)
+  const [sheet, setSheet] = useState<null | 'zones' | 'why' | 'leave' | 'steps'>(null)
   const [hr, setHr] = useState<number | null>(null)
   const now = useNow(250)
   const [mode, setMode] = useState<'brief' | 'live' | 'log'>('brief')
@@ -60,128 +69,152 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
   const leave = () => (done || mode === 'brief' ? onClose() : setSheet('leave'))
   useBack(true, leave)
   const logNow = () => { haptic.hit(); setSheet(null); setMins(Math.max(1, Math.round(elapsed / 60))); setMode('log') }
+  const openSteps = () => { haptic.tap(); setSheet('steps') }
+  const openZones = () => { haptic.tap(); setSheet('zones') }
 
   if (done) return <Summary log={done} session={session} prs={[]} onClose={onClose} />
 
+  const runs = run.steps.filter((x) => x.kind === 'run')
+  const lead = runs[0]
+  const n = run.steps.length
+  const after = run.steps[idx + 1]
+  // The zone as a quiet glass chip: the zone colors would put lime on the screen next to the one lime action
+  const zoneChip = (z: number) => (
+    <button className="chip glass rs-zone" onClick={openZones} aria-label={`Zone ${z}. Your heart-rate zones`}>
+      <Icon n="heart" s={14} /> Zone {z}{hasZones ? ` · ${zoneText(p.hr, z)}` : ''}
+    </button>
+  )
+  const stepAmount = (st: RunStep) => (st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0))
+
   return (
-    <div className="player">
-      <div className="player-top">
-        <button className="icon-btn" onClick={() => { haptic.tap(); leave() }} aria-label="Close"><Icon n="close" s={18} /></button>
-        <div className="grow stack gap-4">
-          <span className="display d-s">{session.title}</span>
-          <div className="progress-line"><i style={{ width: `${(mode === 'log' ? 1 : idx / run.steps.length) * 100}%`, background: 'linear-gradient(90deg, var(--cyan), var(--blue))' }} /></div>
-        </div>
-        {mode === 'live' && <span className="num" style={{ fontSize: 18 }}>{fmtClock(elapsed)}</span>}
+    <div className={`player set-screen run-screen rs-${mode} ${paused ? 'paused' : ''}`}>
+      <RunMedia paused={!!paused} />
+
+      <div className="set-top">
+        <button className="glass-btn" onClick={() => { haptic.tap(); leave() }} aria-label="Close"><Icon n="close" s={20} /></button>
+        <button className="set-line" onClick={openSteps} aria-label={`Step ${Math.min(idx + 1, n)} of ${n}. Open the run`}>
+          {run.steps.map((_, k) => {
+            const isDone = mode === 'log' || k < idx
+            const cur = mode === 'live' && k === idx
+            return <i key={k} className={isDone ? 'done' : cur ? 'cur' : ''} style={cur ? { ['--k' as string]: stepTarget ? Math.min(1, stepEl / stepTarget) : 0 } : undefined} />
+          })}
+        </button>
+        {mode === 'live' && <span className="set-clock">{fmtClock(elapsed)}</span>}
+        <button className="glass-btn" onClick={openSteps} aria-label="The whole run"><Icon n="list" s={20} /></button>
       </div>
 
-      <div className="player-body stack gap-16">
+      <div className="rs-scroll">
         {mode === 'brief' && (
-          <div className="stack gap-16 stagger">
-            <div className="card hero-card has-media" style={{ minHeight: 220 }}>
-              <div className="hero-media"><img src="/media/run.jpg" alt="" /></div>
-              <span className="eyebrow">{run.walk != null ? `Run-walk · stage ${run.walk + 1}` : session.deload ? 'Deload week' : `${run.distanceKm} km planned`}</span>
-              <h2 className="display d-xl mt-8">{run.summary}</h2>
-              <p className="muted mt-8">{ZONE_INFO[run.zone].name} in zone {run.zone}</p>
+          <div className="set-body rs-body" key="brief">
+            <span className="set-eyebrow">{run.walk != null ? `Run-walk · stage ${run.walk + 1} of ${WALK_STAGES.length}` : session.deload ? 'Deload week' : ZONE_INFO[run.zone].name}</span>
+            <h2 className="display d-xl set-name">{session.title}</h2>
+            <div className="set-qty">
+              {run.type === 'intervals' && lead?.distanceM ? <Qty size="xxl" v={runs.length} x={lead.distanceM} xu="m" />
+                : run.walk != null && lead?.durationSec ? <Qty size="xxl" v={runs.length} x={fmtClock(lead.durationSec)} xu="run" />
+                : <Qty size="xxl" v={run.totalMin} u="min" />}
             </div>
-            {session.adjustNote && <Why tone="lime" icon="spark">{session.adjustNote}</Why>}
-            <CoachNotes notes={session.notes} />
-            <div className="goal-card">
-              <span className="eyebrow">Coach’s goal</span>
-              <p style={{ lineHeight: 1.5 }}><Gloss text={run.goal} /></p>
+            <div className="rs-facts">
+              {(run.type === 'intervals' || run.walk != null) && <Qty size="s" v={run.totalMin} u="min" />}
+              <Qty size="s" v={run.distanceKm} u="km" />
+              {lead?.pace ? <Qty size="s" v={fmtPace(lead.pace)} u="/km" /> : null}
+              {zoneChip(run.zone)}
             </div>
-            <div className="target-grid">
-              <Target lead={run.lead === 'hr'} label="Heart rate" val={hasZones ? `Zone ${run.zone}` : `Zone ${run.zone}`}
-                sub={hasZones ? zoneText(p.hr, run.zone) : 'Set your zones'} onClick={() => { haptic.tap(); setSheet('zones') }} />
-              <Target lead={run.lead === 'pace'} label={run.type === 'intervals' ? 'Rep pace' : 'Pace guide'}
-                val={run.steps.find((x) => x.kind === 'run')?.pace ? `${fmtPace(run.steps.find((x) => x.kind === 'run')!.pace!)}` : 'By feel'} sub={run.lead === 'pace' ? 'per km, every rep' : 'per km, changes with the day'} />
-              <Target label={run.type === 'intervals' ? 'Distance' : 'Time'} val={run.type === 'intervals' ? `${run.distanceKm} km` : `${run.totalMin} min`} sub={run.type === 'intervals' ? `about ${run.totalMin} min` : `about ${run.distanceKm} km`} />
-            </div>
-            {!hasZones && (
-              <button className="card tight row gap-12" style={{ textAlign: 'left', color: 'inherit' }} onClick={() => { haptic.tap(); setSheet('zones') }}>
-                <Icon n="heart" s={20} />
-                <span className="grow small"><b>Set your heart-rate zones.</b> <span className="muted">30 seconds. Until then, use the talk test: {ZONE_INFO[run.zone].feel.toLowerCase()}.</span></span>
-                <Icon n="chevron" s={16} />
-              </button>
-            )}
-            <Why>{run.paceWhy}</Why>
-            <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => { haptic.tap(); setSheet('why') }}>Why your heart rate moves from day to day</button>
-            <Why tone="lime" icon="calendar">{session.why}</Why>
-            <div className="stack gap-8">
-              <span className="display d-s">Steps</span>
-              <ul className="step-list">
-                {run.steps.map((st, k) => (
-                  <li key={k}><span className={`step-bar ${st.kind}`} /><div className="grow stack"><span style={{ fontWeight: 700 }}>{st.label}</span><span className="small muted">{st.zone ? `Zone ${st.zone} · ` : ''}{st.effort}</span></div>
-                    <span className="num small">{st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0)}{st.pace ? <span className="dim"> · {fmtPace(st.pace)}</span> : null}</span></li>
-                ))}
-              </ul>
-            </div>
+            <p className="set-tip"><Gloss text={firstSentence(run.walk != null ? run.goal : run.paceWhy)} /></p>
+            <button className="btn lime" onClick={begin}><Icon n="play" s={16} /> Start guided run</button>
+            <button className="btn ghost" onClick={() => { haptic.tap(); setMode('log') }}>I ran with my watch · log it</button>
           </div>
         )}
 
         {mode === 'live' && step && (
-          <div className="stack gap-24" style={{ alignItems: 'center', paddingTop: 10 }}>
-            <span className={`chip ${step.kind === 'run' ? 'cyan' : step.kind === 'recover' ? '' : 'blue'}`}>{step.label}</span>
-            <Ring pct={stepTarget ? Math.min(1, stepEl / stepTarget) : 0} size={250} stroke={10} color={step.kind === 'run' ? 'var(--cyan)' : step.kind === 'recover' ? 'var(--faint)' : 'var(--blue)'}>
-              <div className="stack" style={{ alignItems: 'center' }}>
-                <span className="run-clock" style={{ fontSize: 64 }}>{stepLeft != null ? fmtClock(Math.max(0, stepLeft)) : fmtClock(stepEl)}</span>
-                <span className="small muted">{step.distanceM ? `${step.distanceM} m · target time` : step.durationSec ? 'left' : 'elapsed'}</span>
-              </div>
-            </Ring>
-            <div className="stack center gap-8" style={{ alignItems: 'center' }}>
-              {(run.lead === 'hr' && step.kind === 'run') || !step.pace ? (
-                <>
-                  {step.zone && <span className={`zone-pill z${step.zone}`}><Icon n="heart" s={14} /> Zone {step.zone} · {zoneText(p.hr, step.zone)}</span>}
-                  <span className="muted small">{step.pace ? `Pace guide ${fmtPace(step.pace)} /km · ` : ''}{step.effort}</span>
-                </>
-              ) : (
-                <>
-                  <span className="display d-m">{fmtPace(step.pace)} /km</span>
-                  {step.zone && <span className={`zone-pill z${step.zone}`}><Icon n="heart" s={14} /> Zone {step.zone} · {zoneText(p.hr, step.zone)}</span>}
-                  <span className="muted small">{step.effort}</span>
-                </>
-              )}
+          <div className="set-body rs-body" key={`live-${idx}`}>
+            <span className="set-eyebrow">{paused ? 'Paused' : `Step ${idx + 1} of ${n}`}</span>
+            <h2 className="display d-xl set-name">{step.label}</h2>
+            <div className="set-qty rs-clock">
+              <Qty size="xxl" v={stepLeft != null ? fmtClock(Math.max(0, stepLeft)) : fmtClock(stepEl)}
+                u={step.distanceM ? `left · ${step.distanceM} m` : step.durationSec ? 'left' : 'elapsed'} />
             </div>
-            {run.steps[idx + 1] && <p className="small dim">Next: {run.steps[idx + 1].label}{run.steps[idx + 1].distanceM ? ` · ${run.steps[idx + 1].distanceM} m` : run.steps[idx + 1].durationSec ? ` · ${fmtClock(run.steps[idx + 1].durationSec!)}` : ''}</p>}
+            <div className="rs-facts">
+              {step.pace ? <Qty size={run.lead === 'pace' && step.kind === 'run' ? 'l' : 's'} v={fmtPace(step.pace)} u="/km" /> : null}
+              {step.zone ? zoneChip(step.zone) : null}
+            </div>
+            <p className="set-tip">{step.effort}</p>
+            {after && <p className="rs-next">Next: <b>{after.label}</b> · {stepAmount(after)}</p>}
+            <div className="rs-ctl">
+              <button className="glass-btn" onClick={togglePause} aria-label={paused ? 'Resume' : 'Pause'}>{paused ? <Icon n="play" s={20} /> : <Icon n="pause" s={20} />}</button>
+              <button className="btn lime" onClick={next}>{step.distanceM ? 'Rep done' : idx >= n - 1 ? 'Finish' : 'Next step'} <Icon n="skip" s={16} /></button>
+            </div>
           </div>
         )}
 
         {mode === 'log' && (
-          <div className="stack gap-16 stagger">
-            <h2 className="display d-l">Log your run</h2>
-            <p className="muted small">Ran with your watch? Enter its distance, time and average heart rate.</p>
-            <div className="card stack gap-12">
-              <div className="row between"><span className="muted">Distance (km)</span><div style={{ width: 160 }}><Stepper value={dist} step={0.1} decimals={1} onChange={setDist} /></div></div>
-              <div className="row between"><span className="muted">Time (min)</span><div style={{ width: 160 }}><Stepper value={mins} step={1} onChange={setMins} /></div></div>
-              {dist && mins ? <div className="row between"><span className="muted">Average pace</span><span className="num lime">{fmtPace((mins * 60) / dist)} /km</span></div> : null}
-              <div className="row between"><span className="muted">Avg heart rate <span className="tiny dim">optional</span></span><div style={{ width: 160 }}><Stepper value={hr} step={1} placeholder="bpm" onChange={setHr} /></div></div>
-              {hr && hasZones ? (() => { const z = zoneOf(p.hr, hr)!; const ok = run.lead === 'hr' ? z <= run.zone : true
-                return <div className="row between"><span className="muted">Zone</span><span className={`zone-pill z${z}`}>Zone {z}{run.lead === 'hr' ? (ok ? ' · on target' : ` · above zone ${run.zone}`) : ''}</span></div> })() : null}
+          <div className="set-body rs-body" key="log">
+            <span className="set-eyebrow">{startAt ? <><span className="ok"><Icon n="check" s={12} /></span>{fmtClock(elapsed)} run</> : 'Your watch'}</span>
+            <h2 className="display d-l set-name">Log your run</h2>
+            <div className="tile rs-form">
+              <div className="rs-row"><span className="lbl">Distance</span><Stepper value={dist} step={0.1} decimals={1} placeholder="km" onChange={setDist} /><span className="u">km</span></div>
+              <div className="rs-row"><span className="lbl">Time</span><Stepper value={mins} step={1} placeholder="min" onChange={setMins} /><span className="u">min</span></div>
+              {dist && mins ? <div className="rs-row"><span className="lbl">Average pace</span><Qty size="s" v={fmtPace((mins * 60) / dist)} u="/km" /></div> : null}
+              <div className="rs-row"><span className="lbl">Avg heart rate</span><Stepper value={hr} step={1} placeholder="bpm" onChange={setHr} /><span className="u">bpm</span></div>
+              {hr && hasZones ? (() => {
+                const z = zoneOf(p.hr, hr)!
+                const ok = run.lead === 'hr' ? z <= run.zone : true
+                return <div className="rs-row"><span className="lbl">Zone</span><span className={`rs-tag ${ok ? '' : 'warn'}`}>Zone {z}{run.lead === 'hr' ? (ok ? ' · on target' : ` · above zone ${run.zone}`) : ''}</span></div>
+              })() : null}
             </div>
-            {hr && hasZones && run.lead === 'hr' && zoneOf(p.hr, hr)! > run.zone && <Why tone="warn" icon="warn">Above zone {run.zone} on average. Next time, start slower and walk the hills: the pace will come down by itself as your base grows.</Why>}
-            <div className="stack gap-8">
-              <span className="small">How did it feel?</span>
-              <div className="rpe-row">
-                {[[3, 'Very easy'], [5, 'Easy'], [7, 'Steady'], [8, 'Hard'], [10, 'All out']].map(([v, l]) => (
-                  <button key={v} className={`rpe ${rpe === v ? 'on' : ''}`} onClick={() => { haptic.pick(); setRpe(v as number) }}>{v}<small>{l}</small></button>
-                ))}
-              </div>
-              {run.type !== 'intervals' && rpe >= 7 && <Why tone="warn" icon="warn">Easy runs should feel easy. If this was hard, slow down next time: the easy pace protects your next lift.</Why>}
+            {hr && hasZones && run.lead === 'hr' && zoneOf(p.hr, hr)! > run.zone && <Why tone="warn" icon="warn">Above zone {run.zone} on average. Next time, start slower and walk the hills: the pace comes down as your base grows.</Why>}
+            <span className="rs-lbl">How did it feel?</span>
+            <div className="rpe-row rs-rpe">
+              {FEEL.map(([v, l]) => (
+                <button key={v} className={`rpe ${rpe === v ? 'on' : ''}`} aria-pressed={rpe === v} onClick={() => { haptic.pick(); setRpe(v) }}>{v}<small>{l}</small></button>
+              ))}
             </div>
+            {run.type !== 'intervals' && rpe >= 7 && <Why tone="warn" icon="warn">Easy runs should feel easy. If this was hard, slow down next time: the easy pace protects your next lift.</Why>}
+            <button className="btn lime" onClick={save}>Save run</button>
           </div>
         )}
       </div>
 
-      <div className="player-foot stack gap-8">
-        {mode === 'brief' && <>
-          <button className="btn lime" onClick={begin}><Icon n="play" s={16} /> Start guided run</button>
-          <button className="btn ghost" onClick={() => { haptic.tap(); setMode('log') }}>I ran with my watch · log it</button>
-        </>}
-        {mode === 'live' && <div className="row gap-8">
-          <button className="btn" style={{ width: 64, flex: 'none' }} onClick={togglePause} aria-label="Pause">{paused ? <Icon n="play" s={18} /> : <Icon n="pause" s={18} />}</button>
-          <button className="btn primary grow" onClick={next}>{step?.distanceM ? 'Rep done' : idx >= run.steps.length - 1 ? 'Finish' : 'Next step'} <Icon n="skip" s={16} /></button>
-        </div>}
-        {mode === 'log' && <button className="btn lime" onClick={save}>Save run</button>}
-      </div>
+      {/* The whole run: what the v1.6 brief showed, one tap away */}
+      <Sheet open={sheet === 'steps'} onClose={() => setSheet(null)}>
+        <div className="set-sheet stack gap-12">
+          <div className="row between gap-12">
+            <span className="display d-m">{session.title}</span>
+            <Qty size="s" v={run.distanceKm} u="km" />
+          </div>
+          <Why icon="calendar">{session.why}</Why>
+          {session.adjustNote && <Why tone="lime" icon="spark">{session.adjustNote}</Why>}
+          <CoachNotes notes={session.notes} />
+          <div className="goal-card">
+            <span className="eyebrow">Coach’s goal</span>
+            <p style={{ lineHeight: 1.5 }}><Gloss text={run.goal} /></p>
+          </div>
+          <div className="target-grid">
+            <Target lead={run.lead === 'hr'} label="Heart rate" val={`Zone ${run.zone}`}
+              sub={hasZones ? zoneText(p.hr, run.zone) : 'Set your zones'} onClick={openZones} />
+            <Target lead={run.lead === 'pace'} label={run.type === 'intervals' ? 'Rep pace' : 'Pace guide'}
+              val={lead?.pace ? fmtPace(lead.pace) : 'By feel'} sub={run.lead === 'pace' ? 'per km, every rep' : 'per km, changes with the day'} />
+            <Target label={run.type === 'intervals' ? 'Distance' : 'Time'} val={run.type === 'intervals' ? `${run.distanceKm} km` : `${run.totalMin} min`} sub={run.type === 'intervals' ? `about ${run.totalMin} min` : `about ${run.distanceKm} km`} />
+          </div>
+          {!hasZones && (
+            <button className="tile row gap-12" onClick={openZones}>
+              <span className="ico-circle sm"><Icon n="heart" s={18} /></span>
+              <span className="grow small"><b>Set your heart-rate zones.</b> <span className="muted">30 seconds. Until then, the talk test: {ZONE_INFO[run.zone].feel.toLowerCase()}.</span></span>
+              <Icon n="chevron" s={16} />
+            </button>
+          )}
+          <Why>{run.paceWhy}</Why>
+          <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => { haptic.tap(); setSheet('why') }}>Why your heart rate moves from day to day</button>
+          <div className="tile rs-steps">
+            {run.steps.map((st, k) => (
+              <div key={k} className={`li ${mode === 'live' && k === idx ? 'cur' : ''} ${mode === 'log' || (mode === 'live' && k < idx) ? 'done' : ''}`}>
+                <span className={`step-bar ${st.kind}`} />
+                <div className="grow stack"><span className="t">{st.label}</span><span className="s">{st.zone ? `Zone ${st.zone} · ` : ''}{st.effort}</span></div>
+                <span className="num small">{stepAmount(st)}{st.pace ? <span className="dim"> · {fmtPace(st.pace)}</span> : null}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </Sheet>
       <Sheet open={sheet === 'zones'} onClose={() => setSheet(null)}><HrSetupForm value={p.hr} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
       <Sheet open={sheet === 'why'} onClose={() => setSheet(null)}><HrWhy /></Sheet>
       <Sheet open={sheet === 'leave'} onClose={() => setSheet(null)}>
@@ -196,13 +229,34 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
   )
 }
 
-function Target({ label, val, sub, lead, onClick }: { label: string; val: string; sub: string; lead?: boolean; onClick?: () => void }) {
+/** Diogo on the treadmill, full bleed behind the run. It pauses with the run; reduced motion keeps the still. */
+function RunMedia({ paused }: { paused: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const v = ref.current
+    if (!v) return
+    if (paused) v.pause(); else v.play().catch(() => {})
+  }, [paused])
   return (
-    <button className={`target ${lead ? 'lead' : ''}`} onClick={onClick} style={{ textAlign: 'left', color: 'inherit' }}>
+    <div className="set-media rs-media" aria-hidden="true">
+      {reducedMotion()
+        ? <img src="/media/run.jpg" alt="" />
+        : <video ref={ref} src="/media/run.mp4" poster="/media/run.jpg" muted loop playsInline autoPlay preload="auto" />}
+    </div>
+  )
+}
+
+/** One target of the run. Only the heart-rate one does something (it opens the zones), so only it is a button. */
+function Target({ label, val, sub, lead, onClick }: { label: string; val: string; sub: string; lead?: boolean; onClick?: () => void }) {
+  const inner = (
+    <>
       {lead && <span className="lead-tag">Lead</span>}
       <span className="tiny dim">{label}</span>
       <span className="val">{val}</span>
       <span className="sub">{sub}</span>
-    </button>
+    </>
   )
+  return onClick
+    ? <button className={`target ${lead ? 'lead' : ''}`} onClick={onClick} style={{ textAlign: 'left', color: 'inherit' }}>{inner}</button>
+    : <div className={`target ${lead ? 'lead' : ''}`}>{inner}</div>
 }

@@ -1,0 +1,59 @@
+/* v1.7 run player (RunSession.tsx): the set screen's frame (styles.css 18b, Workout.tsx) with Diogo's run clip.
+   The clip fills the top, the words sit at the bottom on the ground, one lime action. Nothing here restyles the set
+   screen itself: every rule is scoped to .run-screen. */
+
+/* The clip: Diogo on the treadmill. It ends where the words start, faded into the ground. */
+.run-screen .set-media { inset: 0 0 30% 0; }
+.run-screen .set-media video, .run-screen .set-media img { object-position: 50% 38%; }
+.run-screen .set-media::after { background: linear-gradient(180deg, rgba(12, 13, 14, .5) 0%, rgba(12, 13, 14, 0) 16%, rgba(12, 13, 14, 0) 46%, rgba(12, 13, 14, .78) 76%, var(--bg) 100%); }
+.run-screen.rs-log .set-media { inset: 0 0 56% 0; }   /* the log form is taller: the clip steps back */
+.run-screen.paused .set-media video, .run-screen.paused .set-media img { opacity: .55; filter: blur(4px); }
+
+/* The words scroll when the form outgrows a short phone; the body stays bottom aligned */
+.rs-scroll { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none; }
+.rs-scroll::-webkit-scrollbar { display: none; }
+.rs-scroll > .set-body { margin-top: auto; padding-top: 24px; }
+
+/* The numbers under the big one: total time, distance, pace, the zone (a quiet glass chip, never the zone color) */
+.rs-facts { margin-top: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.rs-facts .qty { text-shadow: 0 1px 8px rgba(12, 13, 14, .5); }
+.rs-zone.chip.glass { height: 36px; padding: 0 14px; gap: 6px; font-size: 13px; }
+.rs-zone.chip.glass svg { flex: none; }
+.run-screen.paused .rs-clock .num { color: var(--muted); }
+
+/* Next step, then the controls: pause (glass) and the one lime action */
+.rs-next { margin-top: 10px; font: 400 14px/1.35 var(--text); color: var(--muted); }
+.rs-next b { color: var(--ink); font-weight: 700; }
+.rs-ctl { margin-top: 20px; display: flex; gap: 10px; }
+.rs-ctl .glass-btn { width: 56px; height: 56px; border-radius: var(--r-btn); }
+.rs-ctl .glass-btn::after { border-radius: inherit; }
+.rs-ctl .btn.lime { flex: 1; min-width: 0; }
+
+/* The log: a card of rows over the clip, then the feel, then Save */
+.rs-form { margin-top: 16px; padding: 2px 16px; background: rgba(22, 24, 26, .92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.rs-row { display: flex; align-items: center; gap: 10px; min-height: 58px; }
+.rs-row + .rs-row { box-shadow: inset 0 1px 0 var(--line); }
+.rs-row .lbl { flex: 1; min-width: 0; font: 700 15px/1.25 var(--text); color: var(--ink); }
+.rs-row .stepper { flex: none; width: 140px; background: var(--card-2); box-shadow: none; }
+.rs-row .stepper button { width: 40px; color: var(--ink-2); }
+.rs-row > .u { flex: none; width: 30px; font: 400 13px/1 var(--text); color: var(--muted); }
+.rs-row > .qty { margin-right: 40px; }
+.rs-tag { margin-right: 40px; font: 700 14px/1.2 var(--text); color: var(--cyan-ink); }
+.rs-tag.warn { color: var(--red); }
+.rs-body > .why { margin-top: 12px; }
+.rs-lbl { margin-top: 18px; font: 700 12px/1.2 var(--text); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.rs-rpe { margin-top: 10px; }
+.rs-rpe .rpe { height: 64px; gap: 5px; background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px var(--glass-ring); font-size: 22px; font-stretch: var(--wdth-num-s); color: var(--ink); }
+.rs-rpe .rpe small { font-size: 9px; color: var(--muted); }
+.rs-rpe .rpe.on { background: var(--cyan); box-shadow: none; color: #000; }
+.rs-rpe .rpe.on small { color: rgba(0, 0, 0, .7); }
+
+/* The whole run, in the sheet: every step in one tile, the current one in cyan, the done ones faded */
+.rs-steps { padding: 2px 16px; }
+.rs-steps .li { align-items: stretch; }
+.rs-steps .li > .num { align-self: center; flex: none; white-space: nowrap; }
+.rs-steps .t { font: 700 15px/1.25 var(--text); color: var(--ink); }
+.rs-steps .s { margin-top: 2px; font: 400 13px/1.35 var(--text); color: var(--muted); }
+.rs-steps .li.cur .t { color: var(--cyan); }
+.rs-steps .li.done { opacity: .5; }
+.set-sheet .tile.row { text-align: left; }

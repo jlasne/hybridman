@@ -3,7 +3,8 @@ import { iso, mondayOf, todayLocal, addDays, dateOf, weekIndexOf } from './engin
 import { weekPlan } from './engine/plan'
 import { suggest } from './engine/progress'
 import { zones } from './engine/hr'
-import type { AppState, Log, Profile, WeekOverride, SessionId, ExerciseLog, TrackedMetric, MetricEntry } from './engine/types'
+import { applyFuel, migrateFuel, startNutrition, type FuelPatch } from './engine/fuel'
+import type { AppState, Log, Profile, WeekOverride, SessionId, ExerciseLog, TrackedMetric, MetricEntry, NutritionData } from './engine/types'
 
 const KEY = 'hybridman.v1'
 
@@ -11,8 +12,8 @@ const KEY = 'hybridman.v1'
 // stays optional in AppState so those saves and backups load unchanged.
 const EMPTY: AppState = { version: 1, profile: null, logs: [], weeks: {}, skipped: {} }
 
-type Action =
-  | { t: 'profile'; p: Profile }
+export type Action =
+  | { t: 'profile'; p: Profile; n?: NutritionData } // a new member: everything else starts empty. n: startNutrition() (engine/fuel.ts)
   | { t: 'patch'; p: Partial<Profile> }
   | { t: 'log'; log: Log }
   | { t: 'week'; w: number; ov: WeekOverride }
@@ -24,11 +25,12 @@ type Action =
   | { t: 'entryDel'; id: string }
   | { t: 'dismiss'; key: string }
   | { t: 'set'; patch: Partial<Pick<AppState, 'reminders' | 'lastBackup'>> }
+  | { t: 'fuel'; patch: FuelPatch } // body and nutrition: every patch helper of engine/fuel.ts returns one
   | { t: 'reset' }
 
 function reducer(s: AppState, a: Action): AppState {
   switch (a.t) {
-    case 'profile': return { ...EMPTY, profile: a.p }
+    case 'profile': return { ...EMPTY, profile: a.p, ...(a.n ? { nutrition: a.n } : {}) }
     case 'patch': return s.profile ? { ...s, profile: { ...s.profile, ...a.p } } : s
     case 'log': return { ...s, logs: [...s.logs.filter((l) => l.key !== a.log.key), a.log] }
     case 'week': return { ...s, weeks: { ...s.weeks, [a.w]: a.ov } }
@@ -40,14 +42,15 @@ function reducer(s: AppState, a: Action): AppState {
     case 'entryDel': return { ...s, entries: (s.entries ?? []).filter((e) => e.id !== a.id) }
     case 'dismiss': return { ...s, dismissed: { ...(s.dismissed ?? {}), [a.key]: true } }
     case 'set': return { ...s, ...a.patch }
-    case 'reset': return EMPTY
+    case 'fuel': return applyFuel(s, a.patch)
+    case 'reset': return EMPTY // body and nutrition go with everything else
   }
 }
 
 function load(): AppState {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...EMPTY, ...JSON.parse(raw) }
+    if (raw) return migrateFuel({ ...EMPTY, ...JSON.parse(raw) }, iso(todayLocal())) // dates a v1.7 preview goal (engine/fuel.ts)
   } catch { /* first launch */ }
   return EMPTY
 }
@@ -135,5 +138,9 @@ export function buildDemo(p: Profile): AppState {
   const entries = profile.mode === 'hybrid' && profile.fiveK
     ? [{ id: 'd1', metricId: 'race-5', date: start, value: profile.fiveK + 45 }, { id: 'd2', metricId: 'race-5', date: iso(addDays(today, -2)), value: profile.fiveK }]
     : []
-  return { ...EMPTY, profile, logs, entries }
+  // The calorie card on the demo: her own body numbers, or a 30-year-old man of 180 cm and 82 kg, the health screen
+  // answered "None of these" on the first day. A loss goal still waits for its check-in, as for a real member.
+  const body = profile.body ?? { sex: 'male' as const, age: 30, heightCm: 180, weightKg: 82 }
+  const nutrition = startNutrition(body, [], start)
+  return { ...EMPTY, profile: { ...profile, body }, logs, entries, ...(nutrition ? { nutrition } : {}) }
 }

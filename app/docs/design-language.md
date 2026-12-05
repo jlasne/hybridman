@@ -3,9 +3,11 @@
 Set once, before any screen. Every screen follows these rules, so the app reads as one product.
 Code: `src/styles.css` (tokens, background, press, components), `src/ui/kit.tsx` (icons, the split H, haptics).
 Reference: Health Class (`healthclass/docs/design-language.md`) for how an app breathes. We copy its principles, never
-its colors: Hybridman stays black, with its own lime, cyan and blue.
+its colors: Hybridman stays near-black, with its own lime, cyan and blue.
 
 Status: proposal, 2026-12-04. Rollout: build 1 onboarding question and Today first, validate, then extend.
+v1.7 update, 2026-12-05: the ground lifts to #0C0D0E, grey cards return (section 2), icons move to Phosphor (section 6),
+3 tabs in a floating pill (section 15), the new welcome and onboarding flow (13.4, 13.8).
 
 ## 0. Why v2
 
@@ -21,17 +23,20 @@ v1 has the right brand and no system:
 v2 fixes it with 4 ideas: transparent first, one lime element per screen, a still background with light, and motion and
 haptics scaled to how rare the moment is.
 
-## 1. Palette: black, lime for the next action, cyan for structure, blue to balance
+## 1. Palette: a near-black ground, lime for the next action, cyan for structure, blue to balance
 
-Black carries the app. White is words and strength. Lime is the next action. Cyan is structure and running. Blue
+The ground (#0C0D0E, a lifted near-black with a cool hint) carries the app. Pure black stays only as ink on a lime or
+cyan fill, and in shades and scrims. White is words and strength. Lime is the next action. Cyan is structure and running. Blue
 balances. Red is safety only. Nothing else: no orange, purple, gold or green, in a card, a chart or a badge.
 
 | Role | Token | Hex | Use |
 |---|---|---|---|
-| Ground | `--bg` (`--black`) | #000000 | every screen, the status bar |
-| Raise | `--raise` | #0D0D0D | sheets, the tab bar under its blur |
-| Well | `--well` (`--surface`) | #121212 | quiet fills: inputs, steppers, the inside of a day circle |
-| Well 2 | `--well-2` (`--s2`, `--gray-900`) | #1A1A1A | tracks (progress, slider), a pressed row |
+| Ground | `--bg` | #0C0D0E | every screen, the status bar, the Android window and splash, theme-color |
+| Card | `--card` (`--raise`) | #16181A | tiles, answer cards, sheets, chips on the ground |
+| Card 2 | `--card-2` (`--well`, `--surface`) | #1F2225 | inside a card: icon circles, steppers, inputs, thumbnails; a pressed tile; tiles inside a sheet |
+| Card 3 | `--card-3` (`--well-2`, `--s2`, `--gray-900`) | #2A2D31 | tracks (progress, slider), empty dots, what sits inside a tile in a sheet |
+| Line | `--line` | rgba(255,255,255,.07) | dividers inside a card |
+| Ink on a fill | `--black` | #000000 | words and checks on lime or cyan only; never a ground |
 | Hairline | `--hair` / `--hair-2` (`--stroke`) | rgba(255,255,255,.08) / .14 | lines between rows / rings of answers, chips, inputs |
 | Ink | `--ink`, `--ink-2`, `--muted`, `--dim` | #FFFFFF / #D4D4D4 / #959595 / #858585 | titles and numbers / body / second line / metadata |
 | Faint | `--faint` (`--gray-2`) | #6B6B6B | chevrons, dots, empty glyphs: never words |
@@ -64,24 +69,33 @@ black, for shapes and big numbers; blue words use blue-ink (11.6:1). Muted #9595
 well-2. Dim #858585 is 5.7:1 on black and 4.7:1 on well-2. Faint #6B6B6B is 3.9:1, so it never carries words: v1's
 `.dim`, inactive tab labels and table heads move to `--dim` or `--muted`. On every tint, white is 16:1 or more, cyan
 7.8:1 or more, muted 5.3:1 or more. A disabled next action (lime-dk on lime-off) is 10.8:1. The glows stay at alpha .18
-or less, so muted words over them keep 5.2:1.
+or less, so muted words over them keep 5.2:1. On the v1.7 ground (#0C0D0E) white is 19.5:1, muted 6.5:1 and dim
+(#8C8C8C) 5.8:1; on a card (#16181A) muted is 5.9:1 and dim 5.3:1; on card-2 (#1F2225) muted is 5.3:1 and dim 4.8:1.
 
-## 2. Shapes: transparent first
+## 2. Shapes: cards return
 
-Content sits on black. A visible shape is there to catch the eye, so only 4 things get one:
-1. the lime button (the next action),
-2. today's session hero on Today (photo or muted video, 24 px corners, the only card on the screen),
-3. a chosen answer (a cyan ring on a cyan tint),
-4. day circles (week strip, calendar, days picker).
+v1.7: grey cards on the near-black ground (STNDR's craft). A tab page is a stack of tiles, so the screen fills to the
+pill bar with real content, never an empty bottom third.
 
-Plus, when the screen needs calm, one blue shape: the rest day, the deload week.
+- **Tile** (`.tile`): `--card`, 16 px corners, 16 px padding, a 1 px ring at 5% white and a 1 px light on its top edge.
+  No border color, no shadow. A tile that opens something is a `<button class="tile">`: pressed, it sinks to 98% and
+  fills with card-2.
+- **Inside a tile:** rows (`.li`, 56 px or taller) with a 1 px `--line` between them; icon circles (`.ico-circle`, 52 or
+  36 px, card-2); a second action as `.btn.soft` (card-2). A tile's foot (`.tile-foot`) sits on a line.
+- **Photo tile** (`.tile-photo`): Diogo's photo under a fade to the ground, the words at the bottom. The Program card,
+  an exercise without a video. Today's session hero stays the larger photo card (24 px corners).
+- **Stat tile** (`.stat-tile`): an icon, then at the bottom a number with its unit, its label, one sub line. 2 to a row
+  (`.tile-grid`), `.wide` takes the row. Deloads and rest: `.tone-blue`.
+- **Answer card** (`.answer-card`): one answer, 64 px, an icon circle, the label, a tick. Chosen: a cyan tint and a 2 px
+  cyan ring.
+- **In a sheet** (the sheet is card grey): tiles and answers step up to card-2, what sits inside them to card-3.
 
-Lists are rows on black with a hairline between them. No bordered #121212 cards: `.card`, `.stat`, `.target`,
-`.zone-row`, `.feel-opt` and the Today prompts (week adjusted, reminders, backup) become rows. A row is 56 px or taller,
-14 px top and bottom, a cyan or ink-2 icon on the left, a faint chevron on the right when it opens something. Pressed,
-it fills with well-2 edge to edge.
+Still shapes, on top of the cards: the lime button (one per screen), a chosen answer (cyan), the day circles, and one
+blue shape when the screen needs calm (the rest day, the deload week).
 
-Sheets are surfaces, not shapes: `--raise`, 28 px top corners, a grabber, no border.
+Lists outside a tile stay rows with a hairline between them (v1.6 screens not yet moved to tiles).
+
+Sheets: `--card`, 28 px top corners, a grabber, no border.
 
 Layout: 18 px side gutter (16 px under 370 px wide), 28 px between sections, 44 px minimum tap target, works at 360 px
 wide, never a sideways scroll.
@@ -92,7 +106,7 @@ that leads to an empty promise.
 ## 3. Five motifs, repeated
 
 1. **The lanes.** Lime, cyan, blue, left to right (`--grad-lanes`). Two forms. The fill: progress lines, the onboarding
-   bar, the build load, the 18 x 3 px tick over the active tab, the word that replaces "Iron" on the welcome. The lane
+   bar, the build load, "Hybrid" in the welcome title. The lane
    line: a 1 px track with a tick at each step, like lane markings: the 5-week block, the gap chart's axis. Never a button
    fill, never on a shape taller than 6 px (text excepted).
 2. **The split H.** The logo: one solid leg for strength, three lanes for endurance. It gives 2 glyphs: `leg` (one solid
@@ -132,14 +146,16 @@ recolor the leg, outline the mark or set it on lime or cyan.
 
 ## 6. Icons
 
-One family (`Icon` in kit.tsx): 24 grid, 1.8 px line, round ends and joins. Sizes: 22 in the tab bar, 20 in rows and
-header buttons, 26 in answers, 16 in a why line, 14 inside a day circle. Color: ink-2 by default; cyan for structure (an
-answer's icon, a row's icon, a warning-free notice); white when active; black on a lime or cyan fill. Active tab: the
-icon in white with a 16% fill, the lane tick above it. Header buttons (back, support, profile): 40 px circles, no fill, a
-hair-2 ring.
+One family: Phosphor (`@phosphor-icons/react`), mapped by name in `Icon` (kit.tsx), so screens write `<Icon n="today" />`
+and never import Phosphor directly. Weight: fill for the solid glyphs that carry meaning (the tab icons, a session's kind,
+a done check), bold for lines and actions (chevrons, back, search, play). One weight per glyph, set in the map, so a
+glyph looks the same everywhere. Sizes: 22 in the tab bar, 20 in rows and header buttons, 22 in answers and stat tiles,
+16 in a why line, 14 inside a day circle. Color: ink by default inside a tile; cyan for structure (an answer's icon, a
+row's icon); white when active; black on a lime or cyan fill; blue-ink for deloads and rest. Active tab: the icon and
+its label in white on a 14% white inner pill. Header buttons (back, support, profile): 40 px circles, no fill, a hair-2
+ring; inside a tile, a card-2 fill and no ring.
 
-Two glyphs to add, from the split H: `leg` `<rect x="9" y="4" width="6" height="16" rx="3" fill="currentColor" stroke="none" />`
-and `lanes` `<path d="M7 4v16M12 4v16M17 4v16" />`.
+The split H stays our own mark (`Mark` in kit.tsx): Phosphor never replaces the logo.
 
 ## 7. Type
 
@@ -322,15 +338,12 @@ pauses when the app is hidden or the screen leaves. Reduced motion: the poster s
 
 ### 13.4 Welcome
 
-Diogo's video full bleed, a black gradient from 62% down. The split H and the wordmark top left. Then, bottom aligned:
-- the eyebrow "Muscles & Miles";
-- the hero title, 52 px: "You want to be an" on line 1; "IRONMAN" on line 2, "Iron" in white at 45%. At 700 ms a 4 px
-  white line strikes "Iron" left to right (360 ms). At 1000 ms "Hybrid" drops in above it in the lane fill, then the
-  sheen crosses it once;
-- "Run miles. Build muscle." in 17 px ink-2;
-- "The next complete athlete is *you*." in D3, "you" in serif;
-- the lime button "Build my plan", rising at 420 ms, a light crossing it once at 2200 ms.
-No fine print under the button. No progress bar on this screen.
+v1.7. Diogo's run clip full bleed (`/media/run.mp4`), a fade to the ground from 62% down. The split H top left. Then,
+bottom aligned, two sentences and one button:
+- the title, in two parts: "You can be *more* than an athlete." (the lead, "more" in serif), then "Become a Hybridman."
+  (the hero, condensed caps, "Hybrid" in the lane fill). The whole title reads as one sentence to a screen reader;
+- the lime button "Build my plan", a light crossing it once.
+No eyebrow, no sub line, no fine print under the button. No progress bar on this screen.
 
 ### 13.5 The gap
 
@@ -367,26 +380,31 @@ week. No button. Reduced motion: every line checked at once, a 1200 ms hold.
 
 ### 13.8 The flow this doc assumes
 
-From the founder's notes of 2026-12-04. The question list belongs to the product; each screen follows its kind above.
+v1.7 (signup v3, `screens/Onboarding.tsx`). The question list belongs to the product; each screen follows its kind
+above. No sub lines under the questions: a helper is 1 short line at most.
 
-| Screen | Kind | Note |
-|---|---|---|
-| Welcome | video | the struck title, one lime button, no fine print |
-| What do you train | single pick | strength, or strength and running |
-| What leads | single pick | hybrid only |
-| Do you race | single pick | not now, I plan to, I have a date; a date opens the race and the day |
-| Your days | days | 7 circles, hours per week, minutes per session |
-| Where do you train | single pick | gym, home, dumbbells |
-| Your running | number | only when running is in the plan |
-| Your lifts | number | squat, bench, deadlift; optional; they set the loads |
-| Where did you find us | chips | attribution, a cyan "Skip" link |
-| Your gap | chart | today and week 12 |
-| Your first name | text | one field, a cyan "Skip" link |
-| Build | video and load | no button |
-| Your week | reveal and calendar | one lime button |
+| # | Screen | Kind | Note |
+|---|---|---|---|
+| 1 | Welcome | video | "You can be more than an athlete. Become a Hybridman." and the lime "Build my plan" |
+| 2 | What do you train for | single pick | strength only, strength first, balanced, running first; each with its lifts and runs on her days |
+| 3 | Trained with a coach before | single pick | personal coach, app or program, my own training, starting out; sets the experience level |
+| 4 | Where do you train | single pick | gym, home, dumbbells; each with its number of moves |
+| 5 | Your days | days | 7 circles, sessions and hours per week |
+| 6 | A competition | chips, then a date | the family, the kind, the date or "No date yet"; "No competition for now" opens the target |
+| 7 | A target | chips | only with no competition; the goal and 10, 15 or 20 weeks, ending on a deload week |
+| 8 | Your next weeks | chart | the plan's load week by week (no estimate), with its sessions, hours and deloads |
+| 9 | Your sex | single pick | "Stays on this phone" |
+| 10 | Age, height, weight | number dials | one per screen; ft and lb under the metric number |
+| 11 | Goal weight | number dial | "Keep my weight" as the cyan link |
+| 12 | Where did you find us | chips | attribution, a cyan "Skip" link |
+| 13 | Your first name | text | lime "Build my plan", a cyan "Skip" link |
+| 14 | Build | video and load | no button |
+| 15 | Your week (reveal) | calendar | the lime "Set my starting numbers" |
+| 16 | The numbers guide | one question per screen | `screens/Guide.tsx`: the best set on each main lift, how long she runs non-stop, each with "I don't know"; then Today |
 
-"How long have you been lifting" leaves the flow (founder's call); the experience level then comes from the maxes or a
-default set by the engine.
+The hard gate: until the guide is done, starting a session opens the guide (App.tsx, `needsSetup` in engine/guide.ts).
+A member who signed up before v1.7 never sees it: the v1.6 check-in asks a missing lift. Body numbers stay on the phone: never in support
+metadata.
 
 ## 14. CSS tokens
 
@@ -396,11 +414,13 @@ engine falls back to `ease`.
 
 ```css
 :root {
-  /* ground and neutrals */
-  --bg: #000; --black: #000; --white: #fff;
-  --raise: #0D0D0D;
-  --well: #121212; --surface: var(--well);
-  --well-2: #1A1A1A; --s2: var(--well-2); --gray-900: var(--well-2);
+  /* ground and neutrals (v1.7: the near-black ground and the grey cards; every v1 name stays an alias) */
+  --bg: #0C0D0E; --black: #000; --white: #fff;   /* --black: ink on lime or cyan only, never a ground */
+  --card: #16181A; --card-2: #1F2225; --card-3: #2A2D31;
+  --card-ring: rgba(255, 255, 255, .05); --card-hi: rgba(255, 255, 255, .04); --line: rgba(255, 255, 255, .07);
+  --raise: var(--card);
+  --well: var(--card-2); --surface: var(--card-2);
+  --well-2: var(--card-3); --s2: var(--card-3); --gray-900: var(--card-3);
   --hair: rgba(255, 255, 255, .08); --hair-2: rgba(255, 255, 255, .14); --stroke: var(--hair-2);
   --ink: #FFFFFF; --ink-2: #D4D4D4; --muted: #959595; --gray: var(--muted); --dim: #858585;
   --faint: #6B6B6B; --gray-2: var(--faint); /* 3.9:1: never words */
@@ -622,12 +642,10 @@ button.li:active::before { opacity: 1; transition-duration: 60ms; }
 .ws-dot:empty, .ws-dot.rest { border-color: transparent; }
 .ws-dot:empty::after, .ws-dot.rest::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--blue); }
 
-/* ---------- Tabs: white when on, the lane tick above */
-.tabs { background: rgba(0, 0, 0, .78); border-top: 0; box-shadow: inset 0 .5px 0 var(--hair-2); }
-.tab { color: var(--muted); }
-.tab.on, .tab.on svg { color: var(--ink); }
-.tab-ico::after { content: ""; position: absolute; left: 50%; top: -9px; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: var(--grad-lanes); opacity: 0; transform: scaleX(.3); transition: opacity 180ms linear, transform 320ms var(--out); }
-.tab.on .tab-ico::after { opacity: 1; transform: none; }
+/* ---------- Tabs (v1.7): 3 tabs in a floating pill; the active one white on a 14% white inner pill (section 15) */
+.pill-tabbar { position: absolute; left: 16px; right: 16px; bottom: calc(var(--bottom) + 12px); height: 64px; padding: 4px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border-radius: 32px; background: rgba(28, 30, 33, .78); backdrop-filter: blur(24px) saturate(140%); box-shadow: inset 0 0 0 1px var(--hair), 0 12px 32px -12px rgba(0, 0, 0, .7); }
+.pill-tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 28px; color: var(--muted); font: 700 11px/1 var(--text); }
+.pill-tab.on { background: rgba(255, 255, 255, .14); color: var(--ink); }
 
 /* ---------- Header buttons, toast, sheet */
 .icon-btn, .me-btn { border: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--hair-2); color: var(--ink); transition: scale var(--t-press) var(--spring-press); }
@@ -642,3 +660,39 @@ button.li:active::before { opacity: 1; transition-duration: 60ms; }
   .bg-video video { display: none; }
 }
 ```
+
+## 15. Navigation (v1.7)
+
+Three tabs, founder's call: **Today**, **Program**, **Dashboard**. They sit in a floating pill (`.pill-tabbar`), 64 px
+tall, 16 px from the screen edges and 12 px above the safe area, over a blur. Each tab is a Phosphor icon (22 px, fill)
+over its label (11 px Hanken 700). The active tab is white on a 14% white inner pill; the others are muted. No lime, no
+lane tick. A tap on another tab gives a `pick` haptic; a tap on the active tab does nothing. The screens clear the pill
+(`.app.pill-nav .screen`), so the last tile never hides under it. Tab page titles run condensed, 36 px, with no lanes
+under them.
+
+| Tab | Icon | Holds |
+|---|---|---|
+| Today | `today` (a barbell) | today's session, the week strip, Support (its unread count sits on this tab), the avatar to Profile |
+| Program | `program` (layers) | 3 views on a segmented control: Week, Plan, Exercises |
+| Dashboard | `dashboard` (4 tiles) | progress, the countdown to the competition or target |
+
+**Program.** The segmented control (`.seg.prog-seg`) switches 3 views; Week is the default.
+- **Week:** a head tile (this week, next week or week N; the dates as "Dec 7 to 13"; the 5-week block bar; sessions and
+  hours), the week's focus lines, the travel toggle, then 7 days. A day is its date and its session tiles (each with
+  its why line), or a quiet "Rest" line with the blue dot. A tap opens the session preview (a sheet); a logged session
+  opens its log.
+- **Plan:** the program on Diogo's photo (its name, its line, the block bar), 2 to 4 stat tiles (this week, to your
+  deload in blue, your sessions, how your plan works), then "Weeks ahead": this week and the 5 after it, plus the
+  competition or target week, each a row that opens that week.
+- **Exercises:** the search, the filter chips ("In your program" first, then All and the patterns), one tile of moves.
+  A row opens the exercise on top.
+
+**Exercise page.** Pushed from the right over the tab (`.player`). Diogo's video, or the name on a gym photo when there
+is none; "In your week" with the session, today's load and its why; Diogo's 3 cues; the alternatives. An alternative
+opens on top of it: the pages stack.
+
+**Android Back**, top layer first: a sheet closes; then the guide goes back an answer; then the top exercise page
+closes (the stack, one by one); then the profile; then Program's Plan or Exercises go back to Week; then any tab goes
+back to Today; then the app leaves.
+
+**Profile** stays behind the avatar on Today. It is not a tab.

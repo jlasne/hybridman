@@ -1,0 +1,119 @@
+/* The numbers guide (v1.7, spec section 5). One question per screen over Diogo's photo: the photo fills the top, the
+   question sits low in the thumb zone, the lime button and the cyan "I don't know" at the bottom. One lime element per
+   screen. Built on the global tokens (styles.css); .gd-kg also styles KgStepper's big variant (ui/MaxAsk.tsx). */
+.gd {
+  position: fixed; inset: 0; z-index: 50; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--ink); font-family: var(--text);
+}
+.gd button { -webkit-tap-highlight-color: transparent; }
+
+/* ---------- Photo: the first block of the body. It grows into every pixel the question leaves free (fill the screen),
+   runs under the header, and its last 104 px fade into the ground under the question: text never sits on the clear part,
+   whatever the phone's height. Min 200 px, then the body scrolls. */
+.gd-photo {
+  position: relative; z-index: 0; flex: 1 0 auto; min-height: calc(var(--top) + 200px);
+  margin: 0 calc(var(--gut) * -1) -104px; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(12, 13, 14, .55) 0, rgba(12, 13, 14, 0) calc(var(--top) + 120px), rgba(12, 13, 14, 0) calc(100% - 230px), rgba(12, 13, 14, .72) calc(100% - 104px), var(--bg) 100%),
+    var(--img) 50% var(--py, 24%) / cover no-repeat, var(--card);
+  animation: gdPhoto 500ms linear both;
+}
+@keyframes gdPhoto { from { opacity: 0; } }
+
+/* ---------- Header: the back circle and the three lanes (lime, cyan, blue), filled to the questions answered. Over the photo. */
+.gd-head { position: absolute; z-index: 3; top: calc(var(--top) + 8px); left: var(--gut); right: var(--gut); display: flex; align-items: center; gap: 16px; height: 48px; }
+.gd-back {
+  position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--glass); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: inset 0 0 0 1px var(--glass-ring); color: #fff;
+  transition: scale var(--t-press) var(--spring-press);
+}
+.gd-back:active { scale: .92; transition: scale 90ms var(--sink); }
+.gd-back::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; } /* 48 px tap target */
+.gd-back.none { visibility: hidden; }
+.gd-lanes { position: relative; flex: 1; display: grid; gap: 2px; }
+.gd-lanes i { position: relative; display: block; height: 2px; border-radius: 1px; overflow: hidden; background: rgba(255, 255, 255, .14); }
+.gd-lanes i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--c); transform-origin: 0 50%; transform: scaleX(var(--k, 0)); transition: transform var(--t-bar) var(--spring-bar); }
+.gd-lanes i:nth-child(1) { --c: var(--lime); }
+.gd-lanes i:nth-child(2) { --c: var(--cyan); }
+.gd-lanes i:nth-child(3) { --c: var(--blue); }
+
+/* ---------- Body: the photo, then the question on the bottom. Scrolls on a short phone. */
+.gd-body {
+  position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column;
+  padding: 0 var(--gut) 4px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+}
+.gd-body::-webkit-scrollbar { display: none; }
+.gd-body > :not(.gd-photo) { position: relative; z-index: 1; }
+.gd-in { animation: gdIn 440ms var(--out) both; animation-delay: calc(60ms + var(--i, 0) * 40ms); }
+.gd-body.back .gd-in { --dx: -24px; animation-duration: 340ms; }
+@keyframes gdIn { from { opacity: 0; translate: var(--dx, 24px) 0; } }
+
+.gd .eyebrow { text-shadow: 0 1px 10px rgba(12, 13, 14, .7); }
+.gd-title {
+  margin-top: 10px; font: 700 44px/.9 var(--display); font-stretch: var(--wdth-title); text-transform: uppercase; letter-spacing: 0;
+  text-wrap: balance; text-shadow: 0 2px 18px rgba(12, 13, 14, .45);
+}
+.gd-title.long { font-size: 40px; }
+.gd-title:has(em) { line-height: 1; } /* room for the serif descenders over the next line's caps */
+.gd-title em { font: italic 400 1.12em/.8 var(--serif); text-transform: none; letter-spacing: 0; }
+@media (max-width: 369px) { .gd-title, .gd-title.long { font-size: 36px; } }
+
+/* ---------- The number: 56 px round minus and plus, the number itself is the field (dashed line, cyan when typing) */
+.gd-kg { margin-top: 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gd-round {
+  flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--card-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--card-ring), inset 0 1px 0 var(--card-hi);
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  transition: scale var(--t-press) var(--spring-press), background-color 160ms linear;
+}
+.gd-round:active { scale: .92; background: var(--card-3); transition: scale 90ms var(--sink), background-color 60ms linear; }
+.gd-kg-val {
+  flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: 6px;
+  padding: 0 4px 8px; background: linear-gradient(90deg, var(--hair-2) 50%, transparent 0) 0 100% / 10px 2px repeat-x; cursor: text;
+}
+.gd-kg-val:focus-within { background: linear-gradient(var(--cyan), var(--cyan)) 0 100% / 100% 2px no-repeat; }
+.gd-kg-val input, .gd-clock {
+  min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--cyan);
+  font: 700 76px/.92 var(--display); font-stretch: var(--wdth-num); font-variant-numeric: tabular-nums; letter-spacing: 0; text-align: center;
+}
+.gd-kg-val input { field-sizing: content; min-inline-size: 1.4ch; max-inline-size: 4.6ch; }
+@supports not (field-sizing: content) { .gd-kg-val input { inline-size: 3.2ch; } } /* WebView before Chrome 123 */
+.gd-kg-val input::placeholder, .gd-kg-val.empty .gd-clock { color: var(--faint); opacity: 1; font-weight: 300; }
+.gd-kg-val .u { flex: none; font: 400 20px/1 var(--text); color: var(--muted); white-space: nowrap; }
+.gd-clock { white-space: nowrap; }
+@media (max-width: 369px) { .gd-kg-val input, .gd-clock { font-size: 64px; } .gd-round { width: 48px; height: 48px; } }
+
+/* ---------- Reps: 4 chips across, 5 preselected; the chosen one cyan */
+.gd-reps { margin-top: 18px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.gd-rep {
+  height: 48px; border-radius: 14px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-ring), inset 0 1px 0 var(--card-hi);
+  color: var(--ink-2); font: 700 14px/1 var(--text); white-space: nowrap;
+  transition: background-color 160ms linear, color 160ms linear, scale var(--t-press) var(--spring-press);
+}
+.gd-rep:active { scale: .95; transition: scale 90ms var(--sink); }
+.gd-rep.on { background: var(--cyan); color: #000; box-shadow: none; }
+
+/* ---------- The payoff: 1 line, her plan with her numbers, on a cyan rule */
+.gd-pay { margin-top: 16px; padding: 2px 0 2px 12px; box-shadow: inset 2px 0 0 var(--cyan); font: 400 15px/1.4 var(--text); color: var(--ink-2); text-wrap: pretty; }
+.gd-pay b { color: #fff; font-weight: 700; white-space: nowrap; }
+
+/* ---------- Running: 4 answer cards (styles.css .answer-card); a revisit shows her answer without dimming the rest */
+.gd-answers { margin-top: 20px; }
+.gd-answers .answer-card { min-height: 72px; }
+.gd-answers.prev:has(.answer-card.on) .answer-card:not(.on) { opacity: 1; }
+
+/* ---------- Her first session: a tile, each exercise with its load */
+.gd-sess { margin-top: 18px; padding: 16px 16px 2px; }
+.gd-sess-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-bottom: 12px; box-shadow: inset 0 -1px 0 var(--line); }
+.gd-sess-txt { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.gd-sess-name { font: 700 26px/.95 var(--display); font-stretch: var(--wdth-title); text-transform: uppercase; }
+.gd-sess .tile-sub { margin-top: 0; }
+.gd-row { min-height: 60px; padding: 11px 0; }
+.gd-row-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.gd-row-txt .tile-sub { text-wrap: pretty; }
+.gd-row > .qty { flex: none; }
+
+/* ---------- Footer: the lime button, the cyan link */
+.gd-foot { position: relative; z-index: 2; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 12px var(--gut) calc(var(--bottom) + 12px); }
+.gd-foot.none { padding: 0 0 calc(var(--bottom) + 16px); }

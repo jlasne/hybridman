@@ -1,36 +1,83 @@
 // Start weights, asked once. Before a strength session, each main lift the app cannot load yet
 // (no logged set, no max, no barbell max that maps to it) gets one question: the heaviest recent set.
 // The answer sets today's load (progress.ts knownMax). "I don't know" lets the session find it, and is never asked again.
-import { useState } from 'react'
+// v1.6 members keep this check-in question. v1.7 sign-ups answer the same question once, in the numbers guide
+// (screens/Guide.tsx), which reuses the controls exported here: anchor, REPS, kgStep, useHold and KgStepper (big).
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
 import { byId, isPerHand, type Exercise } from '../data/exercises'
 import { iso, todayLocal } from '../engine/dates'
 import { suggest } from '../engine/progress'
 import type { MaxEntry, PlannedSession } from '../engine/types'
 import { useStore } from '../store'
-import { haptic } from './kit'
+import { Icon, haptic } from './kit'
 
-const REPS = [1, 3, 5, 8]
+/** The rep chips of a "best set" question. 5 is preselected. */
+export const REPS = [1, 3, 5, 8]
+/** The highest weight the field takes, in kg. */
+const KG_MAX = 500
 
 /** The first + or - on an empty field jumps here, so nobody taps 40 times to reach a squat. */
-function anchor(ex: Exercise): number {
+export function anchor(ex: Exercise): number {
   const bar = ex.equipment.includes('barbell')
   if (!bar && ex.equipment.includes('dumbbell')) return ex.pattern === 'squat' || ex.pattern === 'hinge' ? 20 : 14
   if (bar) return ex.pattern === 'hinge' ? 80 : ex.pattern === 'squat' ? 60 : ex.pattern === 'vpush' ? 30 : 50
   return 40
 }
 
-/** Compact kg stepper: 44 px buttons, the value updates while typing so the button below enables at once. */
-function KgStepper({ value, step, first, label, onChange }: { value: number | null; step: number; first: number; label: string; onChange: (v: number | null) => void }) {
+/** Kg per + or - press: a dumbbell moves by its own step (2 kg, also for the one dumbbell of a goblet squat), plates by 2.5 kg. */
+export const kgStep = (ex: Exercise): number => (ex.equipment.includes('dumbbell') && !ex.equipment.includes('barbell') ? ex.increment : 2.5)
+
+/** Press and hold: one step at once, then it repeats after 420 ms and speeds up to every 50 ms.
+ *  Spread the returned props on a <button>. Enter and Space still step once (keyboard clicks have detail 0). */
+export function useHold(fn: () => void) {
+  const fnRef = useRef(fn)
+  useLayoutEffect(() => { fnRef.current = fn })
+  const timer = useRef<number | undefined>(undefined)
+  const stop = () => { window.clearTimeout(timer.current); timer.current = undefined }
+  useEffect(() => stop, [])
+  const loop = (ms: number) => { timer.current = window.setTimeout(() => { fnRef.current(); loop(Math.max(50, ms * 0.82)) }, ms) }
+  return {
+    onPointerDown: (e: PointerEvent<HTMLButtonElement>) => { if (e.button !== 0) return; stop(); fnRef.current(); timer.current = window.setTimeout(() => loop(110), 420) },
+    onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop,
+    onClick: (e: MouseEvent<HTMLButtonElement>) => { if (e.detail === 0) fnRef.current() },
+    onContextMenu: (e: MouseEvent<HTMLButtonElement>) => e.preventDefault(),
+  }
+}
+
+/** Kg stepper, the value updates while typing so the button below enables at once. The first + or - lands on `first`.
+ *  Compact (the check-in): 44 px buttons around a small field. Big (the numbers guide): 56 px round buttons, press and
+ *  hold to run, and the number itself is the field, with its unit beside it (styles: screens/guide.css). */
+export function KgStepper({ value, step, first, label, onChange, big, unit = 'kg' }: { value: number | null; step: number; first: number; label: string; onChange: (v: number | null) => void; big?: boolean; unit?: string }) {
   const show = (v: number | null) => (v == null ? '' : String(+v.toFixed(2)))
   const [txt, setTxt] = useState(show(value))
   const [seen, setSeen] = useState(value)
   if (value !== seen) { setSeen(value); setTxt(show(value)) } // a + or - press rewrites the field
-  const bump = (d: number) => { haptic.pick(); onChange(value == null ? first : Math.max(step, +(value + d).toFixed(2))) }
+  const bump = (d: number) => { haptic.pick(); onChange(value == null ? first : Math.min(KG_MAX, Math.max(step, +(value + d).toFixed(2)))) }
+  const less = useHold(() => bump(-step))
+  const more = useHold(() => bump(step))
+  const type = (raw: string) => {
+    const t = raw.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5)
+    setTxt(t)
+    const v = parseFloat(t)
+    onChange(isNaN(v) || v <= 0 ? null : Math.min(KG_MAX, v))
+  }
+  if (big) {
+    return (
+      <div className="gd-kg">
+        <button className="gd-round" aria-label={`Less ${label}`} {...less}><Icon n="minus" s={24} /></button>
+        <label className={`gd-kg-val ${value == null ? 'empty' : ''}`}>
+          <input inputMode="decimal" enterKeyHint="done" value={txt} placeholder="--" aria-label={label} onChange={(e) => type(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+          <span className="u">{unit}</span>
+        </label>
+        <button className="gd-round" aria-label={`More ${label}`} {...more}><Icon n="plus" s={24} /></button>
+      </div>
+    )
+  }
   return (
     <div className="stepper" style={{ flex: 1, minWidth: 0 }}>
       <button style={{ width: 44 }} onClick={() => bump(-step)} aria-label={`Less ${label}`}>−</button>
-      <input inputMode="decimal" value={txt} placeholder="0" aria-label={label}
-        onChange={(e) => { const t = e.target.value.replace(',', '.'); setTxt(t); const v = parseFloat(t); onChange(isNaN(v) || v <= 0 ? null : v) }} />
+      <input inputMode="decimal" value={txt} placeholder="0" aria-label={label} onChange={(e) => type(e.target.value)} />
       <button style={{ width: 44 }} onClick={() => bump(step)} aria-label={`More ${label}`}>+</button>
     </div>
   )
@@ -64,7 +111,7 @@ export function MaxAsk({ session, ids }: { session: PlannedSession; ids: string[
           const pe = session.exercises.find((e) => e.exId === id)
           const v = get(id)
           const perHand = isPerHand(ex)
-          const step = perHand ? ex.increment : 2.5
+          const step = kgStep(ex)
           const sg = pe && v.w ? suggest({ ...p, maxes: { ...p.maxes, [id]: { w: v.w, r: v.r, date } } }, s.logs, pe, session.week) : null
           const left = pe?.deload || pe?.pain ? '4 or more' : 'about 3'
           return (

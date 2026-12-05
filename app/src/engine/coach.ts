@@ -4,7 +4,7 @@
 import { byId, type Exercise } from '../data/exercises'
 import { addDays, dateOf, iso, parseIso, todayLocal, weekIndexOf } from './dates'
 import { zones } from './hr'
-import type { BodyZone, Log, Profile, RaceKind, RunLog, StrengthLog } from './types'
+import type { BodyZone, Log, Profile, RaceKind, RunLog, StrengthLog, TargetKind } from './types'
 
 const DAY_MS = 86400000
 export const daysBetween = (a: string, b: string) => Math.round((parseIso(b).getTime() - parseIso(a).getTime()) / DAY_MS)
@@ -151,14 +151,53 @@ export function intervalTune(logs: Log[]): { paceK: number; reps: number; why: s
 }
 
 // ---------- 6. Race ----------
-export const RACE_LABEL: Record<RaceKind, string> = { '5k': '5 km', '10k': '10 km', half: 'Half marathon', marathon: 'Marathon', hyrox: 'Hyrox' }
-export const RACE_LONG_BONUS: Record<RaceKind, number> = { '5k': 0, '10k': 5, half: 15, marathon: 30, hyrox: 5 }
-export const RACE_LONG_CAP: Record<RaceKind, number> = { '5k': 60, '10k': 75, half: 105, marathon: 150, hyrox: 75 }
+export const RACE_LABEL: Record<RaceKind, string> = {
+  '5k': '5 km', '10k': '10 km', half: 'Half marathon', marathon: 'Marathon', hyrox: 'HYROX', athx: 'ATHX',
+  'deka-fit': 'DEKA FIT', 'deka-mile': 'DEKA MILE', 'deka-strong': 'DEKA STRONG',
+  powerlifting: 'Powerlifting meet', streetlifting: 'Streetlifting meet', physique: 'Physique show',
+}
+/** Every kind, in the order the race question and Profile list them. */
+export const RACE_KINDS: RaceKind[] = ['hyrox', 'athx', 'deka-fit', 'deka-mile', 'deka-strong', '5k', '10k', 'half', 'marathon', 'powerlifting', 'streetlifting', 'physique']
+/** Kinds the plan trains for (race block, 2-week taper, race week). The others keep their date for a countdown only:
+ *  strength meets and physique shows change no training until Diogo defines peaking. */
+export const RACE_TRAINS: Record<RaceKind, boolean> = {
+  '5k': true, '10k': true, half: true, marathon: true, hyrox: true, athx: true, 'deka-fit': true, 'deka-mile': true, 'deka-strong': true,
+  powerlifting: false, streetlifting: false, physique: false,
+}
+// Long-run build in the race block: minutes added at most, and the cap. ATHX runs like HYROX; DEKA FIT and DEKA MILE
+// hold 5 km or less of running, so no bonus; DEKA STRONG has no running, so no bonus and no cap. Countdown-only kinds
+// never reach baseMins (weeksToRace is null for them).
+export const RACE_LONG_BONUS: Record<RaceKind, number> = {
+  '5k': 0, '10k': 5, half: 15, marathon: 30, hyrox: 5, athx: 5, 'deka-fit': 0, 'deka-mile': 0, 'deka-strong': 0,
+  powerlifting: 0, streetlifting: 0, physique: 0,
+}
+export const RACE_LONG_CAP: Record<RaceKind, number> = {
+  '5k': 60, '10k': 75, half: 105, marathon: 150, hyrox: 75, athx: 75, 'deka-fit': 60, 'deka-mile': 60, 'deka-strong': Infinity,
+  powerlifting: Infinity, streetlifting: Infinity, physique: Infinity,
+}
 
-/** Weeks from week w to the race week (0 = race week, -1 = week after). null without a race. */
+/** The 4 families of the competition question and the dashboard (photo, icon, order). */
+export type RaceFamily = 'hybrid' | 'run' | 'strength' | 'physique'
+export const RACE_FAMILY: Record<RaceKind, RaceFamily> = {
+  hyrox: 'hybrid', athx: 'hybrid', 'deka-fit': 'hybrid', 'deka-mile': 'hybrid', 'deka-strong': 'hybrid',
+  '5k': 'run', '10k': 'run', half: 'run', marathon: 'run',
+  powerlifting: 'strength', streetlifting: 'strength', physique: 'physique',
+}
+
+// ---------- 7. Target (no competition) ----------
+export const TARGET_LABEL: Record<TargetKind, string> = {
+  heavier: 'Lift heavier', faster: 'Run faster', longer: 'Run longer', muscle: 'Build muscle', fat: 'Lose fat', consistent: 'Stay consistent',
+}
+/** Targets that change the training (through the focus rules, plan.ts targetFocus). The others keep the plan as it is
+ *  until Diogo sets their rules: the screen says "Your training stays the same." */
+export const TARGET_TRAINS: Record<TargetKind, boolean> = { heavier: true, faster: true, longer: true, muscle: false, fat: false, consistent: false }
+
+/** Weeks from week w to the race week (0 = race week, -1 = week after). null without a race the plan trains for.
+ *  A competition with "No date yet" (Profile.plannedRace) has no date: it is never read here, so nothing changes. */
 export function weeksToRace(p: Profile, w: number): number | null {
-  // Races belong to hybrid plans: a strength-only member who switched mode keeps the date for later, unused
-  if (p.mode !== 'hybrid' || !p.race?.date) return null
+  // Races belong to hybrid plans: a strength-only member who switched mode keeps the date for later, unused.
+  // Strength meets and physique shows keep their date for a countdown only (RACE_TRAINS).
+  if (p.mode !== 'hybrid' || !p.race?.date || !RACE_TRAINS[p.race.kind]) return null
   return weekIndexOf(p.startDate, parseIso(p.race.date)) - w
 }
 export const raceDay = (p: Profile) => (p.race ? (parseIso(p.race.date).getDay() + 6) % 7 : null)

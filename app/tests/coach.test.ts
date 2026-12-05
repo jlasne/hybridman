@@ -5,9 +5,12 @@ import { guessExercise } from '../src/engine/focus'
 import { suggest, warmupFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
 import { GLOSSARY } from '../src/data/glossary'
 import { comeback, fatigue, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain, weeksToRace } from '../src/engine/coach'
-import { projection } from '../src/engine/onboarding'
-import { iso, addDays, mondayOf, todayLocal, weekIndexOf, dateOf } from '../src/engine/dates'
-import type { Profile, Log, StrengthLog, RunLog } from '../src/engine/types'
+import { projection, inferExperience, rateLevel, loadProjection, graphLift } from '../src/engine/onboarding'
+import { iso, addDays, mondayOf, todayLocal, weekIndexOf, dateOf, parseIso, weekday } from '../src/engine/dates'
+import { guideSteps, needsSetup, liftAnswer, runAnswer, fiveKAnswer, guidePatch, liftPreview, type GuideStep } from '../src/engine/guide'
+import { targetDate, targetChoices, targetEffect, makeTarget, anchorOf, countdown, pendingRace, SAME } from '../src/engine/target'
+import { targetFocus, enduranceRun } from '../src/engine/plan'
+import type { Profile, Log, StrengthLog, RunLog, RaceKind, Signup, TargetKind } from '../src/engine/types'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -298,5 +301,130 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   ok('race bonus: 5 km leaves the long run unchanged, 10 km adds 5 min at most', L('5k') === L(null) && L('10k') - L(null) <= 5 && L('10k') > L(null), [L(null), L('5k'), L('10k')])
   ok('strength only: a leftover race is ignored', weeksToRace({ ...base, mode: 'strength', race: { kind: '10k', date: dIso(W + 1, 6) } }, W) === null)
 }
+// 23. v1.7 event kinds: hybrid races train like HYROX; strength meets and physique shows are a countdown only
+{
+  const at = (kind: RaceKind, mode: Profile['mode'] = 'hybrid'): Profile => ({ ...base, mode, race: { kind, date: dIso(W + 1, 6) } })
+  ok('ATHX and DEKA get the race taper', (['athx', 'deka-fit', 'deka-mile', 'deka-strong'] as RaceKind[]).every((k) => weeksToRace(at(k), W) === 1))
+  ok('meets and shows change no training (hybrid or strength only)', (['powerlifting', 'streetlifting', 'physique'] as RaceKind[]).every((k) => weeksToRace(at(k), W) === null && weeksToRace(at(k, 'strength'), W) === null))
+  const sets = (p: Profile) => plannedExercises(p, 'lower', W, []).map((e) => e.sets).join()
+  ok('a powerlifting meet next week leaves the sets as they were', sets(at('powerlifting')) === sets(base), [sets(at('powerlifting')), sets(base)])
+  const L = (k: RaceKind | null) => baseMins(k ? { ...base, race: { kind: k, date: dIso(6, 6) } } : base, 'long', 1)
+  ok('DEKA STRONG (no running) leaves the long run unchanged, ATHX adds 5 min at most', L('deka-strong') === L(null) && L('athx') - L(null) <= 5, [L(null), L('deka-strong'), L('athx')])
+}
+// 24. v1.7: the numbers guide, targets and the load graph
+{
+  const mon = iso(mondayOf(today))
+  const v3: Signup = { v: 3, at: mon, coach: 'self', source: null, experienceFrom: 'default', weeklyMin: 180 }
+  const fresh = (o: Partial<Profile> = {}): Profile => ({ name: 'T', mode: 'hybrid', days: [0, 1, 3, 5], experience: 'intermediate', setup: 'gym', fiveK: null, baselines: {}, startDate: mon, firstDay: null, swaps: {}, signup: v3, ...o })
+  const sig = (xs: GuideStep[]) => xs.map((x) => (x.k === 'lift' ? `${x.exId}${x.perHand ? '/hand' : ''}` : x.k)).join()
+  const strength4 = fresh({ mode: 'strength', days: [0, 1, 3, 4] })
+
+  // guideSteps by setup: one screen per lift family in her week, then the running question for hybrids
+  ok('guide, gym strength 4 days: squat, bench (covers the overhead press), deadlift', sig(guideSteps(strength4, [])) === 'back-squat,bench,deadlift'
+    && (guideSteps(strength4, [])[1] as Extract<GuideStep, { k: 'lift' }>).covers.join() === 'bench,ohp', guideSteps(strength4, []))
+  ok('guide, dumbbells strength 4 days: goblet squat, then kg per hand', sig(guideSteps({ ...strength4, setup: 'dumbbells' }, [])) === 'goblet-squat,db-bench/hand,db-rdl/hand', sig(guideSteps({ ...strength4, setup: 'dumbbells' }, [])))
+  ok('guide, home hybrid 4 days: squat, bench, running', sig(guideSteps(fresh({ setup: 'home' }), [])) === 'back-squat,bench,run', sig(guideSteps(fresh({ setup: 'home' }), [])))
+  ok('guide, gym hybrid 3 days: the deadlift answer starts the RDL', sig(guideSteps(fresh({ days: [0, 2, 4] }), [])) === 'back-squat,deadlift,run', sig(guideSteps(fresh({ days: [0, 2, 4] }), [])))
+
+  // Answers: each screen asked once, then never again
+  let q = fresh()
+  const steps0 = guideSteps(q, []) as Extract<GuideStep, { k: 'lift' }>[]
+  q = { ...q, ...liftAnswer(q, steps0[0], { w: 100, r: 5, date: mon }) }
+  q = { ...q, ...liftAnswer(q, steps0[1], null) }
+  ok('guide: "I don’t know" skips the whole family', ['bench', 'ohp', 'db-bench', 'db-press', 'barbell-row'].every((id) => q.maxSkip?.[id]), q.maxSkip)
+  ok('guide: after 2 lift answers only the running question is left', sig(guideSteps(q, [])) === 'run', sig(guideSteps(q, [])))
+  q = { ...q, ...runAnswer('30+') }
+  ok('guide: 30 min or more asks the 5 km time next', sig(guideSteps(q, [])) === '5k' && q.runBase === true)
+  const last = guidePatch(q, [], fiveKAnswer(null))
+  q = { ...q, ...last }
+  ok('guide: the last answer marks the guide done, no screen left', !!last.guided && q.fiveKSkip === true && !needsSetup(q, []), last)
+  ok('guide done: a new main lift is never asked, it starts light', !needsSetup({ ...q, mode: 'strength', days: [0, 1, 3, 4] }, [])
+    && suggest({ ...q, mode: 'strength', days: [0, 1, 3, 4] }, [], plannedExercises({ ...q, mode: 'strength', days: [0, 1, 3, 4] }, 'lower_b', 1)[0], 1).weight === 40)
+  ok('guide: run-walk answers map onto run-walk, "I don’t know" onto runs by feel', runAnswer('10-30').runBase === false && runAnswer('under10').runBase === false && runAnswer('unknown').runBase === true && runAnswer('unknown').fiveK === null)
+  ok('guide: no check-in question for a v1.7 sign-up', maxesToAsk(fresh(), [], weekPlan(fresh(), 0, undefined, []).find((x) => x.kind === 'strength')!).length === 0)
+
+  // v1.6 members keep working: never gated
+  ok('v1.6 member with numbers: no guide', !needsSetup(base, []))
+  ok('v1.6 member with "I don’t know" answers only: no guide', !needsSetup({ ...base, baselines: {}, signup: { ...v3, v: 2 }, maxSkip: { 'back-squat': true } }, []))
+  ok('v1.6 member with a logged session: no guide', !needsSetup({ ...base, baselines: {} }, [sq(W - 1, 0, 100, [8, 8, 8])]))
+  ok('v1.6 member with no numbers and no logs: no guide, the check-in asks her lifts', !needsSetup({ ...base, baselines: {}, signup: { ...v3, v: 2 } }, [])
+    && maxesToAsk({ ...base, baselines: {}, signup: { ...v3, v: 2 } }, [], weekPlan({ ...base, baselines: {}, signup: { ...v3, v: 2 } }, W, undefined, []).find((x) => x.kind === 'strength')!).length > 0)
+  ok('a new v1.7 member is gated until the guide is done', needsSetup(fresh(), []))
+
+  // The light start at every level: "I don't know" gives a start weight, not "pick a weight"
+  for (const experience of ['intermediate', 'advanced'] as const) {
+    const p: Profile = { ...fresh({ experience }), maxSkip: { 'back-squat': true, deadlift: true } }
+    const s1 = suggest(p, [], plannedExercises(p, 'lower', 1)[0], 1)
+    const s2 = suggest({ ...p, mode: 'strength', days: [0, 1, 3, 4] }, [], plannedExercises({ ...p, mode: 'strength', days: [0, 1, 3, 4] }, 'lower_b', 1)[0], 1)
+    ok(`${experience} "I don’t know": squat starts at 20 kg, deadlift at 40 kg`, s1.weight === 20 && s1.tag === 'calibrate' && s2.weight === 40, [s1.weight, s2.weight])
+  }
+  const db = fresh({ mode: 'strength', days: [0, 1, 3, 4], setup: 'dumbbells', maxes: { 'db-bench': { w: 30, r: 5, date: mon } } })
+  const press = suggest(db, [], plannedExercises(db, 'upper_b', 1).find((e) => e.exId === 'db-press')!, 1)
+  ok('dumbbell bench answer starts the dumbbell press (25/36 of it)', press.tag === 'start' && press.weight! > 0 && press.weight! < 30, press)
+  const prev = liftPreview(fresh(), [], steps0[0], { w: 100, r: 5, date: mon })
+  ok('guide preview: the first session with the lift, at its load', !!prev && prev.exId === 'back-squat' && prev.sg.weight === 85, prev?.sg)
+
+  // The level comes from the coaching answer; lifts refine the graph's rate only
+  ok('level from the coaching answer alone', inferExperience('new').experience === 'beginner' && inferExperience('self').experience === 'intermediate' && inferExperience('coach').experience === 'intermediate')
+  const strong = fresh({ maxes: { 'back-squat': { w: 150, r: 3, date: mon }, deadlift: { w: 190, r: 3, date: mon } } })
+  ok('strong guide lifts: advanced rate for the graph, the plan stays intermediate', rateLevel(strong) === 'advanced' && strong.experience === 'intermediate' && graphLift(strong) === 'squat'
+    && JSON.stringify(weekPlan(strong, 1, undefined, []).map((x) => x.exercises.map((e) => e.sets))) === JSON.stringify(weekPlan(fresh(), 1, undefined, []).map((x) => x.exercises.map((e) => e.sets))))
+
+  // Targets: 10, 15 or 20 weeks, each ending on a deload week
+  ok('target dates end on the Sunday of a deload week', targetChoices(mon).every((c) => { const w = weekIndexOf(mon, parseIso(c.date)); return w === c.weeks - 1 && deloadWeek(fresh(), w) && weekday(parseIso(c.date)) === 6 }), targetChoices(mon))
+  ok('target 10 weeks holds 2 deloads', targetChoices(mon)[0].deloads.join() === '5,10' && targetDate(mon, 10) === iso(addDays(parseIso(mon), 69)))
+  const later = targetChoices(start, today) // a target set in week 9 (Profile): the next deload at least 10 weeks away
+  ok('a target set mid-plan ends on a later deload week', later[0].week === 19 && deloadWeek(base, later[0].week) && later[0].deloads.join() === '10,15,20' && later.every((c) => c.week - W + 1 >= c.weeks), later)
+  const tg = (kind: TargetKind, o: Partial<Profile> = {}) => fresh({ ...o, target: makeTarget(mon, kind, 20) })
+  const lower = (p: Profile) => plannedExercises(p, 'lower', 1)
+  ok('Lift heavier: the squat goes first with 1 extra set', lower(tg('heavier'))[0].exId === 'back-squat' && lower(tg('heavier'))[0].focus === 'first' && lower(tg('heavier'))[0].sets === lower(fresh())[0].sets + 1, lower(tg('heavier'))[0])
+  ok('Run faster: intervals get 1 extra rep', parseInt(runPlan(tg('faster'), 'intervals', 1).summary) === parseInt(runPlan(fresh(), 'intervals', 1).summary) + 1 && !!runPlan(tg('faster'), 'intervals', 1).notes?.some((n) => n.k === 'focus'), [runPlan(fresh(), 'intervals', 1).summary, runPlan(tg('faster'), 'intervals', 1).summary])
+  const er = enduranceRun(fresh())
+  ok('Run longer: the endurance run is 10% longer, within the caps', runPlan(tg('longer'), er, 1).totalMin > runPlan(fresh(), er, 1).totalMin && runPlan(tg('longer'), er, 1).totalMin <= Math.ceil(runPlan(fresh(), er, 1).totalMin * 1.1 / 5) * 5, [runPlan(fresh(), er, 1).totalMin, runPlan(tg('longer'), er, 1).totalMin])
+  for (const k of ['muscle', 'fat', 'consistent'] as TargetKind[]) {
+    const same = JSON.stringify(weekPlan(tg(k), 1, undefined, [])) === JSON.stringify(weekPlan(fresh(), 1, undefined, []))
+    ok(`${k} target: the training stays the same, and the screen says so`, same && !targetEffect(fresh(), k).trains && targetEffect(fresh(), k).line === SAME)
+  }
+  ok('target effects name the change with her numbers', /\d/.test(targetEffect(fresh(), 'heavier').line) && /\d/.test(targetEffect(fresh(), 'faster').line) && /\d/.test(targetEffect(fresh(), 'longer').line), ['heavier', 'faster', 'longer'].map((k) => targetEffect(fresh(), k as TargetKind).line))
+  ok('a target pauses on deload weeks and stops after its date', lower(tg('heavier')).length > 0 && plannedExercises(tg('heavier'), 'lower', 4)[0].focus === undefined && targetFocus(tg('heavier'), 20) === null && targetFocus(tg('heavier'), 19) !== null)
+
+  // The load graph: horizon from the competition or the target, 8 to 24 weeks, else 12
+  const lp = loadProjection(fresh({ target: makeTarget(mon, 'faster', 15) }), [], today)
+  const sched = Array.from({ length: 15 }, (_, w) => weekPlan(fresh({ target: makeTarget(mon, 'faster', 15) }), w, undefined, []).filter((x) => x.day != null))
+  ok('load graph: a 15-week target draws 15 weeks, its date on the last one, a deload', lp.horizon === 15 && lp.weeks.length === 15 && lp.weeks[14].anchor && lp.weeks[14].deload && lp.weeks[0].week === 1, lp.weeks[14])
+  ok('load graph totals: sessions, hours, deloads', lp.totals.sessions === sched.flat().length && lp.totals.hours === Math.round(sched.flat().reduce((a, x) => a + x.durationMin, 0) / 60) && lp.totals.deloads === 3, lp.totals)
+  ok('load graph: 12 weeks with no date', loadProjection(fresh(), [], today).horizon === 12)
+  ok('load graph: a race in 30 weeks draws 24, a race in 3 weeks draws 8 with its taper', loadProjection(fresh({ race: { kind: 'hyrox', date: iso(addDays(mondayOf(today), 30 * 7 + 5)) } }), [], today).horizon === 24
+    && (() => { const n = loadProjection(fresh({ race: { kind: 'hyrox', date: iso(addDays(mondayOf(today), 3 * 7 + 5)) } }), [], today); return n.horizon === 8 && n.weeks[3].anchor && n.weeks[2].taper && n.weeks[3].taper && !n.weeks[1].taper })())
+
+  // A competition with no date yet: a countdown prompt only
+  const nd = fresh({ plannedRace: 'hyrox' })
+  ok('No date yet: no race weeks, no anchor, no countdown, the plan unchanged', weeksToRace(nd, 0) === null && anchorOf(nd) === null && countdown(nd, today) === null && pendingRace(nd) === 'hyrox'
+    && JSON.stringify(weekPlan(nd, 1, undefined, [])) === JSON.stringify(weekPlan(fresh(), 1, undefined, [])))
+  const cd = countdown(fresh({ race: { kind: 'hyrox', date: iso(addDays(today, 70)) } }), today)
+  ok('countdown: days and weeks to the race, the race kind', !!cd && cd.days === 70 && cd.weeks === 10 && cd.anchor.kind === 'race' && cd.anchor.label === 'HYROX' && cd.phase !== null, cd)
+}
+// Support metadata (support.ts metadataOf) is an allowlist: body and nutrition data never reach the support chat
+// (docs/nutrition.md section 8, Privacy). Same output with or without them, and none of their words or numbers.
+import { metadataOf } from '../src/support'
+import type { AppState } from '../src/engine/types'
+{
+  const su: Signup = { v: 3, at: start, coach: 'self', source: 'instagram', experienceFrom: 'default', weeklyMin: 200 }
+  const plain: AppState = { version: 1, profile: { ...base, signup: su }, logs: [], weeks: {}, skipped: {} }
+  const withBody: AppState = {
+    ...plain,
+    profile: { ...plain.profile!, body: { sex: 'female', age: 43, heightCm: 167, weightKg: 61.7, goalKg: 57.3 } },
+    nutrition: {
+      goalSet: start, goalStartKg: 61.7, weightDate: start, activity: 'most', bodyFatPct: 27.5, doctorOk: start, contraception: true, showKcal: true,
+      health: { flags: ['eating-disorder', 'kidney', 'diabetes'], date: start }, checkIns: [{ date: start, kg: 61.7, yes: true }],
+    },
+  }
+  const m = metadataOf(withBody)
+  const txt = Object.entries(m).flat().join(' | ')
+  const words = /\b(sex|female|male|both|age|years?|height|cm|weight|weigh|kg|goal|kcal|calories?|protein|health|eating|kidney|diabetes|pregnan\w*|breastfeeding|body|fat|birth|contracept\w*|doctor|check-?in|maintenance|cut)\b/i
+  ok('support metadata: no weight, height, age, sex, goal, kcal, protein or health value', !words.test(txt) && !/\b(61\.7|167|57\.3|43|27\.5)\b/.test(txt), m)
+  ok('support metadata: the same with or without body and nutrition data', JSON.stringify(m) === JSON.stringify(metadataOf(plain)), [m, metadataOf(plain)])
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exitCode = 1

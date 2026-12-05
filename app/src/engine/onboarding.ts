@@ -2,9 +2,11 @@
 // Every number comes from the plan engine or from a stated rate. Rates and thresholds are
 // our defaults, to validate with Diogo (spec: onboarding v2, sections 3 to 5).
 import { WALK_STAGES, weeksToRace, raceDay } from './coach'
-import { META, maintenance, sessionsFor, weekPlan } from './plan'
-import { addDays, iso, parseIso, todayLocal } from './dates'
-import type { CoachHistory, Experience, LiftKey, Profile, Projection } from './types'
+import { META, deloadWeek, maintenance, sessionsFor, weekPlan } from './plan'
+import { knownMax } from './progress'
+import { anchorOf, type Anchor } from './target'
+import { addDays, iso, parseIso, todayLocal, weekIndexOf } from './dates'
+import type { CoachHistory, Experience, LiftKey, Log, Profile, Projection, Source } from './types'
 
 export const LIFTS: LiftKey[] = ['squat', 'bench', 'deadlift']
 /** The exercise the plan uses for each onboarding lift, at ratio 1 (barbell versions). */
@@ -17,12 +19,24 @@ export const LIFT_FAMILY: Record<LiftKey, string[]> = {
   deadlift: ['deadlift', 'rdl', 'db-rdl'],
 }
 
+// ---------- 0. Where she found Hybridman (v1.7 labels) ----------
+/** The Source answers before the shuffle, "Other" last. The icon of each is the IconName of the same key, except store:
+ *  'googleplay'. The app shows "Google Play"; support keeps the value it always sent (support.ts HEARD). */
+export const SOURCE_ORDER: Source[] = ['instagram', 'tiktok', 'youtube', 'store', 'newsletter', 'site', 'diogo', 'friend', 'gym', 'other']
+export const SOURCE_LABEL: Record<Source, string> = {
+  instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', store: 'Google Play', newsletter: 'Newsletter', site: 'hybridman.app',
+  diogo: 'I train with Diogo', friend: 'A friend or training partner', gym: 'My gym, box or a race', other: 'Other',
+}
+
 // ---------- 1. Experience, inferred (replaces "How long have you been lifting?") ----------
 // The engine only tells 'beginner' apart from the rest, so a wrong guess costs little.
 const FLOOR: Record<LiftKey, number> = { squat: 60, bench: 40, deadlift: 70 } // estimated max, kg
 const HIGH: Record<LiftKey, number> = { squat: 140, bench: 110, deadlift: 180 }
 
-export function inferExperience(coach: CoachHistory, b: Profile['baselines']): { experience: Experience; from: 'coach' | 'lifts' | 'default' } {
+/** v1.7 sign-ups give no lifts in onboarding (the numbers guide asks them after the reveal): b is empty, so the level
+ *  comes from the coaching answer alone, 'new' = beginner, else intermediate. Lifts given later only refine the graph's
+ *  rate (rateLevel), never the plan. */
+export function inferExperience(coach: CoachHistory, b: Profile['baselines'] = {}): { experience: Experience; from: 'coach' | 'lifts' | 'default' } {
   if (coach === 'new') return { experience: 'beginner', from: 'coach' }
   const given = LIFTS.filter((k) => b[k])
   if (given.length && given.every((k) => b[k]! < FLOOR[k])) return { experience: 'beginner', from: 'lifts' }
@@ -58,7 +72,8 @@ export const weeksToNonStopSlow = (p: Profile) => Math.ceil((WALK_STAGES.length 
 
 /** Whole weeks from today to the race day (0 = this week). */
 export function weeksAway(date: string, today = todayLocal()): number {
-  return Math.max(0, Math.round((parseIso(date).getTime() - today.getTime()) / (7 * 86400000)))
+  // whole weeks, as the plan counts them: 12 weeks and 5 days is "12 weeks away" (plan.ts weekFocus says the same)
+  return Math.max(0, Math.floor(Math.round((parseIso(date).getTime() - today.getTime()) / 86400000) / 7))
 }
 
 // ---------- 3. The 12-week gap graph ----------
@@ -166,8 +181,21 @@ function nonStopPanel(p: Profile): Panel {
   }
 }
 
+/** Her estimated max for a lift: the v1.6 onboarding number, else her own barbell set from the numbers guide. null for
+ *  dumbbell answers (a goblet squat set is not a squat max). */
+export const liftMax = (p: Profile, key: LiftKey): number | null => p.baselines[key] ?? knownMax(p, LIFT_EX[key])?.orm ?? null
+
 /** The member's lift for the graph: squat, then deadlift, then bench. */
-export const graphLift = (p: Profile): LiftKey | null => (['squat', 'deadlift', 'bench'] as LiftKey[]).find((k) => p.baselines[k]) ?? null
+export const graphLift = (p: Profile): LiftKey | null => (['squat', 'deadlift', 'bench'] as LiftKey[]).find((k) => liftMax(p, k)) ?? null
+
+/** The level the graph's rate uses. The plan reads p.experience only. For an inferred intermediate, the guide's lifts
+ *  refine the rate with the same thresholds as v1.6 onboarding: all under the floor, beginner rate; 2 high, advanced rate. */
+export function rateLevel(p: Profile): Experience {
+  if (p.experience !== 'intermediate' || p.signup?.experienceFrom === 'profile') return p.experience
+  const b: Profile['baselines'] = {}
+  for (const k of LIFTS) { const v = liftMax(p, k); if (v) b[k] = v }
+  return inferExperience('self', b).experience
+}
 
 /** 1 panel for strength only, 2 for hybrid: Muscles (white) and Miles (cyan). */
 export function projection(p: Profile): Panel[] {
@@ -175,10 +203,10 @@ export function projection(p: Profile): Panel[] {
   const pr = p.mode === 'hybrid' ? p.priority ?? 'balanced' : 'strength'
   const lift = graphLift(p)
   if (lift) {
-    const v0 = p.baselines[lift]!
+    const v0 = p.baselines[lift] ?? r2_5(liftMax(p, lift)!)
     const f = p.mode === 'strength' ? 1 : LIFT_F[pr]
     out.push(f === 0 ? heldPanel(lift, v0)
-      : estimatePanel(p, { side: 'muscles', kind: 'lift', label: `${LIFT_NAME[lift]}, estimated max`, exId: LIFT_EX[lift], v0, rate: LIFT_RATE[p.experience] * f, better: 'up', round: r2_5 }))
+      : estimatePanel(p, { side: 'muscles', kind: 'lift', label: `${LIFT_NAME[lift]}, estimated max`, exId: LIFT_EX[lift], v0, rate: LIFT_RATE[rateLevel(p)] * f, better: 'up', round: r2_5 }))
   } else out.push(sessionsPanel(p))
   if (p.mode === 'hybrid') {
     if (p.runBase === false) out.push(nonStopPanel(p))
@@ -199,3 +227,39 @@ export function raceT(p: Profile): number | null {
 
 /** The first sign-up date of week 0, for the reveal strip. */
 export const dayDate = (startIso: string, d: number) => addDays(parseIso(startIso), d)
+
+// ---------- 4. The load graph (v1.7) ----------
+// What the plan schedules, week by week, up to the competition or target date: lifting and running minutes, deload and
+// taper weeks, and the anchor week. Plan data only, no estimate.
+export const LOAD_MIN = 8
+export const LOAD_MAX = 24
+
+/** One bar. week: the plan week, 1-based ("Week 9"). liftMin and runMin: minutes scheduled. deload: a lighter week
+ *  (blue). taper: the 2 weeks before and of a race. anchor: the week of the competition or target date. */
+export interface LoadWeek { week: number; liftMin: number; runMin: number; deload: boolean; taper: boolean; anchor: boolean }
+/** horizon: weeks drawn, the weeks to the anchor clamped to 8..24, else 12. totals: over those weeks, hours rounded. */
+export interface LoadProjection { horizon: number; from: number; weeks: LoadWeek[]; totals: { sessions: number; hours: number; deloads: number }; anchor: Anchor | null }
+
+/** The weeks to draw: from the current plan week through the anchor's week, 8 to 24 of them; 12 with no anchor ahead. */
+export function loadHorizon(p: Profile, today = todayLocal()): number {
+  const a = anchorOf(p)
+  const from = Math.max(0, weekIndexOf(p.startDate, today))
+  return a && a.week >= from ? Math.min(LOAD_MAX, Math.max(LOAD_MIN, a.week - from + 1)) : HORIZON
+}
+
+export function loadProjection(p: Profile, logs: Log[] = [], today = todayLocal()): LoadProjection {
+  const anchor = anchorOf(p)
+  const from = Math.max(0, weekIndexOf(p.startDate, today))
+  const horizon = loadHorizon(p, today)
+  let sessions = 0, minutes = 0
+  const weeks = Array.from({ length: horizon }, (_, i): LoadWeek => {
+    const w = from + i
+    const ss = weekPlan(p, w, undefined, logs).filter((s) => s.day != null)
+    const sum = (k: 'strength' | 'run') => ss.filter((s) => s.kind === k).reduce((a, s) => a + s.durationMin, 0)
+    const wtr = weeksToRace(p, w)
+    sessions += ss.length
+    minutes += ss.reduce((a, s) => a + s.durationMin, 0)
+    return { week: w + 1, liftMin: sum('strength'), runMin: sum('run'), deload: deloadWeek(p, w), taper: wtr === 0 || wtr === 1, anchor: anchor?.week === w }
+  })
+  return { horizon, from, weeks, totals: { sessions, hours: Math.round(minutes / 60), deloads: weeks.filter((x) => x.deload).length }, anchor }
+}

@@ -1,19 +1,39 @@
-import { useState } from 'react'
-import { Icon, Sheet, Stepper, Why, haptic } from '../ui/kit'
+// Dashboard (v1.7, spec 6 and 14, design 5.3, 7.4, 7.5): the competition countdown, the target, her numbers as tiles
+// (sessions, time, block week, streak, best lifts, 5 km, distance), consistency, then the explorer, the weekly reviews
+// and her metrics. Every number comes from her logs, her plan or her own answers; an empty tile says what fills it and
+// when. One lime element at most: "Add your HYROX date" when a competition has no date yet, else the daily fuel card's
+// health question or check-in button (ui/FuelCard.tsx, under the countdown and the target).
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Icon, Qty, Sheet, Stepper, Why, haptic, type IconName } from '../ui/kit'
 import { EXERCISES, byId } from '../data/exercises'
-import { history } from '../engine/progress'
-import { fmtClock, fmtDate, iso, parseIso, todayLocal } from '../engine/dates'
-import { sessionsFor, weekPlan } from '../engine/plan'
+import { history, knownMax } from '../engine/progress'
+import { addDays, dateOf, fmtClock, fmtDay, fmtPace, fmtShort, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
+import { BLOCK_LEN, blockNum, blockWeek, deloadWeek, program, sessionsFor, targetLift, targetWeek, weekFocus, weekPlan } from '../engine/plan'
 import { RACES, best, better, defaultMetrics, fiveKFrom, fmtDelta, fmtValue, isAuto, newEntry, newMetric, parseTime, series, unitOf } from '../engine/metrics'
-import type { RunLog, StrengthLog, TrackedMetric } from '../engine/types'
+import { RACE_FAMILY, RACE_LABEL, RACE_TRAINS, TARGET_LABEL, daysBetween } from '../engine/coach'
+import { SAME, countdown, pendingRace, targetEffect, type Anchor, type Countdown } from '../engine/target'
+import { mainLifts, upcomingSessions } from '../engine/guide'
+import { distanceBests, liftSeries, loggedExercises } from '../engine/perf'
+import type { AppState, Log, PlannedSession, Profile, RaceKind, RunLog, TrackedMetric } from '../engine/types'
 import { FOCUS_MAX, focusEffect, focusOf, guessExercise } from '../engine/focus'
 import Performance from './Performance'
 import { pastReviews, VERDICT_LABEL } from '../engine/review'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
+import { FuelCard } from '../ui/FuelCard'
 import { currentWeek, useStore } from '../store'
 import { useBack } from '../back'
+import './dashboard.css'
 
-export default function Progress() {
+/** The family glyph of a competition: a flag for hybrid races, the runner, the barbell (a grip for streetlifting), a medal. */
+const raceIcon = (k: RaceKind): IconName => (RACE_FAMILY[k] === 'hybrid' ? 'flag' : RACE_FAMILY[k] === 'run' ? 'run' : RACE_FAMILY[k] === 'physique' ? 'physique' : k === 'streetlifting' ? 'fist' : 'lift')
+/** "1 h 50 min", "55 min" */
+const hm = (min: number) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min` }
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
+/** Days, weeks or "Today" for a countdown number: days under 2 weeks, else weeks. */
+const left = (days: number, unit: string): { v: ReactNode; u?: string } => (days === 0 ? { v: 'Today' } : days < 14 ? { v: days, u: `${days === 1 ? 'day' : 'days'}${unit}` } : { v: Math.floor(days / 7), u: `weeks${unit}` })
+
+/** onProfile: opens Profile at "Your body" (App.tsx), for the calorie card's body numbers and goal. */
+export default function Progress({ onProfile }: { onProfile: () => void }) {
   const { s, d } = useStore()
   const p = s.profile!
   const cw = currentWeek(p)
@@ -25,99 +45,100 @@ export default function Progress() {
   const [star, setStar] = useState<TrackedMetric | null>(null)
   const [perf, setPerf] = useState(false)
   const [rev, setRev] = useState(false)
+  const [dateFor, setDateFor] = useState<RaceKind | null>(null)
   const reviews = pastReviews(s, cw)
   const focusIds = (p.focus ?? []).map((f) => f.metricId)
   const setFocus = (ids: string[], ms = metrics) => d({ t: 'patch', p: { focus: ids.flatMap((id) => { const m = ms.find((x) => x.id === id); const f = m && focusOf(m, ms, p); return f ? [f] : [] }).slice(0, FOCUS_MAX) } })
   const toggleStar = (m: TrackedMetric) => { haptic.pick(); if (focusIds.includes(m.id)) setFocus(focusIds.filter((x) => x !== m.id)); else setStar(m) }
 
+  const cd = countdown(p)
+  const pend = pendingRace(p)
   const plannedIn = (w: number) => weekPlan(p, w, s.weeks[w], s.logs).filter((x) => x.day != null).length || sessionsFor(p).length
-  const planned = plannedIn(cw)
   const weekLogs = (w: number) => s.logs.filter((l) => l.week === w)
   const runKm = (w: number) => weekLogs(w).filter((l): l is RunLog => l.type === 'run').reduce((a, r) => a + r.distanceKm, 0)
-  const sets = (w: number) => weekLogs(w).filter((l): l is StrengthLog => l.type === 'strength').reduce((a, l) => a + l.exercises.reduce((b, e) => b + e.sets.length, 0), 0)
   const weeks = Array.from({ length: 8 }, (_, k) => cw - 7 + k).filter((w) => w >= 0)
-  const past = weeks.filter((w) => w < cw)
   const pct = (w: number) => Math.min(1, weekLogs(w).length / plannedIn(w))
+  const past = weeks.filter((w) => w < cw)
   const consistency = past.length ? Math.round((past.reduce((a, w) => a + pct(w), 0) / past.length) * 100) : null
-  let streak = 0
-  for (const w of [...past].reverse()) { if (pct(w) >= 0.75) streak++; else break }
+  const end1 = fmtDay(dateOf(p.startDate, cw, 6)) // the end of this week: "Sun, Dec 13"
+  const upcoming = useMemo(() => upcomingSessions(p, s.logs, s.weeks), [p, s.logs, s.weeks])
 
   return (
-    <div className="screen">
-      <div className="top"><span className="display d-l">Progress</span></div>
-      <div className="stack gap-16 stagger">
+    <div className="screen dash">
+      <div className="top"><span className="display dash-title">Dashboard</span></div>
+      <div className="dash-body stagger">
+        {cd?.anchor.kind === 'race' && <RaceTile p={p} cd={cd} logs={s.logs} />}
+        {pend && <PendingRace p={p} kind={pend} onAdd={() => { haptic.hit(); setDateFor(pend) }} />}
+        {p.target && <TargetTile s={s} p={p} cw={cw} />}
+        {/* The daily calorie and protein target (ui/FuelCard.tsx, engine/fuel.ts), under the countdown and the target.
+            Its button takes the lime only when "Add the date" is not on screen. Body numbers stay on the phone. */}
+        <FuelCard lime={!pend} onProfile={onProfile} />
 
-        <div className="stack gap-8">
-          <span className="tiny dim" style={{ paddingLeft: 4 }}>This week</span>
-          <div className="stat-grid">
-            <div className="stat"><div className="num lime">{weekLogs(cw).length}<span className="small muted">/{planned}</span></div><div className="tiny dim mt-8">Sessions</div></div>
-            {p.mode === 'hybrid' && <div className="stat"><div className="num cyan">{runKm(cw).toFixed(1)}</div><div className="tiny dim mt-8">Km run</div></div>}
-            <div className="stat"><div className="num">{sets(cw)}</div><div className="tiny dim mt-8">Sets lifted</div></div>
-            {p.mode !== 'hybrid' && <div className="stat"><div className="num">{consistency ?? '–'}{consistency != null && <span className="small muted">%</span>}</div><div className="tiny dim mt-8">Consistency</div></div>}
-          </div>
-        </div>
+        <span className="dash-h">Your stats</span>
+        <StatTiles s={s} p={p} cw={cw} plannedIn={plannedIn} end1={end1} upcoming={upcoming} />
 
-        <div className="card stack gap-12">
-          <div className="row between" style={{ alignItems: 'flex-start' }}>
-            <div className="stack gap-4">
-              <span className="display d-xs">Consistency</span>
-              <span className="small muted">{consistency == null ? 'Your first full week sets the baseline.' : streak >= 2 ? `${streak} weeks in a row at 75% or more of your plan.` : `${consistency}% of planned sessions done over ${past.length} week${past.length > 1 ? 's' : ''}.`}</span>
-            </div>
-            {consistency != null && <span className="num lime" style={{ fontSize: 26 }}>{consistency}%</span>}
+        <div className="tile dash-cons">
+          <div className="row between gap-12">
+            <span className="tile-title">Consistency</span>
+            {consistency != null && <Qty v={consistency} u="%" size="s" />}
           </div>
+          <span className="tile-sub">{consistency == null ? `Your first full week sets it: ${end1}.` : `${consistency}% of planned sessions done over the last ${plural(past.length, 'week')}.`}</span>
           {weeks.some((w) => weekLogs(w).length > 0) && <>
-          <div className="bars">
-            {weeks.map((w) => {
-              const n = weekLogs(w).length
-              const planned = plannedIn(w)
-              return (
-                <div key={w}>
-                  <span className="tiny" style={{ color: n >= planned ? 'var(--lime)' : 'var(--gray)' }}>{n}</span>
-                  <div className={`bar ${n >= planned ? 'full' : n ? 'part' : ''}`} style={{ height: `${Math.max(4, Math.min(1, n / planned) * 80)}%` }} />
-                  <span className="tiny dim">{w === cw ? 'Now' : `W${w + 1}`}</span>
-                </div>
-              )
-            })}
-          </div>
-          {p.mode === 'hybrid' && (
-            <div className="stack gap-8" style={{ borderTop: '1px solid var(--stroke)', paddingTop: 12 }}>
-              <div className="row between"><span className="small">Weekly run volume</span><span className="small muted">km</span></div>
-              <div className="bars" style={{ height: 70 }}>
-                {weeks.map((w) => {
-                  const km = runKm(w)
-                  const max = Math.max(1, ...weeks.map(runKm))
-                  return <div key={w}><span className="tiny" style={{ color: 'var(--cyan)' }}>{km ? km.toFixed(0) : ''}</span><div className="bar" style={{ height: `${Math.max(4, (km / max) * 80)}%`, background: km ? 'var(--cyan)' : undefined }} /><span className="tiny dim">{w === cw ? 'Now' : `W${w + 1}`}</span></div>
-                })}
-              </div>
+            <div className="bars">
+              {weeks.map((w) => {
+                const n = weekLogs(w).length
+                const planned = plannedIn(w)
+                return (
+                  <div key={w}>
+                    <span className={`tiny ${n >= planned ? '' : 'dim'}`}>{n}</span>
+                    <div className={`bar ${n >= planned ? 'full' : n ? 'part' : ''}`} style={{ height: `${Math.max(4, Math.min(1, n / planned) * 80)}%` }} />
+                    <span className="tiny dim">{w === cw ? 'Now' : `W${w + 1}`}</span>
+                  </div>
+                )
+              })}
             </div>
-          )}
+            {p.mode === 'hybrid' && weeks.some((w) => runKm(w) > 0) && (
+              <div className="dash-runbars">
+                <div className="row between"><span className="tile-title">Weekly running</span><span className="tile-sub">km</span></div>
+                <div className="bars" style={{ height: 70 }}>
+                  {weeks.map((w) => {
+                    const km = runKm(w)
+                    const max = Math.max(1, ...weeks.map(runKm))
+                    return <div key={w}><span className="tiny" style={{ color: 'var(--cyan)' }}>{km ? km.toFixed(0) : ''}</span><div className="bar" style={{ height: `${Math.max(4, (km / max) * 80)}%`, background: km ? 'var(--cyan)' : undefined }} /><span className="tiny dim">{w === cw ? 'Now' : `W${w + 1}`}</span></div>
+                  })}
+                </div>
+              </div>
+            )}
           </>}
         </div>
 
-        <button className="card row gap-12 press" style={{ textAlign: 'left', color: 'inherit' }} onClick={() => { haptic.tap(); setPerf(true) }}>
-          <div className="sess-badge done" style={{ width: 40, height: 40 }}><Icon n="progress" s={19} /></div>
-          <div className="grow stack"><span style={{ fontWeight: 700 }}>Your performance</span><span className="small muted">{p.mode === 'hybrid' ? 'Every exercise, heart-rate zone and distance over time' : 'Every exercise over time: max, heaviest set, volume'}</span></div>
-          <Icon n="chevron" s={16} />
-        </button>
+        {/* the explorer and the reviews show once there is something in them (stat tiles say when it fills) */}
+        {(s.logs.length > 0 || reviews.length > 0) && <div className="tile-grid">
+          {s.logs.length > 0 && <PerfTile s={s} wide={!reviews.length} onOpen={() => { haptic.tap(); setPerf(true) }} />}
+          {reviews.length > 0 && (
+            <button className="tile dash-link" onClick={() => { haptic.tap(); setRev(true) }}>
+              <img className="avatar" src="/media/diogo-avatar.jpg" alt="" />
+              <span className="tile-title">Weekly reviews</span>
+              <span className="tile-sub">{plural(reviews.length, 'week')} · last {VERDICT_LABEL[reviews[0].verdict].toLowerCase()}</span>
+            </button>
+          )}
+        </div>}
 
-        {reviews.length > 0 && (
-          <button className="card row gap-12 press" style={{ textAlign: 'left', color: 'inherit' }} onClick={() => { haptic.tap(); setRev(true) }}>
-            <img className="avatar" src="/media/diogo-avatar.jpg" alt="" style={{ width: 40, height: 40 }} />
-            <div className="grow stack"><span style={{ fontWeight: 700 }}>Your weekly reviews</span><span className="small muted">{reviews.length} week{reviews.length > 1 ? 's' : ''} · last: {VERDICT_LABEL[reviews[0].verdict].toLowerCase()}</span></div>
-            <Icon n="chevron" s={16} />
-          </button>
-        )}
-
-        <div className="stack gap-8">
-          <div className="row between" style={{ paddingLeft: 4 }}>
-            <div className="stack"><span className="display d-s">Your metrics</span><span className="tiny dim">Star up to {FOCUS_MAX}: starred metrics shape your sessions</span></div>
-          </div>
-          {metrics.map((m) => <MetricCard key={m.id} m={m} all={metrics} starred={focusIds.includes(m.id)} onStar={() => toggleStar(m)} onLog={() => setLogFor(m)} onOpen={() => setOpen(m)} />)}
-          <button className="add-metric" onClick={() => { haptic.tap(); setAdd(true) }}><Icon n="plus" s={16} /> Add a metric</button>
+        <div className="dash-h-row">
+          <span className="dash-h">Your metrics</span>
+          <span className="tile-sub">Star up to {FOCUS_MAX} to train them more.</span>
         </div>
+        {metrics.map((m) => <MetricCard key={m.id} m={m} all={metrics} upcoming={upcoming} starred={focusIds.includes(m.id)} onStar={() => toggleStar(m)} onLog={() => setLogFor(m)} onOpen={() => setOpen(m)} />)}
+        <button className="add-metric" onClick={() => { haptic.tap(); setAdd(true) }}><Icon n="plus" s={16} /> Add a metric</button>
       </div>
 
       {perf && <Performance onClose={() => setPerf(false)} />}
+      <Sheet open={!!dateFor} onClose={() => setDateFor(null)}>
+        {dateFor && <RaceDateSheet p={p} kind={dateFor} cw={cw} onSave={(date) => {
+          d({ t: 'patch', p: { race: { kind: dateFor, date }, plannedRace: undefined } })
+          haptic.win(); setDateFor(null)
+        }} />}
+      </Sheet>
       <Sheet open={rev} onClose={() => setRev(false)}>
         <div className="stack gap-12">
           <span className="eyebrow">Diogo’s method, your numbers</span>
@@ -150,40 +171,282 @@ export default function Progress() {
   )
 }
 
-function MetricCard({ m, all, starred, onStar, onLog, onOpen }: { m: TrackedMetric; all: TrackedMetric[]; starred: boolean; onStar: () => void; onLog: () => void; onOpen: () => void }) {
+// ---------------------------------------------------------------- Competition and target
+/** The plan's Monday of week w, short: "Jan 4". */
+const monday = (p: Profile, w: number) => fmtShort(dateOf(p.startDate, Math.max(0, w), 0))
+
+/** What the date does to her plan, in 1 line with her dates. Meets and shows keep a countdown only. */
+function raceLine(p: Profile, a: Extract<Anchor, { kind: 'race' }>, cd: Countdown, logs: Log[]): string {
+  if (!a.trains) return SAME
+  const w = cd.weekOf - 1
+  if (cd.phase === 'build') {
+    return (p.priority ?? 'balanced') === 'strength'
+      ? `Strength first until the taper on ${monday(p, a.week - 1)}.`
+      : `Race block from ${monday(p, a.week - 8)}, 8 weeks out. Taper from ${monday(p, a.week - 1)}.`
+  }
+  if (cd.phase === 'after') return weekFocus(p, w, logs).find((x) => x.startsWith('Week after')) ?? program(p, w, logs).line
+  return program(p, w, logs).line
+}
+
+function RaceTile({ p, cd, logs }: { p: Profile; cd: Countdown; logs: Log[] }) {
+  const a = cd.anchor as Extract<Anchor, { kind: 'race' }>
+  const n = cd.days < 0 ? { v: -cd.days, u: cd.days === -1 ? 'day ago' : 'days ago' } : left(cd.days, '')
+  const fill = `${Math.min(100, Math.round((cd.weekOf / cd.totalWeeks) * 100))}%`
+  return (
+    <div className="tile countdown dash-cd">
+      <div className="cd-top">
+        <div className="stack">
+          <span className="cd-name">{a.label}</span>
+          <span className="tile-sub">{fmtDay(a.date)}</span>
+        </div>
+        <span className="ico-circle sm"><Icon n={raceIcon(a.race)} s={18} /></span>
+      </div>
+      <Qty v={n.v} u={n.u} size="l" />
+      <div className="cd-track" style={{ '--p': fill } as CSSProperties} />
+      <div className="cd-meta"><span>Week <b>{cd.weekOf}</b> of {cd.totalWeeks}</span>{cd.phaseLabel ? <b className="dash-phase">{cd.phaseLabel}</b> : <span>Countdown</span>}</div>
+      <Why>{raceLine(p, a, cd, logs)}</Why>
+    </div>
+  )
+}
+
+/** "No date yet" in onboarding: the one next action on this screen. */
+function PendingRace({ p, kind, onAdd }: { p: Profile; kind: RaceKind; onAdd: () => void }) {
+  const trains = p.mode === 'hybrid' && RACE_TRAINS[kind]
+  return (
+    <div className="tile dash-pending">
+      <div className="row gap-12">
+        <span className="ico-circle"><Icon n={raceIcon(kind)} s={24} /></span>
+        <span className="grow stack">
+          <span className="tile-title">Add your {RACE_LABEL[kind]} date</span>
+          <span className="tile-sub">{trains ? 'The 2 weeks before it get lighter.' : 'A countdown here. Your training stays the same.'}</span>
+        </span>
+      </div>
+      <button className="btn lime" onClick={onAdd}>Add the date</button>
+    </div>
+  )
+}
+
+function RaceDateSheet({ p, kind, cw, onSave }: { p: Profile; kind: RaceKind; cw: number; onSave: (date: string) => void }) {
+  const today = todayLocal()
+  const min = iso(addDays(today, 1)), max = iso(addDays(today, 365))
+  const [date, setDate] = useState('')
+  const ok = !!date && date >= min && date <= max
+  const away = ok ? Math.max(0, Math.floor(daysBetween(iso(today), date) / 7)) : 0
+  const N = ok ? weekIndexOf(p.startDate, parseIso(date)) + 1 : 0 // the plan week of the race, 1-based
+  const trains = p.mode === 'hybrid' && RACE_TRAINS[kind]
+  const effect = !trains ? SAME : N - 1 <= cw + 1 ? 'Your plan gets lighter from this week.' : `Weeks ${N - 1} and ${N} get lighter.`
+  return (
+    <div className="stack gap-12">
+      <span className="eyebrow">Competition</span>
+      <h3 className="display d-m">Your {RACE_LABEL[kind]} date</h3>
+      <input className="text-input" type="date" min={min} max={max} value={date} aria-label={`${RACE_LABEL[kind]} date`} onChange={(e) => setDate(e.target.value)} />
+      {date && !ok && <p className="small" style={{ color: 'var(--red)' }}>Pick a date between tomorrow and {fmtDay(max)}.</p>}
+      {ok && <p className="small muted"><b style={{ color: 'var(--ink)' }}>{away <= 1 ? (away === 0 ? 'This week.' : '1 week away.') : `${away} weeks away.`}</b> {effect}</p>}
+      <button className="btn lime" disabled={!ok} onClick={() => onSave(date)}>Save the date</button>
+    </div>
+  )
+}
+
+/** The best estimated max on a lift: her logs first, else her starting number. */
+function liftBest(s: AppState, p: Profile, exId: string): { kg: number; gain: number; since: string | null; n: number } | null {
+  const pts = liftSeries(s.logs, exId).filter((x) => x.e1rm > 0)
+  if (pts.length) return { kg: Math.round(Math.max(...pts.map((x) => x.e1rm))), gain: Math.round(pts[pts.length - 1].e1rm - pts[0].e1rm), since: pts[0].date, n: pts.length }
+  const k = knownMax(p, exId)
+  return k ? { kg: Math.round(k.orm), gain: 0, since: null, n: 0 } : null
+}
+
+/** The best 5 km: runs within 10% of 5 km and logged results, else her starting time. */
+function fiveKBest(s: AppState, p: Profile): { sec: number; from: 'log' | 'start' } | null {
+  // her logged "5 km time" results live on the default metrics when she never edited the list (s.metrics unset)
+  const five = distanceBests({ ...s, metrics: s.metrics ?? defaultMetrics(p) }).find((x) => x.km === 5)
+  if (five?.points.length) return { sec: Math.min(...five.points.map((x) => x.time)), from: 'log' }
+  return p.fiveK ? { sec: p.fiveK, from: 'start' } : null
+}
+
+function TargetTile({ s, p, cw }: { s: AppState; p: Profile; cw: number }) {
+  const t = p.target!
+  const days = daysBetween(iso(todayLocal()), t.date)
+  const eff = useMemo(() => targetEffect(p, t.kind), [p, t.kind])
+  if (days < 0) return null
+  const tw = targetWeek(p) ?? cw
+  const n = left(days, ' left')
+  const fill = `${Math.min(100, Math.round(((cw + 1) / (tw + 1)) * 100))}%`
+  // Her number today, when the target has one: the lift's estimated max, the 5 km, the longest run
+  let now: ReactNode = null
+  if (t.kind === 'heavier') {
+    const ex = targetLift(p), b = ex ? liftBest(s, p, ex) : null
+    if (ex && b) now = <>{byId(ex).name}, estimated max <b>{b.kg} kg</b>{b.gain > 0 ? ` (+${b.gain} kg)` : ''}</>
+  } else if (t.kind === 'faster') {
+    const b = fiveKBest(s, p)
+    if (b) now = <>5 km <b>{fmtClock(b.sec)}</b>, {fmtPace(b.sec / 5)} /km</>
+  } else if (t.kind === 'longer') {
+    const runs = s.logs.filter((l): l is RunLog => l.type === 'run')
+    if (runs.length) now = <>Longest run <b>{Math.round(Math.max(...runs.map((r) => r.durationSec)) / 60)} min</b></>
+  }
+  return (
+    <div className="tile countdown dash-target">
+      <div className="cd-top">
+        <div className="stack">
+          <span className="cd-name">{TARGET_LABEL[t.kind]}</span>
+          <span className="tile-sub">by {fmtDay(t.date)}</span>
+        </div>
+        <span className="ico-circle sm"><Icon n="target" s={18} /></span>
+      </div>
+      <Qty v={n.v} u={n.u} size="l" />
+      <div className="cd-track" style={{ '--p': fill } as CSSProperties} />
+      <div className="cd-meta"><span>Week <b>{cw + 1}</b> of {tw + 1}</span>{deloadWeek(p, tw) && <span>Ends on a deload week</span>}</div>
+      {now && <span className="tile-sub dash-now">{now}</span>}
+      <Why>{eff.line}</Why>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Stats
+function Stat({ icon, v, u, t, sub, tone, wide }: { icon: IconName; v: ReactNode; u?: string; t: string; sub: ReactNode; tone?: 'blue'; wide?: boolean }) {
+  return (
+    <div className={`tile stat-tile ${tone ? `tone-${tone}` : ''} ${wide ? 'wide' : ''}`}>
+      <Icon n={icon} s={22} />
+      <Qty v={v} u={u} size="m" />
+      <span className="tile-title">{t}</span>
+      <span className="tile-sub">{sub}</span>
+    </div>
+  )
+}
+
+/** A tile with no number yet: what fills it, and when. */
+function Empty({ icon, t, sub }: { icon: IconName; t: string; sub: ReactNode }) {
+  return (
+    <div className="tile dash-empty wide">
+      <span className="ico-circle sm"><Icon n={icon} s={18} /></span>
+      <span className="grow stack"><span className="tile-title">{t}</span><span className="tile-sub">{sub}</span></span>
+    </div>
+  )
+}
+
+/** When a planned session falls: "today", "tomorrow" or "Wed, Dec 9". */
+function whenOf(p: Profile, x: PlannedSession): string {
+  const d = iso(dateOf(p.startDate, x.week, x.day ?? 0))
+  const today = todayLocal()
+  return d === iso(today) ? 'today' : d === iso(addDays(today, 1)) ? 'tomorrow' : fmtDay(d)
+}
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
+
+function StatTiles({ s, p, cw, plannedIn, end1, upcoming }: { s: AppState; p: Profile; cw: number; plannedIn: (w: number) => number; end1: string; upcoming: PlannedSession[] }) {
+  const logs = s.logs
+  const hybrid = p.mode === 'hybrid'
+  const week = logs.filter((l) => l.week === cw)
+  const planned = plannedIn(cw)
+  const at = (x: PlannedSession) => whenOf(p, x)
+  // Time: all logged minutes, and this week's
+  const totalMin = logs.reduce((a, l) => a + l.durationSec, 0) / 60
+  const weekMin = week.reduce((a, l) => a + l.durationSec, 0) / 60
+  const plannedMin = weekPlan(p, cw, s.weeks[cw], logs).filter((x) => x.day != null).reduce((a, x) => a + x.durationMin, 0)
+  const hrs = totalMin / 60
+  // Block week, and the next deload from this week (early deloads included)
+  const bw = blockWeek(cw)
+  const deload = deloadWeek(p, cw)
+  const nextDeload = Array.from({ length: 2 * BLOCK_LEN }, (_, k) => cw + k).find((w) => deloadWeek(p, w)) ?? cw
+  // Streak: finished weeks in a row at 75% or more of the plan, newest first
+  let streak = 0
+  for (let w = cw - 1; w >= 0; w--) { if (logs.filter((l) => l.week === w).length / plannedIn(w) >= 0.75) streak++; else break }
+  // Running
+  const runs = logs.filter((l): l is RunLog => l.type === 'run')
+  const km = runs.reduce((a, r) => a + r.distanceKm, 0)
+  const weekKm = runs.filter((r) => r.week === cw).reduce((a, r) => a + r.distanceKm, 0)
+  const five = hybrid ? fiveKBest(s, p) : null
+  const nextRun = upcoming.find((x) => x.kind === 'run')
+  // Best lifts: the first 2 weighted main lifts of her week
+  const lifts = mainLifts(p, logs).slice(0, 2).map((id) => ({ id, b: liftBest(s, p, id) }))
+  const known = lifts.filter((x) => x.b)
+  const nextLift = upcoming.find((x) => x.exercises.some((e) => lifts.some((l) => l.id === e.exId)))
+
+  type StatProps = Parameters<typeof Stat>[0] & { k: string }
+  const tiles: StatProps[] = [
+    { k: 'n', icon: 'check', v: logs.length, u: logs.length === 1 ? 'session' : 'sessions', t: 'Sessions done',
+      sub: logs.length ? <>This week <b>{week.length}</b> of {planned}</> : upcoming[0] ? <>Your first: <b>{cap(at(upcoming[0]))}</b></> : `${planned} planned this week` },
+    { k: 'h', icon: 'clock', v: hrs >= 10 ? Math.round(hrs) : +hrs.toFixed(1), u: 'h', t: 'Time trained',
+      sub: weekMin ? <>This week <b>{hm(weekMin)}</b></> : <>{hm(plannedMin)} planned this week</> },
+    { k: 'b', icon: deload ? 'deload' : 'program', tone: deload ? 'blue' : undefined, v: bw + 1, u: `of ${BLOCK_LEN}`, t: `Block ${blockNum(cw) + 1}`,
+      sub: deload ? 'Deload: loads at 90%' : nextDeload === cw + 1 ? 'Deload next week' : `Deload in ${nextDeload - cw} weeks` },
+    { k: 's', icon: 'flame', v: streak, u: streak === 1 ? 'week' : 'weeks', t: 'Streak',
+      sub: cw === 0 ? <>Week 1 ends <b>{end1}</b></> : '75% or more of your plan' },
+    ...known.map(({ id, b }): StatProps => ({ k: id, icon: 'lift', v: b!.kg, u: 'kg', t: byId(id).name,
+      sub: b!.n === 0 ? 'Your starting number' : b!.gain > 0 ? <>Est. max, <b>+{b!.gain} kg</b> since {fmtShort(b!.since!)}</> : <>Est. max, {plural(b!.n, 'session')}</> })),
+    ...(five ? [{ k: '5k', icon: 'bolt', v: fmtClock(five.sec), t: '5 km best', sub: five.from === 'log' ? <><b>{fmtPace(five.sec / 5)}</b> /km</> : 'Your starting time' } as StatProps] : []),
+    ...(hybrid && runs.length ? [{ k: 'km', icon: 'run', v: km >= 100 ? Math.round(km) : +km.toFixed(1), u: 'km', t: 'Distance run', sub: <>This week <b>{+weekKm.toFixed(1)}</b> km</> } as StatProps] : []),
+  ]
+  return (
+    <div className="stat-grid">
+      {/* an odd tile out takes the whole row */}
+      {tiles.map(({ k, ...x }, i) => <Stat key={k} {...x} wide={tiles.length % 2 === 1 && i === tiles.length - 1} />)}
+      {lifts.length > 0 && !known.length && <Empty icon="lift" t="Your best lifts" sub={nextLift ? <>Fill in after {nextLift.title}, <b>{at(nextLift)}</b>.</> : 'Fill in after your next strength session.'} />}
+      {hybrid && !runs.length && <Empty icon="run" t="Your running" sub={nextRun ? <>Distance and pace fill in after your {nextRun.title.toLowerCase()}, <b>{at(nextRun)}</b>.</> : 'Distance and pace fill in after your first run.'} />}
+    </div>
+  )
+}
+
+function PerfTile({ s, wide, onOpen }: { s: AppState; wide: boolean; onOpen: () => void }) {
+  const ex = loggedExercises(s.logs).length
+  const runs = s.logs.filter((l) => l.type === 'run').length
+  return (
+    <button className={`tile dash-link ${wide ? 'wide' : ''}`} onClick={onOpen}>
+      <span className="ico-circle sm"><Icon n="progress" s={18} /></span>
+      <span className="tile-title">Your performance</span>
+      <span className="tile-sub">{[ex ? plural(ex, 'exercise') : '', runs ? plural(runs, 'run') : ''].filter(Boolean).join(', ') || plural(s.logs.length, 'session')}</span>
+    </button>
+  )
+}
+
+// ---------------------------------------------------------------- Metrics
+/** A metric value as a number and its small unit. */
+function qtyOf(m: TrackedMetric, v: number): { v: ReactNode; u?: string } {
+  const u = unitOf(m)
+  if (u === 'kg') return { v: +v.toFixed(1), u: 'kg' }
+  if (u === 'time') return { v: fmtClock(v) }
+  if (u === 'pace') return { v: fmtPace(v), u: '/km' }
+  if (u === 'reps') return { v: Math.round(v), u: 'reps' }
+  if (u === 'km') return { v: +v.toFixed(1), u: 'km' }
+  return { v: +v.toFixed(1) }
+}
+
+function MetricCard({ m, all, upcoming, starred, onStar, onLog, onOpen }: { m: TrackedMetric; all: TrackedMetric[]; upcoming: PlannedSession[]; starred: boolean; onStar: () => void; onLog: () => void; onOpen: () => void }) {
   const { s } = useStore()
-  const f = starred && s.profile ? focusOf(m, all, s.profile) : null
+  const p = s.profile!
+  const f = starred ? focusOf(m, all, p) : null
   const pts = series(m, s, all)
   const last = pts[pts.length - 1]
   const first = pts[0]
   const b = best(m, pts)
   const delta = last && first && pts.length > 1 ? last.value - first.value : null
   const good = delta != null && (better(m) === 'up' ? delta > 0 : delta < 0)
-  const sub = m.kind === 'lift' ? (m.measure === 'top' ? 'Heaviest set' : 'Estimated max') : m.kind === 'race' ? `Best ${m.label.replace(' time', '')}` : m.kind === 'z2pace' ? 'Average pace on easy runs in zone 2' : m.kind === 'total' ? `Sum of ${m.parts?.length ?? 0} lifts` : 'Your metric'
+  const sub = m.kind === 'lift' ? (m.measure === 'top' ? 'Heaviest set' : 'Estimated max') : m.kind === 'race' ? `Best ${m.label.replace(' time', '')}` : m.kind === 'z2pace' ? 'Easy runs in zone 2' : m.kind === 'total' ? `Sum of ${m.parts?.length ?? 0} lifts` : 'Your metric'
+  // An auto metric with no point yet: the session that fills it, with its date
+  const fills = m.kind === 'z2pace' ? upcoming.find((x) => x.run && x.run.type !== 'intervals') : m.kind === 'lift' && m.exId ? upcoming.find((x) => x.exercises.some((e) => e.exId === m.exId)) : null
+  const q = last ? qtyOf(m, m.kind === 'race' ? b! : last.value) : null
   return (
-    <div className={`card stack gap-8 metric-card ${starred ? 'focus-on' : ''}`} onClick={() => { haptic.tap(); onOpen() }}>
-      <div className="row between" style={{ alignItems: 'flex-start' }}>
-        <div className="stack gap-4">
-          <span style={{ fontWeight: 700 }}>{m.label}</span>
-          <span className="tiny dim">{sub}</span>
+    <div className={`tile metric-card ${starred ? 'focus-on' : ''}`} onClick={() => { haptic.tap(); onOpen() }}>
+      <div className="row between gap-8" style={{ alignItems: 'flex-start' }}>
+        <div className="stack grow">
+          <span className="tile-title">{m.label}</span>
+          <span className="tile-sub">{sub}</span>
         </div>
         <div className="row gap-8">
           {isAuto(m) ? <span className="chip">Auto</span> : <button className="chip lime-o" onClick={(e) => { e.stopPropagation(); haptic.tap(); onLog() }}><Icon n="plus" s={10} /> Log</button>}
-          <button className={`star-btn ${starred ? 'on' : ''}`} aria-label={starred ? 'Remove focus' : 'Focus on this metric'} onClick={(e) => { e.stopPropagation(); onStar() }}><Icon n="star" s={16} /></button>
+          <button className={`star-btn ${starred ? 'on' : ''}`} aria-label={starred ? 'Remove focus' : 'Focus on this metric'} onClick={(e) => { e.stopPropagation(); onStar() }}><Icon n="star" s={16} weight={starred ? 'fill' : undefined} /></button>
         </div>
       </div>
-      {f && s.profile && <span className="tiny lime">Focus · {focusEffect(f, s.profile)[0]}</span>}
-      {last ? (
+      {f && <span className="dash-focus">Focus · {focusEffect(f, p)[0]}</span>}
+      {q ? (
         <>
-          <div className="row between" style={{ alignItems: 'flex-end' }}>
-            <span className="num" style={{ fontSize: 30 }}>{fmtValue(m, m.kind === 'race' ? b! : last.value)}</span>
-            {delta != null && delta !== 0 && <span className={`chip ${good ? 'lime-o' : 'red'}`}>{fmtDelta(m, delta)} since {fmtDate(parseIso(first.date)).split(' ').slice(1).join(' ')}</span>}
+          <div className="row between gap-8 dash-mval">
+            <Qty v={q.v} u={q.u} size="m" />
+            {delta != null && delta !== 0 && <span className={`chip ${good ? 'lime-o' : ''}`}>{fmtDelta(m, delta)} since {fmtShort(first.date)}</span>}
           </div>
-          {m.kind === 'race' && m.distanceKm && <span className="tiny dim">{fmtClock(b! / m.distanceKm).replace(/^0:/, '')} /km average</span>}
+          {m.kind === 'race' && m.distanceKm && <span className="tile-sub">{fmtClock(b! / m.distanceKm).replace(/^0:/, '')} /km average</span>}
           {pts.length > 1 && <Spark values={pts.map((x) => x.value)} invert={better(m) === 'down'} />}
         </>
       ) : (
-        <span className="small muted">{isAuto(m) ? (m.kind === 'z2pace' ? 'Fills itself after your next easy run.' : 'Fills itself after your next session with this lift.') : 'Log your first result to start the line.'}</span>
+        <span className="tile-sub">{isAuto(m) ? (fills ? <>Fills in after {fills.title}, <b>{whenOf(p, fills)}</b>.</> : m.kind === 'z2pace' ? 'Fills in after your next easy run.' : 'Fills in after your next session with this lift.') : 'Tap Log to add your first result.'}</span>
       )}
     </div>
   )
@@ -369,7 +632,7 @@ function MetricDetail({ m, all, onRemove }: { m: TrackedMetric; all: TrackedMetr
             const e = entries.find((en) => en.date === x.date && en.value === x.value)
             return (
               <div key={i} className="li">
-                <span className="grow small muted">{fmtDate(parseIso(x.date))}</span>
+                <span className="grow small muted">{fmtDay(x.date)}</span>
                 <span className="num">{fmtValue(m, x.value)}</span>
                 {e && <button className="icon-btn" style={{ width: 30, height: 30 }} aria-label="Delete" onClick={() => d({ t: 'entryDel', id: e.id })}><Icon n="close" s={12} /></button>}
               </div>

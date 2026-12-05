@@ -1,11 +1,12 @@
-/* Onboarding v2. Rules: docs/design-language.md (one lime element per screen, rows on hairlines, chosen answer =
-   cyan ring, still light that moves only between steps, transform and opacity only, reduced motion lands at once).
-   Every value has a local fallback so this file stands alone while the global tokens move. */
+/* Onboarding v3 (v1.7). Rules: docs/design-language.md and the v1.7 design delta (one lime element per screen, a title
+   and no sub line, filled cards on the grey ground, the chosen answer in cyan, every screen fills its height, transform
+   and opacity only, reduced motion lands at once). Every value has a local fallback so this file stands alone. */
 .obx {
   --ln-lime: var(--lime, #E0FBAC); --ln-cyan: var(--cyan, #24C7D6); --ln-blue: var(--blue, #0099FF); --ln-white: #FFFFFF;
   --o-hair: rgba(255, 255, 255, .10); --o-hair2: rgba(255, 255, 255, .14);
   --o-ink2: #D4D4D4; --o-muted: #959595; --o-dim: #858585; --o-blue-ink: #7CC8FF;
-  --o-well: #121212; --o-well2: #1A1A1A;
+  --o-well: var(--card-2, #1F2225); --o-well2: var(--card-3, #2A2D31);
+  --o-bg: var(--bg, #0C0D0E); --o-card: var(--card, #16181A); --o-card-ring: var(--card-ring, rgba(255, 255, 255, .05)); --o-card-hi: var(--card-hi, rgba(255, 255, 255, .04));
   --o-lime-dk: #C5DD97; --o-lime-off: rgba(224, 251, 172, .14); --o-cyan-tint: rgba(36, 199, 214, .08);
   --o-out: cubic-bezier(.16, 1, .3, 1); --o-ios: cubic-bezier(.32, .72, 0, 1); --o-sink: cubic-bezier(.2, .8, .4, 1); --o-bounce: cubic-bezier(.34, 1.56, .64, 1);
   /* springs: the global tokens (styles.css), linear() curves on Chrome 113+ and cubic fallbacks before it.
@@ -16,31 +17,34 @@
   --gut: 18px;
   position: fixed; inset: 0; isolation: isolate; overflow: hidden;
   display: flex; flex-direction: column;
-  background: #000; color: #fff; font-family: var(--text, 'Hanken Grotesk', system-ui, sans-serif);
+  background: var(--o-bg); color: #fff; font-family: var(--text, 'Hanken Grotesk', system-ui, sans-serif);
 }
 @media (max-width: 369px) { .obx { --gut: 16px; } }
 .obx button { -webkit-tap-highlight-color: transparent; }
 
-/* ---------- Background: black, 3 glows that follow the path and warm up step by step */
-.obx-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: #000; }
+/* ---------- Background: the ground (#0C0D0E), 3 glows that follow the path and warm up step by step */
+.obx-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--o-bg); }
 .obx-bg i { position: absolute; inset: 0; will-change: transform, opacity; transition: opacity 1200ms var(--o-ios), transform 1200ms var(--o-ios); }
-.obx-bg .g-lime { background: radial-gradient(120% 50% at 20% -10%, rgba(224, 251, 172, .26), rgba(224, 251, 172, 0) 70%); transform: translate3d(calc((var(--k, 0) - .5) * 160px), 0, 0); }
-.obx-bg .g-blue { background: radial-gradient(80% 40% at 110% 105%, rgba(0, 153, 255, .28), rgba(0, 153, 255, 0) 70%); transform: translate3d(0, calc(var(--k, 0) * -48px), 0); }
-.obx-bg .g-white { background: radial-gradient(80% 40% at 110% 105%, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 70%); transform: translate3d(0, calc(var(--k, 0) * -48px), 0); }
-.obx-bg .g-cyan { background: radial-gradient(50% 30% at 105% 55%, rgba(36, 199, 214, .08), rgba(36, 199, 214, 0) 70%); transform: translate3d(0, calc(var(--k, 0) * -24px), 0); }
+/* each glow is wider (lime) or taller (the others) than the screen by more than it travels, so its edge never shows */
+.obx-bg .g-lime { inset: 0 -96px; background: radial-gradient(80% 50% at 30% -10%, rgba(224, 251, 172, .26), rgba(224, 251, 172, 0) 70%); transform: translate3d(calc((var(--k, 0) - .5) * 160px), 0, 0); }
+.obx-bg .g-blue { bottom: -64px; background: radial-gradient(80% 37% at 110% 97.5%, rgba(0, 153, 255, .28), rgba(0, 153, 255, 0) 70%); transform: translate3d(0, calc(var(--k, 0) * -48px), 0); }
+.obx-bg .g-white { bottom: -64px; background: radial-gradient(80% 37% at 110% 97.5%, rgba(255, 255, 255, .06), rgba(255, 255, 255, 0) 70%); transform: translate3d(0, calc(var(--k, 0) * -48px), 0); }
+.obx-bg .g-cyan { bottom: -64px; background: radial-gradient(50% 28% at 105% 51%, rgba(36, 199, 214, .08), rgba(36, 199, 214, 0) 70%); transform: translate3d(0, calc(var(--k, 0) * -24px), 0); }
 
 /* ---------- Video: the welcome and the build only, 600 ms cross-fade */
-.obx-video { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; background: #000; transition: opacity 600ms linear; }
+.obx-video { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; background: var(--o-bg); transition: opacity 600ms linear; }
 .obx-video.on { opacity: 1; }
-.obx-video video, .obx-video img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
-.obx-video.dim video, .obx-video.dim img { opacity: .42; }
-.obx-video::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .3) 0%, rgba(0, 0, 0, .1) 30%, rgba(0, 0, 0, .85) 62%, #000 84%); }
-.obx-video.dim::after { background: linear-gradient(180deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, .2) 28%, rgba(0, 0, 0, .8) 58%, #000 82%); }
+.obx-video video, .obx-video img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
+.obx-video.dim video, .obx-video.dim img { opacity: .6; } /* the build: lunge (hybrid) or row (strength) at 60% */
+.obx-video::after { content: ""; position: absolute; inset: 0; /* v1.7: nothing dark on the top 42%, the ground from 86% */
+  background: var(--veil-video, linear-gradient(180deg, rgba(12, 13, 14, .40) 0%, rgba(12, 13, 14, 0) 14%, rgba(12, 13, 14, 0) 42%, rgba(12, 13, 14, .70) 58%, rgba(12, 13, 14, .94) 72%, #0C0D0E 86%)); }
+.obx-video.dim::after { background: linear-gradient(180deg, rgba(12, 13, 14, .45) 0%, rgba(12, 13, 14, .1) 24%, rgba(12, 13, 14, .72) 52%, var(--o-bg) 80%); }
 
 /* ---------- Header: back circle and the three lanes */
 .obx-head { position: relative; z-index: 2; display: flex; align-items: center; gap: 16px; height: 48px; margin: calc(var(--top, 0px) + 8px) var(--gut) 0; }
-.obx-back { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .06); color: #fff; transition: scale 700ms var(--o-spring-press); }
+.obx-back { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, .06); color: #fff; transition: scale 700ms var(--o-spring-press); }
 .obx-back:active { scale: .92; transition: scale 90ms var(--o-sink); }
+.obx-back::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; } /* 48 px tap target */
 .obx-lanes { position: relative; flex: 1; display: grid; gap: 2px; }
 .obx-lanes i { position: relative; display: block; height: 2px; border-radius: 1px; overflow: hidden; background: rgba(255, 255, 255, .08); }
 .obx-lanes i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--c); transform-origin: 0 50%; transform: scaleX(var(--k, 0)); transition: transform 767ms var(--o-spring-bar); }
@@ -52,33 +56,32 @@
 .obx-lanes .glint::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, .85) 88%, rgba(255, 255, 255, 0)); opacity: 0; transform: translateX(-100%); animation: obxGlint 620ms cubic-bezier(.45, 0, .55, 1) 420ms; }
 @keyframes obxGlint { 25% { opacity: .9; } to { opacity: 0; transform: translateX(0); } }
 
-/* ---------- Body: content enters from the side she travels to, line by line */
+/* ---------- Body: a title, then the answers that fill the height. Content enters from the side she travels to. */
 .obx-body {
   position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column;
-  padding: 28px var(--gut) 28px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
+  padding: 24px var(--gut) 24px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 20px), transparent);
 }
 .obx-body::-webkit-scrollbar { display: none; }
+.obx-body > .fill { flex: 1 0 auto; }
 .obx .in { --dx: calc(24px + 12px * min(1, max(0, var(--i, 0) - 2))); animation: obxIn 440ms var(--o-out) both; animation-delay: calc(110ms + var(--i, 0) * 36ms); }
 .obx .back .in { --dx: -24px; animation-duration: 340ms; animation-delay: calc(100ms + var(--i, 0) * 20ms); }
 @keyframes obxIn { from { opacity: 0; translate: var(--dx) 0; } }
 .obx-body.out, .obx-welcome.out, .obx-build.out { opacity: 0; translate: -24px 0; transition: opacity 160ms linear, translate 200ms var(--o-ios); }
 .obx-body.back.out, .obx-welcome.back.out { translate: 24px 0; }
 
-.obx-eyebrow { font: 700 11px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--ln-cyan); }
-.obx-coach { margin-top: 12px; padding: 1px 0 1px 12px; box-shadow: inset 2px 0 0 var(--ln-cyan); font: italic 400 20px/1.25 var(--serif, Georgia, serif); color: var(--o-ink2); text-wrap: pretty; }
-.obx-title { margin-top: 10px; font: 600 min(36px, 9.2vw)/.96 var(--display); text-transform: uppercase; letter-spacing: -.005em; text-wrap: balance; }
-.obx-title em, .obx-title .serif { font: italic 400 1.12em/.8 var(--serif, Georgia, serif); text-transform: none; letter-spacing: 0; }
-.obx-sub { margin-top: 12px; font: 400 17px/1.45 var(--text); color: var(--o-muted); text-wrap: pretty; }
+.obx-title { flex: none; font: 700 44px/.9 var(--display); font-stretch: var(--wdth-title, 75%); text-transform: uppercase; letter-spacing: 0; text-wrap: balance; } /* v1.7: condensed caps */
+@media (max-width: 369px) { .obx-title { font-size: 38px; } }
+.obx-title:has(em) { line-height: 1; } /* room for the serif descenders over the next line's caps */
+.obx-title em { font: italic 400 1.12em/.8 var(--serif, Georgia, serif); text-transform: none; letter-spacing: 0; }
 .obx-note { margin-top: 10px; font: 400 14px/1.45 var(--text); color: var(--o-muted); text-wrap: pretty; }
 .obx-note b { color: #fff; font-weight: 700; }
 .obx-note.warn { color: #fff; }
-.obx-why { margin-top: 12px; padding: 2px 0 2px 12px; box-shadow: inset 2px 0 0 var(--ln-cyan); font: 400 14.5px/1.45 var(--text); color: var(--o-ink2); text-wrap: pretty; }
-.obx-why b { color: #fff; font-weight: 700; }
-.obx-cap { margin-top: 8px; font: 400 13px/1.4 var(--text); color: var(--o-muted); text-wrap: pretty; }
-.obx-cap.center { text-align: center; }
+.obx-hint { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; font: 400 13px/1.35 var(--text); color: var(--o-muted); text-align: center; }
+.obx-hint svg { flex: none; }
 .obx .u { margin-left: 5px; font: 400 15px/1 var(--text); letter-spacing: 0; text-transform: none; color: var(--o-muted); }
 .obx .num { font-family: var(--display); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.obx .qty .u { margin-left: 0; font-size: var(--qu, 14px); }
 
 /* ---------- Footer: the lime button, the cyan link */
 .obx-foot { position: relative; z-index: 2; display: flex; flex-direction: column; gap: 2px; padding: 8px var(--gut) calc(var(--bottom, 0px) + 14px); }
@@ -92,47 +95,74 @@
 }
 .obx-btn:active { scale: .98; transition: scale 90ms var(--o-sink); }
 .obx-btn.off { background: var(--o-lime-off); color: var(--o-lime-dk); box-shadow: none; }
-.obx-btn.white { background: #fff; color: #000; box-shadow: 0 16px 34px -20px rgba(255, 255, 255, .5); }
 .obx-btn.shine::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(36, 199, 214, .35) 45%, rgba(0, 153, 255, .25) 60%, rgba(255, 255, 255, 0)); transform: translateX(-130%) skewX(-14deg); animation: obxSheen 1000ms var(--o-ios) 1800ms; pointer-events: none; }
 @keyframes obxSheen { to { transform: translateX(330%) skewX(-14deg); } }
 .obx-link { flex: none; height: 44px; color: var(--ln-cyan); font: 700 15px/1 var(--text); transition: opacity 140ms linear; }
 .obx-link:active { opacity: .6; }
-.obx-textlink { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 10px 0; color: var(--ln-cyan); font: 700 14px/1 var(--text); }
-.obx-textlink.sm { font-size: 13px; padding: 8px 0; }
+.obx-textlink { flex: none; align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin: -8px 0 -10px; padding: 10px 0; color: var(--ln-cyan); font: 700 15px/1 var(--text); transition: opacity 140ms linear; }
+.obx-textlink:active { opacity: .6; }
 
-/* ---------- Answers: rows on hairlines; the chosen one gets the only shape, a cyan ring */
-.obx-rows { margin-top: 24px; display: flex; flex-direction: column; }
-.obx-row {
-  position: relative; isolation: isolate; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px;
-  padding: 11px 14px 11px 10px; border-radius: 18px; text-align: left; color: #fff;
+/* ---------- Answer cards: filled cards on the ground, the chosen one cyan. A tap on a card with more (the competition, the
+   target) opens it: its chips sit inside, under a line. The list is the screen's .fill element: the cards grow from 64
+   to 148 px (204 with 3 answers or fewer) and the list sits low, in the thumb zone (founder note: fill the screen). */
+.obx-cards { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+.obx-cards.fill { justify-content: flex-end; } /* the answers sit low, in the thumb zone */
+.obx-card {
+  position: relative; isolation: isolate; flex: 1 0 auto; display: flex; flex-direction: column; min-height: 64px; max-height: 148px;
+  border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi);
   transition: opacity 200ms linear, scale 700ms var(--o-spring-press);
 }
-.obx-row.compact { min-height: 58px; }
-.obx-row + .obx-row::before { content: ""; position: absolute; left: 68px; right: 14px; top: 0; height: .5px; background: var(--o-hair); transition: opacity 180ms linear; }
-.obx-row.on::before, .obx-row.on + .obx-row::before { opacity: 0; }
-.obx-row::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--o-cyan-tint); box-shadow: inset 0 0 0 1.5px var(--ln-cyan); opacity: 0; transition: opacity 180ms linear; }
-.obx-row.on::after { opacity: 1; }
-.obx-row.picked::after { animation: obxRing 783ms var(--o-spring-pop); }
+.obx-card.open { flex-grow: 0; max-height: none; }
+.obx-card::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--o-cyan-tint); box-shadow: inset 0 0 0 2px var(--ln-cyan); opacity: 0; transition: opacity 180ms linear; }
+.obx-card.on::after { opacity: 1; }
+.obx-card.picked::after { animation: obxRing 783ms var(--o-spring-pop); }
 @keyframes obxRing { from { scale: .98; } }
-.obx-row:active { scale: .985; transition: scale 90ms var(--o-sink); }
-.obx-row .ico { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; color: #fff; }
-.obx-row .ico::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 14px; background: var(--lane, #fff); opacity: .18; transform: translate(2px, 2px); }
-.obx-row .ico svg { position: relative; }
-.obx-row .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.obx-row .t { font: 700 17px/1.25 var(--text); }
-.obx-row .s { font: 400 13.5px/1.35 var(--text); color: var(--o-muted); text-wrap: pretty; }
-.obx-row .tick { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--o-hair2); color: #000; transition: box-shadow 140ms linear; }
-.obx-row .tick::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ln-cyan); opacity: 0; transform: scale(.4); transition: opacity 140ms linear, transform 320ms var(--o-bounce); }
-.obx-row .tick svg { position: relative; opacity: 0; transform: scale(.4); transition: opacity 160ms linear, transform 320ms var(--o-bounce); }
-.obx-row .tick::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--ln-cyan); opacity: 0; pointer-events: none; }
-.obx-row.on .tick { box-shadow: none; }
-.obx-row.on .tick::before, .obx-row.on .tick svg { opacity: 1; transform: none; }
-.obx-row.picked .tick::after { animation: obxBurst 480ms cubic-bezier(.2, .7, .3, 1); }
+.obx-card:not(.open):active { scale: .985; transition: scale 90ms var(--o-sink); }
+.obx-card .hd { flex: 1 0 auto; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 16px 12px 12px; text-align: left; color: #fff; }
+.obx-card .ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--o-well); color: #fff; transition: background-color 180ms linear, color 180ms linear; }
+.obx-card.on .ico { background: var(--ln-cyan); color: #000; }
+.obx-card .t { flex: 1; min-width: 0; font: 700 17px/1.25 var(--text); }
+.obx-card .t .s { display: block; margin-top: 3px; font: 400 13.5px/1.3 var(--text); color: var(--o-muted); }
+.obx-card .tick { position: relative; flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--o-hair2); color: #000; transition: box-shadow 140ms linear; }
+.obx-card .tick::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--ln-cyan); opacity: 0; transform: scale(.4); transition: opacity 140ms linear, transform 320ms var(--o-bounce); }
+.obx-card .tick svg { position: relative; opacity: 0; transform: scale(.4); transition: opacity 160ms linear, transform 320ms var(--o-bounce); }
+.obx-card .tick::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2px var(--ln-cyan); opacity: 0; pointer-events: none; }
+.obx-card.on .tick { box-shadow: none; }
+.obx-card.on .tick::before, .obx-card.on .tick svg { opacity: 1; transform: none; }
+.obx-card.picked .tick::after { animation: obxBurst 480ms cubic-bezier(.2, .7, .3, 1); }
 @keyframes obxBurst { from { transform: scale(1); opacity: .55; } to { transform: scale(2.2); opacity: 0; } }
-.obx-rows.is-picked { pointer-events: none; }
-.obx-rows.is-picked .obx-row:not(.on) { opacity: .4; }
+.obx-card .more { display: flex; flex-direction: column; gap: 14px; margin: 0 16px; padding: 14px 0 16px; box-shadow: inset 0 1px 0 var(--line, rgba(255, 255, 255, .07)); animation: obxIn 440ms var(--o-out) both; --dx: 0px; }
+.obx-card .more .lbl { font: 700 15px/1.2 var(--text); color: var(--o-ink2); }
+.obx-card .more .obx-chips { margin-top: 0; }
+.obx-card .more .obx-note { margin-top: -4px; }
+.obx-card .obx-chip { background: var(--o-well); box-shadow: none; color: var(--o-ink2); }
+.obx-card .obx-chip.on { background: var(--ln-cyan); color: #000; }
+.obx-card .obx-field .lbl { font-size: 15px; color: var(--o-ink2); }
+.obx-cards.is-picked { pointer-events: none; }
+.obx-cards.is-picked .obx-card:not(.on) { opacity: .4; }
+/* 3 answers or fewer (setup, sex): taller cards, a bigger icon */
+.obx-cards.big .obx-card { max-height: 204px; }
+.obx-cards.big .hd { gap: 18px; padding: 16px 20px 16px 16px; }
+.obx-cards.big .ico { width: 64px; height: 64px; }
+.obx-cards.big .t { font-size: 20px; }
+/* 4 answers or fewer (strength-only competitions): 2 columns of tiles that fill the height, STNDR's program cards. A photo
+   tile carries Diogo's poster under a veil, the name at the bottom. An open tile takes the full width with its date under
+   the name; the last tile then takes a full row too, so no tile sits alone, and the rows shrink to make room. */
+.obx-cards.tiles { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(150px, auto); grid-auto-flow: row dense; align-content: stretch; flex: 1 0 auto; }
+.obx-cards.tiles:has(.open) { grid-auto-rows: minmax(112px, auto); }
+.obx-cards.tiles .obx-card { min-height: 0; max-height: none; overflow: hidden; }
+.obx-cards.tiles .obx-card.open, .obx-cards.tiles:has(.open) > .obx-card:last-child { grid-column: 1 / -1; }
+.obx-cards.tiles .hd { position: relative; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 112px; padding: 14px; }
+.obx-cards.tiles .obx-card.open .hd { flex: none; }
+.obx-cards.tiles .ph .hd { background: linear-gradient(180deg, rgba(12, 13, 14, .1) 30%, rgba(12, 13, 14, .88)), var(--img) 50% 22% / cover no-repeat; }
+.obx-cards.tiles .t { flex: none; font-size: 18px; line-height: 1.2; text-shadow: 0 1px 10px rgba(12, 13, 14, .5); }
+.obx-cards.tiles .tick { position: absolute; top: 14px; right: 14px; }
+.obx-cards.tiles .ph .tick { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .55); }
+.obx-cards.tiles .ph .ico { background: rgba(12, 13, 14, .45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.obx-cards.tiles .ph.on .ico { background: var(--ln-cyan); }
+.obx-cards.tiles .ph::after { z-index: 1; background: none; } /* the cyan ring over the photo */
 
-/* ---------- Chips: small choices (yes / not yet, reps, the calendar toggle) */
+/* ---------- Chips: the event kinds */
 .obx-chips { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
 .obx-chip {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; height: 44px; min-width: 72px; padding: 0 16px;
@@ -144,145 +174,186 @@
 .obx-chip.sm { position: relative; height: 36px; min-width: 0; padding: 0 12px; border-radius: 18px; font-size: 13px; }
 .obx-chip.sm::after { content: ""; position: absolute; inset: -4px 0; } /* 44 px tap target */
 
-/* Source: wrapped pills, chosen = cyan ring */
-.obx-chipset { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 10px; }
-.obx-pill {
-  position: relative; display: inline-flex; align-items: center; gap: 9px; height: 50px; padding: 0 18px 0 15px; border-radius: 25px;
-  box-shadow: inset 0 0 0 1px var(--o-hair2); color: #fff; font: 700 15px/1 var(--text); white-space: nowrap;
-  transition: opacity 200ms linear, background-color 180ms linear, box-shadow 180ms linear, scale 700ms var(--o-spring-press);
-}
-.obx-pill svg { color: var(--ln-cyan); }
-.obx-pill:active { scale: .96; transition: scale 90ms var(--o-sink); }
-.obx-pill.on { background: var(--o-cyan-tint); box-shadow: inset 0 0 0 1.5px var(--ln-cyan); }
-.obx .obx-pill.picked { animation: obxPick 320ms ease-out; }
-@keyframes obxPick { 30% { scale: .975; } 65% { scale: 1.012; } }
-.obx-chipset.is-picked { pointer-events: none; }
-.obx-chipset.is-picked .obx-pill:not(.on) { opacity: .4; }
+/* Target: "By when?" 3 chips, the US end date under each */
+.obx-weeks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.obx-weeks .wk { display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 60px; padding: 10px 4px; border-radius: 14px; background: var(--o-well); color: #fff; transition: background-color 180ms linear, color 180ms linear, scale 700ms var(--o-spring-press); }
+.obx-weeks .wk:active { scale: .96; transition: scale 90ms var(--o-sink); }
+.obx-weeks .n { font: 700 15px/1.1 var(--text); }
+.obx-weeks .dt { font: 400 12.5px/1.1 var(--text); color: var(--o-muted); white-space: nowrap; }
+.obx-weeks .wk.on { background: var(--ln-cyan); color: #000; }
+.obx-weeks .wk.on .dt { color: rgba(0, 0, 0, .72); }
 
 /* ---------- Inputs */
 .obx-input {
-  margin-top: 26px; width: 100%; height: 60px; padding: 0 18px; border: 0; border-radius: 16px; outline: none;
+  flex: none; margin-top: 22px; width: 100%; height: 60px; padding: 0 18px; border: 0; border-radius: 16px; outline: none;
   background: var(--o-well); box-shadow: inset 0 0 0 1px var(--o-hair2); color: #fff; font: 600 21px/1 var(--text);
   transition: box-shadow 180ms linear;
 }
 .obx-input:focus { box-shadow: inset 0 0 0 1.5px var(--ln-cyan); }
 .obx-input::placeholder { color: var(--o-dim); font-weight: 400; }
-.obx-chipset + .obx-input { margin-top: 16px; }
+.obx-src + .obx-input { margin-top: 12px; }
 
-/* ---------- Race date */
-.obx-date { margin-top: 18px; padding-top: 16px; box-shadow: inset 0 .5px 0 var(--o-hair); }
+/* ---------- Competition date */
 .obx-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .obx-field .lbl { font: 700 17px/1.2 var(--text); }
-.obx-field input { height: 48px; padding: 0 14px; border: 0; border-radius: 14px; outline: none; background: var(--o-well); box-shadow: inset 0 0 0 1px var(--o-hair2); color: #fff; font: 600 16px/1 var(--text); color-scheme: dark; }
+.obx-field input { height: 48px; padding: 0 14px; border: 0; border-radius: 14px; outline: none; background: var(--o-well); box-shadow: inset 0 0 0 1px var(--o-hair); color: #fff; font: 600 16px/1 var(--text); color-scheme: dark; }
 .obx-field input:focus { box-shadow: inset 0 0 0 1.5px var(--ln-cyan); }
 
-/* ---------- Days: 7 circles, a session preview under each picked day, the time to set aside */
-.obx-days { margin-top: 28px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+/* ---------- Days: 7 circles, a session preview under each picked day, then the week in numbers (tiles that fill) */
+.obx-days { flex: none; margin-top: 24px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .obx-day { display: flex; flex-direction: column; align-items: center; gap: 8px; color: #fff; }
 .obx-day .dc {
-  display: grid; place-items: center; width: 44px; max-width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px dotted rgba(255, 255, 255, .28);
+  display: grid; place-items: center; width: 44px; max-width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring);
   font: 600 11.5px/1 var(--display); letter-spacing: .01em; text-transform: uppercase; color: var(--o-muted);
-  transition: background-color 180ms linear, border-color 180ms linear, color 180ms linear, scale 700ms var(--o-spring-press);
+  transition: background-color 180ms linear, color 180ms linear, scale 700ms var(--o-spring-press);
 }
 .obx-day:active .dc { scale: .92; transition: scale 90ms var(--o-sink); }
-.obx-day.on .dc { background: var(--ln-cyan); border-color: var(--ln-cyan); color: #000; }
+.obx-day.on .dc { background: var(--ln-cyan); box-shadow: none; color: #000; }
 .obx-day .prev { display: flex; flex-direction: column; align-items: center; gap: 4px; height: 34px; }
 .obx-day .pi { display: grid; place-items: center; animation: obxPop 783ms var(--o-spring-pop) both; }
 .obx-day .pi.strength { color: #fff; }
 .obx-day .pi.run { color: var(--ln-cyan); }
 .obx-day .pl { font: 700 10px/1 var(--text); color: var(--o-muted); white-space: nowrap; animation: obxFade 300ms linear 120ms both; }
-.obx-time { margin-top: 22px; padding-top: 22px; box-shadow: inset 0 .5px 0 var(--o-hair); }
-.obx-time .big { display: flex; align-items: baseline; flex-wrap: wrap; }
-.obx-time .big .num { font-size: 32px; line-height: 1; text-transform: none; }
-.obx-time .lbl { display: block; margin-top: 4px; font: 400 13px/1.3 var(--text); color: var(--o-muted); }
-.obx-time .cap { margin-top: 12px; font: 400 15px/1.45 var(--text); color: var(--o-ink2); }
 
-/* ---------- Numbers */
-.obx-block { margin-top: 22px; padding-top: 18px; box-shadow: inset 0 .5px 0 var(--o-hair); }
-.obx-block .q { font: 700 17px/1.3 var(--text); }
-.obx-block .qrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; text-align: left; color: #fff; }
-.obx-block .qrow .q { flex: 1; }
-.obx-block .chev { display: grid; place-items: center; width: 32px; height: 32px; color: var(--o-muted); transform: rotate(90deg); transition: transform 320ms var(--o-out); }
-.obx-block .chev.open { transform: rotate(-90deg); }
-.obx-bignum { margin-top: 12px; display: flex; align-items: baseline; justify-content: space-between; }
-.obx-bignum .num { font-size: 56px; line-height: .95; }
-.obx-slider { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 36px; margin-top: 6px; background: transparent; outline: none; }
-.obx-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ln-lime), var(--ln-cyan), var(--ln-blue)) 0 0 / var(--p, 50%) 100% no-repeat, var(--o-well2); }
-.obx-slider::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--ln-lime), var(--ln-cyan), var(--ln-blue)) 0 0 / var(--p, 50%) 100% no-repeat, var(--o-well2); }
-.obx-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; margin-top: -13px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, .6); }
-.obx-slider::-moz-range-thumb { width: 32px; height: 32px; border: 0; border-radius: 50%; background: #fff; }
-.obx-lifts { margin-top: 4px; }
-.obx-lift { padding: 12px 0; }
-.obx-lift + .obx-lift { box-shadow: inset 0 .5px 0 var(--o-hair); }
-.obx-lift .lhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
-.obx-lift .nm { font: 700 17px/1.2 var(--text); }
-.obx-lift .read { font: 400 13.5px/1.3 var(--text); color: var(--o-muted); text-align: right; }
-.obx-lift .read b { color: #fff; font-weight: 700; }
-.obx-lift .ctl { margin-top: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; animation: obxIn 440ms var(--o-out) both; --dx: 0px; }
-.obx-step { display: flex; align-items: center; gap: 8px; }
-.obx-step button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--o-hair2); color: #fff; transition: scale 700ms var(--o-spring-press); }
-.obx-step button:active { scale: .9; transition: scale 90ms var(--o-sink); }
-.obx-step .val { min-width: 92px; display: flex; align-items: baseline; justify-content: center; }
-.obx-step .val .num { font-size: 28px; line-height: 1; }
-.obx-lift .reps { display: flex; gap: 6px; }
+/* Stat tiles (days, graph): an icon, then a big number with a small unit, then its words. They grow to fill. */
+.obx-stats { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(118px, 1fr); gap: 12px; }
+.obx-stats > .wide { grid-column: 1 / -1; }
+.obx-stats.three { flex: none; margin-top: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: auto; gap: 10px; }
+.obx-stat { gap: 12px; min-width: 0; }
+.obx-stat > svg { flex: none; color: #fff; }
+.obx-stat .v { margin-top: auto; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.obx-stat .tile-sub { margin-top: 0; }
+.obx-stat.tone-blue > svg, .obx-stat.tone-blue .qty .num { color: var(--o-blue-ink); }
+.obx-stats.three .obx-stat { padding: 14px; min-height: 112px; }
+.obx-stats.three .qty { --q: 32px; }
+.obx-stat .split { margin-top: auto; display: flex; gap: 12px; }
+.obx-stat .half { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.obx-stat .half > svg { color: #fff; }
+.obx-stat .half.run > svg { color: var(--ln-cyan); }
+.obx-stat.empty { justify-content: center; align-items: center; text-align: center; }
+.obx-stat.empty .tile-title { margin: 0; }
 
-/* ---------- The 12-week gap graph */
-.obx-panel { margin-top: 22px; --d: 450ms; }
-.obx-panel + .obx-panel { padding-top: 18px; box-shadow: inset 0 .5px 0 var(--o-hair); }
-.obx-panel .ph { display: flex; flex-direction: column; gap: 6px; }
-.obx-panel .side { font: 700 11px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--c); }
-.obx-panel .hl { font: 600 24px/1.05 var(--display); text-transform: uppercase; }
-.obx-panel .hl b { font-weight: 600; color: var(--c); }
-.obx-panel .hl .u { font-size: 14px; }
-.obx-x { position: relative; display: inline-block; text-decoration: none; color: rgba(255, 255, 255, .6); }
-.obx-x::after { content: ""; position: absolute; left: -3px; right: -3px; top: 46%; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, .6); transform-origin: 0 50%; transform: rotate(-5deg) scaleX(0); animation: obxStrike 320ms cubic-bezier(.6, .05, .3, 1) 600ms forwards; }
-@keyframes obxStrike { to { transform: rotate(-5deg) scaleX(1); } }
-.obx-panel .chart { display: block; width: 100%; height: auto; margin-top: 10px; overflow: visible; }
-.chart .vh { stroke: rgba(255, 255, 255, .04); stroke-width: 1; }
-.chart .axis { stroke: var(--o-hair2); stroke-width: 1; }
-.chart .tick { stroke: var(--o-hair2); stroke-width: 1; }
-.chart .tick.dl { stroke: var(--ln-blue); stroke-width: 2; }
-.chart .today { stroke: rgba(255, 255, 255, .18); stroke-width: 1; stroke-dasharray: 3 4; }
-.chart .band { fill: var(--c); opacity: .1; animation: obxBand 600ms linear both; animation-delay: calc(var(--d) + 1200ms); }
-@keyframes obxBand { from { opacity: 0; } to { opacity: .1; } }
-.chart .ln { fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.chart .ln.dot { stroke-width: 3.2; stroke-dasharray: .1 6.5; }
-.chart .wipe { transform-box: view-box; transform-origin: 0 0; animation: obxWipe 1500ms cubic-bezier(.45, .05, .25, 1) both; animation-delay: var(--d); }
-@keyframes obxWipe { from { transform: scaleX(0); } }
-.chart .pt.start { fill: #fff; }
-.chart .pt.end { fill: var(--c); stroke: #000; stroke-width: 2; }
-.chart .halo { fill: var(--c); opacity: .22; }
-.chart .pt, .chart .halo { transform-box: fill-box; transform-origin: center; animation: obxPop 783ms var(--o-spring-pop) both; }
-.chart .pt.start { animation-delay: var(--d); }
-.chart .pt.end, .chart .halo { animation-delay: calc(var(--d) + 1450ms); }
-.chart .lab { font: 400 11px var(--text); fill: var(--o-muted); }
-.chart .lab.dl { fill: var(--o-blue-ink); }
-.chart .race line { stroke: rgba(255, 255, 255, .4); stroke-width: 1; stroke-dasharray: 2 3; }
-.chart .race .tr { display: grid; place-items: center; width: 18px; height: 18px; color: #fff; }
+/* ---------- Graph: the plan itself. One stacked bar per week (lifting white, running cyan), deloads blue, the taper
+   hatched, a trophy or a flag over the anchor week. The chart takes the free height. */
+.obx-load { flex: 1 0 auto; min-height: 280px; margin-top: 18px; gap: 12px; padding: 16px 16px 14px; }
+.obx-load .lh { display: flex; align-items: center; gap: 8px; font: 700 15px/1.25 var(--text); color: #fff; }
+.obx-load .lh svg { flex: none; color: #fff; }
+.obx-load .lp-bars { flex: 1; min-height: 150px; display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr)); gap: clamp(2px, calc(60px / var(--n, 12)), 6px); align-items: stretch; }
+/* Each week: a track (the tallest week fills it), the minutes stacked at its foot, 26 px on top for the anchor's flag */
+.obx-load .lp-bar { position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; padding-top: 26px; }
+.obx-load .lp-bar::before { content: ""; position: absolute; inset: 26px 0 0; z-index: -1; border-radius: 5px; background: var(--o-well2); opacity: .7; }
+.obx-load .lp-col { flex: none; display: flex; flex-direction: column; gap: 2px; width: 100%; height: calc(var(--h, 0) * 100%); transform-origin: 50% 100%; animation: obxBar 700ms var(--o-out) both; animation-delay: calc(320ms + var(--j, 0) * 34ms); }
+@keyframes obxBar { from { transform: scaleY(0); } }
+.obx-load .lp-col i { display: block; min-height: 3px; border-radius: 4px; }
+.obx-load i.lift { background: #fff; }
+.obx-load i.run { background: var(--ln-cyan); }
+.obx-load .lp-bar.dl i.lift { background: var(--ln-blue); }
+.obx-load .lp-bar.dl i.run { background: rgba(0, 153, 255, .5); }
+.obx-load .lp-bar.tp i { background-image: repeating-linear-gradient(135deg, rgba(12, 13, 14, .6) 0 2px, rgba(12, 13, 14, 0) 2px 5px); }
+.obx-load .flag { position: absolute; left: 50%; bottom: calc(var(--h, 0) * (100% - 26px) + 3px); display: grid; place-items: center; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: #fff; color: #000; animation: obxPop 783ms var(--o-spring-pop) both; animation-delay: calc(700ms + var(--j, 0) * 34ms); }
+.obx-load .axis { display: grid; grid-template-columns: repeat(var(--n, 12), minmax(0, 1fr)); gap: clamp(2px, calc(60px / var(--n, 12)), 6px); margin-top: -4px; }
+.obx-load .axis span { font: 600 10.5px/1 var(--text); color: var(--o-muted); text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.obx-load .axis span.dl { color: var(--o-blue-ink); }
+.obx-load .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding-top: 10px; box-shadow: inset 0 1px 0 var(--line, rgba(255, 255, 255, .07)); font: 400 12.5px/1 var(--text); color: var(--o-muted); }
+.obx-load .legend span { display: inline-flex; align-items: center; gap: 6px; }
+.obx-load .legend i { display: block; width: 10px; height: 10px; border-radius: 3px; }
+.obx-load .legend i.dl { background: var(--ln-blue); }
+.obx-load .legend i.tp { background: #fff repeating-linear-gradient(135deg, rgba(12, 13, 14, .6) 0 2px, rgba(12, 13, 14, 0) 2px 5px); }
 
-/* ---------- W. Welcome: the coach's correction, "an Iron" struck, "a Hybrid" written above */
+/* ---------- Body: one big number per screen, − and + under it. The tile takes the free height. */
+.obx-dial { min-height: 300px; margin-top: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 16px;
+  border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi); }
+.obx-dial .val { display: flex; align-items: baseline; justify-content: center; gap: 8px; max-width: 100%; }
+.obx-dial input {
+  width: 3.4ch; min-width: 2ch; max-width: 260px; padding: 0 4px 6px; border: 0; border-radius: 0; outline: none; background: none;
+  font: 700 96px/.9 var(--display); font-stretch: var(--wdth-num, 75%); font-variant-numeric: tabular-nums; color: #fff; text-align: center; caret-color: var(--ln-cyan);
+  background: linear-gradient(90deg, rgba(255, 255, 255, .3) 50%, transparent 0) 0 100% / 10px 2px repeat-x; /* dotted: the number can be typed */
+}
+.obx-dial input:focus { background: linear-gradient(var(--ln-cyan), var(--ln-cyan)) 0 100% / 100% 3px no-repeat; }
+.obx-dial input::placeholder { color: var(--o-dim); }
+.obx-dial .val .u { margin: 0; font: 400 22px/1 var(--text); color: var(--o-muted); }
+.obx-dial .help { min-height: 1.4em; font: 400 15px/1.4 var(--text); color: var(--o-ink2); font-variant-numeric: tabular-nums; }
+.obx-dial .ctl { display: flex; gap: 28px; margin-top: 12px; }
+.obx-dial .ctl button { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; background: var(--o-well); color: #fff; touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: scale 700ms var(--o-spring-press), background-color 160ms linear; }
+.obx-dial .ctl button:active { scale: .9; background: var(--o-well2); transition: scale 90ms var(--o-sink), background-color 60ms linear; }
+
+/* Goal weight: the refusal line under the dial (white, never red) */
+.obx-refused { flex: none; margin-top: 12px; text-align: center; }
+
+/* ---------- Health and check-in (ui/HealthForm.tsx, ui/CheckInForm.tsx, styles in ui/nutrition.css) inside the Frame:
+   the onboarding title and button, the forms' answer cards. The cards grow and sit low like the other answers. */
+.obx-nu { margin-top: 20px; }
+.obx-nu .answer-list.fill { flex: 1 0 auto; justify-content: flex-end; }
+.obx-nu .answer-list.fill .nu-opt { flex: 1 0 auto; max-height: 88px; }
+.obx-nu .nu-note, .obx-ci .nu-note { flex: none; }
+/* The health screen's disclaimer sits in the foot, over Continue: always on screen */
+.obx-foot > .nu-note { margin: 0 0 10px; }
+/* Up to 7 answers on a short phone: compact cards, so "None of these" stays above Continue (nothing scrolls) */
+@media (max-height: 780px) {
+  .obx-hs { padding-top: 16px; padding-bottom: 12px; }
+  .obx-hs .obx-nu { margin-top: 12px; }
+  .obx-hs .nu .answer-list { gap: 6px; }
+  .obx-hs .nu .nu-opt { min-height: 44px; padding: 8px 14px; font-size: 15px; line-height: 1.2; }
+  .obx-hs .nu .nu-opt .s { margin-top: 1px; font-size: 12.5px; }
+  .obx-hs .nu-health .nu-none { margin-top: 2px; }
+  .obx-hs .nu-health .tick { width: 22px; height: 22px; }
+}
+/* The check-in brings its own lane dots, Back link and its one lime button (the weight step): it takes the free height */
+.obx-ci > .nu-screen { flex: 1 0 auto; min-height: 0; margin-top: 18px; }
+.obx-ci .nu-head { min-height: 4px; }
+/* 2 or 3 answers: taller cards, like the onboarding's own short lists, so the answers fill the thumb zone */
+.obx-ci .nu-screen.nu-check .answer-list.fill .nu-opt { max-height: 168px; font-size: 18px; }
+
+/* ---------- Source: 2 columns of tiles with the brand glyphs (one color), they fill the height */
+.obx-src { flex: 1 0 auto; margin-top: 20px; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(64px, 1fr); gap: 10px; }
+.obx-src .src {
+  position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0;
+  padding: 12px 14px 14px; border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi);
+  color: #fff; text-align: left; transition: opacity 200ms linear, scale 700ms var(--o-spring-press);
+}
+.obx-src .src::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: var(--o-cyan-tint); box-shadow: inset 0 0 0 2px var(--ln-cyan); opacity: 0; transition: opacity 180ms linear; }
+.obx-src .src.on::after { opacity: 1; }
+.obx-src .src.picked::after { animation: obxRing 783ms var(--o-spring-pop); }
+.obx-src .src:active { scale: .97; transition: scale 90ms var(--o-sink); }
+.obx-src .ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--o-well); color: #fff; transition: background-color 180ms linear, color 180ms linear; }
+.obx-src .src.on .ico { background: var(--ln-cyan); color: #000; }
+.obx-src .t { font: 700 15px/1.2 var(--text); }
+.obx-src.is-picked { pointer-events: none; }
+.obx-src.is-picked .src:not(.on) { opacity: .4; }
+
+/* ---------- Name: the greeting Today will show, live, over the gym photo */
+.obx-hello {
+  min-height: 200px; margin-top: 14px; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; padding: 20px; overflow: hidden;
+  border-radius: 24px; background: linear-gradient(180deg, rgba(12, 13, 14, .05) 30%, rgba(12, 13, 14, .88)), url(/media/gym.jpg) 50% 40% / cover no-repeat, var(--o-card);
+  box-shadow: inset 0 0 0 1px var(--o-card-ring);
+}
+.obx-hello .g { font: 700 30px/.95 var(--display); font-stretch: var(--wdth-title, 75%); text-transform: uppercase; color: #fff; text-shadow: 0 1px 14px rgba(12, 13, 14, .5); }
+.obx-hello .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 800 min(72px, 18vw)/.9 var(--display); font-stretch: var(--wdth-hero, 62%); text-transform: uppercase;
+  background: var(--grad-lanes, linear-gradient(90deg, #E0FBAC, #24C7D6, #0099FF)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+/* ---------- W. Welcome (v1.7): 2 sentences and 1 button over the run clip, bottom aligned */
 .obx-welcome, .obx-build { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; padding: calc(var(--top, 0px) + 18px) 22px calc(var(--bottom, 0px) + 20px); }
+.obx-welcome { padding: calc(var(--top, 0px) + 28px) var(--gut) calc(var(--bottom, 0px) + 28px); }
 .obx-welcome .grow, .obx-build .grow { flex: 1; }
-.obx-brand { display: flex; align-items: center; gap: 8px; font: 900 18px/1 var(--display); letter-spacing: .02em; text-transform: uppercase; }
-.obx-hero { margin-top: 14px; font: 900 min(52px, 12.2vw)/.9 var(--display); letter-spacing: -.01em; text-transform: uppercase; } /* "AN IRONMAN" fits the gutters */
-.obx-hero .fix { display: block; margin-top: .78em; white-space: nowrap; }
-.obx-hero .iron { position: relative; display: inline-block; }
-.obx-hero .was { animation: obxWas 360ms linear 1000ms forwards; }
-@keyframes obxWas { to { opacity: .5; } }
-.obx-hero .strike { position: absolute; left: 0; top: .24em; width: 104%; height: .42em; overflow: visible; rotate: -2deg; }
-.obx-hero .strike path { fill: none; stroke: var(--ln-lime); stroke-width: 5.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: obxDraw 380ms cubic-bezier(.6, .05, .3, 1) 900ms forwards; }
-@keyframes obxDraw { to { stroke-dashoffset: 0; } }
-.obx-hero .hyb { position: absolute; left: -1%; bottom: 86%; white-space: nowrap; color: var(--ln-lime); font: 900 min(40px, 9.4vw)/1 var(--display); rotate: -4deg; transform-origin: 0 100%; opacity: 0; animation: obxPopIn 783ms var(--o-spring-pop) 1300ms both; }
-.obx-hero .hyb .a { text-transform: none; }
-@keyframes obxPopIn { from { opacity: 0; scale: .6; } 25% { opacity: 1; } to { opacity: 1; scale: 1; } }
-.obx-l1 { margin-top: 20px; font: 600 20px/1.3 var(--text); }
-.obx-l2 { margin-top: 4px; font: italic 400 24px/1.2 var(--serif, Georgia, serif); }
-.obx-welcome .obx-btn { margin-top: 26px; }
+.obx-brand { display: flex; align-items: center; gap: 8px; font: 900 18px/1 var(--display); letter-spacing: .02em; text-transform: uppercase; text-shadow: 0 1px 12px rgba(12, 13, 14, .45); }
+.w-title { display: flex; flex-direction: column; text-transform: uppercase; color: #fff; }
+.w-lead { display: block; font: 700 34px/.92 var(--display); font-stretch: var(--wdth-title, 75%); }
+.w-lead em { font: italic 400 1.12em/.8 var(--serif, Georgia, serif); text-transform: none; }
+.w-hero { display: block; margin-top: 4px; font: 800 min(80px, 20.5vw)/.86 var(--display); font-stretch: var(--wdth-hero, 62%); }
+/* HYBRID in the 3 lanes, MAN in white: the split H (lanes for endurance, the white leg for strength). One light pass at 900 ms. */
+.w-hero .h {
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, .9) 50%, rgba(255, 255, 255, 0) 60%) -150% 0 / 200% 100% no-repeat, var(--grad-lanes, linear-gradient(90deg, #E0FBAC, #24C7D6, #0099FF));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: wSheen 900ms var(--o-ios) 900ms both;
+}
+@keyframes wSheen { to { background-position: 250% 0, 0 0; } }
+.obx-welcome .obx-btn { margin-top: 24px; }
+.obx-welcome .obx-btn.shine::after { animation-delay: 2200ms; }
 
-/* ---------- B. Build: the percent, the lanes, the plan's lines checking off */
+/* ---------- B. Build: the percent, the lanes, her answers checking off */
 .obx-build { justify-content: flex-end; padding-bottom: calc(var(--bottom, 0px) + 34px); }
 .obx-pct { display: flex; align-items: baseline; }
-.obx-pct .num { font-size: 88px; line-height: .9; }
+.obx-pct .num { font: 700 88px/.9 var(--display); font-stretch: var(--wdth-num, 75%); }
 .obx-pct .u { font: 600 30px/1 var(--display); color: var(--o-muted); }
 .obx-build .obx-title { margin-top: 8px; min-height: 1em; }
 .obx-lanes.big { flex: none; margin-top: 18px; gap: 3px; }
@@ -296,63 +367,34 @@
 .obx-checks li.done b { color: #fff; }
 .obx-checks li.done .cc { border: 0; background: var(--ln-cyan); color: #000; animation: obxPop 783ms var(--o-spring-pop); }
 
-/* ---------- R. Reveal */
+/* ---------- R. Reveal: her week, one card a day, the rows fill the height */
 .obx-reveal { padding-top: calc(var(--top, 0px) + 30px); }
-.obx-reveal .obx-title { position: relative; font-size: min(40px, 10vw); }
+.obx-reveal .obx-title { position: relative; font-size: min(44px, 11vw); }
 .obx-reveal .sparks { position: absolute; left: 30%; top: 30%; width: 0; height: 0; pointer-events: none; }
 .obx-reveal .sparks i { position: absolute; left: -7px; top: -7px; color: var(--ln-cyan); opacity: 0; animation: obxSpark 700ms var(--o-out) 260ms both; }
 .obx-reveal .sparks i:nth-child(even) { color: #fff; }
 @keyframes obxSpark { 0% { opacity: 0; transform: rotate(var(--a)) translateX(10px) scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(96px) scale(1); } }
-.obx-rule { display: grid; gap: 3px; width: 56px; margin-top: 18px; }
-.obx-rule i { display: block; height: 3px; border-radius: 2px; transform-origin: 0 50%; animation: obxGrow 600ms var(--o-out) 380ms both; }
-.obx-rule i:nth-child(1) { background: var(--ln-lime); }
-.obx-rule i:nth-child(2) { background: var(--ln-cyan); animation-delay: 440ms; }
-.obx-rule i:nth-child(3) { background: var(--ln-blue); animation-delay: 500ms; }
-@keyframes obxGrow { from { transform: scaleX(0); } }
-.obx-seg { margin-top: 22px; display: flex; gap: 8px; }
-.obx-strip { margin-top: 18px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
-.obx-strip .sd { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0; color: #fff; }
-.obx-strip .sd:disabled { color: #fff; cursor: default; }
-.obx-strip .sd .w { font: 700 11px/1 var(--text); letter-spacing: .04em; color: var(--o-muted); }
-.obx-strip .sd.today .w { color: #fff; }
-.obx-strip .sd .n { font-size: 20px; line-height: 1; }
-.obx-strip .sd .c { display: grid; place-items: center; width: 38px; max-width: 100%; aspect-ratio: 1; border-radius: 50%; animation: obxPop 783ms var(--o-spring-pop) both; animation-delay: calc(420ms + var(--j, 0) * 60ms); }
-.obx-strip .sd .c.strength { border: 2px dotted rgba(255, 255, 255, .55); color: #fff; }
-.obx-strip .sd .c.run { border: 2px dotted rgba(36, 199, 214, .65); color: var(--ln-cyan); }
-.obx-strip .sd .c.free::after { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--ln-blue); }
-.obx-strip .sd.today .c { border: 2px solid #fff; }
-.obx-strip .sd.past { opacity: .3; }
-.obx-grid { margin-top: 16px; }
-.obx-grid .gh, .obx-grid .gr { display: grid; grid-template-columns: 26px repeat(7, minmax(0, 1fr)) 56px; align-items: center; height: 22px; }
-.obx-grid .gh span { font: 700 10px/1 var(--text); color: var(--o-dim); text-align: center; }
-.obx-grid .gr { animation: obxFade 300ms linear both; animation-delay: calc(200ms + var(--j, 0) * 30ms); }
-.obx-grid .wk { font-size: 12px; color: var(--o-muted); }
-.obx-grid .gd { justify-self: center; display: grid; place-items: center; width: 10px; height: 10px; border-radius: 50%; }
-.obx-grid .gd.strength { background: #fff; }
-.obx-grid .gd.run { background: var(--ln-cyan); }
-.obx-grid .gd.free { box-shadow: inset 0 0 0 1px var(--o-hair2); }
-.obx-grid .gd.race { width: 18px; height: 18px; color: #fff; }
-.obx-grid .gd.past { opacity: .3; }
-.obx-grid .gr.dl .gd { opacity: .4; } /* the week number stays readable: the blue tag marks the row */
-.obx-grid .gr.dl .gd.race { opacity: 1; }
-.obx-grid .tag { font: 700 10px/1 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--o-blue-ink); text-align: right; }
-.obx-today { margin-top: 24px; padding: 18px 18px 20px; border-radius: 20px; background: rgba(255, 255, 255, .04); box-shadow: inset 0 0 0 .5px var(--o-hair2); scroll-margin: 80px; }
-.obx-today .tt { margin-top: 8px; font: 600 28px/1 var(--display); text-transform: uppercase; }
-.obx-today ul { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
-.obx-today li { display: flex; align-items: center; gap: 10px; font: 400 15px/1.35 var(--text); color: var(--o-ink2); }
-.obx .k { flex: none; display: grid; place-items: center; }
-.obx .k.strength { color: #fff; }
-.obx .k.run { color: var(--ln-cyan); }
-.obx-today .why { margin-top: 16px; font: italic 400 20px/1.3 var(--serif, Georgia, serif); color: #fff; text-wrap: pretty; }
-.obx-list { margin-top: 10px; }
-.obx-list .li { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 12px 0; scroll-margin: 80px; }
-.obx-list .li + .li { box-shadow: inset 0 .5px 0 var(--o-hair); }
-.obx-list .dd { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 34px; }
-.obx-list .dd .w { font: 700 10px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; color: var(--o-muted); }
-.obx-list .dd .num { font-size: 18px; line-height: 1; }
-.obx-list .tt { flex: 1; min-width: 0; font: 600 17px/1.1 var(--display); text-transform: uppercase; }
-.obx-list .mm { flex: none; font: 400 13px/1 var(--text); color: var(--o-muted); }
-.obx-remind { margin-top: 18px; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 0; text-align: left; color: #fff; box-shadow: inset 0 .5px 0 var(--o-hair), inset 0 -.5px 0 var(--o-hair); }
+.obx-week { margin: 20px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.obx-week .dr {
+  position: relative; flex: 1 0 auto; display: flex; align-items: center; gap: 12px; min-height: 58px; max-height: 92px; padding: 8px 14px 8px 12px;
+  border-radius: 16px; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring), inset 0 1px 0 var(--o-card-hi);
+}
+.obx-week .dr.is-rest { background: rgba(22, 24, 26, .5); } /* not .rest: styles.css pins .rest (the rest timer) to the bottom */
+.obx-week .dr.today { box-shadow: inset 0 0 0 1.5px var(--ln-cyan); }
+.obx-week .dr.past { opacity: .4; }
+.obx-week .dd { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 32px; }
+.obx-week .dd .w { font: 700 10.5px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; color: var(--o-muted); }
+.obx-week .dd .n { font: 700 21px/1 var(--display); font-stretch: var(--wdth-num-s, 87.5%); font-variant-numeric: tabular-nums; }
+.obx-week .k { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--o-well); color: #fff; }
+.obx-week .dr.run .k { background: rgba(36, 199, 214, .14); color: var(--ln-cyan); }
+.obx-week .dr.is-rest .k { background: rgba(0, 153, 255, .12); color: var(--o-blue-ink); }
+.obx-week .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.obx-week .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 16px/1.2 var(--text); }
+.obx-week .dr.is-rest .t { font-weight: 400; color: var(--o-muted); }
+.obx-week .s { font: 400 13px/1.3 var(--text); color: var(--o-muted); }
+.obx-week .tag { flex: none; font: 700 10.5px/1 var(--text); letter-spacing: .08em; text-transform: uppercase; color: var(--ln-cyan); }
+.obx-week .qty { flex: none; }
+.obx-remind { flex: none; margin-top: 12px; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 12px 16px; border-radius: 16px; text-align: left; color: #fff; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring); }
 .obx-remind .txt { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .obx-remind .t { font: 700 16px/1.25 var(--text); }
 .obx-remind .s { font: 400 13px/1.35 var(--text); color: var(--o-muted); }

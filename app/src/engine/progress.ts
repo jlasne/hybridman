@@ -1,6 +1,6 @@
 // Load progression engine: double progression with RPE guard.
 // Each suggestion carries a one-sentence explanation built from the member's own numbers.
-import { byId } from '../data/exercises'
+import { byId, type Exercise } from '../data/exercises'
 import { zoneLabel } from './coach'
 import { blockNum } from './plan'
 import type { ExerciseLog, Log, PlannedExercise, PlannedSession, Profile, StrengthLog } from './types'
@@ -38,18 +38,22 @@ const kg = (x: number) => `${+x.toFixed(1)} kg`
 const repsList = (l: ExerciseLog) => l.sets.filter((s) => s.done).map((s) => s.r).join(', ')
 
 // Starting point from onboarding numbers (estimated 1RM), ratios are defaults to validate
-const BASE_MAP: Record<string, ['squat' | 'bench' | 'deadlift', number]> = {
+export const BASE_MAP: Record<string, ['squat' | 'bench' | 'deadlift', number]> = {
   'back-squat': ['squat', 1], 'leg-press': ['squat', 1.8], 'goblet-squat': ['squat', 0.3],
   deadlift: ['deadlift', 1], rdl: ['deadlift', 0.7], 'db-rdl': ['deadlift', 0.25],
   bench: ['bench', 1], 'db-bench': ['bench', 0.36], ohp: ['bench', 0.62], 'db-press': ['bench', 0.25], 'barbell-row': ['bench', 0.85],
 }
 const BASE_EX = { squat: 'back-squat', bench: 'bench', deadlift: 'deadlift' } as const
+/** Dumbbell lifts (not barbell): a dumbbell set only feeds other dumbbell lifts, never a barbell load. */
+const isDb = (ex: Exercise) => ex.equipment.includes('dumbbell') && !ex.equipment.includes('barbell')
 
 const setText = (m: { w: number; r: number }) => (m.r <= 1 ? `your ${kg(m.w)} max` : `your ${kg(m.w)} × ${m.r} set`)
 
 /** The estimated max a first session starts from, and where it comes from (for the why line).
  *  1. The member's own set on this exact lift (Profile.maxes). 2. A barbell max, from onboarding or a set on
- *  that lift, through its ratio. null: no number, the session finds the weight. */
+ *  that lift, through its ratio. 3. A set on another dumbbell lift of the same family, through both ratios
+ *  (the guide asks one lift per family: a dumbbell bench set starts the dumbbell shoulder press).
+ *  null: no number, the session finds the weight. */
 export function knownMax(p: Profile, exId: string): { orm: number; from: string; direct: boolean } | null {
   const m = p.maxes?.[exId]
   if (m && m.w > 0) return { orm: e1rm(m.w, m.r), from: setText(m), direct: true }
@@ -58,7 +62,16 @@ export function knownMax(p: Profile, exId: string): { orm: number; from: string;
   const [key, ratio] = b
   const own = p.maxes?.[BASE_EX[key]]
   const orm = p.baselines[key] ?? (own && own.w > 0 ? e1rm(own.w, own.r) : undefined)
-  if (!orm) return null
+  if (!orm) {
+    if (!isDb(byId(exId))) return null
+    for (const [id, [k2, r2]] of Object.entries(BASE_MAP)) {
+      const m2 = p.maxes?.[id]
+      if (k2 !== key || id === exId || !m2 || m2.w <= 0 || !isDb(byId(id))) continue
+      const k = ratio / r2
+      return { orm: e1rm(m2.w, m2.r) * k, from: `${Math.round(k * 100)}% of your ${byId(id).name} set (${kg(m2.w)} × ${m2.r})`, direct: false }
+    }
+    return null
+  }
   const est = p.baselines[key] ? '' : 'estimated '
   return { orm: orm * ratio, from: ratio === 1 ? `your ${key} max of ${kg(orm)}` : `${Math.round(ratio * 100)}% of your ${est}${key} max (${kg(orm)})`, direct: ratio === 1 }
 }
@@ -67,9 +80,11 @@ export function knownMax(p: Profile, exId: string): { orm: number; from: string;
 export const startFrom = (orm: number, pe: Pick<PlannedExercise, 'repMax'>, inc: number) => roundTo((orm / (1 + pe.repMax / 30)) * 0.92, inc)
 
 /** Main lifts of a strength session that would start with no number: no logged set, no max, no barbell max
- *  that maps to them, not skipped before. Asked in the check-in, 2 at most. Beginners keep the light start. */
+ *  that maps to them, not skipped before. Asked in the check-in, 2 at most. Beginners keep the light start.
+ *  v1.7 sign-ups (signup.v 3) are never asked here: the numbers guide asked once before session 1, and a main lift
+ *  that appears later starts light (core). v1.6 members keep this check-in question. */
 export function maxesToAsk(p: Profile, logs: Log[], s: PlannedSession): string[] {
-  if (s.kind !== 'strength' || p.experience === 'beginner') return []
+  if (s.kind !== 'strength' || p.experience === 'beginner' || p.signup?.v === 3) return []
   return [...new Set(s.exercises.filter((e) => e.main).map((e) => e.exId))]
     .filter((id) => byId(id).loadType === 'weight' && !p.maxSkip?.[id] && !knownMax(p, id) && !history(logs, id).length)
     .slice(0, 2)
@@ -94,8 +109,9 @@ export function suggest(p: Profile, logs: Log[], pe: PlannedExercise, week: numb
   return sg
 }
 
-/** A light, safe first weight for beginners: the empty bar, light dumbbells, a light machine setting. */
-function startWeight(ex: ReturnType<typeof byId>): number {
+/** A light, safe first weight: the empty bar, light dumbbells, a light machine setting. Beginners, every "I don't know"
+ *  (maxSkip) at any level, and a v1.7 main lift with no number. */
+export function startWeight(ex: Exercise): number {
   const has = (e: string) => ex.equipment.includes(e as never)
   if (has('barbell')) return /deadlift/.test(ex.id) ? 40 : 20
   if (ex.id === 'leg-press') return 40
@@ -131,7 +147,9 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
       const cuts = [pe.pain ? `20% lighter for your ${zoneLabel(pe.pain)}` : '', deload ? '10% lighter for the deload' : ''].filter(Boolean).join(' and ')
       return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'start', why: `Starting at ${kg(w)}, from ${km.from}${cuts ? `, ${cuts}` : ''}. ${pe.repMax} reps should leave ${k < 1 ? '4 or more' : 'about 3'} in the tank.` }
     }
-    if (p.experience === 'beginner') {
+    // The light start: beginners, "I don't know" at any level (the guide or the check-in), and for v1.7 sign-ups a main
+    // lift that appeared after the guide (a setup change, a swap): the guide asks once, never again.
+    if (lightStart(p, pe)) {
       const w = startWeight(ex)
       return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: start at ${kg(w)}. If ${pe.repMin} reps feel easy, add weight on the next set. Stop adding when you could still do 2 or 3 more reps. The app sets every next load from there.` }
     }
@@ -197,6 +215,10 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   const t = Math.min(pe.repMax, minReps + 1)
   return { weight: lastW, reps: t, sets: pe.sets, tag: 'reps', why: `Same weight, chase reps: last time ${repsList(last)} at ${kg(lastW)}. Reach ${pe.repMax} on every set and the load goes up.` }
 }
+
+/** True when a first session on this move starts from startWeight() rather than "pick a weight". */
+export const lightStart = (p: Profile, pe: Pick<PlannedExercise, 'exId' | 'main'>): boolean =>
+  p.experience === 'beginner' || !!p.maxSkip?.[pe.exId] || (pe.main && p.signup?.v === 3)
 
 export const TAG_LABEL: Record<Tag, string> = {
   up: 'Load up', hold: 'Hold', reps: 'Add reps', down: 'Step back', calibrate: 'First time', start: 'Start', deload: 'Deload', return: 'Comeback', protect: 'Protect',

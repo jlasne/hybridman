@@ -1,40 +1,43 @@
-// Onboarding v2. One question per screen, the plan's own numbers on every screen, then the 12-week gap,
-// the build and the first week. Spec: onboarding v2 (screens, copy, data). Styles: ./onboarding.css.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Icon, Mark, haptic } from '../ui/kit'
+// Onboarding v3 (v1.7). One question per screen, a title and nothing else, the answers fill the height. No numbers
+// here: the numbers guide asks them after the reveal (screens/Guide.tsx), and the app opens it because needsSetup is
+// true. Spec: v1.7 sections 1.4, 2, 2.1, 2.2, 3, 4. Design: v1.7 sections 4, 5, 7.8, 8. Styles: ./onboarding.css.
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { Icon, Mark, Qty, haptic, type IconName } from '../ui/kit'
 import { useBack } from '../back'
 import { nudge, reducedMotion, useCountUp } from '../ui/fx'
-import { DAY_LONG, DAY_SHORT, addDays, fmtClock, fmtPace, iso, lc, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
-import { BLOCK_LEN, META, baseAssign, deloadWeek, program, weekPlan } from '../engine/plan'
-import { RACE_LABEL, WALK_STAGES, raceDay, weeksToRace } from '../engine/coach'
-import { e1rm, maxesToAsk, suggest } from '../engine/progress'
-import { byId, type EquipmentSetup } from '../data/exercises'
-import { HORIZON, LIFTS, LIFT_EX, LIFT_FAMILY, LIFT_NAME, inferExperience, projection, raceT, toStored, weeklyTime, weeksAway, weeksToNonStop, weeksToNonStopSlow, type Panel } from '../engine/onboarding'
-import type { CoachHistory, LiftKey, MaxEntry, PlannedExercise, PlannedSession, Priority, Profile, RaceKind, Source } from '../engine/types'
+import { DAY_LONG, DAY_SHORT, addDays, fmtDay, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
+import { META, baseAssign, sessionsFor, weekPlan } from '../engine/plan'
+import { RACE_LABEL, RACE_TRAINS } from '../engine/coach'
+import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup } from '../data/exercises'
+import { SOURCE_LABEL, SOURCE_ORDER, inferExperience, loadProjection, weeklyTime, weeksAway, type LoadProjection } from '../engine/onboarding'
+import { anchorOf, makeTarget, targetChoices, targetEffect, targetKinds } from '../engine/target'
+import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, Source, TargetKind, TargetWeeks } from '../engine/types'
+import { applyFuel, checkInPatch, fuelTarget, healthStart, startNutrition, type CheckInResult, type HealthPick } from '../engine/fuel'
+import { ADULT_AGE, goalAllowed } from '../engine/nutrition'
+import { HealthChoices, NutritionNote } from '../ui/HealthForm'
+import { CheckInForm } from '../ui/CheckInForm'
 import { DEFAULT_REMINDERS, askReminderPermission, native } from '../native'
 import { newProfileStart, useStore } from '../store'
 import './onboarding.css'
 
-type Scr = 'welcome' | 'goal' | 'race' | 'coach' | 'setup' | 'days' | 'numbers' | 'graph' | 'source' | 'name' | 'build' | 'reveal'
+type Scr = 'welcome' | 'goal' | 'coach' | 'setup' | 'days' | 'race' | 'target' | 'graph'
+  | 'sex' | 'age' | 'height' | 'weight' | 'goalkg' | 'health' | 'checkin' | 'source' | 'name' | 'build' | 'reveal'
 type Goal = 'only' | 'sfirst' | 'balanced' | 'rfirst'
-type Lifts = Partial<Record<LiftKey, { w: number; r: number }>>
-type IconName = Parameters<typeof Icon>[0]['n']
 
 const PRIORITY: Record<Exclude<Goal, 'only'>, Priority> = { sfirst: 'strength', balanced: 'balanced', rfirst: 'run' }
+const GOAL_LABEL: Record<Goal, string> = { only: 'Strength only', sfirst: 'Strength first', balanced: 'Balanced', rfirst: 'Running first' }
 const PICK_MS = 440 // a tap is the answer: the next step comes 440 ms later
 const OUT_MS = 160 // old content fades out
 const LAND_MS = 450 // a new screen takes taps 450 ms after it lands (design-language.md section 9)
-const LIFT_START: Record<LiftKey, number> = { squat: 80, bench: 60, deadlift: 100 }
-const REPS = [1, 3, 5, 8]
-const MEDIA = { welcome: 'diogo', lunge: 'lunge', row: 'row', run: 'run' } as const
 
 /** Entry order of an item: it slides in from the side she travels to, 36 ms after the one before. */
 const I = (i: number, extra?: CSSProperties): CSSProperties => ({ ['--i' as string]: i, ...extra })
-const kgTxt = (x: number) => `${+x.toFixed(1)}`
-const dateLong = (s: string) => parseIso(s).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
-/** [5, 6, 10] -> "Weeks 5, 6 and 10"; [5] -> "Week 5". */
-const andList = (ws: number[]) => (!ws.length ? 'No weeks' : ws.length === 1 ? `Week ${ws[0]}` : `Weeks ${ws.slice(0, -1).join(', ')} and ${ws[ws.length - 1]}`)
+/** ["5", "10", "15"] -> "5, 10 and 15". */
+const andJoin = (xs: (string | number)[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
+/** Moves that fit a setup: the Setup answers' number. */
+const movesFor = (x: EquipmentSetup) => EXERCISES.filter((e) => available(e, SETUP_EQUIPMENT[x])).length
+const liftsAndRuns = (p: Profile) => { const ids = sessionsFor(p); const l = ids.filter((id) => META[id].kind === 'strength').length; return { l, r: ids.length - l } }
 
 export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: Profile) => void }) {
   const { d } = useStore()
@@ -47,25 +50,69 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
 
   // Answers. Going back keeps every one.
   const [goal, setGoal] = useState<Goal | null>(null)
-  const [raceKind, setRaceKind] = useState<RaceKind | 'none' | null>(null)
-  const [raceDate, setRaceDate] = useState('')
   const [coach, setCoach] = useState<CoachHistory | null>(null)
   const [setup, setSetup] = useState<EquipmentSetup | null>(null)
   const [days, setDays] = useState<number[]>([0, 1, 3, 5])
-  const [canRun, setCanRun] = useState(true)
-  const [fiveK, setFiveK] = useState<number | null>(null)
-  const [lifts, setLifts] = useState<Lifts>({})
+  const [raceFam, setRaceFam] = useState<RaceFam | null>(null) // the open card on the competition question
+  const [raceKind, setRaceKind] = useState<RaceKind | 'none' | null>(null)
+  const [raceDate, setRaceDate] = useState('')
+  const [noDate, setNoDate] = useState(false) // "No date yet": Profile.plannedRace
+  const [tKind, setTKind] = useState<TargetKind | null>(null)
+  const [tWeeks, setTWeeks] = useState<TargetWeeks | null>(null)
+  const [sex, setSex] = useState<BodyStats['sex'] | null>(null)
+  const [age, setAge] = useState<number | null>(null)
+  const [height, setHeight] = useState<number | null>(null)
+  const [weight, setWeight] = useState<number | null>(null)
+  const [goalKg, setGoalKg] = useState<number | null>(null) // null: "No weight goal, just fuel my training"
+  const [health, setHealth] = useState<HealthPick>(null) // the health screen: null = nothing picked, [] = "None of these"
+  const [checkIn, setCheckIn] = useState<CheckInResult | null>(null) // the under-fueling check-in, when the engine asks it
   const [source, setSource] = useState<Source | null>(null)
   const [sourceText, setSourceText] = useState('')
   const [name, setName] = useState('')
   const [remind, setRemind] = useState(false)
 
   const hybrid = goal != null && goal !== 'only'
-  const numbersOn = hybrid || setup !== 'dumbbells'
-  const questions: Scr[] = ['goal', ...(hybrid ? ['race' as Scr] : []), 'coach', 'setup', 'days', ...(numbersOn ? ['numbers' as Scr] : []), 'graph', 'source', 'name']
+  // The target is asked only with no competition ("No competition for now"); before the answer it counts in the progress
+  const noRace = raceFam == null || raceFam === 'none'
+  // Under 18: no goal weight, no check-in (docs/nutrition.md R1). Before the age answer they count. The health screen is for
+  // everyone (founder decision): a teen's protein target comes after it.
+  const adult = age == null || age >= ADULT_AGE
+  const ciBack = useRef<(() => boolean) | null>(null) // the check-in's own step back (CheckInForm stepBack)
+
+  // ---------- The draft profile: the real engine runs on it at every step ----------
+  const inferred = inferExperience(coach ?? 'self')
+  const kind = raceKind && raceKind !== 'none' ? raceKind : null
+  const body: BodyStats | undefined = sex && age && height && weight ? { sex, age, heightCm: height, weightKg: weight, ...(goalKg != null ? { goalKg } : {}) } : undefined
+  const draft: Profile = useMemo(() => ({
+    name: name.trim(), mode: hybrid ? 'hybrid' : 'strength', days: [...days].sort((a, b) => a - b), experience: inferred.experience,
+    setup: setup ?? 'gym', fiveK: null, baselines: {}, startDate, firstDay: weekday(today), swaps: {},
+    // Exactly one of: a dated competition, a competition with "No date yet", a target (only with no competition)
+    race: kind && !noDate && raceDate ? { kind, date: raceDate } : null,
+    ...(kind && noDate ? { plannedRace: kind } : {}),
+    ...(raceKind === 'none' && tKind && tWeeks ? { target: makeTarget(startDate, tKind, tWeeks, today) } : {}),
+    ...(hybrid ? { priority: PRIORITY[goal as Exclude<Goal, 'only'>] } : {}),
+    ...(body ? { body } : {}),
+  }), [name, hybrid, days, inferred.experience, setup, startDate, today, kind, noDate, raceDate, raceKind, tKind, tWeeks, goal, body?.sex, body?.age, body?.heightCm, body?.weightKg, body?.goalKg]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The check-in step: only when the engine, given the answers so far, holds a cut back for it (target.needs has 'check-in').
+  // Before the health answer it reads "None of these", so the progress already counts the step for a loss goal.
+  const asksCheckIn = useMemo(() => {
+    if (!adult || !draft.body || draft.body.goalKg == null) return false
+    const n = startNutrition(draft.body, healthStart(health, draft.body.sex) ?? [], today)
+    const s0: AppState = { version: 1, profile: draft, logs: [], weeks: {}, skipped: {}, ...(n ? { nutrition: n } : {}) }
+    return fuelTarget(s0, today)?.target.needs.includes('check-in') ?? false
+  }, [adult, draft, health, today])
+
+  const questions: Scr[] = ['goal', 'coach', 'setup', 'days', 'race', ...(noRace ? ['target' as Scr] : []), 'graph', 'sex', 'age', 'height', 'weight',
+    ...(adult ? ['goalkg'] as Scr[] : []), 'health', ...(asksCheckIn ? ['checkin' as Scr] : []), 'source', 'name']
   const flow: Scr[] = ['welcome', ...questions, 'build', 'reveal']
   const qi = questions.indexOf(scr)
-  const k = qi < 0 ? (scr === 'welcome' ? 0 : 1) : (qi + 1) / questions.length
+  // A stable denominator, so the bar never moves back while she answers: up to the age screen she counts as an adult (the
+  // goal weight step), and up to the health screen the check-in counts, whatever the dial or the health picks say. Once
+  // she moves past them, a step that is not asked leaves the count and the bar jumps forward.
+  const early = qi >= 0 && qi <= questions.indexOf('age')
+  const total = questions.length + (early && !adult ? 1 : 0) + ((early || adult) && !asksCheckIn && qi >= 0 && qi <= questions.indexOf('health') ? 1 : 0)
+  const k = qi < 0 ? (scr === 'welcome' ? 0 : 1) : (qi + 1) / total
 
   // Timeouts read the latest answers through refs: a pick changes the flow before the next step comes.
   const flowRef = useRef(flow); flowRef.current = flow
@@ -90,6 +137,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const back = () => {
     const s = scrRef.current
     if (s === 'welcome') return
+    if (s === 'checkin' && ciBack.current?.()) return // the check-in steps back through its questions first
     haptic.tap()
     if (s === 'build' || s === 'reveal') { go('name', -1); return }
     const f = flowRef.current
@@ -108,107 +156,176 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   }
   const cta = (f: () => void) => () => { if (locked()) return; haptic.hit(); f() }
 
-  // ---------- The draft profile: the real engine runs on it at every step ----------
-  const baselines = useMemo(() => Object.fromEntries(LIFTS.filter((x) => lifts[x]).map((x) => [x, Math.round(e1rm(lifts[x]!.w, lifts[x]!.r) * 2) / 2])) as Profile['baselines'], [lifts])
-  const inferred = inferExperience(coach ?? 'self', baselines)
-  const draft: Profile = useMemo(() => {
-    const maxes: Record<string, MaxEntry> = {}
-    for (const x of LIFTS) if (lifts[x]) maxes[LIFT_EX[x]] = { w: lifts[x]!.w, r: lifts[x]!.r, date: iso(today) }
-    return {
-      name: name.trim(), mode: hybrid ? 'hybrid' : 'strength', days: [...days].sort((a, b) => a - b), experience: inferred.experience,
-      setup: setup ?? 'gym', fiveK: hybrid && canRun && goal !== 'sfirst' ? fiveK : null, baselines, startDate, firstDay: weekday(today), swaps: {},
-      ...(hybrid ? { priority: PRIORITY[goal as Exclude<Goal, 'only'>], runBase: canRun, race: raceKind && raceKind !== 'none' && raceDate ? { kind: raceKind, date: raceDate } : null } : {}),
-      ...(Object.keys(maxes).length ? { maxes } : {}),
-    }
-  }, [name, hybrid, days, inferred.experience, setup, canRun, goal, fiveK, baselines, startDate, today, raceKind, raceDate, lifts])
-
-  const finish = (now: boolean) => {
-    const p: Profile = {
+  /** Signup v3: no baselines, no maxes, no run answers (the guide writes them). Body, health and check-in stay on the phone.
+   *  The nutrition memory starts here (engine/fuel.ts startNutrition): the weight dated today, the goal started today
+   *  (goalPatch, weightPatch), the health answer (healthPatch), then the check-in (checkInPatch) when its step was asked. */
+  const finish = () => {
+    const f = flowRef.current
+    // Only the answers of steps she went through count: a step dropped by a later answer drops its answer too
+    const flags = f.includes('health') && sex ? healthStart(health, sex) : null
+    // No goal weight under 18 (R1), nor with an eating disorder or a pregnancy (section 3): the goal she typed is not kept
+    const goalless = !adult || !!flags?.some((x) => x === 'eating-disorder' || x === 'pregnant')
+    const p0: Profile = {
       ...draft,
+      ...(draft.body && goalless ? { body: noGoal(draft.body) } : {}),
       signup: {
-        v: 2, at: iso(today), coach: coach ?? 'self', source: source,
+        v: 3, at: iso(today), coach: coach ?? 'self', source,
         ...(source === 'other' && sourceText.trim() ? { sourceText: sourceText.trim().slice(0, 24) } : {}),
         experienceFrom: inferred.from, weeklyMin: weeklyTime(draft).weeklyMin,
       },
-      projection: toStored(projection(draft)),
     }
-    d({ t: 'profile', p })
+    const n0 = startNutrition(p0.body, flags, today)
+    let s0: AppState = { version: 1, profile: p0, logs: [], weeks: {}, skipped: {}, ...(n0 ? { nutrition: n0 } : {}) }
+    if (checkIn && f.includes('checkin')) s0 = applyFuel(s0, checkInPatch(s0, checkIn, today))
+    const p = s0.profile!
+    d({ t: 'profile', p, n: s0.nutrition })
     // The profile action resets the rest of the state: reminders go after it
     if (remind) d({ t: 'set', patch: { reminders: { ...DEFAULT_REMINDERS, on: true } } })
-    onDone(now, p)
+    onDone(false, p)
   }
 
   const path = goal ?? 'none'
-  const media = scr === 'welcome' || scr === 'goal' ? MEDIA.welcome
-    : goal === 'rfirst' && raceKind !== 'hyrox' ? MEDIA.run : goal === 'balanced' || raceKind === 'hyrox' ? MEDIA.row : MEDIA.lunge
+  const media = scr === 'build' ? (hybrid ? 'lunge' : 'row') : 'run' // welcome: run.mp4; build: lunge (hybrid) or row (strength)
   const head = scr !== 'welcome' && scr !== 'build' && scr !== 'reveal'
   const common = { leaving, dir }
+  // Body screens: Continue lights up once the number is set (the first + or - lands on a typical value, or she types it)
+  const dialNext = (v: number | null, f: () => void) => { if (v == null) { haptic.warn(); nudge(document.querySelector('.obx-dial .ctl')); return } cta(f)() }
+  const dial = (v: number | null, f: () => void) => <button className={`obx-btn ${v != null ? '' : 'off'}`} aria-disabled={v == null} onClick={() => dialNext(v, f)}>Continue</button>
 
-  let body: ReactNode
+  let body_: ReactNode
   switch (scr) {
-    case 'welcome': body = <Welcome {...common} onStart={cta(next)} />; break
-    case 'goal': body = (
-      <Frame {...common} eyebrow="Your goal" title={<>What do you train <em>for</em>?</>} sub="Pick what leads for your next 12 weeks. You can switch any time in Profile.">
-        <Rows dim={!!picked}>
-          {([
-            ['only', 'dumbbell', 'Strength only', 'Lifting only, 2 to 6 days a week.', 'white'],
-            ['sfirst', 'flame', 'Strength first', 'Lifting leads. 1 easy run a week, 35 min or less. 2 runs if you train 6 days.', 'white'],
-            ['balanced', 'bolt', 'Balanced', 'Lift and run about half and half. Both improve every 5-week block.', 'blue'],
-            ['rfirst', 'run', 'Running first', 'Running leads. 1 to 3 lifting sessions a week hold your strength.', 'cyan'],
-          ] as [Goal, IconName, string, string, string][]).map(([g, ic, t, s, lane], n) => (
-            <Row key={g} i={4 + n} on={goal === g} burst={picked === g} icon={ic} lane={lane} t={t} s={s} onClick={() => choose(g, () => {
-              setGoal(g)
-              if (g === 'only') { setRaceKind(null); setRaceDate(''); setFiveK(null); setCanRun(true) }
-              if (g === 'sfirst') setFiveK(null)
-            })} />
-          ))}
-        </Rows>
+    case 'welcome': body_ = <Welcome {...common} onStart={cta(next)} />; break
+    case 'goal': {
+      const at = (g: Goal) => liftsAndRuns({ ...draft, mode: g === 'only' ? 'strength' : 'hybrid', priority: g === 'only' ? undefined : PRIORITY[g] })
+      const line = (g: Goal) => { const { l, r } = at(g); return `${plural(l, 'lift')}${r ? `, ${plural(r, 'run')}` : ''} on ${days.length} days` }
+      body_ = (
+        <Frame {...common} title={<>What do you train <em>for</em>?</>}>
+          <Answers picked={picked} value={goal} onPick={(g) => choose(g, () => {
+            setGoal(g)
+            // strength only: hybrid and running races leave the list (a strength meet or a physique show stays)
+            if (g === 'only' && raceFam && !STRENGTH_FAMS.includes(raceFam)) { setRaceFam(null); setRaceKind(null); setRaceDate(''); setNoDate(false) }
+            if (tKind && !targetKinds(g === 'only' ? 'strength' : 'hybrid').includes(tKind)) { setTKind(null); setTWeeks(null) }
+          })} items={([
+            ['only', 'dumbbell'], ['sfirst', 'flame'], ['balanced', 'bolt'], ['rfirst', 'run'],
+          ] as [Goal, IconName][]).map(([g, icon]) => ({ k: g, icon, t: GOAL_LABEL[g], s: line(g) }))} />
+        </Frame>
+      )
+      break
+    }
+    case 'coach': body_ = (
+      <Frame {...common} title={<>Trained with a <em>coach</em> before?</>}>
+        <Answers picked={picked} value={coach} onPick={(c) => choose(c, () => setCoach(c))} items={[
+          { k: 'coach', icon: 'star', t: 'Personal coach' },
+          { k: 'program', icon: 'plan', t: 'App or program' },
+          { k: 'self', icon: 'dumbbell', t: 'My own training' },
+          { k: 'new', icon: 'spark', t: 'Starting out', s: 'Or back after 6 months off' },
+        ]} />
       </Frame>
     ); break
-    case 'race': body = <RaceStep {...common} goal={goal!} kind={raceKind} date={raceDate} today={today} startDate={startDate} picked={picked}
-      onKind={(x) => choose(x, () => { setRaceKind(x); if (x === 'none') setRaceDate('') }, x === 'none')} onDate={setRaceDate} onNext={cta(next)} />; break
-    case 'coach': body = (
-      <Frame {...common} eyebrow="Your training" coach={draft.race ? <>{RACE_LABEL[draft.race.kind]} on {dateLong(draft.race.date)}. We plan backward from that day.</> : null /* draft: Diogo to approve */}
-        title={draft.race ? 'Have you trained with a coach before?' : <>Have you trained with a <em>coach</em> before?</>} sub="Your answer sets how your first weeks start.">
-        <Rows dim={!!picked}>
-          {([
-            ['coach', 'star', 'Yes, a personal coach', '1-to-1, in person or online.'],
-            ['program', 'plan', 'Yes, an app or a program', 'I followed a written plan.'],
-            ['self', 'dumbbell', 'No, I plan my own training', 'I train every week, my way.'],
-            ['new', 'spark', 'I’m starting out', 'New to training, or back after 6 months off.'],
-          ] as [CoachHistory, IconName, string, string][]).map(([c, ic, t, s], n) => (
-            <Row key={c} i={4 + n} on={coach === c} burst={picked === c} icon={ic} lane="blue" t={t} s={s} onClick={() => choose(c, () => setCoach(c))} />
-          ))}
-        </Rows>
+    case 'setup': body_ = (
+      <Frame {...common} title={<>Where do you <em>train</em>?</>}>
+        <Answers picked={picked} value={setup} onPick={(x) => choose(x, () => setSetup(x))}
+          items={([['gym', 'gym'], ['home', 'home'], ['dumbbells', 'lift']] as [EquipmentSetup, IconName][]).map(([x, icon]) => ({ k: x, icon, t: SETUP_LABEL[x], s: `${movesFor(x)} moves` }))} />
       </Frame>
     ); break
-    case 'setup': body = (
-      <Frame {...common} eyebrow="Your equipment" coach={coach ? COACH_LINE[coach] : null} title="Where do you train?" sub="Every exercise uses the equipment you have.">
-        <Rows dim={!!picked}>
-          {([
-            ['gym', 'library', 'Full gym', 'Barbells, machines, cables, rower.'],
-            ['home', 'home', 'Home gym', 'Barbell, rack, bench, dumbbells, pull-up bar.'],
-            ['dumbbells', 'dumbbell', 'Dumbbells only', 'A pair of dumbbells and a bench.'],
-          ] as [EquipmentSetup, IconName, string, string][]).map(([x, ic, t, s], n) => (
-            <Row key={x} i={4 + n} on={setup === x} burst={picked === x} icon={ic} lane="white" t={t} s={s} onClick={() => choose(x, () => setSetup(x))} />
-          ))}
-        </Rows>
+    case 'days': body_ = <DaysStep {...common} draft={draft} days={days} setDays={setDays} onNext={() => { if (!locked()) { haptic.hit(); next() } }} />; break
+    case 'race': body_ = <RaceStep {...common} goal={goal!} fam={raceFam} kind={raceKind} date={raceDate} today={today} startDate={startDate} picked={picked}
+      onFam={(f) => choose(f, () => {
+        setRaceFam(f); setNoDate(false)
+        if (f === 'none') { setRaceKind('none'); setRaceDate(''); return }
+        const one = RACE_FAMS.find((x) => x.f === f)!.kind
+        setRaceKind((kk) => one ?? (kk && kk !== 'none' && famOf(kk) === f ? kk : null)) // hybrid races and running: the chip picks the kind
+      }, f === 'none')}
+      onKind={(x) => { if (locked()) return; haptic.pick(); setRaceKind(x); setNoDate(false) }}
+      onDate={(v) => { setRaceDate(v); setNoDate(false) }}
+      onNoDate={() => choose('nodate', () => { setNoDate(true); setRaceDate('') })}
+      onNext={cta(next)} />; break
+    case 'target': body_ = <TargetStep {...common} p={draft} kind={tKind} weeks={tWeeks} today={today} startDate={startDate}
+      onKind={(x) => { if (locked()) return; haptic.pick(); setTKind(x) }} onWeeks={(w) => { haptic.pick(); setTWeeks(w) }} onNext={cta(next)} />; break
+    case 'graph': body_ = <GraphStep {...common} p={draft} today={today} onNext={cta(next)} />; break
+    case 'sex': body_ = (
+      <Frame {...common} title={<>Your <em>sex</em>?</>}>
+        <Answers picked={picked} value={sex} onPick={(x) => choose(x, () => setSex(x))} items={[
+          { k: 'male', icon: 'male', t: 'Male' },
+          { k: 'female', icon: 'female', t: 'Female' },
+          { k: 'both', icon: 'sex', t: 'Show me both', s: 'Averages both formulas' },
+        ]} />
+        <p className="obx-hint in" style={I(7)}><Icon n="lock" s={14} />Sets your daily calories and protein. Stays on this phone.</p>
       </Frame>
     ); break
-    case 'days': body = <DaysStep {...common} draft={draft} days={days} setDays={setDays} onNext={() => { if (!locked()) { haptic.hit(); next() } }} />; break
-    case 'numbers': body = <NumbersStep {...common} goal={goal!} draft={draft} canRun={canRun} setCanRun={setCanRun} fiveK={fiveK} setFiveK={setFiveK} lifts={lifts} setLifts={setLifts} onNext={cta(next)} />; break
-    case 'graph': body = <GraphStep {...common} p={draft} onNext={cta(next)} />; break
-    case 'source': body = <SourceStep {...common} source={source} text={sourceText} setText={setSourceText} picked={picked}
+    case 'age': body_ = (
+      <Frame {...common} title={<>How <em>old</em> are you?</>} foot={dial(age, next)}>
+        <Dial value={age} set={setAge} min={16} max={80} step={1} anchor={30} unit="years" label="Age" onEnter={() => dialNext(age, next)} />
+      </Frame>
+    ); break
+    case 'height': body_ = (
+      <Frame {...common} title={<>How <em>tall</em> are you?</>} foot={dial(height, next)}>
+        <Dial value={height} set={setHeight} min={130} max={220} step={1} anchor={sex === 'female' ? 165 : sex === 'both' ? 171 : 178} unit="cm" label="Height"
+          help={height ? ftIn(height) : null} onEnter={() => dialNext(height, next)} />
+      </Frame>
+    ); break
+    case 'weight': body_ = (
+      <Frame {...common} title={<>What do you <em>weigh</em>?</>} foot={dial(weight, next)}>
+        <Dial value={weight} set={setWeight} min={35} max={250} step={0.5} anchor={sex === 'female' ? 65 : sex === 'both' ? 72 : 80} unit="kg" label="Weight" decimals
+          help={weight ? `${Math.round(weight * 2.20462)} lb` : null} onEnter={() => dialNext(weight, next)} />
+      </Frame>
+    ); break
+    case 'goalkg': {
+      const g = goalKg ?? weight ?? 0
+      const diff = +(g - (weight ?? g)).toFixed(1)
+      // A goal under the BMI floor (20, or 22 from 70) is refused: one line, Continue off. No minimum is ever offered.
+      const refused = !!(sex && age && height && weight) && goalAllowed({ sex, age, heightCm: height, weightKg: weight }, g) === 'too-low'
+      const save = () => { if (refused) { haptic.warn(); nudge(document.querySelector('.obx-dial .ctl')); return } cta(() => { setGoalKg(diff === 0 ? null : g); next() })() }
+      body_ = (
+        <Frame {...common} title={<>Your goal <em>weight</em>?</>}
+          foot={<>
+            <button className={`obx-btn ${refused ? 'off' : ''}`} aria-disabled={refused} onClick={save}>Continue</button>
+            <button className="obx-link" onClick={() => { if (locked()) return; haptic.tap(); setGoalKg(null); next() }}>No weight goal, just fuel my training</button>
+          </>}>
+          <Dial value={g} set={setGoalKg} min={35} max={250} step={0.5} anchor={weight ?? 80} unit="kg" label="Goal weight" decimals
+            onEnter={save}
+            help={diff === 0 ? 'Same as today' : `${Math.abs(diff)} kg to ${diff < 0 ? 'lose' : 'gain'} (${Math.round(Math.abs(diff) * 2.20462)} lb)`} />
+          {refused && <p className="obx-note warn obx-refused" role="status">That goal is below the range we support for your height.</p>}
+        </Frame>
+      )
+      break
+    }
+    case 'health': {
+      // Everyone, right after the goal weight (adults) or the weight (under 18). Multi-select, nothing pre-selected, "None of
+      // these" exclusive (HealthChoices). The disclaimer sits in the foot over Continue, so it shows on the smallest phones.
+      const pick = sex ? healthStart(health, sex) : health
+      const cont = () => { if (pick == null) { haptic.warn(); nudge(document.querySelector('.obx-nu .answer-list')); return } cta(next)() }
+      body_ = (
+        <Frame {...common} className="obx-hs" title={<>Any of <em>these</em>?</>}
+          foot={<><NutritionNote privacy /><button className={`obx-btn ${pick != null ? '' : 'off'}`} aria-disabled={pick == null} onClick={cont}>Continue</button></>}>
+          <div className="nu obx-nu fill">
+            <HealthChoices sex={sex ?? 'both'} value={pick} onChange={setHealth} fill />
+          </div>
+        </Frame>
+      )
+      break
+    }
+    case 'checkin': body_ = (
+      // Only when her answers give a cut the engine allows: the under-fueling questions. The weight is the one she gave 3
+      // screens before (askKg false). The top back circle steps back through the questions (stepBack).
+      // A yes keeps her at maintenance (engine R14): nothing after this step mentions a cut.
+      <Frame {...common} className="obx-ci" title={<>Quick <em>check-in</em></>}>
+        <CheckInForm sex={sex ?? 'both'} kg={weight} layout="screen" title={null} cta="Continue" askKg={false} backLink={false} stepBack={ciBack}
+          onDone={(r) => { setCheckIn(r); next() }} />
+      </Frame>
+    ); break
+    case 'source': body_ = <SourceStep {...common} source={source} text={sourceText} setText={setSourceText} picked={picked}
       onPick={(x) => choose(x, () => setSource(x), x !== 'other')} onNext={cta(next)} onSkip={() => { if (locked()) return; haptic.tap(); setSource(null); setSourceText(''); next() }} />; break
-    case 'name': body = (
-      <Frame {...common} eyebrow="About you" title={<>Last thing. Your first <em>name</em>?</>} sub="Your coach notes and the support chat use it."
+    case 'name': body_ = (
+      <Frame {...common} title={<>Your first <em>name</em>?</>}
         foot={<><button className="obx-btn" onClick={cta(next)}>Build my plan</button><button className="obx-link" onClick={() => { if (locked()) return; haptic.tap(); setName(''); next() }}>Skip</button></>}>
-        <input className="obx-input in" style={I(4)} placeholder="First name" aria-label="First name" value={name} maxLength={24} autoComplete="given-name" autoCapitalize="words" enterKeyHint="go"
+        <input className="obx-input in" style={I(1)} placeholder="First name" aria-label="First name" value={name} maxLength={24} autoComplete="given-name" autoCapitalize="words" enterKeyHint="go"
           onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); cta(next)() } }} />
+        <Hello name={name.trim()} />
       </Frame>
     ); break
-    case 'build': body = <Build {...common} p={draft} onDone={() => { if (!leaving) go('reveal', 1) }} />; break
-    case 'reveal': body = <Reveal {...common} p={draft} remind={remind} setRemind={setRemind} onGo={finish} />; break
+    case 'build': body_ = <Build {...common} p={draft} goal={goal ?? 'balanced'} today={today} onDone={() => { if (!leaving) go('reveal', 1) }} />; break
+    case 'reveal': body_ = <Reveal {...common} p={draft} remind={remind} setRemind={setRemind} onGo={finish} />; break
   }
 
   return (
@@ -216,36 +333,25 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       <Backdrop k={k} path={path} scr={scr} />
       <VideoLayer name={media} on={scr === 'welcome' || scr === 'build'} dim={scr === 'build'} />
       {head && <Header k={k} fwd={dir > 0} scr={scr} onBack={back} />}
-      {body}
+      {body_}
     </div>
   )
 }
 
-// draft: Diogo to approve (every coach line below speaks for the coach: no name, no avatar until he signs off)
-const GOAL_LINE: Record<Exclude<Goal, 'only'>, string> = {
-  sfirst: 'Lifting leads. Easy runs of 35 min or less keep your legs fresh for lifting.', // draft: Diogo to approve
-  balanced: 'Both grow. Your hard runs land on fresh legs.', // draft: Diogo to approve
-  rfirst: 'Running leads. 1 to 3 lifting sessions a week keep your strength.', // draft: Diogo to approve
-}
-const COACH_LINE: Record<CoachHistory, string> = {
-  coach: 'You know the drill. Here, every load comes with its reason.', // draft: Diogo to approve
-  program: 'Same structure you know, plus the reason behind every load.', // draft: Diogo to approve
-  self: 'Keep your freedom. Each load now shows its reason.', // draft: Diogo to approve
-  new: 'Session 1 starts with an empty 20 kg bar or 8 to 10 kg dumbbells, on purpose.', // draft: Diogo to approve
-}
+/** "5 ft 10 in": the height helper. */
+const ftIn = (cm: number) => { const t = Math.round(cm / 2.54); return `${Math.floor(t / 12)} ft ${t % 12} in` }
+/** The body numbers without a goal weight. */
+const noGoal = ({ goalKg: _g, ...rest }: BodyStats): BodyStats => rest
 
 // ---------------------------------------------------------------- frame pieces
 interface Common { leaving: boolean; dir: 1 | -1 }
 
-/** A question screen: eyebrow, optional coach line, title, sub line, the answers, the button at the bottom. */
-function Frame({ leaving, dir, eyebrow, coach, title, sub, children, foot, className = '' }: Common & { eyebrow: string; coach?: ReactNode; title: ReactNode; sub?: ReactNode; children: ReactNode; foot?: ReactNode; className?: string }) {
+/** A question screen: the title, the answers that fill the height, the button at the bottom. No eyebrow, no sub line. */
+function Frame({ leaving, dir, title, children, foot, className = '' }: Common & { title: ReactNode; children: ReactNode; foot?: ReactNode; className?: string }) {
   return (
     <>
       <main className={`obx-body ${dir < 0 ? 'back' : ''} ${leaving ? 'out' : ''} ${className}`}>
-        <span className="obx-eyebrow in" style={I(0)}>{eyebrow}</span>
-        {coach && <p className="obx-coach in" style={I(1)}>{coach}</p>}
-        <h2 className="obx-title in" style={I(2)}>{title}</h2>
-        {sub && <p className="obx-sub in" style={I(3)}>{sub}</p>}
+        <h2 className="obx-title in" style={I(0)}>{title}</h2>
         {children}
       </main>
       <footer className={`obx-foot ${foot ? '' : 'empty'}`}>{foot}</footer>
@@ -253,17 +359,22 @@ function Frame({ leaving, dir, eyebrow, coach, title, sub, children, foot, class
   )
 }
 
-function Rows({ dim, children, className = '' }: { dim?: boolean; children: ReactNode; className?: string }) {
-  return <div className={`obx-rows ${dim ? 'is-picked' : ''} ${className}`}>{children}</div>
-}
-
-function Row({ i, on, burst, icon, lane, t, s, onClick, compact }: { i: number; on: boolean; burst?: boolean; icon: IconName; lane: string; t: ReactNode; s?: ReactNode; onClick: () => void; compact?: boolean }) {
+/** Single-pick answer cards (the Competition step's card style). They grow from 64 px to fill the height. A second line
+ *  only when it holds a short number. 3 answers or fewer: taller cards with a bigger icon, so the list still fills. */
+function Answers<T extends string>({ items, value, picked, onPick }: { items: { k: T; icon: IconName; t: string; s?: string }[]; value: T | null; picked: string | null; onPick: (k: T) => void }) {
+  const big = items.length <= 3
   return (
-    <button className={`obx-row in ${on ? 'on' : ''} ${burst ? 'picked' : ''} ${compact ? 'compact' : ''}`} style={I(i, { ['--lane' as string]: `var(--ln-${lane})` })} aria-pressed={on} onClick={onClick}>
-      <span className="ico"><Icon n={icon} s={24} /></span>
-      <span className="txt"><span className="t">{t}</span>{s && <span className="s">{s}</span>}</span>
-      <span className="tick"><Icon n="check" s={14} w={3} /></span>
-    </button>
+    <div className={`obx-cards fill ${big ? 'big' : ''} ${picked ? 'is-picked' : ''}`}>
+      {items.map((x, n) => (
+        <div key={x.k} className={`obx-card in ${value === x.k ? 'on' : ''} ${picked === x.k ? 'picked' : ''}`} style={I(2 + n)}>
+          <button className="hd" aria-pressed={value === x.k} onClick={() => onPick(x.k)}>
+            <span className="ico"><Icon n={x.icon} s={big ? 30 : 22} /></span>
+            <span className="t">{x.t}{x.s && <span className="s">{x.s}</span>}</span>
+            <span className="tick"><Icon n="check" s={14} /></span>
+          </button>
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -317,84 +428,30 @@ function VideoLayer({ name, on, dim }: { name: string; on: boolean; dim: boolean
 }
 
 // ---------------------------------------------------------------- W. Welcome
+/** Two sentences and one button over Diogo's run clip: "You can be more than an athlete. Become a Hybridman." */
 function Welcome({ leaving, dir, onStart }: Common & { onStart: () => void }) {
   return (
     <main className={`obx-welcome ${dir < 0 ? 'back' : ''} ${leaving ? 'out' : ''}`}>
-      <div className="obx-brand in" style={I(0)}><Mark s={30} /><span>Hybridman</span></div>
+      <div className="obx-brand in" style={I(0)}><Mark s={28} /></div>
       <div className="grow" />
-      <span className="obx-eyebrow in" style={I(1)}>Muscles &amp; Miles</span>
-      <h1 className="obx-hero in" style={I(2)} aria-label="You want to be a Hybridman.">
-        <span aria-hidden="true">You want<br />to be</span>
-        <span className="fix" aria-hidden="true">
-          <span className="iron"><span className="was">an Iron</span>
-            <svg className="strike" viewBox="0 0 120 20" preserveAspectRatio="none"><path pathLength={1} d="M3 13.5C18 9.5 31 14.5 47 11.2S79 8.2 93 10.6 111 9.2 117 7.4" /></svg>
-            <span className="hyb"><span className="a">a</span> Hybrid</span>
-          </span>man
-        </span>
+      <h1 className="w-title" aria-label="You can be more than an athlete. Become a Hybridman.">
+        <span className="w-lead in" style={I(1)} aria-hidden="true">You can be <em>more</em><br />than an athlete.</span>
+        <span className="w-hero in" style={I(2)} aria-hidden="true">Become a<br /><span className="h">Hybrid</span>man</span>
       </h1>
-      <p className="obx-l1 in" style={I(3)}>Run miles. Build muscle.</p>
-      <p className="obx-l2 in" style={I(4)}>The next complete athlete is you.</p>
-      <button className="obx-btn white shine in" style={I(5)} onClick={onStart}>Build my plan <Icon n="chevron" s={18} /></button>
+      <button className="obx-btn shine in" style={I(3)} onClick={onStart}>Build my plan</button>
     </main>
   )
 }
 
-// ---------------------------------------------------------------- Q2. Race
-const RACES: [RaceKind | 'none', IconName, string, string | undefined, string][] = [
-  ['hyrox', 'trophy', 'Hyrox', '8 runs of 1 km and 8 workout stations.', 'blue'],
-  ['5k', 'run', '5 km', undefined, 'cyan'],
-  ['10k', 'run', '10 km', undefined, 'cyan'],
-  ['half', 'run', 'Half marathon', '21.1 km', 'cyan'],
-  ['marathon', 'run', 'Marathon', '42.2 km', 'cyan'],
-  ['none', 'skip', 'No race for now', 'Train in 5-week blocks: 4 build weeks, 1 lighter week.', 'white'],
-]
-
-function RaceStep({ leaving, dir, goal, kind, date, today, startDate, picked, onKind, onDate, onNext }: Common & { goal: Goal; kind: RaceKind | 'none' | null; date: string; today: Date; startDate: string; picked: string | null; onKind: (k: RaceKind | 'none') => void; onDate: (s: string) => void; onNext: () => void }) {
-  const min = iso(addDays(today, 1)), max = iso(addDays(today, 365))
-  const race = kind && kind !== 'none'
-  const valid = !!date && date >= min && date <= max
-  const dateRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (race) dateRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' }) }, [race, kind])
-  // N = the plan week of the race (week 1 = this week)
-  const N = valid ? weekIndexOf(startDate, parseIso(date)) + 1 : 0 // the engine's week count, safe across clock changes
-  const away = valid ? weeksAway(date, today) : 0
-  const awayTxt = away <= 1 ? (away === 0 ? 'This week.' : '1 week away.') : `${away} weeks away.`
-  const blocked = () => { haptic.warn(); nudge(dateRef.current) }
-  return (
-    <Frame leaving={leaving} dir={dir} eyebrow="Your race" coach={GOAL_LINE[goal as Exclude<Goal, 'only'>]} title="Any race on your calendar?"
-      sub="Your plan builds toward race day. The last 2 weeks get lighter, so you arrive fresh."
-      foot={race ? <button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={() => (valid ? onNext() : blocked())}>Continue</button> : null}>
-      <Rows dim={!!picked && picked === 'none'}>
-        {RACES.map(([x, ic, t, s, lane], n) => (
-          <Row key={x} i={4 + n} on={kind === x} burst={picked === x} icon={ic} lane={lane} t={t} s={s} compact={!s} onClick={() => onKind(x)} />
-        ))}
-      </Rows>
-      {race && (
-        <div ref={dateRef} className="obx-date in" style={I(0)}>
-          <label className="obx-field">
-            <span className="lbl">Race date</span>
-            <input type="date" min={min} max={max} value={date} onChange={(e) => {
-              const v = e.target.value
-              if (v && (v < min || v > max)) { haptic.warn(); nudge(dateRef.current) }
-              onDate(v)
-            }} />
-          </label>
-          {date && !valid && <p className="obx-note warn">Pick a date between tomorrow and {dateLong(max)}.</p>}
-          {valid && <p className="obx-note"><b>{awayTxt}</b> {N <= 2 ? 'Your plan starts with the 2 lighter weeks.' : `Weeks ${N - 1} and ${N} of your plan get lighter.`}</p>}
-        </div>
-      )}
-    </Frame>
-  )
-}
-
-// ---------------------------------------------------------------- Q5. Days
+// ---------------------------------------------------------------- Days
 function DaysStep({ leaving, dir, draft, days, setDays, onNext }: Common & { draft: Profile; days: number[]; setDays: (d: number[]) => void; onNext: () => void }) {
   const [maxHit, setMaxHit] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const msg = useRef<HTMLParagraphElement>(null)
+  const msg = useRef<HTMLDivElement>(null)
   const ok = days.length >= 2
   const wt = useMemo(() => (ok ? weeklyTime(draft) : null), [draft, ok])
   const assign = useMemo(() => (ok ? baseAssign({ ...draft, firstDay: null }, 1) : {}), [draft, ok])
+  const full = useMemo(() => (ok ? weekPlan({ ...draft, firstDay: null }, 1, undefined, []).filter((s) => s.day != null) : []), [draft, ok])
   const byDay = new Map<number, string>()
   for (const [id, dd] of Object.entries(assign)) if (dd != null) byDay.set(dd, id)
   const toggle = (x: number) => {
@@ -403,10 +460,14 @@ function DaysStep({ leaving, dir, draft, days, setDays, onNext }: Common & { dra
     setDays([...days, x]); haptic.pick()
   }
   const cont = () => { if (!ok) { haptic.warn(); nudge(msg.current); return } onNext() }
+  const hours = wt ? Math.max(2, Math.round(wt.weeklyMin / 30)) / 2 : 0
+  // The split of a full week: lifting and running (hybrid), legs and upper body (strength: full-body sessions count for both)
+  const per = (f: 'upper' | 'lower') => full.filter((s) => s.kind === 'strength' && (META[s.id].focus === f || META[s.id].focus === 'full')).length
+  const lifts = full.filter((s) => s.kind === 'strength').length, runs = full.length - lifts
   return (
-    <Frame leaving={leaving} dir={dir} eyebrow="Your week" title={<>Which <em>days</em> can you train?</>} sub="Pick your real days. The plan keeps hard sessions apart."
+    <Frame leaving={leaving} dir={dir} title={<>Which <em>days</em> can you train?</>}
       foot={<button className={`obx-btn ${ok ? '' : 'off'}`} aria-disabled={!ok} onClick={cont}>Continue</button>}>
-      <div ref={box} className="obx-days in" style={I(4)}>
+      <div ref={box} className="obx-days in" style={I(1)}>
         {DAY_SHORT.map((dn, x) => {
           const on = days.includes(x)
           const id = byDay.get(x) as keyof typeof META | undefined
@@ -420,238 +481,293 @@ function DaysStep({ leaving, dir, draft, days, setDays, onNext }: Common & { dra
           )
         })}
       </div>
-      <div className="obx-time in" style={I(5)}>
-        {wt ? (
-          <>
-            <div className="big"><span className="num">About {wt.label}</span> <span className="u">a week</span></div>
-            <span className="lbl">to set aside</span>
-            <p className="cap">{wt.min === wt.max ? `${plural(wt.n, 'session')} of ${wt.min} min.` : `${plural(wt.n, 'session')} of ${wt.min} to ${wt.max} min.`} Warm-up included. Add your travel time.</p>
-          </>
-        ) : <p ref={msg} className="obx-note warn">Pick 2 days or more.</p>}
-        {maxHit && days.length >= 6 && <p className="obx-note">6 days is the max. 1 full rest day keeps you progressing.</p>}
-      </div>
-    </Frame>
-  )
-}
-
-// ---------------------------------------------------------------- Q6. Numbers
-function NumbersStep({ leaving, dir, goal, draft, canRun, setCanRun, fiveK, setFiveK, lifts, setLifts, onNext }: Common & {
-  goal: Goal; draft: Profile; canRun: boolean; setCanRun: (b: boolean) => void; fiveK: number | null; setFiveK: (n: number | null) => void; lifts: Lifts; setLifts: (l: Lifts) => void; onNext: () => void
-}) {
-  const hybrid = goal !== 'only'
-  const showFiveK = (goal === 'balanced' || goal === 'rfirst') && canRun
-  const showLifts = draft.setup !== 'dumbbells'
-  const [fold, setFold] = useState(goal === 'rfirst' && !Object.keys(lifts).length)
-  const lastPick = useRef(0)
-  const head = {
-    only: ['Your lifts', <>Your best <em>lifts</em></>, 'Optional. They set the weight of your first sets.'],
-    sfirst: ['Your numbers', <>Your <em>numbers</em></>, showLifts ? 'They set your first loads and how your runs start.' : '1 answer. It sets how your runs start.'],
-    balanced: ['Your numbers', <>Your <em>numbers</em></>, 'Each one sets your loads or paces from day 1. Fill in the ones you know.'],
-    rfirst: ['Your running', <>Your <em>running</em></>, 'Each answer sets your paces from day 1. Fill in the ones you know.'],
-  }[goal] as [string, ReactNode, string]
-  const W = weeksToNonStop(draft) // 8 run-walk stages, 2 comfortable runs each
-  const W2 = weeksToNonStopSlow(draft) // 3 runs a stage
-  const first = useMemo(() => firstLoad(draft), [draft])
-  const setLift = (x: LiftKey, v: { w: number; r: number } | null) => { const n = { ...lifts }; if (v) n[x] = v; else delete n[x]; setLifts(n) }
-  let i = 4
-  return (
-    <Frame leaving={leaving} dir={dir} eyebrow={head[0]} title={head[1]} sub={head[2]} className="obx-numbers" foot={<button className="obx-btn" onClick={onNext}>Continue</button>}>
-      {hybrid && (
-        <section className="obx-block in" style={I(i++)}>
-          <h3 className="q">Can you run 30 minutes without stopping?</h3>
-          <div className="obx-chips">
-            <button className={`obx-chip ${canRun ? 'on' : ''}`} aria-pressed={canRun} onClick={() => { haptic.pick(); setCanRun(true) }}>Yes</button>
-            <button className={`obx-chip ${!canRun ? 'on' : ''}`} aria-pressed={!canRun} onClick={() => { haptic.pick(); setCanRun(false) }}>Not yet</button>
+      {maxHit && days.length >= 6 && <p className="obx-note warn">6 days is the max. 1 full rest day keeps you progressing.</p>}
+      {wt ? (
+        <div className="obx-stats fill in" style={I(2)}>
+          <div className="tile obx-stat">
+            <Icon n="calendar" s={22} />
+            <div className="v"><Qty v={wt.n} u={wt.n === 1 ? 'session' : 'sessions'} size="l" /><span className="tile-sub">{wt.min === wt.max ? `${wt.min} min each` : `${wt.min} to ${wt.max} min each`}</span></div>
           </div>
-          {!canRun && <p className="obx-why">You start with run-walk: 1 min running, 1:30 walking, 8 times. <b>{W} to {W2} weeks</b> to 30 min non-stop.</p>}
-        </section>
-      )}
-      {showFiveK && (
-        <section className="obx-block in" style={I(i++)}>
-          <div className="qrow">
-            <h3 className="q">Recent 5 km time</h3>
-            {fiveK == null
-              ? <button className="obx-chip sm" onClick={() => { haptic.tap(); setFiveK(1650) }}>I know it</button>
-              : <button className="obx-textlink" onClick={() => { haptic.tap(); setFiveK(null) }}>I don’t know it</button>}
+          <div className="tile obx-stat">
+            <Icon n="clock" s={22} />
+            <div className="v"><Qty v={hours} u="h" size="l" /><span className="tile-sub">a week, warm-ups included</span></div>
           </div>
-          {fiveK != null ? (
-            <>
-              <div className="obx-bignum"><span className="num">{fmtClock(fiveK)}</span><span className="u">{fmtPace(fiveK / 5)} /km</span></div>
-              <input className="obx-slider" type="range" min={900} max={2700} step={15} value={fiveK} aria-label="5 km time" aria-valuetext={fmtClock(fiveK)}
-                style={{ ['--p' as string]: `${((fiveK - 900) / 1800) * 100}%` }}
-                onChange={(e) => { setFiveK(+e.target.value); const t = performance.now(); if (t - lastPick.current > 40) { lastPick.current = t; haptic.pick() } }} />
-              <p className="obx-why">Easy runs at <b>{fmtPace((fiveK / 5) * 1.27)} /km</b>. Intervals at <b>{fmtPace(fiveK / 5)} /km</b>.</p>
-            </>
-          ) : <p className="obx-note">You run by feel until your first logged run sets your paces.</p>}
-        </section>
-      )}
-      {showLifts && (
-        <section className="obx-block in" style={I(i++)}>
-          {goal === 'rfirst' ? (
-            <button className="qrow fold" aria-expanded={!fold} onClick={() => { haptic.tap(); setFold(!fold) }}>
-              <h3 className="q">Best lifts (optional)</h3><span className={`chev ${fold ? '' : 'open'}`}><Icon n="chevron" s={18} /></span>
-            </button>
-          ) : hybrid ? <h3 className="q">Best lifts</h3> : null /* strength only: the title already says it */}
-          {!fold && (
-            <>
-              <p className="obx-note">Your heaviest recent set. The app turns it into an estimated max.</p>
-              <div className="obx-lifts">
-                {LIFTS.map((x) => <LiftRow key={x} k={x} v={lifts[x] ?? null} set={(v) => setLift(x, v)} />)}
-              </div>
-              {first && <p className="obx-why">{first}</p>}
-            </>
-          )}
-        </section>
-      )}
-    </Frame>
-  )
-}
-
-function LiftRow({ k, v, set }: { k: LiftKey; v: { w: number; r: number } | null; set: (v: { w: number; r: number } | null) => void }) {
-  const max = v ? Math.round(e1rm(v.w, v.r) * 2) / 2 : 0
-  const bump = (dw: number) => { if (!v) return; haptic.pick(); set({ ...v, w: Math.min(400, Math.max(20, v.w + dw)) }) }
-  return (
-    <div className={`obx-lift ${v ? 'open' : ''}`}>
-      <div className="lhead">
-        <span className="nm">{LIFT_NAME[k]}</span>
-        {v ? <span className="read"><b>{kgTxt(v.w)} kg × {v.r}</b> · max about {kgTxt(max)} kg</span>
-          : <button className="obx-chip sm" onClick={() => { haptic.pick(); set({ w: LIFT_START[k], r: 5 }) }}><Icon n="plus" s={14} w={2.4} />Add</button>}
-      </div>
-      {v && (
-        <div className="ctl">
-          <div className="obx-step">
-            <button onClick={() => bump(-2.5)} aria-label={`${LIFT_NAME[k]} 2.5 kg less`}><Icon n="minus" s={18} /></button>
-            <span className="val"><span className="num">{kgTxt(v.w)}</span><span className="u">kg</span></span>
-            <button onClick={() => bump(2.5)} aria-label={`${LIFT_NAME[k]} 2.5 kg more`}><Icon n="plus" s={18} /></button>
+          <div className="tile obx-stat wide">
+            <div className="split">
+              {draft.mode === 'hybrid' ? (
+                <>
+                  <span className="half"><Icon n="dumbbell" s={22} /><Qty v={lifts} u="lifting" size="l" /></span>
+                  <span className="half run"><Icon n="run" s={22} /><Qty v={runs} u="running" size="l" /></span>
+                </>
+              ) : (
+                <>
+                  <span className="half"><Icon n="dumbbell" s={22} /><Qty v={per('lower')} u="legs" size="l" /></span>
+                  <span className="half"><Icon n="dumbbell" s={22} /><Qty v={per('upper')} u="upper body" size="l" /></span>
+                </>
+              )}
+            </div>
+            <span className="tile-sub">{draft.mode !== 'hybrid' && full.some((s) => s.kind === 'strength' && META[s.id].focus === 'full') ? 'sessions a week. Full-body days count for both.' : 'sessions a week'}</span>
           </div>
-          <div className="reps">
-            {REPS.map((r) => <button key={r} className={`obx-chip sm ${v.r === r ? 'on' : ''}`} aria-pressed={v.r === r} onClick={() => { haptic.pick(); set({ ...v, r }) }}>× {r}</button>)}
-          </div>
-          <button className="obx-textlink sm" onClick={() => { haptic.tap(); set(null) }}>Remove</button>
+        </div>
+      ) : (
+        <div ref={msg} className="obx-stats fill in" style={I(2)}>
+          <div className="tile obx-stat wide empty"><Icon n="calendar" s={22} /><span className="tile-title">Pick 2 days or more.</span></div>
         </div>
       )}
+    </Frame>
+  )
+}
+
+// ---------------------------------------------------------------- Competition
+// One card per event family. A tap opens the card: its kind chips (HYROX, ATHX, DEKA, running), then the date. The event saves on
+// every plan; only RACE_TRAINS kinds shape the training (race block, taper, race week). "No date yet" saves plannedRace.
+type RaceFam = 'hybrid' | 'run' | 'powerlifting' | 'streetlifting' | 'physique' | 'none'
+/** img: Diogo's poster on the photo tiles (4 answers or fewer: the strength-only list). */
+const RACE_FAMS: { f: RaceFam; icon: IconName; t: string; kind?: RaceKind; kinds?: [RaceKind, string][]; img?: string }[] = [
+  { f: 'hybrid', icon: 'flag', t: 'HYROX, ATHX or DEKA', kinds: [['hyrox', 'HYROX'], ['athx', 'ATHX'], ['deka-fit', 'DEKA FIT'], ['deka-mile', 'DEKA MILE'], ['deka-strong', 'DEKA STRONG']] },
+  { f: 'run', icon: 'run', t: 'Running race', kinds: [['5k', '5 km'], ['10k', '10 km'], ['half', 'Half'], ['marathon', 'Marathon']] },
+  { f: 'powerlifting', icon: 'dumbbell', t: 'Powerlifting meet', kind: 'powerlifting', img: '/media/ex/back-squat.jpg' },
+  { f: 'streetlifting', icon: 'fist', t: 'Streetlifting meet', kind: 'streetlifting', img: '/media/ex/pull-up.jpg' },
+  { f: 'physique', icon: 'physique', t: 'Physique show', kind: 'physique', img: '/media/ex/lateral-raise.jpg' },
+  { f: 'none', icon: 'skip', t: 'No competition for now' },
+]
+/** What a strength-only member sees: no hybrid or running races. */
+const STRENGTH_FAMS: RaceFam[] = ['powerlifting', 'streetlifting', 'physique', 'none']
+const famOf = (k: RaceKind): RaceFam => RACE_FAMS.find((x) => x.kind === k || x.kinds?.some(([y]) => y === k))?.f ?? 'none'
+
+function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picked, onFam, onKind, onDate, onNoDate, onNext }: Common & {
+  goal: Goal; fam: RaceFam | null; kind: RaceKind | 'none' | null; date: string; today: Date; startDate: string; picked: string | null
+  onFam: (f: RaceFam) => void; onKind: (k: RaceKind) => void; onDate: (s: string) => void; onNoDate: () => void; onNext: () => void
+}) {
+  const min = iso(addDays(today, 1)), max = iso(addDays(today, 365))
+  const open = fam && fam !== 'none' ? fam : null
+  const k = kind && kind !== 'none' && famOf(kind) === open ? kind : null
+  const valid = !!k && !!date && date >= min && date <= max
+  const moreRef = useRef<HTMLDivElement>(null)
+  const chipsRef = useRef<HTMLDivElement>(null)
+  const dateRef = useRef<HTMLLabelElement>(null)
+  useEffect(() => { if (open) moreRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' }) }, [open])
+  const okDate = !!date && date >= min && date <= max
+  const away = okDate ? weeksAway(date, today) : 0
+  // N = the plan week of the event (week 1 = this week); the plan lightens weeks N - 1 and N for a race it trains for
+  const N = okDate ? weekIndexOf(startDate, parseIso(date)) + 1 : 0
+  const taper = !!k && goal !== 'only' && RACE_TRAINS[k]
+  const blocked = () => { haptic.warn(); nudge(!k ? chipsRef.current : dateRef.current) }
+  const list = RACE_FAMS.filter((x) => goal !== 'only' || STRENGTH_FAMS.includes(x.f))
+  const tiles = list.length <= 4 // 2 columns of photo tiles (STNDR's program cards) fill the screen; more answers stay rows
+  return (
+    <Frame leaving={leaving} dir={dir} title={<>Any <em>competition</em> coming up?</>}
+      foot={open ? <button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={() => (valid ? onNext() : blocked())}>Continue</button> : null}>
+      <div className={`obx-cards ${tiles ? 'tiles' : 'fill'} ${picked === 'none' || picked === 'nodate' ? 'is-picked' : ''}`}>
+        {list.map(({ f, icon, t, kinds, img }, n) => {
+          const on = fam === f
+          const ph = tiles && !!img
+          return (
+            <div key={f} className={`obx-card in ${on ? 'on' : ''} ${on && f !== 'none' ? 'open' : ''} ${picked === f ? 'picked' : ''} ${ph ? 'ph' : ''}`}
+              style={I(2 + n, ph ? { ['--img' as string]: `url(${img})` } : undefined)}>
+              <button className="hd" aria-pressed={on} aria-expanded={f === 'none' ? undefined : on} onClick={() => onFam(f)}>
+                <span className="ico"><Icon n={icon} s={22} /></span>
+                <span className="t">{t}</span>
+                <span className="tick"><Icon n="check" s={14} /></span>
+              </button>
+              {on && f !== 'none' && (
+                <div ref={moreRef} className="more">
+                  {kinds && (
+                    <div ref={chipsRef} className="obx-chips">
+                      {kinds.map(([x, l]) => <button key={x} className={`obx-chip sm ${k === x ? 'on' : ''}`} aria-pressed={k === x} onClick={() => onKind(x)}>{l}</button>)}
+                    </div>
+                  )}
+                  <label ref={dateRef} className="obx-field">
+                    <span className="lbl">Date</span>
+                    <input type="date" min={min} max={max} value={date} aria-label={`${k ? RACE_LABEL[k] : t} date`} onChange={(e) => {
+                      const v = e.target.value
+                      if (v && (v < min || v > max)) { haptic.warn(); nudge(dateRef.current) }
+                      onDate(v)
+                    }} />
+                  </label>
+                  {date && !okDate && <p className="obx-note warn">Pick a date between tomorrow and {fmtDay(max)}.</p>}
+                  {okDate && <p className="obx-note"><b>{away <= 1 ? (away === 0 ? 'This week.' : '1 week away.') : `${away} weeks away.`}</b>{taper ? (N <= 2 ? ' Your plan starts with the 2 lighter weeks.' : ` Weeks ${N - 1} and ${N} get lighter.`) : ' Your training stays the same.'}</p>}
+                  <button className="obx-textlink" onClick={() => (k ? onNoDate() : blocked())}>No date yet</button>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </Frame>
+  )
+}
+
+// ---------------------------------------------------------------- Target (no competition)
+const TARGET_ICON: Record<TargetKind, IconName> = { heavier: 'lift', faster: 'bolt', longer: 'run', muscle: 'fist', fat: 'flame', consistent: 'calendar' }
+const TARGET_ROW: Record<TargetKind, string> = { heavier: 'Lift heavier', faster: 'Run faster (5 km)', longer: 'Run longer', muscle: 'Build muscle', fat: 'Lose fat', consistent: 'Stay consistent' }
+
+function TargetStep({ leaving, dir, p, kind, weeks, today, startDate, onKind, onWeeks, onNext }: Common & {
+  p: Profile; kind: TargetKind | null; weeks: TargetWeeks | null; today: Date; startDate: string
+  onKind: (k: TargetKind) => void; onWeeks: (w: TargetWeeks) => void; onNext: () => void
+}) {
+  const kinds = targetKinds(p.mode)
+  const choices = useMemo(() => targetChoices(startDate, today), [startDate, today])
+  const eff = useMemo(() => (kind ? targetEffect(p, kind, today) : null), [p, kind, today])
+  const valid = !!kind && !!weeks
+  const chips = useRef<HTMLDivElement>(null)
+  const moreRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (kind) moreRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' }) }, [kind])
+  const end = choices.find((c) => c.weeks === weeks)
+  const cont = () => { if (valid) { onNext(); return } haptic.warn(); nudge(chips.current) }
+  return (
+    <Frame leaving={leaving} dir={dir} title={<>What’s your <em>target</em>?</>}
+      foot={kind ? <button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={cont}>Continue</button> : null}>
+      <div className="obx-cards fill">
+        {kinds.map((x, n) => {
+          const on = kind === x
+          return (
+            <div key={x} className={`obx-card in ${on ? 'on open' : ''}`} style={I(2 + n)}>
+              <button className="hd" aria-pressed={on} aria-expanded={on} onClick={() => onKind(x)}>
+                <span className="ico"><Icon n={TARGET_ICON[x]} s={22} /></span>
+                <span className="t">{TARGET_ROW[x]}</span>
+                <span className="tick"><Icon n="check" s={14} /></span>
+              </button>
+              {on && (
+                <div ref={moreRef} className="more">
+                  <span className="lbl">By when?</span>
+                  <div ref={chips} className="obx-weeks" role="radiogroup" aria-label="By when?">
+                    {choices.map((c) => (
+                      <button key={c.weeks} role="radio" aria-checked={weeks === c.weeks} className={`wk ${weeks === c.weeks ? 'on' : ''}`} onClick={() => onWeeks(c.weeks)}>
+                        <span className="n">{c.weeks} weeks</span><span className="dt">{c.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {eff && <p className="obx-note">{eff.line}{end ? <> Week <b>{end.week + 1}</b> is a deload, so you test fresh.</> : null}</p>}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </Frame>
+  )
+}
+
+// ---------------------------------------------------------------- Graph: the plan itself, no estimate
+function GraphStep({ leaving, dir, p, today, onNext }: Common & { p: Profile; today: Date; onNext: () => void }) {
+  const lp = useMemo(() => loadProjection(p, [], today), [p, today])
+  const a = lp.anchor
+  const head = a ? `${a.label} · ${a.kind === 'target' ? 'by ' : ''}${fmtDay(a.date)}` : p.plannedRace ? `${RACE_LABEL[p.plannedRace]} · No date yet` : null
+  return (
+    <Frame leaving={leaving} dir={dir} className="obx-graph" title={<>Your <em>next</em> {lp.horizon} weeks</>}
+      foot={<button className="obx-btn" onClick={onNext}>Continue</button>}>
+      <LoadChart lp={lp} hybrid={p.mode === 'hybrid'} head={head} />
+      <div className="obx-stats three in" style={I(3)}>
+        <Stat icon="calendar" v={lp.totals.sessions} u="" label="sessions" />
+        <Stat icon="clock" v={lp.totals.hours} u="h" label="of training" />
+        <Stat icon="deload" v={lp.totals.deloads} u="" label={lp.totals.deloads === 1 ? 'deload' : 'deloads'} blue />
+      </div>
+    </Frame>
+  )
+}
+
+function Stat({ icon, v, u, label, blue }: { icon: IconName; v: number; u: string; label: string; blue?: boolean }) {
+  const n = useCountUp(v, { ms: 900, delay: 500 })
+  return (
+    <div className={`tile obx-stat ${blue ? 'tone-blue' : ''}`}>
+      <Icon n={icon} s={20} />
+      <div className="v"><Qty v={Math.round(n)} u={u || undefined} /><span className="tile-sub">{label}</span></div>
     </div>
   )
 }
 
-/** The founder's "maxes fix the sets": the first session that holds a filled lift, and its real start load. */
-function firstLoad(p: Profile): string | null {
-  for (const x of LIFTS) {
-    if (!p.baselines[x]) continue
-    for (const w of [0, 1]) {
-      const ss = weekPlan(p, w, undefined, []).filter((s) => s.day != null && s.kind === 'strength')
-      for (const exId of LIFT_FAMILY[x]) {
-        for (const s of ss) {
-          const pe = s.exercises.find((e) => e.exId === exId)
-          if (!pe) continue
-          const sg = suggest(p, [], pe, w)
-          if (sg.weight) return `${w === 0 && s.day === p.firstDay ? 'Today' : DAY_LONG[s.day!]}’s ${lc(s.title)}: ${byId(exId).name.toLowerCase()} at ${kgTxt(sg.weight)} kg for ${pe.repMin} to ${pe.repMax} reps.`
-        }
-      }
-    }
-  }
-  return null
-}
-
-// ---------------------------------------------------------------- G. The 12-week gap
-function GraphStep({ leaving, dir, p, onNext }: Common & { p: Profile; onNext: () => void }) {
-  const panels = useMemo(() => projection(p), [p])
-  const rt = raceT(p)
-  const race = p.race ? { t: rt, label: RACE_LABEL[p.race.kind], away: weeksAway(p.race.date) } : null
-  const est = panels.some((x) => x.estimate)
-  // The rates behind the estimate, in numbers the member can judge (design-language.md 13.5: the why line)
-  const pct = (r: number) => +(r * 100).toFixed(1)
-  const rates = panels.filter((x) => x.estimate && x.monthly).map((x) => (x.kind === 'fiveK' ? `5 km ${pct(x.monthly!)}% faster a month` : `${LIFT_NAME[liftOf(x)]} +${pct(x.monthly!)}% a month`)).join(', ')
+/** One stacked bar per week: lifting (white) under running (cyan). Deloads in blue, the taper hatched, a trophy (competition)
+ *  or a flag (target) over the anchor week. Bar heights are the plan's own minutes. */
+function LoadChart({ lp, hybrid, head }: { lp: LoadProjection; hybrid: boolean; head: string | null }) {
+  const max = Math.max(1, ...lp.weeks.map((w) => w.liftMin + w.runMin))
+  const many = lp.weeks.length > 13
+  const anyTaper = lp.weeks.some((w) => w.taper)
+  const label = (w: LoadProjection['weeks'][number], i: number) => !many || i === 0 || w.deload || w.anchor || i === lp.weeks.length - 1
   return (
-    <Frame leaving={leaving} dir={dir} eyebrow={p.mode === 'hybrid' ? 'Muscles & Miles' : 'What to expect'} title={<>Your <em>next</em> 12 weeks</>} sub={`Today vs week 12, training ${p.days.length} days a week.`} className="obx-graph"
-      foot={<button className="obx-btn" onClick={onNext}>Continue</button>}>
-      {panels.map((x, n) => <Chart key={x.side} panel={x} n={n} race={race} i={4 + n} />)}
-      {est && <p className="obx-cap in" style={I(4 + panels.length)}>{rates ? `Estimate from ${rates}: our starting rates for your level. Your logged sessions replace them from week 1. Shaded: half to 1.5 times that rate.` : 'Your logged sessions replace this estimate from week 1.'}</p>}
-    </Frame>
-  )
-}
-
-function Headline({ x, delay }: { x: Panel; delay: number }) {
-  const v = useCountUp(x.target, { from: x.start, ms: 1500, delay })
-  // "max": the lift numbers are estimated 1-rep maxes, never a working weight
-  if (x.kind === 'lift' && x.held) return <>{LIFT_NAME[liftOf(x)]} max <b>{kgTxt(x.start)} kg</b>, held</>
-  if (x.kind === 'lift') return <>{LIFT_NAME[liftOf(x)]} max <s className="obx-x">{kgTxt(x.start)}</s> about <b className="num">{kgTxt(Math.round(v * 2) / 2)}</b><span className="u">kg</span></>
-  if (x.kind === 'fiveK') return <>5 km <s className="obx-x">{fmtClock(x.start)}</s> about <b className="num">{fmtClock(Math.round(v / 5) * 5)}</b></>
-  if (x.kind === 'nonstop') return <>Non-stop <s className="obx-x">{+x.start.toFixed(1)}<span className="u">min</span></s> <b className="num">{+x.target.toFixed(1)}</b><span className="u">min</span></>
-  if (x.kind === 'runMin') return <>Running <b className="num">{x.start}</b> to <b className="num">{Math.max(...x.points.map((q) => q.v))}</b><span className="u">min a week</span></>
-  return <><b className="num">{Math.round(v)}</b> lifting sessions</>
-}
-const liftOf = (x: Panel): LiftKey => (LIFTS.find((l) => LIFT_EX[l] === x.exId) ?? 'squat')
-
-function Chart({ panel: x, n, race, i }: { panel: Panel; n: number; race: { t: number | null; label: string; away: number } | null; i: number }) {
-  const Wd = 354, H = 112, px = 8, top = 16, bot = 10
-  const vals = [...x.points, ...(x.lowPts ?? []), ...(x.highPts ?? [])].map((q) => q.v)
-  let lo = Math.min(...vals), hi = Math.max(...vals)
-  if (hi - lo < 1e-6) { lo -= Math.max(1, lo * 0.05); hi += Math.max(1, hi * 0.05) }
-  const pad = (hi - lo) * 0.16; lo -= pad; hi += pad
-  const X = (t: number) => px + (t / HORIZON) * (Wd - 2 * px)
-  const Y = (v: number) => { const q = (v - lo) / (hi - lo); return top + (1 - (x.better === 'down' ? 1 - q : q)) * (H - top - bot) }
-  const isDl = (t: number) => (t >= 4 && t <= 5) || (t >= 9 && t <= 10) // weeks 5 and 10: deloads, dotted
-  let solid = '', dots = ''
-  x.points.forEach((q, j) => {
-    if (!j) return
-    const a = x.points[j - 1], seg = `M${X(a.t).toFixed(1)} ${Y(a.v).toFixed(1)}L${X(q.t).toFixed(1)} ${Y(q.v).toFixed(1)}`
-    if (isDl((a.t + q.t) / 2)) dots += seg; else solid += seg
-  })
-  const band = x.lowPts && x.highPts
-    ? `M${x.highPts.map((q) => `${X(q.t).toFixed(1)} ${Y(q.v).toFixed(1)}`).join('L')}L${[...x.lowPts].reverse().map((q) => `${X(q.t).toFixed(1)} ${Y(q.v).toFixed(1)}`).join('L')}Z`
-    : ''
-  const end = x.points[x.points.length - 1], start = x.points[0]
-  const col = x.side === 'muscles' ? 'var(--ln-white)' : 'var(--ln-cyan)'
-  const id = `obx-clip-${n}`
-  const delay = 450 + n * 250
-  const fv = (v: number) => (x.kind === 'fiveK' ? fmtClock(v) : x.kind === 'lift' ? `${kgTxt(v)} kg` : x.kind === 'sessions' ? `${Math.round(v)} sessions` : `${+v.toFixed(1)} min`)
-  return (
-    <section className={`obx-panel in ${x.side}`} style={I(i, { ['--c' as string]: col, ['--d' as string]: `${delay}ms` })}>
-      <div className="ph">
-        <span className="side">{x.side === 'muscles' ? 'Muscles' : 'Miles'}</span>
-        <span className="hl" aria-hidden="true"><Headline x={x} delay={delay} /></span>
+    <section className="obx-load tile in" style={I(2, { ['--n' as string]: lp.weeks.length })}
+      role="img" aria-label={`${lp.weeks.length} weeks of training, ${lp.totals.deloads} deload weeks${head ? `, ${head}` : ''}`}>
+      {head && <div className="lh"><Icon n={lp.anchor?.kind === 'target' ? 'flag' : 'trophy'} s={18} /><span>{head}</span></div>}
+      <div className="lp-bars" aria-hidden="true">
+        {lp.weeks.map((w, i) => {
+          const tot = w.liftMin + w.runMin
+          return (
+            <div key={w.week} className={`lp-bar ${w.deload ? 'dl' : ''} ${w.taper ? 'tp' : ''} ${w.anchor ? 'an' : ''}`} style={{ ['--j' as string]: i, ['--h' as string]: tot / max }}>
+              {w.anchor && <span className="flag"><Icon n={lp.anchor?.kind === 'target' ? 'flag' : 'trophy'} s={14} /></span>}
+              <span className="lp-col">
+                {w.runMin > 0 && <i className="run" style={{ flexGrow: w.runMin }} />}
+                {w.liftMin > 0 && <i className="lift" style={{ flexGrow: w.liftMin }} />}
+              </span>
+            </div>
+          )
+        })}
       </div>
-      <svg className="chart" viewBox={`0 0 ${Wd} ${H + 18}`} role="img" aria-label={`${x.label}: ${fv(x.start)} today, ${x.estimate ? 'about ' : ''}${fv(x.target)} at week 12`}>
-        <defs><clipPath id={id}><rect className="wipe" x="0" y="0" width={Wd} height={H} /></clipPath></defs>
-        {Array.from({ length: HORIZON - 1 }, (_, w) => <line key={w} className="vh" x1={X(w + 1)} x2={X(w + 1)} y1={top - 6} y2={H - bot} />)}
-        <line className="axis" x1={X(0)} x2={X(HORIZON)} y1={H - 2} y2={H - 2} />
-        {Array.from({ length: HORIZON + 1 }, (_, w) => <line key={w} className={`tick ${w === 5 || w === 10 ? 'dl' : ''}`} x1={X(w)} x2={X(w)} y1={H - 5} y2={H + 1} />)}
-        {x.estimate && <line className="today" x1={X(0)} x2={X(HORIZON)} y1={Y(start.v)} y2={Y(start.v)} />}
-        <g clipPath={`url(#${id})`}>
-          {band && <path className="band" d={band} />}
-          <path className="ln" d={solid} />
-          <path className="ln dot" d={dots} />
-        </g>
-        {race?.t != null && <g className="race" transform={`translate(${X(race.t).toFixed(1)} 0)`}><line x1="0" x2="0" y1={top - 4} y2={H - 2} /><foreignObject x={-9} y={-2} width={18} height={18}><span className="tr"><Icon n="trophy" s={14} w={2} /></span></foreignObject></g>}
-        <circle className="pt start" cx={X(start.t)} cy={Y(start.v)} r={4.5} />
-        <circle className="halo" cx={X(end.t)} cy={Y(end.v)} r={11} />
-        <circle className="pt end" cx={X(end.t)} cy={Y(end.v)} r={6} />
-        <text className="lab" x={X(0)} y={H + 15}>Today</text>
-        <text className="lab dl" x={X(4.5)} y={H + 15} textAnchor="middle">Lighter</text>
-        <text className="lab dl" x={X(9.5)} y={H + 15} textAnchor="middle">Lighter</text>
-        <text className="lab" x={X(HORIZON)} y={H + 15} textAnchor="end">Week 12</text>
-      </svg>
-      {(() => {
-        // the shared estimate line sits once under the last panel (GraphStep)
-        const cap = (x.estimate ? (x.held ? 'Running leads, so lifting holds your strength.' : '')
-          : x.kind === 'nonstop' ? `${x.endLabel}. Each stage unlocks after 2 runs that feel easy.` : `${x.endLabel}. This is what your plan schedules.`)
-          + (race && race.t == null && x.side === 'miles' ? ` Race in ${race.away} weeks.` : '')
-        return cap.trim() ? <p className="obx-cap">{cap.trim()}</p> : null
-      })()}
+      <div className="axis" aria-hidden="true">
+        {lp.weeks.map((w, i) => <span key={w.week} className={w.deload ? 'dl' : ''}>{label(w, i) ? w.week : ''}</span>)}
+      </div>
+      <div className="legend" aria-hidden="true">
+        <span><i className="lift" />Lifting</span>
+        {hybrid && <span><i className="run" />Running</span>}
+        <span><i className="dl" />Deload</span>
+        {anyTaper && <span><i className="tp" />Taper</span>}
+      </div>
     </section>
   )
 }
 
-// ---------------------------------------------------------------- Q7. Source
-const SOURCES: Record<Source, [IconName, string]> = {
-  instagram: ['camera', 'Instagram'], tiktok: ['video', 'TikTok'], youtube: ['play', 'YouTube'], diogo: ['star', 'I train with Diogo'],
-  friend: ['chat', 'A friend or training partner'], gym: ['trophy', 'My gym, box or a race'], store: ['search', 'Play Store search'], other: ['plus', 'Other'],
+// ---------------------------------------------------------------- Body: one number per screen
+/** A big number with − and + (hold to repeat). Empty until the first tap, which lands on `anchor`; the number is typed too. */
+function Dial({ value, set, min, max, step, anchor, unit, label, help, decimals, onEnter }: {
+  value: number | null; set: (v: number) => void; min: number; max: number; step: number; anchor: number; unit: string; label: string
+  help?: ReactNode; decimals?: boolean; onEnter?: () => void
+}) {
+  const [txt, setTxt] = useState<string | null>(null)
+  const cur = useRef(value); cur.current = value
+  const rep = useRef<number[]>([])
+  const fmt = (v: number) => (decimals ? String(+v.toFixed(1)) : String(Math.round(v)))
+  const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step))
+  const bump = (dr: 1 | -1) => { haptic.pick(); const v = cur.current; const nv = v == null ? anchor : clamp(v + dr * step); cur.current = nv; set(nv); setTxt(null) }
+  const stop = () => { rep.current.forEach((t) => { clearTimeout(t); clearInterval(t) }); rep.current = [] }
+  useEffect(() => stop, [])
+  const press = (dr: 1 | -1) => ({
+    onPointerDown: (e: PointerEvent) => { e.preventDefault(); bump(dr); stop(); rep.current.push(window.setTimeout(() => rep.current.push(window.setInterval(() => bump(dr), 70)), 420)) },
+    onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop,
+    onClick: (e: MouseEvent) => { if (e.detail === 0) bump(dr) }, // keyboard
+  })
+  const commit = () => {
+    if (txt == null) return
+    const v = parseFloat(txt.replace(',', '.'))
+    if (!isNaN(v)) set(clamp(v))
+    setTxt(null)
+  }
+  const shown = txt ?? (value == null ? '' : fmt(value))
+  return (
+    <div className="obx-dial fill in" style={I(1)}>
+      <label className="val">
+        <input inputMode={decimals ? 'decimal' : 'numeric'} aria-label={`${label} in ${unit}`} placeholder="--" value={shown}
+          style={{ width: `calc(${Math.max(2, shown.length)}ch + 8px)` }} /* hugs the number: field-sizing is missing on iOS */
+          onChange={(e) => { const t = e.target.value.replace(/[^0-9.,]/g, '').slice(0, 5); setTxt(t); const v = parseFloat(t.replace(',', '.')); if (!isNaN(v) && v >= min && v <= max) set(clamp(v)) }}
+          onBlur={commit} onKeyDown={(e) => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); onEnter?.() } }} />
+        <span className="u">{unit}</span>
+      </label>
+      <p className="help">{help ?? ' '}</p>
+      <div className="ctl">
+        <button aria-label={`${step} ${unit} less`} {...press(-1)}><Icon n="minus" s={26} /></button>
+        <button aria-label={`${step} ${unit} more`} {...press(1)}><Icon n="plus" s={26} /></button>
+      </div>
+    </div>
+  )
 }
+
+// ---------------------------------------------------------------- Source
+/** The chip words. The labels follow SOURCE_LABEL, shorter for 2 of them on a half-width tile. */
+const SOURCE_CHIP: Record<Source, string> = { ...SOURCE_LABEL, friend: 'A friend', gym: 'My gym' }
+const sourceIcon = (s: Source): IconName => (s === 'store' ? 'googleplay' : s)
+
 /** Shuffled once per install to avoid position bias, "Other" always last. */
 function sourceOrder(): Source[] {
   const KEY = 'hybridman.sourceOrder'
-  const base: Source[] = ['instagram', 'tiktok', 'youtube', 'diogo', 'friend', 'gym', 'store']
+  const base = SOURCE_ORDER.filter((x) => x !== 'other')
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     if (Array.isArray(s) && s.length === base.length && base.every((b) => s.includes(b))) return [...s, 'other']
@@ -666,70 +782,65 @@ function SourceStep({ leaving, dir, source, text, setText, picked, onPick, onNex
   const order = useMemo(sourceOrder, [])
   const other = source === 'other'
   return (
-    <Frame leaving={leaving} dir={dir} eyebrow="About you" title={<>How did you <em>find</em> Hybridman?</>} sub="1 tap. It helps Diogo reach more athletes like you."
+    <Frame leaving={leaving} dir={dir} title={<>How did you <em>find</em> Hybridman?</>}
       foot={other ? <><button className="obx-btn" onClick={onNext}>Continue</button><button className="obx-link" onClick={onSkip}>Skip</button></> : <button className="obx-link" onClick={onSkip}>Skip</button>}>
-      <div className={`obx-chipset ${picked && picked !== 'other' ? 'is-picked' : ''}`}>
+      <div className={`obx-src ${picked && picked !== 'other' ? 'is-picked' : ''}`}>
         {order.map((x, n) => (
-          <button key={x} className={`obx-pill in ${source === x ? 'on' : ''} ${picked === x ? 'picked' : ''}`} style={I(4 + Math.min(n, 4))} aria-pressed={source === x} onClick={() => onPick(x)}>
-            <Icon n={SOURCES[x][0]} s={18} />{SOURCES[x][1]}
+          <button key={x} className={`src in ${source === x ? 'on' : ''} ${picked === x ? 'picked' : ''}`} style={I(1 + Math.min(n, 6))} aria-pressed={source === x} onClick={() => onPick(x)}>
+            <span className="ico"><Icon n={sourceIcon(x)} s={20} /></span>
+            <span className="t">{SOURCE_CHIP[x]}</span>
           </button>
         ))}
       </div>
-      {other && <input className="obx-input in" style={I(0)} placeholder="Where?" aria-label="Where did you find Hybridman?" maxLength={24} value={text} onChange={(e) => setText(e.target.value)} />}
+      {other && <input className="obx-input in" style={I(0)} placeholder="Where?" aria-label="Where did you find Hybridman?" maxLength={24} value={text} onChange={(e) => setText(e.target.value)} autoFocus />}
     </Frame>
   )
 }
 
-// ---------------------------------------------------------------- B. Build
-interface Line { title: string; text: ReactNode }
-
-function buildLines(p: Profile): Line[] {
-  const full = weekPlan({ ...p, firstDay: null }, 1, undefined, []).filter((s) => s.day != null)
-  const out: Line[] = [{ title: 'Placing your sessions', text: <><b>{full.length}</b> sessions on <b>{full.map((s) => DAY_SHORT[s.day!]).join(', ')}</b></> }]
-  if (p.mode === 'hybrid') {
-    const easy = full.find((s) => s.id === 'easy' && s.why.startsWith('Easy run the day after'))
-    const hard = full.some((s) => s.id === 'intervals')
-    out.push({ title: 'Spacing hard days', text: easy ? <>Easy run the day after legs, on <b>{DAY_LONG[easy.day!]}</b></> : hard ? 'Hard runs placed away from leg days' : 'Runs placed between your lifting days' })
-  }
-  if (p.race) out.push({ title: 'Counting back from race day', text: <>Builds to your <b>{RACE_LABEL[p.race.kind]}</b> on <b>{dateLong(p.race.date)}</b>. Last 2 weeks lighter.</> })
-  if (p.mode === 'hybrid') {
-    out.push({
-      title: 'Setting your paces',
-      text: p.runBase === false ? <>Run-walk first: <b>{WALK_STAGES.length}</b> stages to <b>30 min</b> non-stop</>
-        : p.fiveK ? <>Easy pace <b>{fmtPace((p.fiveK / 5) * 1.27)} /km</b>, intervals <b>{fmtPace(p.fiveK / 5)} /km</b>, from your 5 km</>
-          : 'Runs by feel until your first logged run sets your pace',
-    })
-  }
-  const load = firstLoadParts(p)
-  out.push({
-    title: 'Setting your loads',
-    text: load ? <><b>{load.name}</b> starts at <b>{kgTxt(load.w)} kg</b> for <b>{load.lo} to {load.hi}</b> reps</>
-      : p.experience === 'beginner' ? (p.setup === 'dumbbells' ? 'Session 1 starts with 8 to 10 kg dumbbells on main lifts' : 'Session 1 starts with an empty 20 kg bar on main lifts, 40 kg on deadlifts')
-        : 'Before session 1: your heaviest recent set on each main lift sets its start weight',
-  })
-  const dl = Array.from({ length: HORIZON }, (_, w) => w).filter((w) => deloadWeek(p, w)).map((w) => w + 1)
-  out.push({ title: 'Planning your deloads', text: <>Deload in weeks <b>{dl.join(' and ')}</b>: <b>90%</b> loads, {'1\u00a0fewer\u00a0set'}</> })
-  return out
+// ---------------------------------------------------------------- Name: the greeting Today will show, live
+function Hello({ name }: { name: string }) {
+  const h = new Date().getHours()
+  const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+  return (
+    <div className="obx-hello fill in" style={I(2)} aria-hidden="true">
+      <span className="g">{greet}{name ? ',' : ''}</span>
+      {name && <span className="nm">{name}</span>}
+    </div>
+  )
 }
 
-function firstLoadParts(p: Profile): { name: string; w: number; lo: number; hi: number } | null {
-  for (const x of LIFTS) {
-    if (!p.baselines[x]) continue
-    for (const w of [0, 1]) {
-      for (const s of weekPlan(p, w, undefined, []).filter((q) => q.day != null && q.kind === 'strength')) {
-        const pe = s.exercises.find((e) => LIFT_FAMILY[x].includes(e.exId))
-        const sg = pe ? suggest(p, [], pe, w) : null
-        if (pe && sg?.weight) return { name: byId(pe.exId).name, w: sg.weight, lo: pe.repMin, hi: pe.repMax }
-      }
-    }
+// ---------------------------------------------------------------- B. Build: her answers, quoted back
+interface Line { title: string; text: ReactNode }
+
+function buildLines(p: Profile, goal: Goal, today: Date): Line[] {
+  const { l, r } = liftsAndRuns(p)
+  const out: Line[] = [{
+    title: 'Reading your goal',
+    text: <><b>{GOAL_LABEL[goal]}</b>: {p.mode === 'hybrid' ? <><b>{l}</b> lifting and <b>{r}</b> running {r === 1 ? 'session' : 'sessions'} a week</> : <><b>{l}</b> lifting {l === 1 ? 'session' : 'sessions'} a week</>}</>,
+  }]
+  const a = anchorOf(p)
+  if (a?.kind === 'race') {
+    const N = a.week + 1
+    out.push({
+      title: 'Counting back from race day',
+      text: <><b>{a.label}</b> on <b>{fmtDay(a.date)}</b>{a.trains ? (N <= 2 ? ': your plan starts lighter' : <>: weeks <b>{N - 1}</b> and <b>{N}</b> lighter</>) : <>, <b>{weeksAway(a.date, today)}</b> weeks away</>}</>,
+    })
+  } else if (a?.kind === 'target') {
+    out.push({ title: 'Setting your target', text: <><b>{a.label}</b> by <b>{fmtDay(a.date)}</b>, ending on deload week <b>{a.week + 1}</b></> })
+  } else if (p.plannedRace) {
+    out.push({ title: 'Noting your competition', text: <><b>{RACE_LABEL[p.plannedRace]}</b>, date to come</> })
   }
-  return null
+  out.push({ title: 'Placing your sessions', text: <><b>{p.days.length}</b> days: <b>{p.days.map((x) => DAY_SHORT[x]).join(', ')}</b></> })
+  out.push({ title: 'Fitting your equipment', text: <><b>{SETUP_LABEL[p.setup]}</b>: <b>{movesFor(p.setup)}</b> moves to choose from</> })
+  const dl = loadProjection(p, [], today).weeks.filter((w) => w.deload).map((w) => w.week)
+  if (dl.length) out.push({ title: 'Planning your deloads', text: <>{dl.length === 1 ? 'Deload in week' : 'Deloads in weeks'} <b>{andJoin(dl)}</b></> })
+  return out
 }
 
 const easeInOut = (q: number) => 0.5 - Math.cos(Math.PI * q) / 2
 
-function Build({ leaving, p, onDone }: Common & { p: Profile; onDone: () => void }) {
-  const lines = useMemo(() => buildLines(p), [p])
+function Build({ leaving, p, goal, today, onDone }: Common & { p: Profile; goal: Goal; today: Date; onDone: () => void }) {
+  const lines = useMemo(() => buildLines(p, goal, today), [p, goal, today])
   const n = lines.length
   const T = 600 + 650 * n
   const ticks = lines.map((_, j) => 600 + 650 * (j + 1) - 150) // each line ticks as the bar passes its share
@@ -764,9 +875,9 @@ function Build({ leaving, p, onDone }: Common & { p: Profile; onDone: () => void
       <h2 className="obx-title in" style={I(1)} key={title}>{title}</h2>
       <div className="obx-lanes big in" style={I(2, { ['--k' as string]: pct / 100 })}><i /><i /><i /></div>
       <ul className="obx-checks">
-        {lines.map((l, j) => (
+        {lines.map((x, j) => (
           <li key={j} className={`in ${j < doneN ? 'done' : ''}`} style={I(3 + j)}>
-            <span className="cc"><Icon n="check" s={13} w={3} /></span><span className="tx">{l.text}</span>
+            <span className="cc"><Icon n="check" s={13} w={3} /></span><span className="tx">{x.text}</span>
           </li>
         ))}
       </ul>
@@ -774,23 +885,11 @@ function Build({ leaving, p, onDone }: Common & { p: Profile; onDone: () => void
   )
 }
 
-// ---------------------------------------------------------------- R. Reveal
-function Reveal({ leaving, p, remind, setRemind, onGo }: Common & { p: Profile; remind: boolean; setRemind: (b: boolean) => void; onGo: (now: boolean) => void }) {
-  const [view, setView] = useState<'week' | '12'>('week')
+// ---------------------------------------------------------------- R. Reveal: her week, one row a day
+function Reveal({ leaving, p, remind, setRemind, onGo }: Common & { p: Profile; remind: boolean; setRemind: (b: boolean) => void; onGo: () => void }) {
   const [msg, setMsg] = useState<string | null>(null)
-  const weeks = useMemo(() => Array.from({ length: HORIZON }, (_, w) => weekPlan(p, w, undefined, [])), [p])
-  const plan = weeks[0].filter((s) => s.day != null)
+  const plan = useMemo(() => weekPlan(p, 0, undefined, []).filter((s) => s.day != null), [p])
   const t = weekday(todayLocal())
-  const todays = plan.find((s) => s.day === t)
-  const first = todays ?? plan.find((s) => s.day! > t) ?? weeks[1].find((s) => s.day != null)
-  const others = plan.filter((s) => s !== first)
-  const fullWeek = weeks[1].filter((s) => s.day != null)
-  // Sessions a week that train each region: full-body sessions count for both
-  const per = (f: 'upper' | 'lower') => fullWeek.filter((s) => s.kind === 'strength' && (META[s.id].focus === f || META[s.id].focus === 'full')).length
-  const legsN = per('lower'), upperN = per('upper')
-  const wt = useMemo(() => weeklyTime(p), [p]) // final answers: run-walk or a beginner level shorten the Days figure
-  const rDay = raceDay(p)
-  const R = weeksToRace(p, 0) // the engine's race week (0-based), safe across clock changes
   useEffect(() => { haptic.win() }, [])
   const toggle = async () => {
     haptic.pick()
@@ -798,84 +897,39 @@ function Reveal({ leaving, p, remind, setRemind, onGo }: Common & { p: Profile; 
     if (await askReminderPermission()) { setRemind(true); setMsg(null) }
     else setMsg('Notifications are blocked for Hybridman. Allow them in your phone settings, then try again.')
   }
-  const goDay = (dd: number) => { haptic.tap(); document.getElementById(`obx-day-${dd}`)?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'center' }) }
   const name = p.name.trim()
-  // The program in one name and one line, the same words Today and Plan use
-  const prog = program(p, 0)
-  const rl = p.race ? RACE_LABEL[p.race.kind] : null
-  const away = p.race ? weeksAway(p.race.date) : 0
-  const eyebrow = rl && !prog.name.includes(rl) ? `${prog.name} · ${away} week${away === 1 ? '' : 's'} to ${rl}` : prog.name.endsWith('week') ? prog.name : `${prog.name} · week 1 of ${BLOCK_LEN}`
   return (
     <>
       <main className={`obx-body obx-reveal ${leaving ? 'out' : ''}`}>
-        <span className="obx-eyebrow in" style={I(0)}>{eyebrow}</span>
-        <h2 className="obx-title in" style={I(1)}>
+        <h2 className="obx-title in" style={I(0)}>
           {name ? <><em>{name}</em>, here’s your week</> : <>Here’s <em>your</em> week</>}
-          <span className="sparks" aria-hidden="true">{Array.from({ length: 6 }, (_, j) => <i key={j} style={{ ['--a' as string]: `${j * 60 - 75}deg` }}><Icon n="spark" s={14} w={2} /></i>)}</span>
+          <span className="sparks" aria-hidden="true">{Array.from({ length: 6 }, (_, j) => <i key={j} style={{ ['--a' as string]: `${j * 60 - 75}deg` }}><Icon n="spark" s={14} /></i>)}</span>
         </h2>
-        <p className="obx-sub in" style={I(2)}>{prog.line}</p>
-        <p className="obx-cap in" style={I(2)}>About {wt.label} a week: {plural(wt.n, 'session')} of {wt.min === wt.max ? wt.min : `${wt.min} to ${wt.max}`} min.</p>
-        <div className="obx-rule in" style={I(2)}><i /><i /><i /></div>
-        <div className="obx-seg in" style={I(3)} role="tablist">
-          {(['week', '12'] as const).map((v) => <button key={v} role="tab" aria-selected={view === v} className={`obx-chip ${view === v ? 'on' : ''}`} onClick={() => { haptic.pick(); setView(v) }}>{v === 'week' ? 'This week' : '12 weeks'}</button>)}
-        </div>
-        {view === 'week' ? (
-          <div className="obx-strip in" style={I(4)}>
-            {DAY_SHORT.map((dn, dd) => {
-              const s = plan.find((q) => q.day === dd)
-              const before = p.firstDay != null && dd < p.firstDay
-              const date = addDays(parseIso(p.startDate), dd).getDate()
-              return (
-                <button key={dd} className={`sd ${dd === t ? 'today' : ''} ${before ? 'past' : ''}`} onClick={() => s && goDay(dd)} disabled={!s} aria-label={`${DAY_LONG[dd]} ${date}${s ? `: ${s.title}` : ''}`} style={{ ['--j' as string]: dd }}>
-                  <span className="w">{dn[0]}</span>
-                  <span className="n num">{date}</span>
-                  <span className={`c ${s ? s.kind : 'free'}`}>{s && <Icon n={s.kind === 'run' ? 'run' : 'dumbbell'} s={14} w={2} />}</span>
-                </button>
-              )
-            })}
-          </div>
-        ) : (
-          <div className="obx-grid in" style={I(4)}>
-            <div className="gh" aria-hidden="true"><span />{DAY_SHORT.map((dn) => <span key={dn}>{dn[0]}</span>)}<span /></div>
-            {weeks.map((ws, w) => {
-              const dl = deloadWeek(p, w)
-              const taper = R != null && (w === R || w === R - 1) // the engine cuts sets and run time in these 2 weeks
-              return (
-                <div key={w} className={`gr ${dl || taper ? 'dl' : ''}`} style={{ ['--j' as string]: w }} role="img"
-                  aria-label={`Week ${w + 1}: ${ws.filter((q) => q.day != null && q.kind === 'strength').length} lifting${p.mode === 'hybrid' ? `, ${ws.filter((q) => q.day != null && q.kind === 'run').length} running` : ''}${taper ? ', taper' : dl ? ', deload' : ''}${R === w ? ', race week' : ''}`}>
-                  <span className="wk num">{w + 1}</span>
-                  {DAY_SHORT.map((_, dd) => {
-                    const s = ws.find((q) => q.day === dd)
-                    const race = R === w && rDay === dd
-                    const before = w === 0 && p.firstDay != null && dd < p.firstDay
-                    return <span key={dd} className={`gd ${race ? 'race' : s ? s.kind : 'free'} ${before ? 'past' : ''}`}>{race && <Icon n="trophy" s={12} w={2.2} />}</span>
-                  })}
-                  <span className="tag">{taper ? 'Taper' : dl ? 'Deload' : ''}</span>
-                </div>
-              )
-            })}
-            <p className="obx-cap">{p.mode === 'hybrid' ? 'White: lifting. Cyan: running.' : 'Each dot is a lifting session.'} {andList(Array.from({ length: HORIZON }, (_, w) => w).filter((w) => deloadWeek(p, w) || (R != null && (w === R || w === R - 1))).map((w) => w + 1))} are lighter.</p>
-          </div>
-        )}
-        {first && <TodayCard s={first} p={p} today={first === todays} i={5} />}
-        {others.length > 0 && (
-          <div className="obx-list in" style={I(6)}>
-            {others.map((s) => (
-              <div key={s.key} id={`obx-day-${s.day}`} className="li">
-                <span className="dd"><span className="w">{DAY_SHORT[s.day!]}</span><span className="num">{addDays(parseIso(p.startDate), s.day!).getDate()}</span></span>
-                <span className={`k ${s.kind}`}><Icon n={s.kind === 'run' ? 'run' : 'dumbbell'} s={18} /></span>
-                <span className="tt">{s.title}</span>
-                <span className="mm">{s.durationMin} min</span>
-              </div>
-            ))}
-          </div>
-        )}
-        <p className="obx-cap in" style={I(7)}>{plan.length < fullWeek.length ? `${plural(plan.length, 'session')} this week: your plan starts mid-week. From Monday: ${plural(fullWeek.length, 'session')} a week. ` : ''}{p.mode === 'hybrid' ? 'Lifting and running share one recovery budget.' : legsN === upperN ? `Legs and upper body each trained ${legsN} times a week.` : `Legs trained ${legsN} times a week, upper body ${upperN} times.`}</p>
+        <ol className="obx-week fill">
+          {DAY_SHORT.map((dn, dd) => {
+            const s = plan.find((q) => q.day === dd)
+            const before = p.firstDay != null && dd < p.firstDay
+            const date = addDays(parseIso(p.startDate), dd).getDate()
+            return (
+              <li key={dd} className={`dr in ${s ? s.kind : 'is-rest'} ${dd === t ? 'today' : ''} ${before ? 'past' : ''}`} style={I(1 + dd)}
+                aria-label={`${DAY_LONG[dd]} ${date}: ${s ? `${s.title}, ${s.durationMin} min` : before ? 'before your start' : 'rest'}`}>
+                <span className="dd"><span className="w">{dn}</span><span className="n">{date}</span></span>
+                <span className="k"><Icon n={s ? (s.kind === 'run' ? 'run' : 'dumbbell') : 'moon'} s={18} /></span>
+                <span className="tx">
+                  <span className="t">{s ? s.title : before ? 'Before your start' : 'Rest'}</span>
+                  {s && <span className="s">{sessionLine(s)}</span>}
+                </span>
+                {dd === t && <span className="tag">Today</span>}
+                {s && <Qty v={s.durationMin} u="min" size="s" />}
+              </li>
+            )
+          })}
+        </ol>
         {/* Reminders are phone notifications: the web build has no way to send them (same rule as Profile) */}
         {native && (
           <>
-            <button className="obx-remind in" style={I(8)} role="switch" aria-checked={remind} onClick={toggle}>
-              <span className="txt"><span className="t">Remind me on training days</span><span className="s">8:00 on each session day. Change it in Profile.</span></span>
+            <button className="obx-remind in" style={I(9)} role="switch" aria-checked={remind} onClick={toggle}>
+              <span className="txt"><span className="t">Remind me on training days</span><span className="s">8:00 on each session day</span></span>
               <span className={`obx-switch ${remind ? 'on' : ''}`} />
             </button>
             {msg && <p className="obx-note warn">{msg}</p>}
@@ -883,44 +937,15 @@ function Reveal({ leaving, p, remind, setRemind, onGo }: Common & { p: Profile; 
         )}
       </main>
       <footer className="obx-foot">
-        {todays ? (
-          <>
-            <button className="obx-btn" onClick={() => { haptic.hit(); onGo(true) }}>Start today’s {lc(todays.title)} <Icon n="play" s={14} /></button>
-            <button className="obx-link" onClick={() => { haptic.tap(); onGo(false) }}>Later</button>
-          </>
-        ) : (
-          <>
-            <button className="obx-btn" onClick={() => { haptic.hit(); onGo(false) }}>Let’s go</button>
-            {first?.day != null && <p className="obx-cap center">First session: {DAY_LONG[first.day]}, {lc(first.title)}.</p>}
-          </>
-        )}
+        <button className="obx-btn shine" onClick={() => { haptic.hit(); onGo() }}>Set my starting numbers</button>
       </footer>
     </>
   )
 }
 
-function TodayCard({ s, p, today, i }: { s: PlannedSession; p: Profile; today: boolean; i: number }) {
-  const lines: string[] = []
-  if (s.kind === 'strength') {
-    for (const pe of s.exercises.slice(0, 3)) lines.push(liftLine(p, pe, s))
-  } else if (s.run) {
-    const pace = s.run.steps.find((q) => q.kind === 'run' && q.pace)?.pace
-    lines.push([s.run.walk != null ? s.run.summary : s.run.type === 'intervals' ? s.run.summary : `${s.run.totalMin} min ${s.run.type === 'long' ? 'long' : 'easy'}`, `zone ${s.run.zone}`, pace ? `${fmtPace(pace)} /km` : 'by feel'].join(' · '))
-  }
-  return (
-    <section id={s.day != null ? `obx-day-${s.day}` : undefined} className="obx-today in" style={I(i)}>
-      <span className="obx-eyebrow">{today ? 'Today' : DAY_LONG[s.day!]} · {s.durationMin} min</span>
-      <h3 className="tt">{s.title}</h3>
-      <ul>{lines.map((l, j) => <li key={j}><span className={`k ${s.kind}`}><Icon n={s.kind === 'run' ? 'run' : 'dumbbell'} s={16} /></span>{l}</li>)}</ul>
-      <p className="why">{s.why}</p>
-    </section>
-  )
-}
-
-function liftLine(p: Profile, pe: PlannedExercise, s: PlannedSession): string {
-  const ex = byId(pe.exId)
-  const sg = suggest(p, [], pe, s.week)
-  const reps = ex.loadType === 'time' ? `${pe.repMin} to ${pe.repMax} s` : `${pe.repMin} to ${pe.repMax}`
-  const load = ex.loadType !== 'weight' ? (ex.loadType === 'time' ? 'hold' : 'body weight') : sg.weight ? `${kgTxt(sg.weight)}\u00a0kg` : maxesToAsk(p, [], s).includes(pe.exId) ? 'asked before you start' : 'you\u00a0pick' // no-break space: the unit never wraps alone
-  return `${ex.name} · ${pe.sets} × ${reps} · ${load}`
+/** A session's second line: its moves (strength) or its main set (runs). Numbers only, no load: the guide sets them. */
+function sessionLine(s: PlannedSession): string {
+  if (s.kind === 'strength') return plural(s.exercises.length, 'move')
+  if (!s.run) return ''
+  return s.run.type === 'intervals' ? s.run.summary : `Zone ${s.run.zone}`
 }

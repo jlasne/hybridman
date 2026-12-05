@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react'
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { SETUP_LABEL } from './data/exercises'
-import { RACE_LABEL } from './engine/coach'
+import { RACE_LABEL, TARGET_LABEL } from './engine/coach'
 import { weeklyTime } from './engine/onboarding'
-import type { AppState, CoachHistory, Profile, Source } from './engine/types'
+import type { AppState, CoachHistory, Profile, RaceKind, Source } from './engine/types'
 import { currentWeek } from './store'
 
 interface ReceptionPlugin {
@@ -48,10 +48,17 @@ const TRAINING: Record<string, string> = { strength: 'Hybrid, strength first', b
 const EXPERIENCE: Record<string, string> = { beginner: 'New', intermediate: 'Regular', advanced: 'Advanced' }
 const FROM: Record<string, string> = { lifts: ' (from lifts)', coach: ' (from coach answer)', default: ' (default)', profile: ' (set in Profile)' }
 const COACHED: Record<CoachHistory, string> = { coach: 'Personal coach', program: 'App or program', self: 'Self-coached', new: 'New to training' }
+// v1.7: 'store' reads "Google Play" (was "Play Store search"), as the Source screen shows it. An automation that
+// matched the old value needs the new one. newsletter and site are new.
 const HEARD: Record<Source, string> = {
   instagram: 'Instagram', tiktok: 'TikTok', youtube: 'YouTube', diogo: 'Trains with Diogo',
-  friend: 'Friend or training partner', gym: 'Gym, box or race', store: 'Play Store search', other: 'Other',
+  friend: 'Friend or training partner', gym: 'Gym, box or race', store: 'Google Play', other: 'Other',
+  newsletter: 'Newsletter', site: 'hybridman.app',
 }
+
+// v1.7 shows "HYROX" in the app; support keeps the value it always sent, the other kinds use the app label.
+const RACE: Partial<Record<RaceKind, string>> = { hyrox: 'Hyrox' }
+const raceName = (k: RaceKind) => RACE[k] ?? RACE_LABEL[k]
 
 // weeklyTime() builds 3 plan weeks: computed once per profile object.
 let timeFor: Profile | null = null
@@ -62,9 +69,12 @@ function weeklyLabel(p: Profile): string {
 }
 
 /** User details the support team sees next to each chat. Names go through identify only.
- *  No lift numbers or run times: fitness data stays on the phone until the founder approves sending it.
- *  Reception keeps 20 entries at most (more empties the whole dictionary), keys 1 to 64 chars, values 512. */
-function metadataOf(s: AppState): Record<string, string> {
+ *  No lift numbers, run times or body numbers (Profile.body: sex, age, height, weight): they stay on the phone.
+ *  An allowlist: nothing from Profile.body or AppState.nutrition (goal, health answers, check-ins, targets) is read here.
+ *  Reception keeps 20 entries at most (more empties the whole dictionary), keys 1 to 64 chars, values 512, and each
+ *  call replaces the whole dictionary (reception.sh/docs/accounts.md#metadata). 15 keys at most below.
+ *  Exported for tests/coach.test.ts only. */
+export function metadataOf(s: AppState): Record<string, string> {
   const p = s.profile!
   const su = p.signup
   const last = s.logs.reduce((a, l) => (l.date > a ? l.date : a), '')
@@ -79,7 +89,9 @@ function metadataOf(s: AppState): Record<string, string> {
     m['Coached before'] = COACHED[su.coach]
     m['Heard from'] = su.source == null ? 'Skipped' : su.source === 'other' && su.sourceText ? `Other: ${su.sourceText}` : HEARD[su.source]
   }
-  if (p.race) m['Target race'] = `${RACE_LABEL[p.race.kind]} on ${p.race.date}`
+  if (p.race?.date) m['Target race'] = `${raceName(p.race.kind)} on ${p.race.date}`
+  else if (p.plannedRace) m['Target race'] = `${raceName(p.plannedRace)}, no date yet`
+  if (p.target) m.Target = `${TARGET_LABEL[p.target.kind]} · ${p.target.weeks} wks` // "Lift heavier · 15 wks"
   m['Program week'] = String(currentWeek(p) + 1)
   m['Signed up'] = su?.at ?? p.startDate // v1.4 profiles keep the Monday of their first week, the only date they have
   m['Sessions logged'] = String(s.logs.length)

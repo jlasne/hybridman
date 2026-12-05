@@ -6,11 +6,11 @@ const TONE = { on: 'lime-o', close: 'cyan', off: '' } as const
 /** The weekly review: one verdict, 2 wins at most, what changes next. */
 export function WeekReviewCard({ r, onClose, compact }: { r: WeekReview; onClose?: () => void; compact?: boolean }) {
   return (
-    <div className="card stack gap-12">
+    <div className="tile wr-card gap-12">
       <div className="row between gap-8">
-        <div className="row gap-8">
+        <div className="row gap-12">
           {!compact && <img className="avatar" src="/media/diogo-avatar.jpg" alt="Diogo" />}
-          <div className="stack"><span className="display d-s">{compact ? `Week ${r.week + 1}` : 'Last week'}</span>{!compact && <span className="tiny dim">Your review · week {r.week + 1}</span>}</div>
+          <div className="stack"><span className="tile-title">{compact ? `Week ${r.week + 1}` : 'Last week'}</span>{!compact && <span className="tile-sub" style={{ marginTop: 0 }}>Your review · week {r.week + 1}</span>}</div>
         </div>
         <div className="row gap-8">
           <span className={`chip ${TONE[r.verdict]}`}>{VERDICT_LABEL[r.verdict]}</span>
@@ -23,7 +23,7 @@ export function WeekReviewCard({ r, onClose, compact }: { r: WeekReview; onClose
           {r.wins.map((x) => (
             <div key={x.label} className="row between gap-8">
               <span className="row gap-8 small"><Icon n="trophy" s={14} /><span>{x.focus ? '★ ' : ''}{x.label}</span></span>
-              <span className="num lime small">{x.text}</span>
+              <span className="num small">{x.text}</span>
             </div>
           ))}
         </div>

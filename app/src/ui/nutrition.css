@@ -1,0 +1,75 @@
+/* The calorie target's forms: the health screen (ui/HealthForm.tsx) and the under-fueling check-in (ui/CheckInForm.tsx).
+   Built on the v1.7 primitives (styles.css .answer-card, .btn, .eyebrow). Two layouts: .nu-screen fills its parent's
+   height (the answers grow and sit low, in the thumb zone, the button at the bottom); .nu-sheet sits in a <Sheet>.
+   No red or green anywhere: a health answer or a yes is a calm cyan choice like any other. One lime element: the button. */
+.nu { display: flex; flex-direction: column; gap: 16px; min-width: 0; color: var(--ink); }
+.nu-screen { flex: 1 0 auto; min-height: 100%; }
+
+/* ---------- Titles: a condensed title on a screen, the sheet title in a sheet. Questions read as sentences. */
+.nu-title { font: 700 40px/.92 var(--display); font-stretch: var(--wdth-title); text-transform: uppercase; letter-spacing: 0; text-wrap: balance; }
+@media (max-width: 369px) { .nu-title { font-size: 34px; } }
+.nu-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 20px; }
+.nu-q { font: 700 20px/1.3 var(--text); color: var(--ink); text-wrap: pretty; }
+.nu-screen .nu-q { font-size: 24px; line-height: 1.25; }
+.nu-sub { margin-top: -8px; font: 400 14px/1.4 var(--text); color: var(--muted); text-wrap: pretty; }
+
+/* ---------- Answers: .answer-card without an icon. Several can be on at once on the health screen, so the cards never
+   dim each other; its ticks are rounded squares (a checklist), the check-in's stay round (one answer). */
+.nu .answer-list { gap: 8px; }
+.nu .answer-list:has(.answer-card.on) .answer-card:not(.on) { opacity: 1; }
+.nu .nu-opt { min-height: 56px; padding: 12px 16px; font-size: 16px; }
+.nu .nu-opt .s { margin-top: 3px; }
+.nu-health .tick { border-radius: 7px; }
+.nu-health .nu-none { margin-top: 6px; }
+.nu-check .nu-opt { min-height: 60px; }
+/* On a screen the list is the fill: the cards grow from 56 px and the list sits low */
+.nu-screen .answer-list.fill { flex: 1 0 auto; justify-content: flex-end; }
+.nu-screen .answer-list.fill .nu-opt { flex: 1 0 auto; max-height: 88px; }
+.nu-screen.nu-check .answer-list.fill .nu-opt { max-height: 112px; }
+
+/* ---------- The check-in's progress: one short lane per step, done cyan, the current one white */
+.nu-dots { display: flex; gap: 4px; }
+.nu-dots i { width: 16px; height: 4px; border-radius: 2px; background: var(--card-3); transition: background-color 240ms linear; }
+.nu-dots i.done { background: var(--cyan); }
+.nu-dots i.cur { background: var(--ink); }
+.nu-step { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.nu-screen .nu-step { flex: 1 0 auto; }
+
+/* ---------- Weight: 56 px round minus and plus, the number itself is the field (dashed line, cyan while typing) */
+.nu-kg { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+/* On a screen the number is the one big number (88 px) and sits in the middle of the free height */
+.nu-screen .nu-kg-wrap { margin: auto 0; padding: 24px 0; }
+.nu-round {
+  flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  background: var(--card-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--card-ring), inset 0 1px 0 var(--card-hi);
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  transition: scale var(--t-press) var(--spring-press), background-color 160ms linear;
+}
+.nu-round:active { scale: .92; background: var(--card-3); transition: scale 90ms var(--sink), background-color 60ms linear; }
+.nu-kg-val {
+  flex: 1; min-width: 0; display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 0 4px 8px; cursor: text;
+  background: linear-gradient(90deg, var(--hair-2) 50%, transparent 0) 0 100% / 10px 2px repeat-x;
+}
+.nu-kg-val:focus-within { background: linear-gradient(var(--cyan), var(--cyan)) 0 100% / 100% 2px no-repeat; }
+.nu-kg-val input {
+  min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--cyan);
+  font: 700 64px/.92 var(--display); font-stretch: var(--wdth-num); font-variant-numeric: tabular-nums; letter-spacing: 0; text-align: center;
+  field-sizing: content; min-inline-size: 1.4ch; max-inline-size: 4.6ch;
+}
+@supports not (field-sizing: content) { .nu-kg-val input { inline-size: 3.4ch; } }
+.nu-kg-val input::placeholder { color: var(--faint); opacity: 1; font-weight: 300; }
+.nu-kg-val .u { flex: none; font: 400 20px/1 var(--text); color: var(--muted); }
+.nu-screen .nu-kg-val input { font-size: 88px; }
+@media (max-width: 369px) { .nu-kg-val input { font-size: 56px; } .nu-screen .nu-kg-val input { font-size: 72px; } .nu-round { width: 48px; height: 48px; } }
+
+/* ---------- The note (privacy and the disclaimer), the foot */
+.nu-note { display: flex; align-items: flex-start; gap: 8px; font: 400 12.5px/1.45 var(--text); color: var(--muted); text-wrap: pretty; }
+.nu-note svg { flex: none; margin-top: 2px; color: var(--muted); }
+.nu-foot { display: flex; flex-direction: column; gap: 2px; }
+.nu-screen .nu-foot { margin-top: auto; }
+.nu-foot:empty { display: none; }
+
+/* ---------- Motion: each step slides in; Back slides it the other way (reduced motion: styles.css section 25) */
+.nu-in { animation: nuIn 440ms var(--out) both; animation-delay: calc(40ms + var(--i, 0) * 30ms); }
+.nu-step.back .nu-in { --dx: -24px; animation-duration: 340ms; }
+@keyframes nuIn { from { opacity: 0; translate: var(--dx, 24px) 0; } }

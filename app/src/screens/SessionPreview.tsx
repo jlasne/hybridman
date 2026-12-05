@@ -1,9 +1,13 @@
-import { Icon, Why, Gloss, haptic } from '../ui/kit'
+// A session before it starts (or after it is done): every exercise with its load and why, or the run's steps.
+// Opened from Today and from Program's week. The lime button is the sheet's one next action. Before the numbers guide
+// is done, it opens the guide instead of the session (App.tsx start), and its label says so.
+import { Icon, Qty, Why, Gloss, haptic } from '../ui/kit'
 import { CoachNotes } from '../ui/CoachNotes'
 import { byId } from '../data/exercises'
 import { maxesToAsk, suggest, TAG_LABEL } from '../engine/progress'
 import { sessionFocus } from '../engine/plan'
-import { DAY_LONG, fmtClock, fmtPace } from '../engine/dates'
+import { guideSteps } from '../engine/guide'
+import { DAY_LONG, dateOf, fmtClock, fmtPace, fmtShort } from '../engine/dates'
 import type { PlannedSession } from '../engine/types'
 import { useStore } from '../store'
 
@@ -12,10 +16,12 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
   const p = s.profile!
   const log = s.logs.find((l) => l.key === sess.key)
   const done = !!log
-  const ask = done ? [] : maxesToAsk(p, s.logs, sess)
+  const steps = done ? 0 : guideSteps(p, s.logs).length // the hard gate: the guide comes before session 1
+  const ask = done || steps ? [] : maxesToAsk(p, s.logs, sess)
+  const when = sess.day != null ? `${DAY_LONG[sess.day]}, ${fmtShort(dateOf(p.startDate, sess.week, sess.day))}` : 'Not scheduled'
   return (
-    <div className="stack gap-12">
-      <span className="eyebrow">{sess.day != null ? DAY_LONG[sess.day] : 'Not scheduled'} · {sess.durationMin} min</span>
+    <div className="stack gap-12 sp">
+      <span className="eyebrow">{when} · {sess.durationMin} min</span>
       <h3 className="display d-l">{sess.title}</h3>
       {!done && <span className="small muted" style={{ marginTop: -4 }}>{sessionFocus(sess)}</span>}
       <Why>{sess.why}</Why>
@@ -23,18 +29,22 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
       {!done && <CoachNotes notes={sess.notes} />}
       {log ? (
         <>
-          <div className="stat-grid">
-            <div className="stat"><div className="num">{fmtClock(log.durationSec)}</div><div className="tiny dim mt-8">Time</div></div>
-            {log.type === 'run'
-              ? <><div className="stat"><div className="num cyan">{log.distanceKm.toFixed(1)}</div><div className="tiny dim mt-8">Km</div></div><div className="stat"><div className="num">{log.distanceKm ? fmtPace(log.durationSec / log.distanceKm) : '–'}</div><div className="tiny dim mt-8">Pace /km</div></div></>
-              : <><div className="stat"><div className="num">{log.exercises.reduce((a, e) => a + e.sets.length, 0)}</div><div className="tiny dim mt-8">Sets</div></div><div className="stat"><div className="num lime">{(log.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0) / 1000).toFixed(1)}t</div><div className="tiny dim mt-8">Volume</div></div></>}
+          <div className="tile sp-stats">
+            <div><Qty v={fmtClock(log.durationSec)} size="m" /><span className="tile-sub">Time</span></div>
+            {log.type === 'run' ? <>
+              <div><Qty v={log.distanceKm.toFixed(1)} u="km" size="m" /><span className="tile-sub">Distance</span></div>
+              {log.distanceKm > 0 && <div><Qty v={fmtPace(log.durationSec / log.distanceKm)} u="/km" size="m" /><span className="tile-sub">Pace</span></div>}
+            </> : <>
+              <div><Qty v={log.exercises.reduce((a, e) => a + e.sets.length, 0)} u="sets" size="m" /><span className="tile-sub">Work</span></div>
+              <div><Qty v={(log.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0) / 1000).toFixed(1)} u="t" size="m" /><span className="tile-sub">Volume</span></div>
+            </>}
           </div>
           {log.type === 'strength' && (
-            <div className="list">
+            <div className="tile">
               {log.exercises.map((e) => (
                 <div key={e.exId} className="li" style={{ alignItems: 'flex-start' }}>
                   <div className="grow stack gap-4">
-                    <div className="row between gap-8"><span style={{ fontWeight: 700 }}>{byId(e.exId).name}</span><span className="small muted">RPE {e.rpe}</span></div>
+                    <div className="row between gap-8"><span className="tile-title">{byId(e.exId).name}</span><span className="small muted">RPE {e.rpe}</span></div>
                     <span className="num small muted">{e.sets.map((x) => x.w ? `${x.w}×${x.r}` : `${x.r}`).join('  ·  ')}</span>
                   </div>
                 </div>
@@ -43,18 +53,32 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
           )}
         </>
       ) : sess.kind === 'strength' ? (
-        <div className="list">
+        <div className="tile">
           {sess.exercises.map((pe) => {
-            const sg = suggest(p, s.logs, pe, sess.week)
             const ex = byId(pe.exId)
+            const time = ex.loadType === 'time'
+            // Before the guide, a load would only be a placeholder: the answers set it. The sets and reps show.
+            if (steps > 0) return (
+              <div key={pe.slot} className="li sp-ex sp-gated">
+                <div className="ex-thumb">{ex.poster ? <img src={ex.poster} alt="" loading="lazy" /> : <Icon n="dumbbell" s={18} />}</div>
+                <span className="grow tile-title">{ex.name}</span>
+                <Qty v={pe.sets} x={`${pe.repMin === pe.repMax ? pe.repMin : `${pe.repMin} to ${pe.repMax}`}${time ? ' s' : ''}`} size="s" />
+              </div>
+            )
+            const sg = suggest(p, s.logs, pe, sess.week)
             return (
-              <div key={pe.slot} className="li" style={{ alignItems: 'flex-start' }}>
-                <div className="ex-thumb" style={{ width: 40, height: 40 }}>{ex.poster ? <img src={ex.poster} alt="" /> : <Icon n="dumbbell" s={18} />}</div>
+              <div key={pe.slot} className="li sp-ex">
+                <div className="ex-thumb">{ex.poster ? <img src={ex.poster} alt="" loading="lazy" /> : <Icon n="dumbbell" s={18} />}</div>
                 <div className="grow stack gap-4">
-                  <div className="row between gap-8"><span style={{ fontWeight: 700 }}>{ex.name}</span>
-                    <span className="num small" style={{ whiteSpace: 'nowrap' }}>{sg.weight != null ? `${sg.weight} kg · ` : ''}{sg.sets}×{sg.reps}{ex.loadType === 'time' ? 's' : ''}</span></div>
-                  <span className="small muted"><Gloss text={sg.why} /></span>
-                  <span className={`chip ${sg.tag === 'up' ? 'lime-o' : sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`} style={{ alignSelf: 'flex-start' }}>{TAG_LABEL[sg.tag]}</span>
+                  <div className="row between gap-8">
+                    <span className="tile-title">{ex.name}</span>
+                    <span className="sp-load">
+                      {sg.weight != null && <Qty v={+sg.weight.toFixed(1)} u="kg" size="s" />}
+                      <Qty v={sg.sets} x={time ? `${sg.reps} s` : sg.reps} size="s" />
+                    </span>
+                  </div>
+                  <span className="tile-sub"><Gloss text={sg.why} /></span>
+                  <span className={`chip ${sg.tag === 'up' ? 'cyan' : sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`} style={{ alignSelf: 'flex-start' }}>{TAG_LABEL[sg.tag]}</span>
                 </div>
               </div>
             )
@@ -62,7 +86,7 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
         </div>
       ) : sess.run && (
         <>
-          <div className="card row between"><span className="num lime" style={{ fontSize: 22 }}>{sess.run.summary}</span><span className="muted small">{sess.run.distanceKm} km</span></div>
+          <div className="tile row between"><Qty v={sess.run.distanceKm} u="km" size="m" /><span className="tile-title">{sess.run.summary}</span></div>
           <p className="small muted"><Gloss text={sess.run.paceWhy} /></p>
           <ul className="step-list">
             {sess.run.steps.slice(0, 7).map((st, k) => (
@@ -72,8 +96,13 @@ export function SessionPreview({ s: sess, onStart, startLabel }: { s: PlannedSes
           </ul>
         </>
       )}
-      {onStart && !done && <button className="btn lime mt-8" onClick={() => { haptic.hit(); onStart() }}><Icon n="play" s={16} /> {startLabel ?? 'Start session'}</button>}
-      {done && <div className="chip on" style={{ alignSelf: 'flex-start' }}><Icon n="check" s={12} w={3} /> Done</div>}
+      {onStart && !done && steps > 0 && <p className="small muted mt-8">First, {steps} {steps > 1 ? 'questions set' : 'question sets'} your starting numbers.</p>}
+      {onStart && !done && (
+        <button className="btn lime mt-8" onClick={() => { haptic.hit(); onStart() }}>
+          {steps > 0 ? <>Set my starting numbers</> : <><Icon n="play" s={16} /> {startLabel ?? 'Start session'}</>}
+        </button>
+      )}
+      {done && <div className="chip on" style={{ alignSelf: 'flex-start' }}><Icon n="check" s={12} /> Done</div>}
     </div>
   )
 }

@@ -60,6 +60,17 @@ export function fmtClock(sec: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}` : `${m}:${String(r).padStart(2, '0')}`
 }
 
+// Dates read in US format (v1.7): "Monday, December 7", "Sat, Jan 30", "Jan 30". Date inputs show 01/30/2027 (the WebView locale).
 export function fmtDate(d: Date): string {
-  return d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
+  return d.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })
+}
+
+/** "Sat, Jan 30": race, target and session labels. Takes an ISO date or a Date. */
+export function fmtDay(d: Date | string): string {
+  return (typeof d === 'string' ? parseIso(d) : d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+}
+
+/** "Jan 30": axis ticks and short mentions. Takes an ISO date or a Date. */
+export function fmtShort(d: Date | string): string {
+  return (typeof d === 'string' ? parseIso(d) : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }

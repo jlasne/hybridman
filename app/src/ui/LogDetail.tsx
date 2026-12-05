@@ -13,7 +13,7 @@ export function logSummary(l: Log): string {
   if (l.type === 'run') return `${l.distanceKm.toFixed(1)} km · ${fmtClock(l.durationSec)}${l.distanceKm > 0 ? ` · ${fmtPace(l.durationSec / l.distanceKm)} /km` : ''}`
   const sets = l.exercises.reduce((a, e) => a + e.sets.length, 0)
   const kg = l.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0)
-  return `${l.exercises.length} exercises · ${sets} sets${kg ? ` · ${kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${Math.round(kg)} kg`} moved` : ''}`
+  return `${l.exercises.length} exercises · ${sets} sets${kg ? ` · ${kg >= 1000 ? `${(kg / 1000).toFixed(1)}\u00a0t` : `${Math.round(kg).toLocaleString('en-US')}\u00a0kg`}\u00a0moved` : ''}`
 }
 
 export function LogDetail({ log }: { log: Log }) {

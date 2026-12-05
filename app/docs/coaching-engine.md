@@ -2,7 +2,7 @@
 
 Version 1.5, 4 December 2026. Owner: product team. To validate: Diogo.
 
-**tl;dr** The app coaches with fixed, readable rules. No AI decides a load or a run. The member does 3 things: says how they feel, ticks their sets, ends the session. Everything else adapts on its own and explains itself in one sentence. Each rule below lists its trigger, its effect, the reason behind it and the numbers we chose. All numbers are our defaults until Diogo validates them. Each rule has a scenario test (`npm run test:coach`, 94 tests).
+**tl;dr** The app coaches with fixed, readable rules. No AI decides a load or a run. The member does 3 things: says how they feel, ticks their sets, ends the session. Everything else adapts on its own and explains itself in one sentence. Each rule below lists its trigger, its effect, the reason behind it and the numbers we chose. All numbers are our defaults until Diogo validates them. Each rule has a scenario test (`npm run test:coach`, 140 tests).
 
 ---
 
@@ -55,10 +55,14 @@ How to read each rule: **Trigger** (what the app sees) → **Action** (what chan
 | **Accessory rotation** (new) | New block | Accessory slots switch between the 2 best moves for the member's kit. Main lifts never rotate | Variety keeps progress going, main lifts stay comparable (Kassiano et al., 2022) |
 | Readiness: Tired | Check-in before the session | 1 set less per move (min 2), no load increase | Training tired still counts; chasing records does not |
 | Readiness: Sore | Check-in | Loads held, swap suggested | Avoid loading a sore area |
-| **First session, beginner** (1.3.1) | No history, no known max, under 1 year of lifting | Start weight filled in: empty bar (20 kg, 40 kg for deadlifts), 8 kg dumbbells (4 kg on isolation moves), 20 kg on machines. Add weight set by set until 2 or 3 reps are left | A blank weight field stops beginners. A light start is safe and the next sessions adjust |
-| First session, 1 year and more | No history, no known max, "I don't know" answered | Member picks a weight they could lift 2 or 3 more times. Said in plain words, no RPE | Experienced lifters know their numbers |
-| **Start weight question** (1.5) | Strength session, main lift with no logged set, no max of its own and no barbell max that maps to it, member past year 1 | 1 question in the check-in, before "How do you feel today?": the heaviest recent set, in kg (step 2.5, the dumbbell step per hand) and reps (1, 3, 5 or 8). "I don't know: find it in the session" keeps the row above and is never asked again. 2 lifts per check-in at most. Accessories are never asked | One set calibrates an accessory. A main lift started blind costs a session |
+| **First session, light start** (1.3.1, every level in 1.7) | No history, no known max, and one of: under 1 year of lifting; "I don't know" answered (guide or check-in), at any level; a main lift of a v1.7 member that appeared after the guide (a new day, a new setup) | Start weight filled in: empty bar (20 kg, 40 kg for deadlifts), 10 kg goblet squat, 8 kg dumbbells (4 kg on isolation moves), 20 kg on machines, 40 kg leg press. Add weight set by set until 2 or 3 reps are left | A blank weight field stops a member who has no number. A light start is safe and the next sessions adjust. Before 1.7, "I don't know" past year 1 gave "pick a weight" |
+| First session, 1 year and more | No history, no known max, no "I don't know" (accessories, v1.6 members) | Member picks a weight they could lift 2 or 3 more times. Said in plain words, no RPE | Experienced lifters know their numbers |
+| **Start weight question** (1.5, v1.6 members) | Strength session, main lift with no logged set, no max of its own and no barbell max that maps to it, member past year 1, signed up before 1.7 | 1 question in the check-in, before "How do you feel today?": the heaviest recent set, in kg (step 2.5, the dumbbell step per hand) and reps (1, 3, 5 or 8). "I don't know" starts light and is never asked again. 2 lifts per check-in at most. Accessories are never asked. v1.7 sign-ups answer the numbers guide instead | One set calibrates an accessory. A main lift started blind costs a session |
+| **Numbers guide** (1.7) | v1.7 sign-up, after the plan reveal, before session 1. No session starts until it is done | One question per screen, each with "I don't know": the best recent set (kg and reps) for each lift family in her week (gym and home: back squat, bench press, deadlift; dumbbells: goblet squat, then dumbbell bench and dumbbell RDL per hand). One answer starts every lift of its family through the ratios below (the bench answer starts the overhead press). "I don't know" starts the whole family light. Asked once: never again, even when the week changes. A member with a logged session, or anyone who signed up before 1.7, never sees it (the start weight question covers their missing lifts) | The plan she saw on the reveal does not move. The numbers only set first loads and the graph's rate |
+| **Dumbbell to dumbbell** (1.7) | Dumbbell lift with no barbell number, a dumbbell set on its family | Its start comes from that set through both ratios: dumbbell press = 0.25 / 0.36 of the dumbbell bench set | A dumbbell member never gives a barbell number |
 | **Start weight from a known number** (1.5) | First session on a lift with a known number | Order: the member's own set on that lift, then an onboarding max through its ratio, then a set on the barbell lift through the same ratio. Load = estimated max (Epley) converted to the top of the range, × 0.92: about 3 reps left. Example: 100 kg × 5 gives 85 kg × 8, or 90 kg × 6 in a strength block. Deload −10%, a painful zone −20%. The why line names the set and the weight shown, no RPE | A recent set is a number most lifters know. A tested 1-rep max is rare |
+
+**Level (1.7):** the coaching answer alone sets it: "New to training" is beginner, every other answer intermediate. Lifts given in the numbers guide never change the level or the plan. They only refine the graph's monthly rate: all lifts under 60 kg squat, 40 kg bench, 70 kg deadlift give the beginner rate (8%); 2 lifts at 140, 110 or 180 kg and more give the advanced rate (1%).
 
 **Numbers to validate:** load steps, RPE thresholds, warm-up percentages, rep ranges per block, the 0.97 safety factor, the 0.92 start factor, the ratios between lifts (leg press 1.8 × squat, RDL 0.7 × deadlift, overhead press 0.62 × bench, and so on).
 
@@ -142,7 +146,18 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 
 ## 7. Race (new)
 
-**Input:** Profile → Goal → target race (5 km, 10 km, half, marathon, Hyrox) and date.
+**Input:** onboarding or Profile → the competition and its date.
+
+| Kind | Training |
+|---|---|
+| 5 km, 10 km, half marathon, marathon | Race block, taper and race week below. Long run bonus 0, +5, +15, +30 min, capped at 60, 75, 105, 150 min |
+| HYROX, ATHX | Same rules. Long run +5 min at most, capped at 75 min |
+| DEKA FIT, DEKA MILE | Same rules. No long run bonus, capped at 60 min |
+| DEKA STRONG | Same rules. No long run change (no running in the race) |
+| Powerlifting meet, streetlifting meet, physique show | A countdown only. The training stays the same until Diogo sets peaking rules |
+| "No date yet" (1.7) | A countdown prompt only ("Add your HYROX date"). No race week, no taper, no training change |
+
+Races shape hybrid plans only. A strength-only member keeps the date for the countdown.
 
 | Weeks to race | Running | Lifting |
 |---|---|---|
@@ -153,7 +168,24 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 
 **Why:** a 2-week taper that cuts volume by 40 to 60% while keeping intensity gives the best race performance (Mujika and Padilla, 2003).
 
-**Limits:** marathon long runs stop at 150 min (hybrid members, not marathon specialists). Hyrox has no station work yet (no videos).
+**Limits:** marathon long runs stop at 150 min (hybrid members, not marathon specialists). HYROX, ATHX and DEKA have no station work yet (no videos, not validated by Diogo).
+
+### Target, when there is no competition (1.7)
+
+**Input:** onboarding Target step: what, and by when. 10, 15 or 20 weeks, each ending on the Sunday of a deload week (weeks 10, 15, 20), so the last week before the date is lighter. A target set later (Profile) ends on the first deload week at least that many weeks away.
+
+| Target | Effect (until its date) | Rule reused |
+|---|---|---|
+| Lift heavier | The main lift of the first strength session (the squat) goes first with 1 extra set, in every session that has it | Focus metrics (section 8) |
+| Run faster (hybrid) | Intervals +1 rep | Focus metrics, 5 km time |
+| Run longer (hybrid) | The long run (or the easy run without one) +10% time in build weeks, within the existing caps | Focus metrics, longer distances |
+| Build muscle, Lose fat, Stay consistent | None. The screen says "Your training stays the same." | Waiting for Diogo's rules |
+
+A target shares the focus budget (10% of the week's sets) with starred metrics and comes first. It pauses on deload, comeback and race weeks, like any focus. Its note on a session names the date: "Your target, run faster by Mar 14: 1 extra rep."
+
+### Anchor, countdown and load graph (1.7)
+
+The anchor is the competition date, else the target date. The dashboard counts down to it (days, weeks, the plan week, the race phase: build, race block, taper, race week, week after). The load graph draws the plan's own lifting and running minutes per week, deload weeks, taper weeks and the anchor week, from the current week to the anchor: 8 weeks at least, 24 at most, 12 with no anchor. Its totals (sessions, hours, deloads) are counted over those weeks.
 
 ---
 
@@ -179,12 +211,13 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 | Moment | Taps | Required |
 |---|---|---|
 | Before the session | Ready / Tired / Sore | Yes, 1 tap |
-| Before the first session on a main lift | Heaviest recent set (kg and reps), or "I don't know" | Once per lift, 2 lifts per check-in at most |
+| Before the first session on a main lift (v1.6 members) | Heaviest recent set (kg and reps), or "I don't know" | Once per lift, 2 lifts per check-in at most |
+| After the plan reveal (1.7) | Numbers guide: 1 set per lift family, then "How long can you run non-stop?" (30 min or more, 10 to 30 min, under 10 min, I don't know), then the 5 km time after "30 min or more". "I don't know" on every screen | Yes, once. 30 min or more: normal runs. 10 to 30 and under 10: run-walk from stage 1 (a later start stage needs Diogo). I don't know: normal runs by feel, no 5 km time |
 | Each set | Tick, change weight or reps if needed | Yes |
 | After each exercise | Effort (reps left) | Yes, 1 tap |
 | After a run | Time, distance, effort, optional heart rate | Prefilled |
 | End of session | "Any pain?" | Optional, default "No pain" |
-| Sign-up | Priority, "Can you run 30 min?" | 2 taps |
+| Sign-up | Priority, competition or target, body numbers for the calorie target (sex, age, height, weight, goal weight: stored on the phone only, never sent to support) | 1 question per screen |
 | Anytime | Race date, travel week | Optional |
 
 ---
@@ -206,6 +239,9 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 5. Pain limits and the movement-to-zone map (section 5).
 6. Run volume table, 10% cap, run-walk stages (section 6).
 7. Race block and taper numbers (section 7).
+8. ATHX and DEKA rules (today: HYROX's), peaking for meets and shows (section 7).
+9. Rules for Build muscle, Lose fat and Stay consistent targets (section 7).
+10. The run-walk start stage for "10 to 30 min" non-stop, and the light start weights at every level (sections 2 and 9).
 
 ---
 
@@ -217,9 +253,12 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 | Plan, priorities, blocks, weekly cap, race week, notes | `src/engine/plan.ts` |
 | Load suggestions, warm-up, two-miss rule, start weights (`knownMax`, `maxesToAsk`) | `src/engine/progress.ts` |
 | Program line, session line | `src/engine/plan.ts` (`program`, `sessionFocus`) |
-| Start weight question | `src/ui/MaxAsk.tsx`, shown in the check-in sheet (`src/App.tsx`) |
+| Start weight question (v1.6 members) | `src/ui/MaxAsk.tsx`, shown in the check-in sheet (`src/App.tsx`) |
+| Numbers guide: steps, answers, gate (`guideSteps`, `needsSetup`, `liftAnswer`, `runAnswer`, `fiveKAnswer`, `guidePatch`) | `src/engine/guide.ts`, screen `src/screens/Guide.tsx` |
+| Targets, anchor, countdown (`targetChoices`, `targetEffect`, `anchorOf`, `countdown`) | `src/engine/target.ts`; target focus in `src/engine/plan.ts` (`targetFocus`, `focusList`) |
+| Load graph (`loadProjection`), level and graph rate (`inferExperience`, `rateLevel`) | `src/engine/onboarding.ts` |
 | Readiness check-in | `src/engine/adapt.ts` |
-| Scenario tests (94) | `tests/coach.test.ts`, run `npm run test:coach` |
+| Scenario tests (140) | `tests/coach.test.ts`, run `npm run test:coach` |
 
 ---
 
@@ -239,6 +278,8 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 - Wilson JM et al. Concurrent training: a meta-analysis examining interference of aerobic and resistance exercises. J Strength Cond Res, 2012.
 
 ## Changelog
+
+- **1.7 (4 Dec 2026)**: numbers guide after the reveal, asked once, with "I don't know" on every screen and a hard gate before session 1; light start for "I don't know" at every level; level from the coaching answer alone, guide lifts refine the graph's rate only; dumbbell to dumbbell start weights; race kinds ATHX, DEKA FIT, DEKA MILE, DEKA STRONG (trained like HYROX), powerlifting, streetlifting, physique (countdown only), "No date yet"; targets of 10, 15 or 20 weeks ending on a deload, through the focus rules; countdown and load graph to the competition or target date.
 
 - **1.5 (4 Dec 2026)**: each program shows its name and one line with its numbers (Today, Plan); one line per session; start weights from the member's heaviest recent set, asked once per main lift in the check-in; deload texts name the weight shown; block notes give the session's real rep range (6 to 8, not 6 to 10); the glossary underlines only "your focus".
 - **1.4 (4 Dec 2026)**: focus metrics, metric changes on the session summary, training-day reminders, backup file, glossary, session history and performance explorer.

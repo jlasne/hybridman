@@ -1,0 +1,116 @@
+/* Dashboard (v1.7, spec 6 and 14, design 5.3, 7.4 and 7.5). STNDR's craft on our ground: grey tiles, big numbers with a
+   small unit, filled icons. The countdown and the target lead, the stat tiles follow 2 to a row, then consistency, the
+   explorer, the reviews and the metrics. Lime only on "Add the date" (the one next action, when a date is missing), else
+   on the daily fuel card's button that unlocks the plan (the health question, the check-in).
+   Built on the v1.7 primitives (styles.css: .tile, .stat-tile, .countdown, .qty). */
+.dash-title { font: 700 36px/.92 var(--display); font-stretch: var(--wdth-title); letter-spacing: 0; text-transform: uppercase; }
+.dash > .top { margin-bottom: 16px; }
+@media (max-width: 369px) { .dash-title { font-size: 32px; } }
+.dash-body { display: flex; flex-direction: column; gap: 12px; }
+.dash-h { margin-top: 16px; font: 700 26px/.95 var(--display); font-stretch: var(--wdth-title); letter-spacing: 0; text-transform: uppercase; }
+.dash-h-row { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; }
+.dash-h-row .dash-h { margin-top: 0; }
+.dash-h-row .tile-sub { margin-top: 0; }
+
+/* ---------- Countdown and target: a soft cyan light in the corner, the number, the 3 lanes, one why line */
+.dash-cd, .dash-target { isolation: isolate; overflow: hidden; gap: 10px; padding: 18px 16px 16px; }
+.dash-cd::before, .dash-target::before {
+  content: ""; position: absolute; z-index: -1; top: -80px; right: -60px; width: 240px; height: 200px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(36, 199, 214, .16), rgba(36, 199, 214, .06) 50%, rgba(36, 199, 214, 0));
+}
+.dash-target::before { background: radial-gradient(closest-side, rgba(0, 153, 255, .16), rgba(0, 153, 255, .06) 50%, rgba(0, 153, 255, 0)); }
+.dash-cd .cd-name, .dash-target .cd-name { font: 700 26px/.95 var(--display); font-stretch: var(--wdth-title); letter-spacing: 0; text-transform: uppercase; }
+.dash-cd .cd-top .tile-sub, .dash-target .cd-top .tile-sub { margin-top: 4px; }
+.dash-cd > .qty, .dash-target > .qty { margin-top: 6px; }
+.dash-cd .cd-track, .dash-target .cd-track { margin-top: 4px; }
+.dash-phase { color: var(--cyan-ink) !important; }
+.dash-now { margin-top: 0; color: var(--ink-2); }
+.dash-cd .why, .dash-target .why { margin-top: 4px; font-size: 13.5px; }
+
+/* ---------- "Add your HYROX date": the one lime button of the screen */
+.dash-pending { gap: 14px; }
+.dash-pending .tile-sub { margin-top: 2px; }
+
+/* ---------- Daily fuel (ui/FuelCard.tsx): the calorie and protein target. 2 big numbers, the range line, the card
+   lines on a hairline, one button per need, "Why this number", the disclaimer. Numbers stay white: no red or green.
+   Lime only on the one button that unlocks the plan, when "Add the date" is not on screen. */
+.fuel { gap: 14px; padding: 18px 16px 14px; }
+.fuel-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 36px; }
+.fuel-name { font: 700 26px/.95 var(--display); font-stretch: var(--wdth-title); letter-spacing: 0; text-transform: uppercase; padding-top: 4px; }
+.fuel-top > .chip { margin-top: 4px; }
+.fuel-nums { display: grid; grid-template-columns: auto 1fr; gap: 12px; margin-top: 2px; } /* "about 2,850 kcal" takes the room it needs */
+.fuel .qty .pre { margin-right: -1px; } /* "about" before the calorie number (copy rule: about before every kcal) */
+.fuel .nowrap, .fuel-sheet .nowrap { white-space: nowrap; }
+.fuel-nums.stack { grid-template-columns: 1fr; }
+.fuel-num { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fuel-nums:not(.stack) .fuel-num + .fuel-num { padding-left: 14px; box-shadow: inset 1px 0 0 var(--line); }
+.fuel-num .tile-sub { margin-top: 0; }
+.fuel .qty { --q: 48px; --qu: 16px; }
+.fuel .qty.q-range { --q: 40px; }
+@media (max-width: 369px) { .fuel .qty { --q: 42px; } .fuel .qty.q-range { --q: 36px; } }
+@media (max-width: 339px) { .fuel .qty { --q: 36px; } .fuel .qty.q-range { --q: 32px; } } /* 320 px: "about 2,900 kcal" and "190 g" side by side */
+.fuel-range { margin-top: -4px; font: 400 13px/1.4 var(--text); color: var(--muted); text-wrap: pretty; }
+.fuel-lines { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.fuel-lines p { font: 400 14px/1.45 var(--text); color: var(--ink-2); text-wrap: pretty; }
+.fuel-lines b { color: var(--ink); font-weight: 700; white-space: nowrap; }
+.fuel-acts { display: flex; flex-direction: column; gap: 8px; }
+.fuel .li.fuel-whyrow { min-height: 48px; margin-top: -4px; padding: 12px 0; border-top: 1px solid var(--line); }
+.fuel .li.fuel-whyrow .t { font: 700 15px/1.25 var(--text); color: var(--ink); }
+.fuel .li.fuel-whyrow > svg { color: var(--muted); }
+.fuel .nu-note { margin-top: -2px; }
+
+/* The why sheet: each part of the number as a label and its line, the tips under them */
+.fuel-whylist { display: flex; flex-direction: column; }
+.fuel-why { display: flex; flex-direction: column; gap: 2px; padding: 12px 0; }
+.fuel-why + .fuel-why { box-shadow: inset 0 1px 0 var(--line); }
+.fuel-whylist > .fuel-why:first-child { padding-top: 0; }
+.fuel-why-t { font: 400 14px/1.45 var(--text); color: var(--ink-2); text-wrap: pretty; }
+.fuel-why-t b { color: var(--ink); white-space: nowrap; }
+
+/* The helpline: the French line (a call link), other countries, the emergency numbers. Grey and calm. */
+.fuel-help { gap: 2px; padding: 16px 16px 4px; }
+.fuel-help > .row { margin-bottom: 6px; }
+.fuel-help .li { text-decoration: none; color: inherit; }
+.fuel-help .li .t { font: 700 15px/1.25 var(--text); color: var(--ink); }
+.fuel-help .li .s { margin-top: 2px; font: 400 13px/1.35 var(--text); color: var(--muted); }
+.fuel-help .li > svg { color: var(--muted); }
+.fuel-tel { margin-top: 4px; font: 700 22px/1 var(--display); font-stretch: var(--wdth-num-s); font-variant-numeric: tabular-nums; color: var(--ink); }
+.fuel-sos { gap: 8px; }
+.fuel-sos .s { margin-top: 0 !important; }
+.fuel-sos .chip { position: relative; flex: none; min-width: 52px; height: 36px; padding: 0 14px; background: var(--card-2); box-shadow: none; color: var(--ink); text-decoration: none; font-size: 14px; }
+.fuel-sos .chip::after { content: ""; position: absolute; inset: -4px 0; } /* 44 px tap target */
+
+/* ---------- Stat tiles: 2 to a row (styles.css .stat-grid:has(> .stat-tile)); an empty one takes the row */
+.dash .stat-grid { margin-top: 2px; }
+.dash .stat-tile { min-height: 148px; }
+.dash .stat-tile .tile-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash .stat-tile .tile-sub { margin-top: 2px; }
+.dash .stat-tile.wide { min-height: 0; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto auto; column-gap: 16px; align-items: center; }
+.dash .stat-tile.wide > svg:first-child { grid-row: 1 / 4; width: 28px; height: 28px; }
+.dash .stat-tile.wide > .qty { padding-top: 0; margin-top: 0; }
+.dash-empty { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 14px; }
+.dash-empty .tile-sub { margin-top: 2px; }
+
+/* ---------- Consistency: the weekly bars inside one tile */
+.dash-cons { gap: 6px; }
+.dash-cons .tile-sub { margin-top: 0; }
+.dash-cons .bars { margin-top: 12px; }
+.dash-cons .bars .tiny { color: var(--ink); }
+.dash-cons .bars .tiny.dim { color: var(--dim); }
+.dash-runbars { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* ---------- Links to the explorer and the reviews: 2-up tiles */
+.dash-link { gap: 4px; min-height: 132px; justify-content: flex-end; }
+.dash-link > .ico-circle, .dash-link > .avatar { margin-bottom: auto; }
+.dash-link > .avatar { width: 36px; height: 36px; border: 0; box-shadow: none; }
+.dash-link.wide { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; }
+.dash-link.wide > .ico-circle { grid-row: 1 / 3; margin: 0; }
+.dash-link.wide .tile-sub { margin-top: 0; }
+
+/* ---------- Metrics: one tile each */
+.dash .metric-card { gap: 10px; }
+.dash .metric-card .tile-sub { margin-top: 2px; }
+.dash .metric-card .chip { flex: none; }
+.dash-mval { align-items: flex-end; }
+.dash-focus { font: 700 12.5px/1.35 var(--text); color: var(--cyan-ink); }
+.dash .add-metric { margin-top: 0; }

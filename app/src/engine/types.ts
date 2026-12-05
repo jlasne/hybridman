@@ -1,4 +1,5 @@
 import type { EquipmentSetup } from '../data/exercises'
+import type { NutritionState } from './nutrition' // type-only: nutrition.ts imports this file too, nothing runs at load
 
 export type Mode = 'strength' | 'hybrid'
 export type Experience = 'beginner' | 'intermediate' | 'advanced'
@@ -24,19 +25,49 @@ export interface Profile {
   signup?: Signup // onboarding answers that do not drive the plan (segments, attribution)
   projection?: Projection[] // the week-12 estimate shown in onboarding: 1 or 2 panels
   maxes?: Record<string, MaxEntry> // exercise id -> the heaviest recent set the member entered; suggest() sets first loads from it
-  maxSkip?: Record<string, true> // "I don't know": the session finds the weight, never asked again
+  maxSkip?: Record<string, true> // "I don't know": a light start (startWeight), never asked again
+  // ---------- v1.7 (all optional: v1.6 saves load unchanged) ----------
+  plannedRace?: RaceKind // a competition with "No date yet": a countdown prompt only, no training change. Cleared when race gets a date
+  target?: Target // the target chosen when there is no competition (onboarding Target step)
+  body?: BodyStats // sex, age, height, weight, goal weight: for the calorie and protein target. Stays on the phone, never sent to support
+  run?: RunAnswer // the numbers guide: how long she can run non-stop. Mapped onto runBase and fiveK (guide.ts runAnswer)
+  fiveKSkip?: true // the numbers guide: "I don't know" on the 5 km time. Runs by feel, never asked again
+  guided?: string // ISO date the numbers guide was finished (guide.ts guidePatch): never asked again, even when the week changes
 }
+
+/** Body numbers for the daily calorie and protein target (src/engine/nutrition.ts). Kilograms and centimetres.
+ *  sex 'both' = the "Show me both" answer: the average of the two formulas, every check-in question (docs/nutrition.md R2, R14). */
+export interface BodyStats { sex: 'male' | 'female' | 'both'; age: number; heightCm: number; weightKg: number; goalKg?: number }
+
+/** The calorie and protein target's memory between weeks (AppState.nutrition). nutrition.ts NutritionState stays the source
+ *  of truth for each field; engine/fuel.ts turns this into the NutritionState the engine reads. Optional everywhere: a
+ *  missing field takes the engine's safe default. Stays on the phone, like Profile.body: never in support metadata. */
+export type NutritionData = Pick<NutritionState,
+  | 'goalSet' | 'goalStartKg' | 'weightDate' | 'activity' | 'bodyFatPct' | 'health' | 'doctorOk' | 'contraception'
+  | 'checkIns' | 'paused' | 'frozen' | 'showKcal'> & {
+  off?: true // Profile switch "Calorie and protein targets" off: no card, no health or check-in prompts
+}
+
+/** The numbers guide's running question: how long she can run without stopping. */
+export type RunAnswer = '30+' | '10-30' | 'under10' | 'unknown'
+
+/** A target with no competition. heavier, faster and longer shape the training through the focus rules (plan.ts targetFocus);
+ *  muscle, fat and consistent change no training until Diogo sets their rules. */
+export type TargetKind = 'heavier' | 'faster' | 'longer' | 'muscle' | 'fat' | 'consistent'
+/** Target lengths end on a block deload (BLOCK_LEN = 5): weeks 10, 15 and 20 are deload weeks. */
+export type TargetWeeks = 10 | 15 | 20
+export interface Target { kind: TargetKind; weeks: TargetWeeks; date: string } // date: ISO, the Sunday that ends deload week `weeks` (target.ts targetDate)
 
 /** A recent hard set, as entered (not a tested max). e1rm() turns it into an estimated max. */
 export interface MaxEntry { w: number; r: number; date: string }
 
 export type CoachHistory = 'coach' | 'program' | 'self' | 'new'
-export type Source = 'instagram' | 'tiktok' | 'youtube' | 'diogo' | 'friend' | 'gym' | 'store' | 'other'
+export type Source = 'instagram' | 'tiktok' | 'youtube' | 'diogo' | 'friend' | 'gym' | 'store' | 'newsletter' | 'site' | 'other' // store = Google Play, site = hybridman.app
 export type LiftKey = 'squat' | 'bench' | 'deadlift'
 
-/** Onboarding v2 answers kept for segments and support. */
+/** Onboarding answers kept for segments and support. */
 export interface Signup {
-  v: 2 // onboarding version
+  v: 2 | 3 // onboarding version: 2 = v1.6 (numbers in onboarding), 3 = v1.7 (numbers in the guide after the reveal)
   at: string // ISO sign-up date
   coach: CoachHistory
   source: Source | null // null = skipped
@@ -67,7 +98,10 @@ export type FocusTarget =
 
 /** Hybrid priority: you can't max strength and endurance at once, so one leads. */
 export type Priority = 'strength' | 'balanced' | 'run'
-export type RaceKind = '5k' | '10k' | 'half' | 'marathon' | 'hyrox'
+// Running races and hybrid races (HYROX, ATHX, DEKA) shape the plan. Strength meets and physique shows keep their date
+// for a countdown only, until Diogo defines peaking (RACE_TRAINS in coach.ts).
+export type RaceKind = '5k' | '10k' | 'half' | 'marathon' | 'hyrox' | 'athx' | 'deka-fit' | 'deka-mile' | 'deka-strong'
+  | 'powerlifting' | 'streetlifting' | 'physique'
 export interface Race { kind: RaceKind; date: string }
 
 export type BodyZone = 'knee' | 'back' | 'shoulder' | 'ankle' | 'hip' | 'elbow'
@@ -191,6 +225,7 @@ export interface AppState {
   dismissed?: Record<string, true> // cards the member closed (weekly recap...)
   reminders?: Reminders
   lastBackup?: string // ISO date of the last saved backup file
+  nutrition?: NutritionData // v1.7: the calorie and protein target (engine/fuel.ts). Old saves without it load unchanged
 }
 
 /** Training-day reminders: one notification on session days, one on Sunday evening for the week ahead. */

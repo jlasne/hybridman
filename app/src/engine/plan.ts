@@ -1,9 +1,9 @@
 // Plan engine. Every rule here is a default suggestion that Diogo validates.
 import { alternatives, available, byId, candidatesFor, pickFor, SETUP_EQUIPMENT, type EquipmentSetup, type Exercise, type Pattern } from '../data/exercises'
-import { DAY_LONG, fmtPace, lc } from './dates'
-import { activePain, comeback, intervalTune, learnedEasyPace, RACE_LABEL, RACE_LONG_BONUS, RACE_LONG_CAP, raceDay, refDate, RUN_STRESS, stressOf, WALK_STAGES, walkStage, weeksToRace, zoneLabel, type Comeback } from './coach'
+import { DAY_LONG, fmtPace, fmtShort, lc, parseIso, weekIndexOf } from './dates'
+import { activePain, comeback, intervalTune, learnedEasyPace, RACE_LABEL, RACE_LONG_BONUS, RACE_LONG_CAP, raceDay, refDate, RUN_STRESS, stressOf, TARGET_LABEL, TARGET_TRAINS, WALK_STAGES, walkStage, weeksToRace, zoneLabel, type Comeback } from './coach'
 import { zones } from './hr'
-import type { BodyZone, CoachNote, Log, PlannedExercise, PlannedSession, Priority, Profile, RunLog, RunPlan, RunStep, SessionId, WeekOverride } from './types'
+import type { BodyZone, CoachNote, FocusTarget, Log, PlannedExercise, PlannedSession, Priority, Profile, RunLog, RunPlan, RunStep, SessionId, WeekOverride } from './types'
 
 export const BLOCK_LEN = 5 // 4 build weeks + 1 deload week
 export const blockWeek = (w: number) => ((w % BLOCK_LEN) + BLOCK_LEN) % BLOCK_LEN
@@ -303,9 +303,48 @@ export const FOCUS_SHARE = 0.1
 /** Focus bonuses pause when recovery comes first: deload, comeback, race weeks. */
 export function focusActive(p: Profile, w: number, logs: Log[]): boolean {
   const wtr = weeksToRace(p, w)
-  return !!p.focus?.length && !deloadWeek(p, w) && !comeback(p, logs, w) && wtr !== 0 && wtr !== 1 && wtr !== -1
+  return focusList(p, w).length > 0 && !deloadWeek(p, w) && !comeback(p, logs, w) && wtr !== 0 && wtr !== 1 && wtr !== -1
 }
 const strengthIds = (p: Profile) => sessionsFor(p).filter((id) => META[id].kind === 'strength')
+
+// ---------- Target: a goal with a date when there is no competition (v1.7) ----------
+// A target reuses the focus rules above, so it adds no new rule: Lift heavier stars the main lift, Run faster the 5 km,
+// Run longer the long run. Build muscle, Lose fat and Stay consistent change no training until Diogo sets their rules.
+/** metricId of the focus a target adds (FocusTarget.metricId). */
+export const TARGET_ID = 'target'
+
+/** The lift a "Lift heavier" target trains: the main lift of the first strength session (the squat in every template). */
+export function targetLift(p: Profile): string | null {
+  const id = strengthIds(p)[0]
+  return id ? baseExercises(p, id, 0).find((e) => e.main)?.exId ?? null : null
+}
+
+/** 0-based plan week of the target date (a deload week when the target came from the Target step), or null. */
+export const targetWeek = (p: Profile): number | null => (p.target ? weekIndexOf(p.startDate, parseIso(p.target.date)) : null)
+
+/** The focus a target adds in week w, until its week. Lift heavier: its lift goes first with 1 extra set. Run faster
+ *  (hybrid): intervals +1 rep. Run longer (hybrid): the long run, or the easy run without one, 10% longer. null otherwise. */
+export function targetFocus(p: Profile, w: number): FocusTarget | null {
+  const t = p.target
+  if (!t || !TARGET_TRAINS[t.kind]) return null
+  const tw = targetWeek(p)
+  if (tw != null && w > tw) return null
+  const label = TARGET_LABEL[t.kind]
+  if (t.kind === 'heavier') { const ex = targetLift(p); return ex ? { metricId: TARGET_ID, label, kind: 'lift', exIds: [ex] } : null }
+  if (p.mode !== 'hybrid') return null
+  return { metricId: TARGET_ID, label, kind: 'run', run: t.kind === 'faster' ? 'speed' : 'endurance' }
+}
+
+/** Every focus that shapes week w: the target's first, then the metrics starred in Progress. One shared 10% budget. */
+export function focusList(p: Profile, w: number): FocusTarget[] {
+  const t = targetFocus(p, w)
+  return t ? [t, ...(p.focus ?? [])] : p.focus ?? []
+}
+
+/** The note a focus leaves on a session: a target names its date, a starred metric says where it was starred. */
+const focusNote = (p: Profile, f: FocusTarget, what: string): string => (f.metricId === TARGET_ID && p.target
+  ? `Your target, ${lc(f.label)} by ${fmtShort(p.target.date)}: ${what}`
+  : `Your focus, ${f.label}: ${what} You starred it in Progress.`)
 
 /** The session that hosts a starred move missing from the plan: same body region, first in the week. */
 export function focusHost(p: Profile, ex: Exercise): SessionId | null {
@@ -316,14 +355,15 @@ export function focusHost(p: Profile, ex: Exercise): SessionId | null {
 export interface LiftBonus { first: string[]; finish: string[] }
 export function liftBonuses(p: Profile, w: number, logs: Log[], setup?: EquipmentSetup): Partial<Record<SessionId, LiftBonus>> {
   const out: Partial<Record<SessionId, LiftBonus>> = {}
-  if (!focusActive(p, w, logs) || !p.focus!.some((f) => f.kind === 'lift')) return out
+  const fl = focusList(p, w)
+  if (!focusActive(p, w, logs) || !fl.some((f) => f.kind === 'lift')) return out
   const eq = eqOf(setup ?? p.setup)
   const pain = activePain(logs, refDate(p, w))
   const ids = strengthIds(p)
   const base = Object.fromEntries(ids.map((id) => [id, baseExercises(p, id, w, logs, setup)])) as Record<SessionId, PlannedExercise[]>
   let budget = Math.max(2, Math.round(ids.reduce((a, id) => a + base[id].reduce((b, e) => b + e.sets, 0), 0) * FOCUS_SHARE))
   const get = (id: SessionId) => (out[id] ??= { first: [], finish: [] })
-  for (const f of p.focus!) {
+  for (const f of fl) {
     if (f.kind !== 'lift') continue
     for (const exId of f.exIds) {
       const hosts = ids.filter((id) => base[id].some((e) => e.exId === exId))
@@ -340,7 +380,7 @@ export function liftBonuses(p: Profile, w: number, logs: Log[], setup?: Equipmen
 
 export function plannedExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], setup?: EquipmentSetup): PlannedExercise[] {
   const base = baseExercises(p, id, w, logs, setup)
-  const b = p.focus?.length && META[id].kind === 'strength' ? liftBonuses(p, w, logs, setup)[id] : undefined
+  const b = META[id].kind === 'strength' && focusList(p, w).length ? liftBonuses(p, w, logs, setup)[id] : undefined
   if (!b) return base
   let xs = [...base]
   for (const exId of [...b.first].reverse()) {
@@ -356,7 +396,7 @@ export function plannedExercises(p: Profile, id: SessionId, w: number, logs: Log
   return xs
 }
 
-const runFocus = (p: Profile, w: number, logs: Log[]) => (focusActive(p, w, logs) ? p.focus!.find((f) => f.kind === 'run') : undefined) as Extract<NonNullable<Profile['focus']>[number], { kind: 'run' }> | undefined
+const runFocus = (p: Profile, w: number, logs: Log[]) => (focusActive(p, w, logs) ? focusList(p, w).find((f) => f.kind === 'run') : undefined) as Extract<FocusTarget, { kind: 'run' }> | undefined
 /** The run that a starred endurance metric lengthens: the long run, or the easy run without one. */
 export const enduranceRun = (p: Profile): SessionId => (sessionsFor(p).includes('long') ? 'long' : 'easy')
 
@@ -399,11 +439,11 @@ export function runPlan(p: Profile, id: SessionId, w: number, logs: Log[] = [], 
     else if (wtr === -1) { type = 'easy'; notes.push({ k: 'race', text: 'Week after your race: no intervals. Easy running only while your body recovers.' }) }
   }
   const rf = runFocus(p, w, logs)
-  if (type === 'intervals') return intervalsPlan(p, w, logs, deload, wtr, notes, rf?.run === 'speed' ? rf.label : undefined)
-  return easyPlan(p, type, w, logs, deload, cb, pain, wtr, notes, o, rf?.run === 'endurance' && id === enduranceRun(p) ? rf.label : undefined)
+  if (type === 'intervals') return intervalsPlan(p, w, logs, deload, wtr, notes, rf?.run === 'speed' ? rf : undefined)
+  return easyPlan(p, type, w, logs, deload, cb, pain, wtr, notes, o, rf?.run === 'endurance' && id === enduranceRun(p) ? rf : undefined)
 }
 
-function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr: number | null, notes: CoachNote[], focus?: string): RunPlan {
+function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr: number | null, notes: CoachNote[], focus?: FocusTarget): RunPlan {
   const bw = blockWeek(w), blk = blockNum(w), beg = p.experience === 'beginner'
   const p5 = p.fiveK ? p.fiveK / 5 : null
   const noPace = 'No 5 km time yet: run by feel. Add one in Profile and every pace becomes exact.'
@@ -416,7 +456,7 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   if (tune) { reps += tune.reps; paceK = tune.paceK; notes.push({ k: 'tune', text: tune.why }) }
   if (wtr === 1) { reps -= 1; notes.push({ k: 'taper', text: 'Race next week: 1 fewer rep, same pace. You stay sharp without adding fatigue.' }) }
   if (wtr === 0) { reps = Math.ceil(reps / 2); dist = Math.min(dist, 400); notes.push({ k: 'taper', text: 'Race week: a few short reps to stay sharp. Nothing here should feel hard.' }) }
-  if (focus) { reps += 1; notes.push({ k: 'focus', text: `Your focus, ${focus}: 1 extra rep. You starred it in Progress.` }) }
+  if (focus) { reps += 1; notes.push({ k: 'focus', text: focusNote(p, focus, '1 extra rep.') }) }
   reps = Math.max(2, reps)
   const pace = p5 ? p5 * (deload ? 1.05 : 1) * paceK : undefined
   const steps: RunStep[] = [{ label: 'Warm-up jog', kind: 'warmup', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy', zone: 2 }]
@@ -439,7 +479,7 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   }
 }
 
-function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deload: boolean, cb: Comeback | null, pain: BodyZone[], wtr: number | null, notes: CoachNote[], o: RunOpts, focus?: string): RunPlan {
+function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deload: boolean, cb: Comeback | null, pain: BodyZone[], wtr: number | null, notes: CoachNote[], o: RunOpts, focus?: FocusTarget): RunPlan {
   const isLong = id === 'long'
   const p5 = p.fiveK ? p.fiveK / 5 : null
   const base = baseMins(p, id, w)
@@ -456,7 +496,7 @@ function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deloa
       notes.push({ k: 'hold', text: `Same ${mins} min as last week: ${hot ? 'your heart rate ran above zone 2' : 'an easy run felt hard'} last week. Volume goes up once easy feels easy again.` })
     }
   }
-  if (focus) { mins = r5(mins * 1.1); notes.push({ k: 'focus', text: `Your focus, ${focus}: this run is 10% longer. You starred it in Progress.` }) }
+  if (focus) { mins = r5(mins * 1.1); notes.push({ k: 'focus', text: focusNote(p, focus, 'this run is 10% longer.') }) }
   if (wtr === 1) { mins = r5(mins * 0.7); notes.push({ k: 'taper', text: 'Race next week: run time cut by 30%, effort unchanged. You keep your fitness and arrive fresh.' }) }
   else if (wtr === 0) { mins = isLong ? 20 : r5(mins * 0.5); notes.push({ k: 'taper', text: isLong ? 'Race week: the long run becomes a 20-min shakeout. Legs stay fresh for race day.' : 'Race week: half your usual time, all easy.' }) }
   else if (wtr === -1) { mins = r5(mins * 0.6); notes.push({ k: 'race', text: 'Week after your race: 40% less running, all easy. The race tired you more than it feels.' }) }
@@ -595,9 +635,12 @@ export function weekPlan(p: Profile, w: number, ov: WeekOverride | undefined, lo
       }
       if (wtr === 1 || wtr === 0) notes.push({ k: 'taper', text: `${wtr === 0 ? 'Race this week' : 'Race next week'}: 1 fewer set, loads stay the same. Strength holds while your legs freshen up.` })
       for (const e of exercises.filter((x) => x.focus)) {
-        const f = p.focus?.find((x) => x.kind === 'lift' && x.exIds.includes(e.exId))
-        const who = f && f.label !== byId(e.exId).name ? `Your focus, ${f.label}: ${byId(e.exId).name}` : `Your focus: ${byId(e.exId).name}`
-        notes.push({ k: 'focus', text: e.focus === 'first' ? `${who} goes first, with 1 extra set. You starred it in Progress.` : `${who}, 2 extra sets at the end. You starred it in Progress.` })
+        const f = focusList(p, w).find((x) => x.kind === 'lift' && x.exIds.includes(e.exId))
+        const name = byId(e.exId).name
+        const what = e.focus === 'first' ? `${name} goes first, with 1 extra set.` : `${name}, 2 extra sets at the end.`
+        notes.push({ k: 'focus', text: f && f.metricId === TARGET_ID ? focusNote(p, f, what)
+          : f && f.label !== name ? `Your focus, ${f.label}: ${what} You starred it in Progress.`
+          : `Your focus: ${what} You starred it in Progress.` })
       }
       if (setup !== p.setup) notes.push({ k: 'travel', text: 'Travel week: the dumbbell version of your session. Your usual moves come back next week.' })
       const lead = exercises.find((e) => e.main)
@@ -677,6 +720,21 @@ export function program(p: Profile, w: number, logs: Log[] = []): Program {
   return { name, line: `Main lifts: ${lifts}.${runs.length ? ` ${walkLine ?? build}` : ''}` }
 }
 
+/** Where a week sits before a race the plan trains for, with the names program() uses. */
+export type RacePhase = 'build' | 'block' | 'taper' | 'race' | 'after'
+export const PHASE_LABEL: Record<RacePhase, string> = { build: 'Build', block: 'Race block', taper: 'Taper', race: 'Race week', after: 'Week after' }
+
+/** The race phase of week w: race block 2 to 8 weeks out (not for strength first), taper 1 week out, race week, week after.
+ *  null without a race the plan trains for (no race, no date, a meet or a show), or after the week after. */
+export function racePhase(p: Profile, w: number): RacePhase | null {
+  const wtr = weeksToRace(p, w)
+  if (wtr == null || wtr < -1) return null
+  if (wtr === -1) return 'after'
+  if (wtr === 0) return 'race'
+  if (wtr === 1) return 'taper'
+  return priorityOf(p) !== 'strength' && wtr <= 8 ? 'block' : 'build'
+}
+
 /** One line per session: what it trains, in numbers. Shown under the session title. */
 export function sessionFocus(s: PlannedSession): string {
   const r = s.run
@@ -729,7 +787,7 @@ export function reconcile(p: Profile, w: number, todayIdx: number, ov: WeekOverr
   plan.forEach((s) => { if (done.has(s.id) && s.day != null) fixed[s.day] = s.id })
   const remaining = plan.filter((s) => !done.has(s.id) && s.day != null).map((s) => s.id)
   const freeDays = p.days.filter((d) => d >= firstFree && !fixed[d])
-  const rf = p.focus?.find((f) => f.kind === 'run')
+  const rf = focusList(p, w).find((f) => f.kind === 'run')
   const key: SessionId | null = rf?.kind === 'run' ? (rf.run === 'speed' ? 'intervals' : enduranceRun(p)) : null
   const order = key ? [key, ...PRIORITY.filter((x) => x !== key)] : PRIORITY // a starred run is the last one dropped
   const keep = [...remaining].sort((a, b) => order.indexOf(a) - order.indexOf(b)).slice(0, freeDays.length)

@@ -1,0 +1,214 @@
+// The daily calorie and protein target on the Dashboard (docs/nutrition.md R6 to R14, section 8 "App wiring").
+// One tile: the 2 numbers ("about" before kcal), the range line, the card lines (or the reason when a safety rule holds
+// the target), one button per thing the target needs, "Why this number", and the disclaimer under every number. The
+// helpline tile follows whenever the target says so. No meal logging, no weigh-ins (v1.8), no red or green, no streaks,
+// no "calories burned". Body and nutrition data stay on the phone: nothing here logs or leaves the device.
+// Reads: fuelTarget (engine/fuel.ts). Writes: d({ t: 'fuel', patch }). Styles: screens/dashboard.css (.fuel-).
+import { useMemo, useState, type ReactNode } from 'react'
+import { Icon, Sheet, haptic } from './kit'
+import { HealthForm, NutritionNote } from './HealthForm'
+import { CheckInForm } from './CheckInForm'
+import { useStore } from '../store'
+import { addDays, fmtDay, iso, parseIso, todayLocal } from '../engine/dates'
+import { checkInDueDate, checkInPatch, checkInStatus, doctorOkPatch, fuelTarget, healthPatch } from '../engine/fuel'
+import { GRACE_DAYS, HELPLINE, type Need, type NutritionTarget } from '../engine/nutrition'
+
+/** "2,650": en-US grouping. */
+const fmt = (n: number) => n.toLocaleString('en-US')
+/** A number with its unit inside a card line ("250 kcal", "0.2 kg", "195 g") reads in white bold, like the why lines.
+ *  A rate ("2.2 g per kg", "2.2 g of protein per kg") stays plain. "4-week" never breaks at its hyphen. */
+const NUM = /\d[\d,.]*(?: to \d[\d,.]*)? (?:kcal|kg|g)\b(?! per\b)(?! of protein per\b)|\d+-week/g
+function Strong({ text }: { text: string }) {
+  const out: ReactNode[] = []
+  let at = 0
+  for (const m of text.matchAll(NUM)) {
+    out.push(text.slice(at, m.index), m[0].endsWith('-week') ? <span key={m.index} className="nowrap">{m[0]}</span> : <b key={m.index}>{m[0]}</b>)
+    at = m.index + m[0].length
+  }
+  out.push(text.slice(at))
+  return <>{out}</>
+}
+
+type Cell = { k: string; lbl: string; v: string; u: string; range: boolean; pre?: string }
+/** The headline: kcal (never when hidden; the maintenance range only for an eating disorder opted in) and protein.
+ *  The calorie cell is labelled "Calories" and its number reads "about 2,850 kcal". */
+function cellsOf(t: NutritionTarget): Cell[] {
+  const out: Cell[] = []
+  if (!t.kcalHidden && t.kcal != null) out.push({ k: 'kcal', lbl: 'Calories', pre: 'about', v: fmt(t.kcal), u: 'kcal', range: false })
+  else if (!t.kcalHidden && t.kcalRange) out.push({ k: 'kcal', lbl: 'Calories', pre: 'about', v: `${fmt(t.kcalRange[0])}–${fmt(t.kcalRange[1])}`, u: 'kcal', range: true })
+  if (t.proteinG != null) out.push({ k: 'p', lbl: 'Protein', v: String(t.proteinG), u: 'g', range: false })
+  else if (t.proteinRange) out.push({ k: 'p', lbl: 'Protein', v: `${t.proteinRange[0]}–${t.proteinRange[1]}`, u: 'g', range: true })
+  return out
+}
+
+/** One action per need. The health screen and the check-in unlock the plan: the first of them takes the lime when the
+ *  Dashboard has no other next action. "My doctor said OK" and the body numbers stay second actions: a safety gate or an
+ *  optional opt-in is never pushed in lime. */
+const UNLOCKS: Need[] = ['health-screen', 'check-in']
+
+export function FuelCard({ lime, onProfile }: { lime: boolean; onProfile: () => void }) {
+  const { s, d } = useStore()
+  const todayIso = iso(todayLocal())
+  const fuel = useMemo(() => fuelTarget(s, todayIso), [s.profile, s.logs, s.nutrition, todayIso]) // eslint-disable-line
+  const [sheet, setSheet] = useState<null | 'why' | 'health' | 'check'>(null)
+  // No profile, or the targets are switched off in Profile: no card. The eating-disorder support card stays reachable.
+  if (!fuel) return s.profile && s.nutrition?.off && s.nutrition.health?.flags.includes('eating-disorder') ? <Helpline /> : null
+  const t = fuel.target
+  const body = s.profile?.body
+  const sex = body?.sex ?? 'both'
+  const close = () => setSheet(null)
+  const open = (k: 'why' | 'health' | 'check') => { haptic.tap(); setSheet(k) }
+
+  const cells = cellsOf(t)
+  const rangeHead = cells.some((c) => c.k === 'kcal' && c.range)
+  const stacked = cells.length < 2 || cells.some((c) => c.range)
+  // A safety rule names the case in one line. Under 18 keeps its protein line (or the reason to answer the health question).
+  const lines = t.excluded && t.excluded !== 'under-18' ? (t.exclusionLine ? [t.exclusionLine] : []) : t.card
+  const status = checkInStatus(t)
+  // Due: the cut runs 7 more days, then she eats at maintenance until she answers (R14)
+  const dueBy = status === 'due' ? checkInDueDate(s) : null
+  const shown = dueBy ? [...lines, `Your 4-week check-in is due. Answer it by ${fmtDay(addDays(parseIso(dueBy), GRACE_DAYS))} to keep your current target.`] : lines
+  const first = t.needs.find((n) => UNLOCKS.includes(n))
+  const whyTitle = t.why.length ? 'Why this number' : 'Fueling tips' // the number hidden: tips only
+
+  const acts: { k: string; label: string; lime: boolean; go: () => void }[] = t.needs.map((n) => ({
+    k: n,
+    lime: lime && n === first,
+    label: n === 'health-screen' ? 'Answer the health question'
+      : n === 'check-in' ? 'Start the check-in'
+      : n === 'doctor-ok' ? 'My doctor said OK'
+      : 'Add my body numbers',
+    go: n === 'health-screen' ? () => open('health')
+      : n === 'check-in' ? () => open('check')
+      : n === 'doctor-ok' ? () => { haptic.win(); d({ t: 'fuel', patch: doctorOkPatch(todayIso) }) }
+      : () => { haptic.tap(); onProfile() },
+  }))
+  // A goal under the supported range: no minimum is offered, she types a new one in Profile
+  if (t.goalRefused && !t.needs.length) acts.push({ k: 'goal', label: 'Change my goal', lime: false, go: () => { haptic.tap(); onProfile() } })
+
+  return (
+    <>
+      <section className="tile fuel" aria-label="Daily fuel">
+        <div className="fuel-top">
+          <span className="fuel-name">Daily fuel</span>
+          {t.rough && cells.some((c) => c.k === 'kcal') ? <span className="chip">Rough estimate</span> : <span className="ico-circle sm"><Icon n="protein" s={18} /></span>}
+        </div>
+
+        {cells.length > 0 && (
+          <div className={`fuel-nums ${stacked ? 'stack' : ''}`}>
+            {cells.map((c) => (
+              <div key={c.k} className="fuel-num">
+                <span className="tile-sub">{c.lbl}</span>
+                <span className={`qty ${c.range ? 'q-range' : ''}`}>{c.pre && <span className="u pre">{c.pre}</span>}<span className="num">{c.v}</span><span className="u">{c.u}</span></span>
+              </div>
+            ))}
+          </div>
+        )}
+        {t.rangeLine && !rangeHead && <p className="fuel-range">{t.rangeLine}</p>}
+
+        {shown.length > 0 && (
+          <div className="fuel-lines">
+            {shown.map((l, i) => <p key={i}><Strong text={l} /></p>)}
+          </div>
+        )}
+
+        {acts.length > 0 && (
+          <div className="fuel-acts">
+            {acts.map((a) => <button key={a.k} type="button" className={`btn ${a.lime ? 'lime' : 'soft'}`} onClick={a.go}>{a.label}</button>)}
+          </div>
+        )}
+
+        {(t.why.length > 0 || t.tips.length > 0) && (
+          <button type="button" className="li fuel-whyrow" onClick={() => open('why')}>
+            <span className="grow t">{whyTitle}</span>
+            <Icon n="chevron" s={16} />
+          </button>
+        )}
+        <NutritionNote />
+      </section>
+
+      {t.helpline && <Helpline />}
+
+      <Sheet open={sheet === 'why'} onClose={close}>
+        {sheet === 'why' && <WhySheet t={t} title={whyTitle} />}
+      </Sheet>
+      <Sheet open={sheet === 'health'} onClose={close}>
+        {/* Opened only when the target asks for the health screen (a first answer, or a new loss goal): nothing is
+            pre-selected (docs/nutrition.md section 3). Profile's "Health answers" editor shows the stored answer. */}
+        {sheet === 'health' && (
+          <HealthForm sex={sex} value={null} layout="sheet"
+            onDone={(flags) => { d({ t: 'fuel', patch: healthPatch(s, flags, todayIso) }); haptic.win(); close() }} />
+        )}
+      </Sheet>
+      <Sheet open={sheet === 'check'} onClose={close}>
+        {sheet === 'check' && (
+          <CheckInForm sex={sex} contraception={s.nutrition?.contraception} kg={body?.weightKg ?? null} layout="sheet"
+            onDone={(r) => { d({ t: 'fuel', patch: checkInPatch(s, r, todayIso) }); haptic.win(); close() }} />
+        )}
+      </Sheet>
+    </>
+  )
+}
+
+/** "Why this number": the split with her own numbers, the fueling tips, the disclaimer. "Fueling tips" when the number is hidden. */
+function WhySheet({ t, title }: { t: NutritionTarget; title: string }) {
+  const row = (l: string, i: number) => {
+    // "Resting burn: about 2,100 kcal a day, ..." reads as a label and its line; long sentences stay whole
+    const m = /^([^:]{2,14}): (.+)$/.exec(l)
+    const rest = m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : l
+    return (
+      <div key={i} className="fuel-why">
+        {m && <span className="tile-title">{m[1]}</span>}
+        <span className="fuel-why-t"><Strong text={rest} /></span>
+      </div>
+    )
+  }
+  return (
+    <div className="stack gap-16 fuel-sheet">
+      <h3 className="display d-m">{title}</h3>
+      {t.why.length > 0 && <div className="fuel-whylist">{t.why.map(row)}</div>}
+      {t.tips.length > 0 && (
+        <div className="stack gap-8">
+          {t.why.length > 0 && <span className="tiny dim">Fueling tips</span>}
+          <div className="fuel-whylist">{t.tips.map((x, i) => <div key={i} className="fuel-why"><span className="fuel-why-t"><Strong text={x} /></span></div>)}</div>
+        </div>
+      )}
+      <NutritionNote />
+    </div>
+  )
+}
+
+/** The eating-disorder support card (docs/nutrition.md section 3): the French line with a call link, its hours, other
+ *  countries, the emergency numbers. Calm and grey like any tile. Also shown with the targets switched off. */
+export function Helpline() {
+  const fr = HELPLINE.france
+  const tel = `+33${fr.phone.replace(/\s/g, '').slice(1)}` // "09 69 325 900" -> +33969325900
+  const sos = HELPLINE.emergency.match(/\d+/g) ?? []
+  return (
+    <div className="tile fuel-help">
+      <div className="row gap-12">
+        <span className="ico-circle sm"><Icon n="chat" s={18} /></span>
+        <span className="tile-title grow">Talk to someone</span>
+      </div>
+      <a className="li" href={`tel:${tel}`} onClick={() => haptic.tap()}>
+        <span className="grow stack">
+          <span className="t">{fr.name}</span>
+          <span className="fuel-tel">{fr.phone}</span>
+          <span className="s">France. {fr.hours}.</span>
+        </span>
+        <Icon n="chevron" s={16} />
+      </a>
+      <a className="li" href={`https://${HELPLINE.other}`} target="_blank" rel="noopener noreferrer" onClick={() => haptic.tap()}>
+        <span className="grow stack">
+          <span className="t">Other countries</span>
+          <span className="s">{HELPLINE.other}</span>
+        </span>
+        <Icon n="link" s={16} />
+      </a>
+      <div className="li fuel-sos">
+        <span className="grow s">{HELPLINE.emergency}</span>
+        {sos.map((n) => <a key={n} className="chip" href={`tel:${n}`} aria-label={`Call ${n}`} onClick={() => haptic.tap()}>{n}</a>)}
+      </div>
+    </div>
+  )
+}
