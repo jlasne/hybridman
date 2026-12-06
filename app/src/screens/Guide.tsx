@@ -10,10 +10,11 @@ import { useStore } from '../store'
 import { useBack } from '../back'
 import { Icon, Qty, haptic, type IconName } from '../ui/kit'
 import { KgStepper, LOAD_MAX, REPS, anchor, kgStep, useHold } from '../ui/MaxAsk'
+import { UnitChip } from '../ui/UnitChip'
 import { byId, isPerHand, type Pattern } from '../data/exercises'
 import { DAY_LONG, dateOf, fmtClock, fmtDay, iso, lc, todayLocal } from '../engine/dates'
 import { BASE_MAP, addedMax, addedText, bwMax, knownMax, suggest } from '../engine/progress'
-import { distNum, distUnitOf, fmtPaceU, loadFrom, loadIn, loadLabel, loadNum, loadUnitOf, type DistUnit, type LoadUnit } from '../engine/units'
+import { distNum, distUnitOf, fmtPaceU, loadFrom, loadIn, loadLabel, loadOnStep, loadNum, loadUnitOf, type DistUnit, type LoadUnit } from '../engine/units'
 import {
   DIP_SLOT_MIN, FIVEK_ANCHOR, RUN_ANSWERS, RUN_ANSWER_LABEL, bwAnswer, bwPreview, bwUndo, fiveKAnswer, fiveKPaces, firstSession,
   guideCount, guideFlow, guidePatch, liftAnswer, liftPreview, runAnswer, type BwAns, type BwStep, type GuideStep, type LiftStep,
@@ -220,6 +221,8 @@ function LiftScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameP
       foot={<AskFoot ready={!!entry} onGo={() => entry && onAnswer(entry)} onSkip={() => onAnswer(null)} />}>
       <div className="gd-in" style={I(2)}>
         <KgStepper big value={w == null ? null : loadIn(w, lu)} step={kgStep(ex, lu)} first={anchor(ex, lu)} max={LOAD_MAX[lu]} label={`${ex.name} weight`} unit={loadLabel(lu, step.perHand)} onChange={(v) => setWeight(v == null ? null : loadFrom(v, lu))} />
+        {/* kg or lb on the spot, app-wide (the answer is kept in kg, so a typed number converts) */}
+        <div className="gd-unit"><UnitChip dim="load" onSwitch={(nu) => { if (w != null) setWeight(loadOnStep(w, nu, kgStep(ex, nu))) }} /></div>
       </div>
       <div className="gd-reps gd-in" style={I(3)} role="group" aria-label={`${ex.name} reps`}>
         {REPS.map((n) => (
@@ -316,6 +319,7 @@ function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FramePro
         <>
           <div className="gd-in" style={I(3)}>
             <KgStepper big value={shown} step={ADD_STEP[u]} first={ADD_FIRST[u]} label={`Added weight on ${word}`} unit={`${u} added`} onChange={setW} />
+            <div className="gd-unit"><UnitChip dim="load" onSwitch={(nu) => { if (d.w != null) put({ w: loadOnStep(d.w, nu, ADD_STEP[nu]) }) }} /></div>
           </div>
           <div className="gd-reps gd-in" style={I(4)} role="group" aria-label={`Reps of that ${move} set`}>
             {REPS.map((r) => (
@@ -422,7 +426,7 @@ function FiveKScreen({ du, prev, onDraft, onAnswer, ...frame }: FrameProps & { d
         ))}
       </div>
       <p className={`gd-pay gd-in ${err ? 'err' : ''}`} style={I(5)} aria-live="polite">
-        {err ?? (pc ? <>Easy runs at <b>{fmtPaceU(pc.easy, du, true)}</b>. Intervals at <b>{fmtPaceU(pc.intervals, du, true)}</b>.</>
+        {err ?? (pc ? <>Easy runs at <b>{fmtPaceU(pc.easy, du, true)}</b>. Intervals at <b>{fmtPaceU(pc.intervals, du, true)}</b>. <UnitChip dim="distance" /></>
           : dg ? <>Type 4 digits: 2 5 3 0 is 25:30.</> : <>I don’t know: your runs go by feel.</>)}
       </p>
     </Frame>

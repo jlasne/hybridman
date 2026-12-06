@@ -5,6 +5,7 @@
 // weeks. The body goal changes no training: it only moves the daily fuel. Body numbers stay on the phone.
 import { useMemo, useState } from 'react'
 import { Icon, Qty, Stepper, haptic, type IconName } from './kit'
+import { UnitChip } from './UnitChip'
 import { useStore } from '../store'
 import { retarget, retargetPreview } from '../engine/retarget'
 import { META, sessionsFor } from '../engine/plan'
@@ -302,7 +303,7 @@ function BodyGoal({ onDone }: { onDone: () => void }) {
           <span className="lbl">Goal weight<span className="sub">Today {shown(b.weightKg)} {u.weight}</span></span>
           <Stepper label="Goal weight" value={goal == null ? null : shown(goal)} step={lb ? 1 : 0.5} decimals={lb ? 0 : 1}
             onChange={(v) => setGoal(v == null ? null : lb ? lbToKg(Math.min(kgToLb(maxKg), Math.max(66, Math.round(v)))) : Math.min(maxKg, Math.max(30, Math.round(v * 2) / 2)))} />
-          <span className="u">{u.weight}</span>
+          <UnitChip dim="weight" />
         </div>
       )}
       {dir !== 'keep' && meetR && (

@@ -103,3 +103,9 @@
 .sheet .gl-goal .stepper { background: var(--card-2); }
 /* The Confirm button stays in view while a long preview scrolls under it, over a short shade of the sheet grey */
 .sheet .gl > .btn.lime { position: sticky; bottom: 0; z-index: 2; box-shadow: 0 0 0 6px var(--raise), 0 -26px 22px -4px var(--raise); }
+/* v1.8 beta 11: a body row with its unit chip (cm | ft in, kg | lb) gives the stepper a little room back */
+.pf-row:has(> .uchip) .stepper { width: 112px; }
+.pf-row:has(> .pf-in) .stepper { width: 100px; } /* height in inches: the stepper counts inches, "in" says so */
+.pf-row > .pf-in { width: auto; margin-left: -4px; }
+.pf-row:has(> .pf-in) { gap: 8px; }
+.pf-row:has(> .pf-in) .lbl .sub { white-space: nowrap; }

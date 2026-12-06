@@ -4,6 +4,7 @@
 // The rules: engine/edits.ts. The coach keeps loads, progression, deloads and the taper on what she chose.
 import { useEffect, useMemo, useState } from 'react'
 import { Icon, Stepper, Why, haptic } from './kit'
+import { UnitChip } from './UnitChip'
 import { byId, PATTERN_LABEL } from '../data/exercises'
 import { DAY_LONG, DAY_SHORT, dateOf, fmtShort, iso, todayLocal, weekday } from '../engine/dates'
 import { dropAllowed, weekPlan } from '../engine/plan'
@@ -15,7 +16,7 @@ import {
 import type { PlannedExercise, PlannedSession } from '../engine/types'
 import { currentWeek, useStore } from '../store'
 import './edit.css'
-import { bumpLoad, fmtLoad, loadFrom, loadIn, loadStep, loadUnitOf, type LoadUnit } from '../engine/units'
+import { bumpLoad, fmtLoad, loadFrom, loadIn, loadOnStep, loadStep, loadUnitOf, type LoadUnit } from '../engine/units'
 
 type View =
   | { k: 'list' }
@@ -297,7 +298,7 @@ function Dose({ e, lu, sg, usualSets, usualLoad, onBack, onSave }: {
           <div className="ed-field"><span className="tile-sub">To</span><Stepper label="To" value={hi} step={step} onChange={(v) => setHi(v == null ? null : Math.max(1, Math.round(v)))} /></div>
         </div>
         {ex.loadType === 'weight' && (
-          <div className="ed-field"><span className="tile-sub">Load, {lu}</span><Stepper label="Load" value={load == null ? null : loadIn(load, lu)} step={loadStep(ex, lu)} next={(v, dir) => bumpLoad(ex, lu, v, dir)} decimals={1} placeholder="Coach picks" onChange={(v) => setLoad(v == null || v <= 0 ? null : loadFrom(v, lu))} /></div>
+          <div className="ed-field"><span className="tile-sub u-lbl">Load <UnitChip dim="load" onSwitch={(nu) => { if (load != null) setLoad(loadOnStep(load, nu, loadStep(ex, nu))) }} /></span><Stepper label="Load" value={load == null ? null : loadIn(load, lu)} step={loadStep(ex, lu)} next={(v, dir) => bumpLoad(ex, lu, v, dir)} decimals={1} placeholder="Coach picks" onChange={(v) => setLoad(v == null || v <= 0 ? null : loadFrom(v, lu))} /></div>
         )}
       </div>
       {e.deload && <p className="small muted">Light week: you do half of these sets at 80%. Full sets come back next week.</p>}

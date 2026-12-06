@@ -1647,5 +1647,70 @@ import { altSuggest as altSg } from '../src/engine/swap'
   ok('swap lb: a 50 lb preacher curl gives 20 lb dumbbells (21.25 -> 20)', toLb(sw2.weight!) === 20, sw2)
 }
 
+// ==== v1.8 beta 11: each unit on its own (onboarding dials, unit chips, Profile > Units) ====
+import { withUnit, flipUnit, presetUnits, UNIT_PAIRS, unitText, loadUnitOf as luOf11, distUnitOf as duOf11, distNum as dNum11, distFrom as dFrom11, loadIn as lIn11, loadFrom as lFrom11 } from '../src/engine/units'
+{
+  const body = { sex: 'male' as const, age: 30, heightCm: 180, weightKg: 80 }
+  const base: Profile = { name: 'T', mode: 'hybrid', days: [0, 2, 4], experience: 'intermediate', setup: 'gym', fiveK: 1500, baselines: {}, startDate: '2026-11-30', firstDay: null, swaps: {} }
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+  // 1. Onboarding: a UK phone starts metric, she sets feet and inches on the height dial: weight, loads and runs stay
+  const uk0 = defaultUnits('en-GB')
+  const uk = withUnit(uk0, 'height', 'ftin')
+  ok('onboarding mix: ft in on the height dial keeps kg, kg and km', same(uk, { height: 'ftin', weight: 'kg', load: 'kg', distance: 'km' }), uk)
+  ok('onboarding mix: the system reads "mixed" (Profile: "Your own mix")', systemOf(uk) === 'mixed')
+  const saved: Profile = { ...base, body, units: uk }
+  ok('onboarding mix: the saved units read back exactly (unitsOf)', same(unitsOf(saved), uk))
+  const st0: AppState = { version: 1, profile: saved, logs: [], weeks: {}, skipped: {} }
+  ok('onboarding mix: the beta 10 migration leaves a full save alone (explicit choice wins)', migrateUnits(st0) === st0 && !migrateUnits(st0).unitsNote)
+  // A US phone (imperial) that sets kg loads: ft in, lb body weight and miles stay
+  const us = withUnit(defaultUnits('en-US'), 'load', 'kg')
+  ok('onboarding mix: imperial with kg loads keeps ft in, lb and mi', same(us, { height: 'ftin', weight: 'lb', load: 'kg', distance: 'mi' }) && same(unitsOf({ units: us }), us))
+  // 2. No flip: each dimension changes alone, both ways
+  const dims = Object.keys(UNIT_PAIRS) as (keyof typeof UNIT_PAIRS)[]
+  ok('no flip: switching one unit never moves the 3 others (4 starts x 4 units, and back)', [METRIC, IMPERIAL, uk, us].every((u0) => dims.every((dm) => {
+    const u1 = flipUnit(u0, dm)
+    return u1[dm] !== u0[dm] && dims.every((o) => o === dm || u1[o] === u0[o]) && same(flipUnit(u1, dm), u0)
+  })))
+  ok('no flip: withUnit to the same value changes nothing', dims.every((dm) => same(withUnit(uk, dm, uk[dm] as never), uk)))
+  ok('preset: Metric or Imperial sets all 4', same(presetUnits('metric'), METRIC) && same(presetUnits('imperial'), IMPERIAL) && systemOf(presetUnits('imperial')) === 'imperial')
+  ok('preset: a fresh copy each time (never the shared constant)', presetUnits('metric') !== METRIC)
+  ok('chip labels: cm, ft in, kg, lb, km, mi', dims.flatMap((dm) => UNIT_PAIRS[dm].map(unitText)).join(',') === 'cm,ft in,kg,lb,kg,lb,km,mi')
+  // 3. Toggle conversions: a value already typed converts and comes back
+  ok('toggle round-trip: every lb load from 5 to 600 (step 2.5) reads back the same after kg and back', Array.from({ length: 239 }, (_, i) => 5 + i * 2.5).every((lb) => lIn11(lFrom11(lb, 'lb'), 'lb') === lb))
+  ok('toggle round-trip: a typed kg load reads back the same after a trip through lb (kept in kg)', [20, 22.5, 60, 102.5, 140].every((kg) => lIn11(lFrom11(kg, 'kg'), 'kg') === kg))
+  ok('toggle conversion: 100 kg typed reads 220.5 lb, 225 lb reads 102.06 kg', lIn11(100, 'lb') === 220.5 && lIn11(lFrom11(225, 'lb'), 'kg') === 102.06)
+  ok('toggle conversion: a 10 km race reads 6.2 mi, 10 mi reads 16.1 km', dNum11(dFrom11(10, 'km'), 'mi') === 6.2 && dNum11(dFrom11(10, 'mi'), 'km') === 16.1)
+  ok('toggle round-trip: whole lb body weight and whole inches survive kg and cm storage', [120, 165, 177, 240].every((lb) => kgToLb(lbToKg(lb)) === lb) && [60, 66, 71, 76].every((n) => cmToIn(inToCm(n)) === n))
+  // 4. A UK member keeps her mix everywhere: kg sets, km runs, ft in height
+  ok('UK mix everywhere: loads in kg, runs in km, height in ft in', luOf11(saved) === 'kg' && duOf11(saved) === 'km' && fmtHeight(180, unitsOf(saved)) === '5 ft 11 in' && fmtWeight(80, unitsOf(saved)) === '80 kg' && fmtDist(5, duOf11(saved)) === '5 km')
+}
+
+// ==== v1.8 beta 11 review fixes: a unit switched on the spot ====
+import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/units'
+{
+  const sq = exById('back-squat')
+  // A typed max moved to the new unit lands on its step: 225 lb reads 102.5 kg (not 102.06) and goes back to 225 lb
+  const k225 = loadOnStep(loadFrom(225, 'lb'), 'kg', 2.5)
+  ok('switch on the spot: 225 lb typed reads 102.5 kg, and 225 lb again', k225 === 102.5 && loadIn(loadOnStep(k225, 'lb', 5), 'lb') === 225, k225)
+  const l100 = loadOnStep(100, 'lb', 5)
+  ok('switch on the spot: 100 kg typed reads 220 lb, and 100 kg again', loadIn(l100, 'lb') === 220 && loadOnStep(l100, 'kg', 2.5) === 100)
+  ok('switch on the spot: a kg load never shows more than 1 decimal after a switch (5 to 600 lb)', Array.from({ length: 120 }, (_, i) => 5 + i * 5).every((lb) => { const x = loadIn(loadOnStep(loadFrom(lb, 'lb'), 'kg', 2.5), 'kg'); return Math.abs(x * 10 - Math.round(x * 10)) < 1e-9 }))
+  // Workout: the sets not done yet move onto the plates of the new unit (190 lb = 86.18 kg reads 85 kg)
+  const g = gridOf(sq, 'kg')
+  ok('workout switch: 190 lb left to lift reads 85 kg on kg plates (not 86.18)', g.snap(lbToKgExact(190)) === 85, g.snap(lbToKgExact(190)))
+  ok('workout switch: a kg set moved to lb and back keeps its kg (85 -> 185 lb -> 85)', g.snap(gridOf(sq, 'lb').snap(85)) === 85 && loadIn(gridOf(sq, 'lb').snap(85), 'lb') === 185)
+  // The coach copy of the set screen is rebuilt in the new unit (suggest reads the live profile)
+  const pr = (load: 'kg' | 'lb'): Profile => ({ name: 'T', mode: 'strength', days: [0, 2, 4], experience: 'intermediate', setup: 'gym', fiveK: null, baselines: {}, maxes: { 'back-squat': { w: 100, r: 5, date: '2026-11-01' } }, startDate: '2026-11-30', firstDay: null, swaps: {}, units: { height: 'ftin', weight: 'kg', load, distance: 'km' } })
+  const pe = { slot: 'squat', exId: 'back-squat', sets: 3, repMin: 5, repMax: 5, rest: 180, main: true }
+  const sKg = suggest(pr('kg'), [], pe, 0), sLb = suggest(pr('lb'), [], pe, 0)
+  ok('workout switch: the suggestion rebuilt in lb names lb, in kg names kg', /\bkg\b/.test(sKg.why) && !/\blb\b/.test(sKg.why) && /\blb\b/.test(sLb.why) && !/\bkg\b/.test(sLb.why) && loadIn(sLb.weight!, 'lb') % 5 === 0, [sKg.why, sLb.why])
+  // Run screen: the paces in the coach copy read in the new unit, from the original text each time
+  const t = 'Reps at 5:30 per km, your 5K race pace. Easy at 6:40 per km.'
+  const mi = repaceText(t, 'km', 'mi')
+  ok('run switch: "5:30 per km" reads "8:50 per mile", every pace in the text', mi === 'Reps at 8:50 per mile, your 5K race pace. Easy at 10:45 per mile.', mi)
+  ok('run switch: no pace, same unit: the text is untouched', repaceText('Run by feel.', 'km', 'mi') === 'Run by feel.' && repaceText(t, 'km', 'km') === t)
+  ok('run switch: a mile text reads in km', repaceText('Reps at 8:50 per mile.', 'mi', 'km') === `Reps at 5:29 ${perDist11('km')}.`, repaceText('Reps at 8:50 per mile.', 'mi', 'km'))
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exitCode = 1

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow, Gloss, type IconName } from '../ui/kit'
+import { UnitChip } from '../ui/UnitChip'
 import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL, type Exercise } from '../data/exercises'
 import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
 import { startNext, startWord, strengthLogOf, type StartWord, type StrengthDraft } from '../engine/draft'
@@ -123,6 +124,23 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   }, [rest, restLeft])
 
   const update = (i: number, fn: (x: ExState) => ExState) => setItems((xs) => xs.map((x, k) => (k === i ? fn(x) : x)))
+
+  // v1.8 beta 11: the load unit switched mid-session (a unit chip). The coach's copy is rebuilt in the new unit, and the
+  // sets not done yet move onto her plates in that unit (a set left as suggested takes the new suggestion). Done sets
+  // keep what she lifted.
+  const luSeen = useRef(lu)
+  useEffect(() => {
+    if (luSeen.current === lu) return
+    luSeen.current = lu
+    setItems((xs) => xs.map((x) => {
+      const ex = byId(x.pe.exId)
+      const sg = suggest(p, prior, x.pe, session.week)
+      const g = gridOf(ex, lu), st = ADDED_STEP_OF[lu]
+      const onPlates = (w: number) => (ex.loadType === 'weight' ? g.snap(w) : loadFrom(Math.round(loadIn(w, lu) / st) * st, lu))
+      const rows = x.rows.map((r) => (r.done || r.w == null || r.w <= 0 ? r : { ...r, w: r.w === x.sg.weight && sg.weight != null ? sg.weight : onPlates(r.w) }))
+      return { ...x, sg, rows }
+    }))
+  }, [lu]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleSet = (i: number, j: number): Logged => {
     const x = items[i]
@@ -380,6 +398,8 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                     <span className={`chip ${x.sg.tag === 'up' ? 'lime-o' : x.sg.tag === 'down' ? 'red' : x.sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{x.sg.tag === 'reps' && ex.loadType === 'time' ? 'Add time' : TAG_LABEL[x.sg.tag]}</span>
                     {ex.loadType === 'weight' && ex.equipment.includes('barbell') && x.rows[0].w ? <button className="chip" onClick={() => fromList(() => setPlates(x.rows[0].w))}>Plates</button> : null}
                     {!allDone && i !== ci && <button className="chip" onClick={() => { haptic.tap(); setFocusEx(i); setEffortFor(null); setListOpen(false) }}>Go to it</button>}
+                    {(ex.loadType === 'weight' || addsLoad(ex.id)) && <span className="grow" />}
+                    {(ex.loadType === 'weight' || addsLoad(ex.id)) && <UnitChip dim="load" />}
                   </div>
                   <p className="small ex-why"><Gloss text={x.sg.why} /></p>
                   {x.sg.warmup?.length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>Warm-up, not logged:</span> <span className="muted">{x.sg.warmup.map((u) => `${fmtLoad(u.w, lu)} × ${u.r}`).join(' · ')}</span></p> : null}
@@ -558,7 +578,8 @@ function SetView({ x, j, lu, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExSt
           {edit === 'w'
             ? <Stepper value={r.w == null ? null : loadIn(r.w, lu)} step={added ? ADDED_STEP_OF[lu] : loadStep(ex, lu)} next={added ? undefined : (v, dir) => bumpLoad(ex, lu, v, dir)} decimals={2} placeholder={lu} onChange={(v) => onW(v == null ? null : loadFrom(v, lu))} />
             : <Stepper value={r.r} step={ex.loadType === 'time' ? 5 : 1} onChange={onR} />}
-          <span className="u">{edit === 'w' ? (isPerHand(ex) ? `${lu} each` : lu) : ex.loadType === 'time' ? 'sec' : 'reps'}</span>
+          {/* the load's unit: kg or lb on the spot, app-wide (sets are kept in kg, so the number converts) */}
+          {edit === 'w' ? <>{isPerHand(ex) && <span className="u">each</span>}<UnitChip dim="load" /></> : <span className="u">{ex.loadType === 'time' ? 'sec' : 'reps'}</span>}
         </div>
       ) : tip ? <p className="set-tip">{tip}</p> : null}
       <button className="btn lime" onClick={onDone}>Done</button>

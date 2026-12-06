@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon, Qty, Sheet, Stepper, Why, haptic, useNow, Gloss } from '../ui/kit'
+import { UnitChip } from '../ui/UnitChip'
 import { HrSetupForm, HrWhy } from '../ui/HrZones'
 import { ZONE_INFO, zoneOf, zoneText, zones } from '../engine/hr'
 import { fmtClock, fmtDur, iso, todayLocal } from '../engine/dates'
-import { distFrom, distNum, distUnitOf, paceLabel, paceNum, perDist } from '../engine/units'
+import { distFrom, distNum, distUnitOf, paceLabel, paceNum, perDist, repaceText, type DistUnit } from '../engine/units'
 import { CoachNotes } from '../ui/CoachNotes'
 import { WALK_STAGES } from '../engine/coach'
 import type { PlannedSession, RunLog, RunStep } from '../engine/types'
@@ -25,10 +26,14 @@ const FEEL: [number, string][] = [[3, 'Very easy'], [5, 'Easy'], [7, 'Steady'], 
 export default function RunSession({ session, onClose }: { session: PlannedSession; onClose: () => void }) {
   const { s, d } = useStore()
   const p = s.profile!
-  const run = session.run!
   const hasZones = !!zones(p.hr)
   // Distance and pace in her unit (km or mi); the log stores km. Target paces show on 5 s steps in miles.
   const du = distUnitOf(p)
+  // The coach copy was written when the session opened. A unit chip tapped here (v1.8 beta 11) reads its paces in the new
+  // unit, converted from the original text each time.
+  const run0 = session.run!
+  const textDu: DistUnit = run0.paceWhy.includes(perDist('mi')) ? 'mi' : 'km'
+  const run = textDu === du ? run0 : { ...run0, paceWhy: repaceText(run0.paceWhy, textDu, du) }
   const tp = (sec: number) => paceNum(sec, du, true)
   const [sheet, setSheet] = useState<null | 'zones' | 'why' | 'leave' | 'steps'>(null)
   const [hr, setHr] = useState<number | null>(() => { const dr = s.drafts?.[session.key]; return dr?.kind === 'run' ? dr.hr : null })
@@ -176,7 +181,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
             <span className="set-eyebrow">{reopen ? 'Logged run' : startAt ? <><span className="ok"><Icon n="check" s={12} /></span>{fmtClock(elapsed)} run</> : 'Your watch'}</span>
             <h2 className="display d-l set-name">{reopen ? 'Edit your run' : 'Log your run'}</h2>
             <div className="tile rs-form">
-              <div className="rs-row"><span className="lbl">Distance</span><Stepper value={dist == null ? null : distNum(dist, du)} step={0.1} decimals={1} placeholder={du} onChange={(v) => setDist(v == null ? null : distFrom(v, du))} /><span className="u">{du}</span></div>
+              <div className="rs-row"><span className="lbl">Distance</span><Stepper value={dist == null ? null : distNum(dist, du)} step={0.1} decimals={1} placeholder={du} onChange={(v) => setDist(v == null ? null : distFrom(v, du))} /><UnitChip dim="distance" /></div>
               <div className="rs-row"><span className="lbl">Time</span><Stepper value={mins} step={1} placeholder="min" onChange={setMins} /><span className="u">min</span></div>
               {dist && mins ? <div className="rs-row"><span className="lbl">Average pace</span><Qty size="s" v={paceNum((mins * 60) / dist, du)} u={paceLabel(du)} /></div> : null}
               <div className="rs-row"><span className="lbl">Avg heart rate</span><Stepper value={hr} step={1} placeholder="bpm" onChange={setHr} /><span className="u">bpm</span></div>

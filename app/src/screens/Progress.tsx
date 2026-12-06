@@ -6,6 +6,7 @@
 // health question or check-in button (ui/FuelCard.tsx, under the countdown and the target).
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon, Qty, Sheet, Stepper, Why, haptic, type IconName } from '../ui/kit'
+import { UnitChip } from '../ui/UnitChip'
 import { EXERCISES, byId } from '../data/exercises'
 import { history, knownMax } from '../engine/progress'
 import { addDays, dateOf, fmtClock, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
@@ -26,7 +27,7 @@ import Weight from './Weight'
 import { foodMode, weighGate } from '../engine/food'
 import { fuelTarget } from '../engine/fuel'
 import { barsHeader, weightSummary } from '../engine/weight'
-import { ADDED_STEP_OF, LB_PER_KG, distFrom, distIn, distNum, distUnitOf, loadFrom, loadNum, loadUnitOf, paceLabel, paceNum, unitsOf, type DistUnit, type LoadUnit } from '../engine/units'
+import { ADDED_STEP_OF, LB_PER_KG, distFrom, distIn, distNum, distUnitOf, loadFrom, loadIn, loadNum, loadUnitOf, paceLabel, paceNum, unitsOf, type DistUnit, type LoadUnit } from '../engine/units'
 import { currentWeek, useStore } from '../store'
 import { useBack } from '../back'
 import './dashboard.css'
@@ -504,6 +505,9 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
   // The other distance is asked in her unit (15 km or 10 mi first) and stored in km
   const du = distUnitOf(s.profile)
   const [raceKm, setRaceKm] = useState<number | null>(du === 'mi' ? 10 : 15)
+  // v1.8 beta 11: the race distance as she typed it. A unit switch shows it converted; Add saves what she typed (5 km
+  // stays "5K time" at 5 km, never 3.1 mi = 4.99 km).
+  const [raceTyped, setRaceTyped] = useState<{ v: number; u: DistUnit } | null>(null)
   const has = (pred: (m: TrackedMetric) => boolean) => existing.some(pred)
   // Android Back inside the sheet: back to the list of metric types first, then the sheet closes
   useBack(step !== null, () => setStep(null))
@@ -555,8 +559,13 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
     return (
       <div className="stack gap-12">
         <h3 className="display d-m">Other distance</h3>
-        <div className="row between"><span className="muted">Distance ({du})</span><div style={{ width: 160 }}><Stepper value={raceKm} step={1} decimals={1} onChange={setRaceKm} /></div></div>
-        <button className="btn lime" disabled={!raceKm} onClick={() => onAdd(newMetric({ kind: 'race', label: raceLabel(raceKm!, du), distanceKm: distFrom(raceKm!, du) }))}>Add</button>
+        <div className="row between"><span className="muted u-lbl">Distance <UnitChip dim="distance" onSwitch={(nu) => {
+          if (raceKm == null) return
+          const t = raceTyped ?? { v: raceKm, u: du }
+          setRaceTyped(t)
+          setRaceKm(t.u === nu ? t.v : distNum(distFrom(t.v, t.u), nu))
+        }} /></span><div style={{ width: 160 }}><Stepper value={raceKm} step={1} decimals={1} onChange={(v) => { setRaceTyped(null); setRaceKm(v) }} /></div></div>
+        <button className="btn lime" disabled={!raceKm} onClick={() => { const t = raceTyped ?? { v: raceKm!, u: du }; onAdd(newMetric({ kind: 'race', label: raceLabel(t.v, t.u), distanceKm: distFrom(t.v, t.u) })) }}>Add</button>
       </div>
     )
   }
@@ -570,6 +579,8 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
           {/* 'kg' and 'km' are the stored ids of a weight and a distance metric (values in kg and km); the buttons show her units */}
           {(['kg', 'reps', 'time', 'km', 'other'] as const).map((u) => <button key={u} className={unit === u ? 'on' : ''} onClick={() => { haptic.pick(); setUnit(u); setDir(u === 'time' ? 'down' : 'up') }}>{u === 'kg' ? loadUnitOf(s.profile) : u === 'km' ? du : u}</button>)}
         </div>
+        {unit === 'kg' && <span className="small muted u-lbl">Weights in <UnitChip dim="load" /></span>}
+        {unit === 'km' && <span className="small muted u-lbl">Distances in <UnitChip dim="distance" /></span>}
         <span className="small muted">Progress means</span>
         <div className="seg">
           <button className={dir === 'up' ? 'on' : ''} onClick={() => { haptic.pick(); setDir('up') }}>Higher is better</button>
@@ -624,10 +635,13 @@ function LogResult({ m, onSave }: { m: TrackedMetric; onSave: (v: number, update
   const du = distUnitOf(s.profile)
   const [txt, setTxt] = useState('')
   const [num, setNum] = useState<number | null>(null)
+  // v1.8 beta 11: the kg or km of her last typed number. A unit switch shows it converted and saves it exact (100 kg read
+  // in lb and back saves 100 kg, not 100.02). Typing again clears it.
+  const [exact, setExact] = useState<number | null>(null)
   const [upd, setUpd] = useState(true)
   // A weight metric: typed in her unit, stored in kg (exact, so 225 lb reads back 225)
   // A distance metric: typed in km or mi, stored in km
-  const v = u === 'time' ? parseTime(txt) : u === 'kg' && num != null ? loadFrom(num, lu) : u === 'km' && num != null ? distFrom(num, du) : num
+  const v = u === 'time' ? parseTime(txt) : (u === 'kg' || u === 'km') && num != null && exact != null ? exact : u === 'kg' && num != null ? loadFrom(num, lu) : u === 'km' && num != null ? distFrom(num, du) : num
   const hybrid = s.profile?.mode === 'hybrid' && m.kind === 'race' && m.distanceKm
   return (
     <div className="stack gap-12">
@@ -635,7 +649,15 @@ function LogResult({ m, onSave }: { m: TrackedMetric; onSave: (v: number, update
       <h3 className="display d-m">{m.label}</h3>
       {u === 'time'
         ? <input className="text-input num" inputMode="numeric" placeholder={m.distanceKm && m.distanceKm > 20 ? 'h:mm:ss, e.g. 1:52:30' : 'mm:ss, e.g. 24:45'} value={txt} onChange={(e) => setTxt(e.target.value)} autoFocus />
-        : <Stepper value={num} step={u === 'kg' ? ADDED_STEP_OF[lu] : 1} decimals={1} placeholder={u === 'kg' ? lu : u === 'km' ? du : u} onChange={setNum} />}
+        : u === 'kg' || u === 'km' ? (
+          // A weight or distance result: kg or lb, km or mi on the spot (app-wide); a typed number converts
+          <div className="row gap-12">
+            <div className="grow"><Stepper value={num} step={u === 'kg' ? ADDED_STEP_OF[lu] : 1} decimals={1} placeholder={u === 'kg' ? lu : du} onChange={(x) => { setExact(null); setNum(x) }} /></div>
+            {u === 'kg'
+              ? <UnitChip dim="load" onSwitch={(nu) => { if (num == null) return; const base = exact ?? loadFrom(num, lu); setExact(base); setNum(+loadIn(base, nu).toFixed(1)) }} />
+              : <UnitChip dim="distance" onSwitch={(nu) => { if (num == null) return; const base = exact ?? distFrom(num, du); setExact(base); setNum(distNum(base, nu)) }} />}
+          </div>
+        ) : <Stepper value={num} step={1} decimals={1} placeholder={u} onChange={setNum} />}
       {v && m.distanceKm ? <span className="small muted">{paceNum(v / m.distanceKm, du)} {paceLabel(du)} average</span> : null}
       {hybrid && v ? (
         <button className="li" style={{ borderRadius: 14, border: '1px solid var(--stroke)' }} onClick={() => { haptic.pick(); setUpd(!upd) }}>

@@ -4,7 +4,7 @@
 // the weekly bars from the scale (deficit for a loss goal, surplus for a gain goal) with the logs as a tick. Lime: "Save
 // weigh-in". Units follow her kg or lb choice; the engine keeps kg. Numbers only: no "ahead", "behind", red or green.
 // Safety: hidden when engine/food.ts weighGate is closed. The engine runs its own checks on each save (fuel.ts weighInPatch).
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Sheet, Toast, haptic } from '../ui/kit'
 import { CheckInForm } from '../ui/CheckInForm'
 import { useBack } from '../back'
@@ -15,6 +15,7 @@ import { redsQuestions, weighInCheck, type WeighInCheck } from '../engine/nutrit
 import { foodMode, fmtN, lowIntake, recentLogLine, recentLogs, weighGate } from '../engine/food'
 import { barsHeader, lastWeight, weekBars, weighedToday, weightSummary, type WeekBar, type WeightSummary } from '../engine/weight'
 import { kgToLb, LB_PER_KG, unitsOf } from '../engine/units'
+import { UnitChip } from '../ui/UnitChip'
 import './food.css'
 
 const one = (x: number) => (Math.round(x * 10) / 10).toFixed(1)
@@ -31,6 +32,7 @@ export default function Weight({ onClose, focus = false }: { onClose: () => void
   const [txt, setTxt] = useState(done ? show(done.kg) : '')
   const [sheet, setSheet] = useState<null | 'day' | 'check' | { tune: WeighInCheck }>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const typedKg = useRef<number | null>(null) // the kg of her last typed number: a unit switch converts from it
   useBack(true, onClose)
   const gate = weighGate(s, todayIso)
   useEffect(() => { if (gate !== 'ok') onClose() }, [gate]) // eslint-disable-line
@@ -83,11 +85,20 @@ export default function Weight({ onClose, focus = false }: { onClose: () => void
             <span className="tile-title">Today's weigh-in</span>
             <span className="fd-sub">{done ? `Saved today: ${show(done.kg)} ${U}.` : last ? `Last ${last.date >= iso(addDays(parseIso(todayIso), -9)) ? 'week' : `time (${fmtShort(last.date)})`} ${show(last.kg)} ${U}. Tap to type.` : 'Morning, before food. Tap to type.'}</span>
           </div>
-          <label className="wt-field">
-            <input inputMode="decimal" enterKeyHint="done" autoFocus={focus && !done} value={txt} placeholder={last ? show(last.kg) : ''} aria-label={`Today's weight in ${U}`}
-              onChange={(e) => setTxt(e.target.value.replace(/[^\d.,]/g, '').slice(0, 5))} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
-            <span className="u">{U}</span>
-          </label>
+          <div className="wt-side">
+            <label className="wt-field">
+              <input inputMode="decimal" enterKeyHint="done" autoFocus={focus && !done} value={txt} placeholder={last ? show(last.kg) : ''} aria-label={`Today's weight in ${U}`}
+                onChange={(e) => { typedKg.current = null; setTxt(e.target.value.replace(/[^\d.,]/g, '').slice(0, 5)) }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+              <span className="u">{U}</span>
+            </label>
+            {/* kg or lb on the spot (app-wide): a number already typed converts, from what she typed (no drift on a round trip) */}
+            <UnitChip dim="weight" onSwitch={(nu) => {
+              if (!Number.isFinite(kg)) return
+              const base = typedKg.current ?? kg
+              typedKg.current = base
+              setTxt(one(nu === 'lb' ? base * LB_PER_KG : base))
+            }} />
+          </div>
         </section>
 
         {card && (

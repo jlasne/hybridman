@@ -303,6 +303,19 @@
 .obx-dial.has-top { justify-content: space-between; }
 .obx-dial.has-top .obx-units { margin-bottom: auto; }
 .obx-dial.has-top .ctl { margin-bottom: auto; }
+/* v1.8 beta 11: the dial's own unit (cm | ft in, kg | lb) under the number, and the loads and runs units under the
+   weight dial: the shared unit chip on the onboarding's dark well, the chosen one cyan. */
+.obx-dial .uchip, .obx-more .uchip { background: var(--o-well); box-shadow: none; }
+.obx-dial .uchip button, .obx-more .uchip button { color: var(--o-ink2); }
+.obx-dial .uchip button { height: 30px; min-width: 44px; padding: 0 12px; border-radius: 13px; font-size: 13px; } /* the dial's own unit reads a step bigger */
+.obx-dial .uchip { border-radius: 16px; }
+.obx-dial .uchip button.on, .obx-more .uchip button.on { background: var(--ln-cyan); color: #000; }
+.obx-sys { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.obx-mix { font: 400 13px/1 var(--text); color: var(--o-muted); }
+.obx-dial.has-top > .obx-sys, .obx-dial.has-top > .obx-more { margin-bottom: auto; }
+.obx-dial.has-top > .obx-more { margin-top: 0; }
+.obx-more { flex: none; display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 18px; margin-top: 14px; font: 400 14px/1 var(--text); color: var(--o-ink2); }
+.obx-more > span { display: inline-flex; align-items: center; gap: 8px; }
 .obx-dial .val.ftin { gap: 14px; }
 .obx-dial .val.ftin label { display: flex; align-items: baseline; gap: 6px; }
 

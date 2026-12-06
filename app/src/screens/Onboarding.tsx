@@ -15,7 +15,8 @@ import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup
 import { APP_STORE, SOURCE_ASK, SOURCE_LABEL, inferExperience, loadProjection, sourceSave, weeklyTime, weeksAway, type LoadProjection, type SourcePick } from '../engine/onboarding'
 import { anchorOf, makeTarget, targetChoices, targetEffect, targetKinds } from '../engine/target'
 import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, TargetKind, TargetWeeks } from '../engine/types'
-import { IMPERIAL, LB_PER_KG, METRIC, cmToIn, defaultUnits, inToCm, kgToLb, lbToKg, type AllUnits } from '../engine/units'
+import { LB_PER_KG, cmToIn, defaultUnits, inToCm, kgToLb, lbToKg, presetUnits, systemOf, withUnit, type AllUnits, type UnitDim } from '../engine/units'
+import { UnitChip } from '../ui/UnitChip'
 import { applyFuel, checkInPatch, fuelTarget, healthStart, makeWeightPatch, startNutrition, type CheckInResult, type HealthPick } from '../engine/fuel'
 import { ADULT_AGE, MODE_BAND, goalAllowed, goalPace, meetLineOf, meetPreview, meetRace } from '../engine/nutrition'
 import { HealthChoices, NutritionNote } from '../ui/HealthForm'
@@ -77,9 +78,12 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [goalKg, setGoalKg] = useState<number | null>(null) // the dial's goal, kept only with lose or gain
   const [makeWeight, setMakeWeight] = useState(false) // R15: the goal weight is a weight class for her dated meet
   const [dropT, setDropT] = useState<TargetKind | null>(null) // a target the weight goal pulled against: dropped, said on the dial
-  // One choice, Metric or Imperial (default from the phone's region), sets all 4 units: height, body weight, lifting loads,
-  // distance and pace. Display only: the numbers are stored in cm and kg. Profile changes each one on its own later.
+  // The units (v1.8 beta 11): Metric or Imperial (default from the phone's region) sets all 4 at once: height, body
+  // weight, lifting loads, distance and pace. Then each one changes on its own where it is asked: the height dial (cm or
+  // ft in), the weight dials (kg or lb), loads and runs under the weight dial. One never flips the others (a UK member
+  // keeps ft in, kg and km). Display only: the numbers are stored in cm and kg. Saved as the app's units (Profile.units).
   const [units, setUnits] = useState<AllUnits>(() => defaultUnits())
+  const unitChip = <K extends UnitDim>(dim: K) => <UnitChip dim={dim} value={units[dim]} onPick={(v) => setUnits((u) => withUnit(u, dim, v))} />
   const [health, setHealth] = useState<HealthPick>(null) // the health screen: null = nothing picked, [] = "None of these"
   const [checkIn, setCheckIn] = useState<CheckInResult | null>(null) // the under-fueling check-in, when the engine asks it
   const [source, setSource] = useState<SourcePick | null>(null)
@@ -287,7 +291,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
         <Frame {...common} title={<>How <em>tall</em> are you?</>} foot={dial(height, next)}>
           <Dial key={units.height} value={height == null ? null : ft ? cmToIn(height) : height} set={(v) => setHeight(ft ? inToCm(v) : v)}
             min={ft ? 51 : 130} max={ft ? 87 : 220} step={1} anchor={ft ? cmToIn(anchorCm) : anchorCm} unit={ft ? 'in' : 'cm'} label="Height" ftin={ft}
-            top={<SystemSwitch units={units} set={setUnits} />}
+            top={<SystemSwitch units={units} set={setUnits} />} unitPick={unitChip('height')}
             onEnter={() => dialNext(height, next)} />
         </Frame>
       )
@@ -300,7 +304,10 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
         <Frame {...common} title={<>What do you <em>weigh</em>?</>} foot={dial(weight, next)}>
           <Dial key={units.weight} value={weight == null ? null : lb ? kgToLb(weight) : weight} set={(v) => { setWeight(lb ? lbToKg(v) : v); setGoalKg(null) }}
             min={lb ? 77 : 35} max={lb ? 551 : 250} step={lb ? 1 : 0.5} anchor={lb ? kgToLb(anchorKg) : anchorKg} unit={lb ? 'lb' : 'kg'} label="Weight" decimals={!lb}
-            top={<SystemSwitch units={units} set={setUnits} />}
+            // The 2 other units sit on top of this dial: lifting loads, and runs for a hybrid plan. No Metric | Imperial here: the
+            // height step has it, and a preset tapped here would undo the ft in she just chose there.
+            top={<div className="obx-more"><span>Lifting in {unitChip('load')}</span>{hybrid && <span>Runs in {unitChip('distance')}</span>}</div>}
+            unitPick={unitChip('weight')}
             onEnter={() => dialNext(weight, next)} />
         </Frame>
       )
@@ -360,7 +367,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
           <Dial key={`${goalDir}-${units.weight}`} value={lb ? kgToLb(g) : g} set={(v) => setGoalKg(lb ? lbToKg(v) : v)}
             min={lo} max={hi}
             step={lb ? 1 : 0.5} anchor={lb ? kgToLb(g) : g} unit={lb ? 'lb' : 'kg'} label="Goal weight" decimals={!lb}
-            top={<SystemSwitch units={units} set={setUnits} />}
+            unitPick={unitChip('weight')}
             onEnter={save}
             help={mp ? meetLineOf(draft, mp) : `${amount} to ${gain ? 'gain' : 'lose'}. About ${wks} week${wks === 1 ? '' : 's'} at ${paceTxt} a week.`} />
           {meetR && (
@@ -785,15 +792,21 @@ function LoadChart({ lp, hybrid, head }: { lp: LoadProjection; hybrid: boolean; 
 }
 
 // ---------------------------------------------------------------- Body: one number per screen
-/** Metric or Imperial, the chosen one cyan: one choice sets height, body weight, lifting loads and distance at once
- *  (Profile can change each one later). */
+/** Metric or Imperial, the chosen one cyan: one choice sets height, body weight, lifting loads and distance at once.
+ *  A mix of her own (ft in with kg, set on the dials) lights neither; a tap on one brings all 4 back to it. */
 function SystemSwitch({ units, set }: { units: AllUnits; set: (u: AllUnits) => void }) {
-  const sys = units.weight === 'lb' ? 'imperial' : 'metric'
-  return <UnitSwitch value={sys} set={(x) => set({ ...(x === 'imperial' ? IMPERIAL : METRIC) })} items={[['metric', 'Metric'], ['imperial', 'Imperial']]} label="Units" />
+  const sys = systemOf(units)
+  return (
+    <div className="obx-sys">
+      <UnitSwitch value={sys === 'mixed' ? null : sys} set={(x) => set(presetUnits(x))} items={[['metric', 'Metric'], ['imperial', 'Imperial']]} label="Units" />
+      {/* a mix of her own (ft in with kg, say): neither preset is lit, and the hint says why */}
+      {sys === 'mixed' && <span className="obx-mix">Your own mix</span>}
+    </div>
+  )
 }
 
-/** Two units side by side, the chosen one cyan (a radio pair). */
-function UnitSwitch<T extends string>({ value, set, items, label }: { value: T; set: (v: T) => void; items: [T, string][]; label: string }) {
+/** Two units side by side, the chosen one cyan (a radio pair). null: neither. */
+function UnitSwitch<T extends string>({ value, set, items, label }: { value: T | null; set: (v: T) => void; items: [T, string][]; label: string }) {
   return (
     <div className="obx-units" role="radiogroup" aria-label={label}>
       {items.map(([k, t]) => (
@@ -804,10 +817,11 @@ function UnitSwitch<T extends string>({ value, set, items, label }: { value: T; 
 }
 
 /** A big number with − and + (hold to repeat). Empty until the first tap, which lands on `anchor`; the number is typed too.
- *  ftin: the value is in inches and shows as 2 fields, feet and inches. top: the unit switch, over the number. */
-function Dial({ value, set, min, max, step, anchor, unit, label, help, decimals, ftin, top, onEnter }: {
+ *  ftin: the value is in inches and shows as 2 fields, feet and inches. top: the system switch, over the number.
+ *  unitPick: this dial's own unit chip (cm | ft in, kg | lb), under the number. */
+function Dial({ value, set, min, max, step, anchor, unit, label, help, decimals, ftin, top, unitPick, onEnter }: {
   value: number | null; set: (v: number) => void; min: number; max: number; step: number; anchor: number; unit: string; label: string
-  help?: ReactNode; decimals?: boolean; ftin?: boolean; top?: ReactNode; onEnter?: () => void
+  help?: ReactNode; decimals?: boolean; ftin?: boolean; top?: ReactNode; unitPick?: ReactNode; onEnter?: () => void
 }) {
   const [txt, setTxt] = useState<string | null>(null)
   const [ftTxt, setFtTxt] = useState<[string, string] | null>(null) // feet and inches while she types
@@ -869,6 +883,7 @@ function Dial({ value, set, min, max, step, anchor, unit, label, help, decimals,
           <span className="u">{unit}</span>
         </label>
       )}
+      {unitPick}
       <p className="help">{help ?? ' '}</p>
       <div className="ctl">
         <button aria-label={`${step} ${unitName} less`} {...press(-1)}><Icon n="minus" s={26} /></button>

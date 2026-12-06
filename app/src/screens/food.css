@@ -131,6 +131,7 @@ p.fd-credit { color: var(--muted); text-decoration: none; }
 
 /* ---------- Weekly weigh-ins (screens/Weight.tsx, samples 04, 04b, 04c) ---------- */
 .wt-in { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+.wt-side { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .wt-field { flex: none; display: flex; align-items: baseline; gap: 6px; width: 140px; height: 64px; padding: 0 14px; border-radius: 16px; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--hair); align-items: center; }
 .wt-field:focus-within { box-shadow: inset 0 0 0 2px var(--cyan); }
 .wt-field input { flex: 1; min-width: 0; width: 100%; border: 0; outline: 0; background: none; color: var(--ink); caret-color: var(--cyan); text-align: right; font: 700 34px/1 var(--display); font-stretch: var(--wdth-num); font-variant-numeric: tabular-nums; }

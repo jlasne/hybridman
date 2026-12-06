@@ -8,9 +8,10 @@ import { byId, isPerHand, type Exercise } from '../data/exercises'
 import { iso, todayLocal } from '../engine/dates'
 import { suggest } from '../engine/progress'
 import type { MaxEntry, PlannedSession } from '../engine/types'
-import { fmtLoad, loadFrom, loadIn, loadLabel, loadUnitOf, type LoadUnit } from '../engine/units'
+import { fmtLoad, loadFrom, loadIn, loadOnStep, loadUnitOf, type LoadUnit } from '../engine/units'
 import { useStore } from '../store'
 import { Icon, haptic } from './kit'
+import { UnitChip } from './UnitChip'
 
 /** The rep chips of a "best set" question. 5 is preselected. */
 export const REPS = [1, 3, 5, 8]
@@ -125,7 +126,8 @@ export function MaxAsk({ session, ids }: { session: PlannedSession; ids: string[
               <span style={{ fontWeight: 700 }}>Your heaviest recent set on {ex.name}?</span>
               <div className="row gap-12">
                 <KgStepper value={v.w == null ? null : loadIn(v.w, lu)} step={step} first={anchor(ex, lu)} max={LOAD_MAX[lu]} label={`${ex.name} weight`} onChange={(w) => put(id, { w: w == null ? null : loadFrom(w, lu) })} />
-                <span className="small muted">{loadLabel(lu, perHand)}</span>
+                {perHand && <span className="small muted">/ hand</span>}
+                <UnitChip dim="load" onSwitch={(nu) => { if (v.w != null) put(id, { w: loadOnStep(v.w, nu, kgStep(ex, nu)) }) }} />
               </div>
               <div className="row gap-8" role="group" aria-label={`${ex.name} reps`}>
                 {REPS.map((n) => (

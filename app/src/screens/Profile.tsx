@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon, Qty, Sheet, Stepper, haptic, type IconName } from '../ui/kit'
+import { UnitChip, useUnits } from '../ui/UnitChip'
 import { HEALTH_LABEL, HEALTH_NONE, bodyPatch, checkInDueDate, deleteBodyPatch, doctorOkPatch, freezePatch, fuelTarget, healthPatch, migrateFuel, type FuelPatch } from '../engine/fuel'
 import { type Activity } from '../engine/nutrition'
 import { HealthForm, NutritionNote } from '../ui/HealthForm'
@@ -20,7 +21,7 @@ import { ampm, usTimes } from '../ui/coachText'
 import { GLOSSARY } from '../data/glossary'
 import { fmtDate, parseIso } from '../engine/dates'
 import { SAME } from '../engine/target'
-import { IMPERIAL, METRIC, cmToIn, fmtPaceU, fmtFtIn, inToCm, kgToLb, lbToKg, systemOf, unitsOf, UNITS_NOTE } from '../engine/units'
+import { IMPERIAL, METRIC, cmToIn, fmtPaceU, fmtFtIn, inToCm, kgToLb, lbToKg, systemOf, unitsOf } from '../engine/units'
 import { GoalSheet, bodyDir, focusLabel, type GoalKind } from '../ui/GoalSheet'
 import './profile.css'
 
@@ -110,8 +111,10 @@ export default function Profile() {
   // Units (engine/units.ts): Metric or Imperial in one tap, then each dimension on its own (height, body weight, lifting
   // loads, distance and pace). Storage stays metric: every screen reads the profile, so a change shows everywhere at once.
   const un = unitsOf(p)
-  // a units choice of her own retires the one-time units notice on Today (it never comes back on a later switch)
-  const setUnits = (x: Partial<Units>) => { haptic.pick(); d({ t: 'patch', p: { units: { ...un, ...x } } }); d({ t: 'dismiss', key: UNITS_NOTE }) }
+  // a units choice of her own retires the one-time units notice on Today (it never comes back on a later switch); the
+  // unit chips on the other screens write through the same setter (ui/UnitChip.tsx useUnits)
+  const { setUnits: putUnits } = useUnits()
+  const setUnits = (x: Partial<Units>) => { haptic.pick(); putUnits({ ...un, ...x }) }
   const sys = systemOf(un)
   const lb = un.weight === 'lb', ftin = un.height === 'ftin'
   const dir = bodyDir(p.body)
@@ -200,7 +203,7 @@ export default function Profile() {
                 <>
                   <div className="row between">
                     {p.fiveK != null ? <Qty size="s" v={fmtClock(p.fiveK)} /> : <span className="pf-line">Slide to set</span>}
-                    {p.fiveK != null && <span className="pf-line">{fmtPaceU(p.fiveK / 5, un.distance)}</span>}
+                    {p.fiveK != null && <span className="pf-line u-lbl">{fmtPaceU(p.fiveK / 5, un.distance)}<UnitChip dim="distance" /></span>}
                   </div>
                   <input className="slider" type="range" min={900} max={2700} step={15} value={p.fiveK ?? 1650} aria-label="5K time" aria-valuetext={p.fiveK != null ? fmtClock(p.fiveK) : 'Not set'} style={{ ['--p' as string]: ((p.fiveK ?? 1650) - 900) / 1800 }} onChange={(e) => d({ t: 'patch', p: { fiveK: +e.target.value } })} />
                 </>
@@ -222,16 +225,16 @@ export default function Profile() {
           {/* Age 16 to 80, the onboarding's range */}
           <BodyRow icon="age" label="Age" u="years"><Stepper label="Age" value={bd.age ?? null} step={1} placeholder="Add" onChange={(v) => setBody({ age: num(first(bd.age, v, 1, 30), 16, 80) })} /></BodyRow>
           {ftin ? (
-            <BodyRow icon="height" label="Height" sub={bd.heightCm ? fmtFtIn(cmToIn(bd.heightCm)) : undefined} u="in">
+            <BodyRow icon="height" label="Height" sub={bd.heightCm ? fmtFtIn(cmToIn(bd.heightCm)) : undefined} u={<><span className="u pf-in">in</span><UnitChip dim="height" /></>}>
               <Stepper label="Height" value={bd.heightCm ? cmToIn(bd.heightCm) : null} step={1} placeholder="Add" onChange={(v) => { const x = num(first(bd.heightCm ? cmToIn(bd.heightCm) : undefined, v, 1, bd.sex === 'female' ? 65 : 69), 48, 90); setBody({ heightCm: x == null ? undefined : inToCm(x) }) }} />
             </BodyRow>
           ) : (
-            <BodyRow icon="height" label="Height" u="cm"><Stepper label="Height" value={bd.heightCm ?? null} step={1} placeholder="Add" onChange={(v) => setBody({ heightCm: num(first(bd.heightCm, v, 1, bd.sex === 'female' ? 165 : 175), 120, 230) })} /></BodyRow>
+            <BodyRow icon="height" label="Height" u={<UnitChip dim="height" />}><Stepper label="Height" value={bd.heightCm ?? null} step={1} placeholder="Add" onChange={(v) => setBody({ heightCm: num(first(bd.heightCm, v, 1, bd.sex === 'female' ? 165 : 175), 120, 230) })} /></BodyRow>
           )}
           {lb ? (
-            <BodyRow icon="weight" label="Weight" u="lb"><Stepper label="Weight" value={bd.weightKg ? kgToLb(bd.weightKg) : null} step={1} placeholder="Add" onChange={(v) => { const x = num(first(bd.weightKg ? kgToLb(bd.weightKg) : undefined, v, 1, bd.sex === 'female' ? 143 : 165), 66, 550); setBody({ weightKg: x == null ? undefined : lbToKg(x) }) }} /></BodyRow>
+            <BodyRow icon="weight" label="Weight" u={<UnitChip dim="weight" />}><Stepper label="Weight" value={bd.weightKg ? kgToLb(bd.weightKg) : null} step={1} placeholder="Add" onChange={(v) => { const x = num(first(bd.weightKg ? kgToLb(bd.weightKg) : undefined, v, 1, bd.sex === 'female' ? 143 : 165), 66, 550); setBody({ weightKg: x == null ? undefined : lbToKg(x) }) }} /></BodyRow>
           ) : (
-            <BodyRow icon="weight" label="Weight" u="kg"><Stepper label="Weight" value={bd.weightKg ?? null} step={0.5} decimals={1} placeholder="Add" onChange={(v) => setBody({ weightKg: num(first(bd.weightKg, v, 0.5, bd.sex === 'female' ? 65 : 75), 30, 250, 0.5) })} /></BodyRow>
+            <BodyRow icon="weight" label="Weight" u={<UnitChip dim="weight" />}><Stepper label="Weight" value={bd.weightKg ?? null} step={0.5} decimals={1} placeholder="Add" onChange={(v) => setBody({ weightKg: num(first(bd.weightKg, v, 0.5, bd.sex === 'female' ? 65 : 75), 30, 250, 0.5) })} /></BodyRow>
           )}
           <p className="pf-line pf-foot">{bodyDone(bd) || !Object.keys(bd).length ? `Stays on this phone. ${SAME}` : 'Add sex, age, height and weight to save.'}</p>
         </div>
@@ -527,13 +530,14 @@ function Section({ t, children }: { t: string; children: ReactNode }) {
 }
 
 /** One body number: icon, label, stepper, unit. */
-function BodyRow({ icon, label, sub, u, children }: { icon: IconName; label: string; sub?: string; u: string; children: ReactNode }) {
+/** u: the unit, a word ("years") or the unit chip (height, weight: switches the unit app-wide). */
+function BodyRow({ icon, label, sub, u, children }: { icon: IconName; label: string; sub?: string; u: ReactNode; children: ReactNode }) {
   return (
     <div className="pf-row">
       <span className="ico-circle sm"><Icon n={icon} s={18} /></span>
       <span className="lbl">{label}{sub && <span className="sub">{sub}</span>}</span>
       {children}
-      <span className="u">{u}</span>
+      {typeof u === 'string' ? <span className="u">{u}</span> : u}
     </div>
   )
 }

@@ -102,6 +102,21 @@ export const systemOf = (u: AllUnits): 'metric' | 'imperial' | 'mixed' => {
   const same = (x: AllUnits) => x.height === u.height && x.weight === u.weight && x.load === u.load && x.distance === u.distance
   return same(METRIC) ? 'metric' : same(IMPERIAL) ? 'imperial' : 'mixed'
 }
+/** One dimension of the units (v1.8 beta 11): each one changes on its own, from onboarding, Profile or a unit chip. */
+export type UnitDim = keyof AllUnits
+/** The two values of each dimension, metric first. */
+export const UNIT_PAIRS: { [K in UnitDim]: [AllUnits[K], AllUnits[K]] } = { height: ['cm', 'ftin'], weight: ['kg', 'lb'], load: ['kg', 'lb'], distance: ['km', 'mi'] }
+/** The short label of a unit value: "cm", "ft in", "kg", "lb", "km", "mi". */
+export const unitText = (v: string) => (v === 'ftin' ? 'ft in' : v)
+/** The units with one dimension set, the 3 others kept exactly (a chip or a dial never flips the others). */
+export const withUnit = <K extends UnitDim>(u: AllUnits, dim: K, v: AllUnits[K]): AllUnits => ({ ...u, [dim]: v })
+/** The units with one dimension switched to its other value. */
+export const flipUnit = (u: AllUnits, dim: UnitDim): AllUnits => {
+  const [a, b] = UNIT_PAIRS[dim]
+  return withUnit(u, dim, (u[dim] === a ? b : a) as AllUnits[typeof dim])
+}
+/** The preset of a system choice (Metric or Imperial): all 4 at once. */
+export const presetUnits = (sys: 'metric' | 'imperial'): AllUnits => ({ ...(sys === 'imperial' ? IMPERIAL : METRIC) })
 export const loadUnitOf = (p: Pick<Profile, 'units' | 'body'> | null | undefined): LoadUnit => unitsOf(p).load
 
 // ---------- Body ----------
@@ -119,6 +134,9 @@ export const lbToKgExact = (lb: number) => lb / LB_PER_KG
 export const loadIn = (kg: number, u: LoadUnit) => (u === 'lb' ? Math.round(kg * LB_PER_KG * 2) / 2 : +kg.toFixed(2))
 /** A number she entered in her unit -> kg for storage. */
 export const loadFrom = (v: number, u: LoadUnit) => (u === 'lb' ? lbToKgExact(v) : v)
+/** A typed load moved to a new unit on its step (v1.8 beta 11, a unit chip): 225 lb reads 102.5 kg, not 102.06, and
+ *  goes back to 225 lb. Values in and out are kg. */
+export const loadOnStep = (kg: number, u: LoadUnit, step: number) => loadFrom(Math.max(step, Math.round(loadIn(kg, u) / step) * step), u)
 /** "100 kg", "102.5 kg", "225 lb". */
 export const fmtLoad = (kg: number, u: LoadUnit) => (u === 'lb' ? `${loadIn(kg, 'lb')} lb` : `${+kg.toFixed(1)} kg`)
 /** An estimated max (a computed number, not a typed set): whole lb, or kg to 0.1 as before. */
@@ -314,6 +332,16 @@ export const paceNum = (secPerKm: number, u: DistUnit, target = false) => {
 export const fmtPaceU = (secPerKm: number, u: DistUnit, target = false) => `${paceNum(secPerKm, u, target)} /${u}`
 /** In a sentence: "5:30 per km", "8:50 per mile". */
 export const pacePer = (secPerKm: number, u: DistUnit, target = false) => `${paceNum(secPerKm, u, target)} ${perDist(u)}`
+/** v1.8 beta 11: the paces named in a sentence built in one unit ("5:30 per km"), read in another ("8:50 per mile"). A run's
+ *  coach copy is written once, when the session opens; a unit chip tapped on the run screen reads it in the new unit.
+ *  Convert from the original text each time (a mile target is rounded to 5 s). */
+export const repaceText = (text: string, from: DistUnit, to: DistUnit) => {
+  if (from === to) return text
+  return text.replace(new RegExp(`(\\d+):(\\d{2}) ${perDist(from)}`, 'g'), (_, m: string, sec: string) => {
+    const perFrom = +m * 60 + +sec
+    return pacePer(from === 'mi' ? perFrom / KM_PER_MI : perFrom, to, true)
+  })
+}
 /** A pace delta (seconds per km, positive) in her unit: "0:12" per km is "0:19" per mile. */
 export const paceDelta = (secPerKm: number, u: DistUnit) => paceNum(secPerKm, u)
 
