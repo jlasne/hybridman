@@ -14,8 +14,8 @@ import { RACE_LABEL, RACE_TRAINS } from '../engine/coach'
 import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup } from '../data/exercises'
 import { APP_STORE, SOURCE_ASK, SOURCE_LABEL, inferExperience, loadProjection, sourceSave, weeklyTime, weeksAway, type LoadProjection, type SourcePick } from '../engine/onboarding'
 import { anchorOf, makeTarget, targetChoices, targetEffect, targetKinds } from '../engine/target'
-import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, TargetKind, TargetWeeks, Units } from '../engine/types'
-import { cmToIn, defaultUnits, inToCm, kgToLb, lbToKg } from '../engine/units'
+import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, TargetKind, TargetWeeks } from '../engine/types'
+import { IMPERIAL, LB_PER_KG, METRIC, cmToIn, defaultUnits, inToCm, kgToLb, lbToKg, type AllUnits } from '../engine/units'
 import { applyFuel, checkInPatch, fuelTarget, healthStart, makeWeightPatch, startNutrition, type CheckInResult, type HealthPick } from '../engine/fuel'
 import { ADULT_AGE, MODE_BAND, goalAllowed, goalPace, meetLineOf, meetPreview, meetRace } from '../engine/nutrition'
 import { HealthChoices, NutritionNote } from '../ui/HealthForm'
@@ -77,7 +77,9 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [goalKg, setGoalKg] = useState<number | null>(null) // the dial's goal, kept only with lose or gain
   const [makeWeight, setMakeWeight] = useState(false) // R15: the goal weight is a weight class for her dated meet
   const [dropT, setDropT] = useState<TargetKind | null>(null) // a target the weight goal pulled against: dropped, said on the dial
-  const [units, setUnits] = useState<Units>(() => defaultUnits()) // display only: the numbers are stored in cm and kg
+  // One choice, Metric or Imperial (default from the phone's region), sets all 4 units: height, body weight, lifting loads,
+  // distance and pace. Display only: the numbers are stored in cm and kg. Profile changes each one on its own later.
+  const [units, setUnits] = useState<AllUnits>(() => defaultUnits())
   const [health, setHealth] = useState<HealthPick>(null) // the health screen: null = nothing picked, [] = "None of these"
   const [checkIn, setCheckIn] = useState<CheckInResult | null>(null) // the under-fueling check-in, when the engine asks it
   const [source, setSource] = useState<SourcePick | null>(null)
@@ -285,7 +287,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
         <Frame {...common} title={<>How <em>tall</em> are you?</>} foot={dial(height, next)}>
           <Dial key={units.height} value={height == null ? null : ft ? cmToIn(height) : height} set={(v) => setHeight(ft ? inToCm(v) : v)}
             min={ft ? 51 : 130} max={ft ? 87 : 220} step={1} anchor={ft ? cmToIn(anchorCm) : anchorCm} unit={ft ? 'in' : 'cm'} label="Height" ftin={ft}
-            top={<UnitSwitch value={units.height} set={(h) => setUnits({ ...units, height: h })} items={[['cm', 'cm'], ['ftin', 'ft in']]} label="Height unit" />}
+            top={<SystemSwitch units={units} set={setUnits} />}
             onEnter={() => dialNext(height, next)} />
         </Frame>
       )
@@ -298,7 +300,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
         <Frame {...common} title={<>What do you <em>weigh</em>?</>} foot={dial(weight, next)}>
           <Dial key={units.weight} value={weight == null ? null : lb ? kgToLb(weight) : weight} set={(v) => { setWeight(lb ? lbToKg(v) : v); setGoalKg(null) }}
             min={lb ? 77 : 35} max={lb ? 551 : 250} step={lb ? 1 : 0.5} anchor={lb ? kgToLb(anchorKg) : anchorKg} unit={lb ? 'lb' : 'kg'} label="Weight" decimals={!lb}
-            top={<UnitSwitch value={units.weight} set={(w) => setUnits({ ...units, weight: w })} items={[['kg', 'kg'], ['lb', 'lb']]} label="Weight unit" />}
+            top={<SystemSwitch units={units} set={setUnits} />}
             onEnter={() => dialNext(weight, next)} />
         </Frame>
       )
@@ -345,7 +347,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       const amount = lb ? `${Math.abs(kgToLb(g) - wLb)} lb` : `${Math.abs(diffKg)} kg`
       // The pace the plan starts at: "About 18 weeks at 1 lb a week"
       const pace = goalPace(draft, w, gain ? 'gain' : 'lose')
-      const paceTxt = lb ? `${Math.round(pace * 2.20462 * 10) / 10} lb` : `${Math.round(pace * 10) / 10} kg`
+      const paceTxt = lb ? `${Math.round(pace * LB_PER_KG * 10) / 10} lb` : `${Math.round(pace * 10) / 10} kg`
       const wks = Math.max(1, Math.ceil(Math.abs(diffKg) / pace))
       // R15: a dated powerlifting or streetlifting meet offers one switch, "Make weight for my meet". On: the help line says
       // whether a safe pace reaches the class weight by then (a week before the meet), or names a heavier class or a later meet
@@ -358,7 +360,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
           <Dial key={`${goalDir}-${units.weight}`} value={lb ? kgToLb(g) : g} set={(v) => setGoalKg(lb ? lbToKg(v) : v)}
             min={lo} max={hi}
             step={lb ? 1 : 0.5} anchor={lb ? kgToLb(g) : g} unit={lb ? 'lb' : 'kg'} label="Goal weight" decimals={!lb}
-            top={<UnitSwitch value={units.weight} set={(x) => setUnits({ ...units, weight: x })} items={[['kg', 'kg'], ['lb', 'lb']]} label="Weight unit" />}
+            top={<SystemSwitch units={units} set={setUnits} />}
             onEnter={save}
             help={mp ? meetLineOf(draft, mp) : `${amount} to ${gain ? 'gain' : 'lose'}. About ${wks} week${wks === 1 ? '' : 's'} at ${paceTxt} a week.`} />
           {meetR && (
@@ -590,7 +592,7 @@ type RaceFam = 'hybrid' | 'run' | 'powerlifting' | 'streetlifting' | 'physique' 
 /** img: Diogo's poster on the photo tiles (4 answers or fewer: the strength-only list). */
 const RACE_FAMS: { f: RaceFam; icon: IconName; t: string; kind?: RaceKind; kinds?: [RaceKind, string][]; img?: string }[] = [
   { f: 'hybrid', icon: 'flag', t: 'HYROX, ATHX or DEKA', kinds: [['hyrox', 'HYROX'], ['athx', 'ATHX'], ['deka-fit', 'DEKA FIT'], ['deka-mile', 'DEKA MILE'], ['deka-strong', 'DEKA STRONG']] },
-  { f: 'run', icon: 'run', t: 'Running race', kinds: [['5k', '5 km'], ['10k', '10 km'], ['half', 'Half'], ['marathon', 'Marathon']] },
+  { f: 'run', icon: 'run', t: 'Running race', kinds: [['5k', '5K'], ['10k', '10K'], ['half', 'Half'], ['marathon', 'Marathon']] },
   { f: 'powerlifting', icon: 'dumbbell', t: 'Powerlifting meet', kind: 'powerlifting', img: '/media/ex/back-squat.jpg' },
   { f: 'streetlifting', icon: 'fist', t: 'Streetlifting meet', kind: 'streetlifting', img: '/media/ex/pull-up.jpg' },
   { f: 'physique', icon: 'physique', t: 'Physique show', kind: 'physique', img: '/media/ex/lateral-raise.jpg' },
@@ -667,7 +669,7 @@ function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picke
 
 // ---------------------------------------------------------------- Target (no competition)
 const TARGET_ICON: Record<TargetKind, IconName> = { heavier: 'lift', faster: 'bolt', longer: 'run', muscle: 'fist', fat: 'flame', consistent: 'calendar' }
-const TARGET_ROW: Record<TargetKind, string> = { heavier: 'Lift heavier', faster: 'Run faster (5 km)', longer: 'Run longer', muscle: 'Build muscle', fat: 'Lose fat', consistent: 'Stay consistent' }
+const TARGET_ROW: Record<TargetKind, string> = { heavier: 'Lift heavier', faster: 'Run faster (5K)', longer: 'Run longer', muscle: 'Build muscle', fat: 'Lose fat', consistent: 'Stay consistent' }
 
 function TargetStep({ leaving, dir, p, kind, weeks, today, startDate, onKind, onWeeks, onNext }: Common & {
   p: Profile; kind: TargetKind | null; weeks: TargetWeeks | null; today: Date; startDate: string
@@ -783,6 +785,13 @@ function LoadChart({ lp, hybrid, head }: { lp: LoadProjection; hybrid: boolean; 
 }
 
 // ---------------------------------------------------------------- Body: one number per screen
+/** Metric or Imperial, the chosen one cyan: one choice sets height, body weight, lifting loads and distance at once
+ *  (Profile can change each one later). */
+function SystemSwitch({ units, set }: { units: AllUnits; set: (u: AllUnits) => void }) {
+  const sys = units.weight === 'lb' ? 'imperial' : 'metric'
+  return <UnitSwitch value={sys} set={(x) => set({ ...(x === 'imperial' ? IMPERIAL : METRIC) })} items={[['metric', 'Metric'], ['imperial', 'Imperial']]} label="Units" />
+}
+
 /** Two units side by side, the chosen one cyan (a radio pair). */
 function UnitSwitch<T extends string>({ value, set, items, label }: { value: T; set: (v: T) => void; items: [T, string][]; label: string }) {
   return (

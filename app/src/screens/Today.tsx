@@ -25,6 +25,7 @@ import { askReminderPermission, daysSince, DEFAULT_REMINDERS, native, notifPermi
 import { weekReview } from '../engine/review'
 import { openSupport, supportAvailable, useSupportUnread } from '../support'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
+import { distNum, distUnitOf } from '../engine/units'
 import { useBack } from '../back'
 import './today.css'
 
@@ -461,40 +462,43 @@ function Banner({ icon, t, sub, tone, onOpen, act, onClose, closeLabel }: {
 /** "Wed", "Wed and Fri", "Wed, Fri and Sun". */
 const listDays = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
 
-/** The session in numbers: its time, then exercises or kilometres. */
+/** The session in numbers: its time, then exercises or distance (km or mi). */
 function SessionQty({ x }: { x: PlannedSession }) {
+  const du = distUnitOf(useStore().s.profile)
   return (
     <div className="td-qtys">
       {x.durationMin >= 60 ? <Qty v={fmtDur(x.durationMin, 5)} size="m" /> : <Qty v={x.durationMin} u="min" size="m" />}
-      {x.run ? <Qty v={+x.run.distanceKm.toFixed(1)} u="km" size="m" /> : <Qty v={x.exercises.length} u={x.exercises.length === 1 ? 'exercise' : 'exercises'} size="m" />}
+      {x.run ? <Qty v={distNum(x.run.distanceKm, du)} u={du} size="m" /> : <Qty v={x.exercises.length} u={x.exercises.length === 1 ? 'exercise' : 'exercises'} size="m" />}
     </div>
   )
 }
 
-/** What she logged today: minutes, then sets or kilometres. */
+/** What she logged today: minutes, then sets or distance (km or mi). */
 function LogQty({ logs }: { logs: Log[] }) {
   // 1 min at least, as the summary shows it: a session logged in seconds still took a minute
   const min = Math.max(logs.length ? 1 : 0, Math.round(logs.reduce((a, l) => a + l.durationSec, 0) / 60))
   const sets = logs.reduce((a, l) => a + (l.type === 'strength' ? l.exercises.reduce((b, e) => b + e.sets.filter((x) => x.done).length, 0) : 0), 0)
   const km = logs.reduce((a, l) => a + (l.type === 'run' ? l.distanceKm : 0), 0)
+  const du = distUnitOf(useStore().s.profile)
   return (
     <div className="td-qtys">
       {min >= 60 ? <Qty v={fmtDur(min)} size="m" /> : <Qty v={min} u="min" size="m" />}
       {sets > 0 && <Qty v={sets} u={sets === 1 ? 'set' : 'sets'} size="m" />}
-      {km > 0 && <Qty v={+km.toFixed(1)} u="km" size="m" />}
+      {km > 0 && <Qty v={distNum(km, du)} u={du} size="m" />}
     </div>
   )
 }
 
 /** The next session, as a row inside the hero: its photo, when, its name and time. Opens its preview. */
 function NextRow({ x, label, onOpen }: { x: PlannedSession; label: string; onOpen: () => void }) {
+  const du = distUnitOf(useStore().s.profile)
   return (
     <button className="td-next" onClick={onOpen}>
       <img src={poster(x)} alt="" />
       <span className="grow stack">
         <span className="td-next-when">Next · {label}</span>
         <span className="tile-title">{x.title}</span>
-        <span className="tile-sub">{fmtDur(x.durationMin, 5)} · {x.run ? `${+x.run.distanceKm.toFixed(1)} km` : `${x.exercises.length} ${x.exercises.length === 1 ? 'exercise' : 'exercises'}`}</span>
+        <span className="tile-sub">{fmtDur(x.durationMin, 5)} · {x.run ? `${distNum(x.run.distanceKm, du)} ${du}` : `${x.exercises.length} ${x.exercises.length === 1 ? 'exercise' : 'exercises'}`}</span>
       </span>
       <Icon n="chevron" s={16} />
     </button>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Icon, Why, haptic } from '../ui/kit'
 import { byId, PATTERN_LABEL, type Pattern } from '../data/exercises'
-import { addDays, dateOf, fmtClock, fmtDay, fmtPace, fmtShort, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
+import { addDays, dateOf, fmtClock, fmtDay, fmtShort, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
 import { ZONE_INFO, zoneText } from '../engine/hr'
 import { distanceBests, liftSeries, loggedExercises, maxTrend, repBests, repBlocks, repTrend, topTrend, runsWithoutHr, zonePaces, type TrendPoint } from '../engine/perf'
 import { blockNum, weekPlan } from '../engine/plan'
@@ -12,6 +12,7 @@ import { exportCsv } from '../native'
 import { useStore } from '../store'
 import { useBack } from '../back'
 import './performance.css'
+import { LB_PER_KG, distNum, distUnitOf, loadUnitOf, paceLabel, paceNum, paceSec, type LoadUnit } from '../engine/units'
 
 type View = 'lifts' | 'zones' | 'distances'
 type Period = 28 | 91 | 365 | 0
@@ -109,6 +110,7 @@ function ExportBtn({ name, header, rows }: { name: string; header: string[]; row
 // ---------- Exercises ----------
 function Lifts({ onOpen }: { onOpen: (id: string) => void }) {
   const { s } = useStore()
+  const lu = loadUnitOf(s.profile)
   const [q, setQ] = useState('')
   const [pat, setPat] = useState<Pattern | null>(null)
   const all = useMemo(() => loggedExercises(s.logs), [s.logs])
@@ -126,7 +128,7 @@ function Lifts({ onOpen }: { onOpen: (id: string) => void }) {
         {list.map(({ exId, sessions, last }) => {
           const w = byId(exId).loadType === 'weight'
           // The same line as the lift screen (review F13): from the start number when there is one, whole kg on an estimate
-          const h = liftHead(s.profile!, s.logs, exId, w)
+          const h = liftHead(s.profile!, s.logs, exId, w, lu)
           if (!h) return null
           const ch = h.ch
           return (
@@ -136,8 +138,8 @@ function Lifts({ onOpen }: { onOpen: (id: string) => void }) {
                 <span className="small muted">{sessions} session{sessions > 1 ? 's' : ''} · last {short(last)}</span>
               </div>
               <div className="stack" style={{ alignItems: 'flex-end' }}>
-                <span className="num small">{h.cur}{w ? ' kg' : byId(exId).loadType === 'time' ? ' s' : ' reps'}</span>
-                {ch !== 0 && <span className={`small ${ch > 0 ? 'lime' : 'dim'}`}>{ch > 0 ? '+' : '−'}{+Math.abs(ch).toFixed(1)}{w ? ' kg' : byId(exId).loadType === 'time' ? ' s' : Math.abs(ch) === 1 ? ' rep' : ' reps'} {h.start ? 'on start number' : 'since start'}</span>}
+                <span className="num small">{h.cur}{w ? ` ${lu}` : byId(exId).loadType === 'time' ? ' s' : ' reps'}</span>
+                {ch !== 0 && <span className={`small ${ch > 0 ? 'lime' : 'dim'}`}>{ch > 0 ? '+' : '−'}{w ? fmtKg(Math.abs(ch), lu) : +Math.abs(ch).toFixed(1)}{w ? ` ${lu}` : byId(exId).loadType === 'time' ? ' s' : Math.abs(ch) === 1 ? ' rep' : ' reps'} {h.start ? 'on start number' : 'since start'}</span>}
               </div>
               <Icon n="chevron" s={14} />
             </button>
@@ -151,17 +153,18 @@ function Lifts({ onOpen }: { onOpen: (id: string) => void }) {
 
 /** The headline number of a move and its change, shared by the list and the lift screen: the estimated max (whole kg) from
  *  the start number, else the heaviest set, else the most reps in a set. null: nothing to show. */
-function liftHead(p: Profile, logs: Log[], exId: string, weighted: boolean): { cur: number; ch: number; start: boolean } | null {
+function liftHead(p: Profile, logs: Log[], exId: string, weighted: boolean, lu: LoadUnit): { cur: number; ch: number; start: boolean } | null {
   let pts: TrendPoint[] = [], whole = false
   if (weighted) {
     const mt = maxTrend(p, logs, exId)
     if (mt.pts.length) { pts = mt.pts; whole = true } else pts = topTrend(p, logs, exId).pts
+    pts = inU(pts, lu)
   } else pts = repTrend(p, logs, exId).pts
   if (!pts.length) {
     const series = liftSeries(logs, exId)
     if (!series.length) return null
     const last = series[series.length - 1]
-    return { cur: weighted ? last.top : last.most, ch: 0, start: false }
+    return { cur: weighted ? +fmtKg(toU(last.top, lu), lu) : last.most, ch: 0, start: false }
   }
   const r = (v: number) => (whole ? Math.round(v) : v)
   const cur = r(pts[pts.length - 1].v)
@@ -187,19 +190,24 @@ function nextWith(p: Profile, logs: Log[], weeks: Record<number, unknown>, exId:
 // ---------- One exercise (v1.8, samples 07 and 07b): best weight by reps and the estimated max for a lift; most reps
 // in one set and block vs block for pull-ups, dips and other bodyweight moves. Logged data only, strength in white,
 // deloads in blue, no lime (the screen has no next action). Bars start at 0.
-const fmtKg = (v: number) => `${+v.toFixed(1)}`
+/** A load already in her unit: lb on the half-pound grid (as every set reads), kg to 0.1. */
+const fmtKg = (v: number, lu: LoadUnit = 'kg') => (lu === 'lb' ? `${Math.round(v * 2) / 2}` : `${+v.toFixed(1)}`)
+// Loads come from the engine in kg; every tile converts them to her unit first (engine/units.ts), then formats.
+const toU = (kg: number, lu: LoadUnit) => (lu === 'lb' ? kg * LB_PER_KG : kg)
+const inU = (pts: TrendPoint[], lu: LoadUnit): TrendPoint[] => (lu === 'lb' ? pts.map((x) => ({ ...x, v: toU(x.v, lu) })) : pts)
 /** The header's change line, from the start number or the first session: "+13 kg on your start number", "+2 since Dec 7". */
 function deltaText(d: number, unit: string, first: TrendPoint) {
   const what = first.start ? 'your start number' : short(first.date)
   if (Math.abs(d) < 0.05) return `Same as ${what}`
-  if (d < 0) return `${fmtKg(-d)}${unit} under ${what}`
-  return `+${fmtKg(d)}${unit} ${first.start ? 'on' : 'since'} ${what}`
+  const lu: LoadUnit = unit.trim() === 'lb' ? 'lb' : 'kg'
+  if (d < 0) return `${fmtKg(-d, lu)}${unit} under ${what}`
+  return `+${fmtKg(d, lu)}${unit} ${first.start ? 'on' : 'since'} ${what}`
 }
 
 /** "+5 kg on last block." / "2.5 kg under last block." / "same as last block." A lower number is a gap, never a warning. */
-function vsLast(d: number) {
+function vsLast(d: number, lu: LoadUnit) {
   if (Math.abs(d) < 0.05) return <>same as last block.</>
-  return d > 0 ? <><b>+{fmtKg(d)} kg</b> on last block.</> : <><b>{fmtKg(-d)} kg</b> under last block.</>
+  return d > 0 ? <><b>+{fmtKg(d, lu)} {lu}</b> on last block.</> : <><b>{fmtKg(-d, lu)} {lu}</b> under last block.</>
 }
 
 /** "Back Squat" -> BACK + squat: the last word in serif italic (the one human word of the screen). */
@@ -214,7 +222,8 @@ function LiftDetail({ exId }: { exId: string }) {
   const { s } = useStore()
   const ex = byId(exId)
   const weighted = ex.loadType === 'weight'
-  const all = liftSeries(s.logs, exId)
+  const lu = loadUnitOf(s.profile)
+  const all = liftSeries(s.logs, exId, lu)
   const last = all[all.length - 1]
   const unit = ex.loadType === 'time' ? ' s' : ' reps'
   const next = useMemo(() => nextWith(s.profile!, s.logs, s.weeks, exId, last?.date), [s.profile, s.logs, s.weeks, exId, last?.date])
@@ -228,7 +237,7 @@ function LiftDetail({ exId }: { exId: string }) {
       {weighted ? <><RepBestsTile exId={exId} /><MaxTile exId={exId} /></> : <><RepTrendTile exId={exId} unit={unit} /><RepBlocksTile exId={exId} unit={unit} /></>}
       {/* Last / Next / Sessions (sample 07). The session list sits behind "All sessions", so the screen stays short (review U8) */}
       {last && <div className="tile pf-stats three">
-        <div><span className="pf-sub">Last</span><span className="qty q-s"><span className="num">{weighted ? fmtKg(last.set.w) : last.most}</span><span className="u">{weighted ? `kg x ${last.set.r}` : unit.trim()}</span></span><span className="pf-sub sm">{fmtDay(last.date)}</span></div>
+        <div><span className="pf-sub">Last</span><span className="qty q-s"><span className="num">{weighted ? fmtKg(toU(last.set.w, lu), lu) : last.most}</span><span className="u">{weighted ? `${lu} × ${last.set.r}` : unit.trim()}</span></span><span className="pf-sub sm">{fmtDay(last.date)}</span></div>
         <div><span className="pf-sub">Next</span><span className="qty q-s"><span className="num pf-next">{next ? (next.deload ? 'Deload' : short(next.date)) : 'None'}</span></span><span className="pf-sub sm">{next ? (next.deload ? short(next.date) : 'planned') : 'in 3 weeks'}</span></div>
         <div><span className="pf-sub">Sessions</span><span className="qty q-s"><span className="num">{all.length}</span></span><button className="pf-sub sm pf-all" onClick={() => { haptic.tap(); setList((x) => !x) }}>{list ? 'Hide' : 'All sessions'}</button></div>
       </div>}
@@ -239,12 +248,13 @@ function LiftDetail({ exId }: { exId: string }) {
             <div key={k} className="li pf-row">
               <span className="small muted" style={{ width: 56 }}>{short(x.date)}</span>
               <span className="grow small">Best set {x.best}{weighted ? '' : unit}</span>
-              <span className="small muted">{weighted ? `${x.volume.toLocaleString('en-US')} kg total` : `${x.reps}${unit} total`}</span>
+              <span className="small muted">{weighted ? `${Math.round(toU(x.volume, lu)).toLocaleString('en-US')} ${lu} total` : `${x.reps}${unit} total`}</span>
             </div>
           ))}
         </div>
         {all.length > 6 && <span className="tiny dim">{all.length - 6} older session{all.length > 7 ? 's' : ''} in the export.</span>}
-        <ExportBtn name={ex.name} header={['date', 'estimated_max_kg', 'heaviest_kg', 'volume_kg', 'total_reps', 'most_reps_in_a_set', 'best_set']} rows={all.map((x) => [x.date, x.e1rm, x.top, x.volume, x.reps, x.most, x.best])} />
+        <ExportBtn name={ex.name} header={['date', `estimated_max_${lu}`, `heaviest_${lu}`, `volume_${lu}`, 'total_reps', 'most_reps_in_a_set', 'best_set']}
+          rows={all.map((x) => [x.date, +toU(x.e1rm, lu).toFixed(1), +toU(x.top, lu).toFixed(1), Math.round(toU(x.volume, lu)), x.reps, x.most, x.best])} />
       </div>}
     </>
   )
@@ -252,7 +262,10 @@ function LiftDetail({ exId }: { exId: string }) {
 
 function RepBestsTile({ exId }: { exId: string }) {
   const { s } = useStore()
-  const d = repBests(s.profile!, s.logs, exId)
+  const lu = loadUnitOf(s.profile)
+  const d0 = repBests(s.profile!, s.logs, exId)
+  const cv = (b: { kg: number } | null) => (b ? { ...b, kg: toU(b.kg, lu) } : null)
+  const d = d0 && { ...d0, lead: { ...d0.lead, cur: cv(d0.lead.cur), last: cv(d0.lead.last) }, bars: d0.bars.map((b) => ({ ...b, cur: cv(b.cur), last: cv(b.last) })) }
   if (!d) return <div className="tile"><span className="tile-title">Best weight by reps</span><p className="pf-sub mt-4">Log a set with its weight: your best weight at each rep count shows here.</p></div>
   const { lead } = d
   const now = blockNum(weekIndexOf(s.profile!.startDate, todayLocal()))
@@ -262,8 +275,8 @@ function RepBestsTile({ exId }: { exId: string }) {
   return (
     <div className="tile">
       <div className="row between"><span className="tile-title">Best weight by reps</span>{d.last && <span className="pf-sub">This block vs last</span>}</div>
-      <p className="pf-sub mt-4">Best {lead.reps} rep{lead.reps > 1 ? 's' : ''}: <b>{fmtKg(head.kg)} kg</b>{lead.cur && lead.last ? <>, {vsLast(lead.cur.kg - lead.last.kg)}</> : '.'}</p>
-      <RepChart bars={d.bars} />
+      <p className="pf-sub mt-4">Best {lead.reps} rep{lead.reps > 1 ? 's' : ''}: <b>{fmtKg(head.kg, lu)} {lu}</b>{lead.cur && lead.last ? <>, {vsLast(lead.cur.kg - lead.last.kg, lu)}</> : '.'}</p>
+      <RepChart bars={d.bars} lu={lu} />
       <div className="pf-legend mt-8">
         <span><i className="pf-lg-fill" />{curLabel}</span>
         {d.last ? <span><i className="pf-lg-out" />{lastLabel}</span> : <span>Last block appears after your first deload.</span>}
@@ -272,14 +285,15 @@ function RepBestsTile({ exId }: { exId: string }) {
   )
 }
 
-function RepChart({ bars }: { bars: { reps: number; cur: { kg: number } | null; last: { kg: number } | null }[] }) {
+/** bars: values already in her unit (lu). */
+function RepChart({ bars, lu }: { bars: { reps: number; cur: { kg: number } | null; last: { kg: number } | null }[]; lu: LoadUnit }) {
   const W = 322, H = chartH(92, 128, 150), T = 22, B = 30
   const top = Math.max(...bars.flatMap((b) => [b.cur?.kg ?? 0, b.last?.kg ?? 0]))
   const max = top * 1.08 || 1
   const y = (v: number) => T + ((max - v) * (H - T - B)) / max // from 0: heights compare honestly
   const slot = W / bars.length, bw = Math.min(18, slot * 0.3)
   return (
-    <svg className="pf-chart mt-8" viewBox={`0 0 ${W} ${H}`} height={H} role="img" aria-label={bars.map((b) => `${b.reps} reps: ${b.cur ? fmtKg(b.cur.kg) + ' kg' : 'none'}${b.last ? `, last block ${fmtKg(b.last.kg)} kg` : ''}`).join('; ')}>
+    <svg className="pf-chart mt-8" viewBox={`0 0 ${W} ${H}`} height={H} role="img" aria-label={bars.map((b) => `${b.reps} reps: ${b.cur ? `${fmtKg(b.cur.kg, lu)} ${lu}` : 'none'}${b.last ? `, last block ${fmtKg(b.last.kg, lu)} ${lu}` : ''}`).join('; ')}>
       {bars.map((b, i) => {
         const cx = slot * i + slot / 2
         const both = b.cur && b.last
@@ -288,7 +302,7 @@ function RepChart({ bars }: { bars: { reps: number; cur: { kg: number } | null; 
           <g key={b.reps}>
             {b.last && <rect x={both ? cx - bw - 2 : cx - bw / 2} y={y(b.last.kg)} width={bw} height={Math.max(1, y(0) - y(b.last.kg))} rx={3} fill="none" stroke="#8A8F96" strokeWidth={1.5} />}
             {b.cur && <rect x={both ? cx + 2 : cx - bw / 2} y={y(b.cur.kg)} width={bw} height={Math.max(1, y(0) - y(b.cur.kg))} rx={3} fill="#fff" />}
-            <text x={cx} y={y(Math.max(b.cur?.kg ?? 0, b.last?.kg ?? 0)) - 7} textAnchor="middle" className={b.cur ? 'strong' : ''}>{fmtKg(label.kg)}</text>
+            <text x={cx} y={y(Math.max(b.cur?.kg ?? 0, b.last?.kg ?? 0)) - 7} textAnchor="middle" className={b.cur ? 'strong' : ''}>{fmtKg(label.kg, lu)}</text>
             <text x={cx} y={H - 12} textAnchor="middle" className="strong">{b.reps}</text>
           </g>
         )
@@ -301,21 +315,23 @@ function RepChart({ bars }: { bars: { reps: number; cur: { kg: number } | null; 
 
 function MaxTile({ exId }: { exId: string }) {
   const { s } = useStore()
-  const { pts, deloads, over10 } = maxTrend(s.profile!, s.logs, exId)
+  const lu = loadUnitOf(s.profile)
+  const mt = maxTrend(s.profile!, s.logs, exId)
+  const { deloads, over10 } = mt, pts = inU(mt.pts, lu)
   const left = [over10 ? 'sets over 10 reps' : '', deloads.length ? 'deload weeks' : ''].filter(Boolean).join(' and ')
   if (!pts.length && over10) return <TopTile exId={exId} />
   if (!pts.length) return <div className="tile"><span className="pf-sub">Estimated max</span><p className="pf-sub mt-4">Log a set of 1 to 10 reps outside a deload week: your estimated max starts here.</p></div>
   const cur = pts[pts.length - 1]
   const first = pts[0]
-  // An estimate in whole kg (review U22): no decimals that suggest a precision it does not have
-  const delta = pts.length > 1 ? deltaText(Math.round(cur.v) - Math.round(first.v), ' kg', first) : ''
+  // An estimate in whole kg or lb (review U22): no decimals that suggest a precision it does not have
+  const delta = pts.length > 1 ? deltaText(Math.round(cur.v) - Math.round(first.v), ` ${lu}`, first) : ''
   return (
     <div className="tile">
       <div className="row between" style={{ alignItems: 'flex-end', gap: 12 }}>
-        <div className="stack gap-4"><span className="pf-sub">Estimated max</span><span className="qty"><span className="num">{Math.round(cur.v)}</span><span className="u">kg</span></span></div>
+        <div className="stack gap-4"><span className="pf-sub">Estimated max</span><span className="qty"><span className="num">{Math.round(cur.v)}</span><span className="u">{lu}</span></span></div>
         {delta && <span className="pf-delta">{delta}</span>}
       </div>
-      <TrendChart pts={pts} deloads={deloads} />
+      <TrendChart pts={pts} deloads={deloads} lu={lu} />
       {pts.length < 2 && <p className="pf-sub mt-4">One more session outside a deload week and the line starts.</p>}
       <Legend start={first.start} deload={deloads.length > 0} startText="Your start number" />
       <p className="pf-sub sm mt-8">Estimated from your best set each session, not a tested max.{left ? ` ${left[0].toUpperCase()}${left.slice(1)} are left out.` : ''}</p>
@@ -326,16 +342,18 @@ function MaxTile({ exId }: { exId: string }) {
 /** A move only logged over 10 reps: no estimated max (Epley stops at 10), its heaviest set each session instead. */
 function TopTile({ exId }: { exId: string }) {
   const { s } = useStore()
-  const { pts, deloads } = topTrend(s.profile!, s.logs, exId)
+  const lu = loadUnitOf(s.profile)
+  const tt = topTrend(s.profile!, s.logs, exId)
+  const { deloads } = tt, pts = inU(tt.pts, lu)
   if (!pts.length) return null
   const cur = pts[pts.length - 1], first = pts[0]
   return (
     <div className="tile">
       <div className="row between" style={{ alignItems: 'flex-end', gap: 12 }}>
-        <div className="stack gap-4"><span className="pf-sub">Heaviest set</span><span className="qty"><span className="num">{fmtKg(cur.v)}</span><span className="u">kg</span></span></div>
-        {pts.length > 1 && <span className="pf-delta">{deltaText(cur.v - first.v, ' kg', first)}</span>}
+        <div className="stack gap-4"><span className="pf-sub">Heaviest set</span><span className="qty"><span className="num">{fmtKg(cur.v, lu)}</span><span className="u">{lu}</span></span></div>
+        {pts.length > 1 && <span className="pf-delta">{deltaText(cur.v - first.v, ` ${lu}`, first)}</span>}
       </div>
-      <TrendChart pts={pts} deloads={deloads} />
+      <TrendChart pts={pts} deloads={deloads} lu={lu} />
       {pts.length < 2 && <p className="pf-sub mt-4">One more session outside a deload week and the line starts.</p>}
       <Legend deload={deloads.length > 0} startText="" />
       <p className="pf-sub sm mt-8">Your sets here are over 10 reps, so no estimated max. Log a set of 10 reps or fewer to start one.</p>
@@ -355,7 +373,7 @@ function Legend({ start, deload, startText }: { start?: boolean; deload: boolean
 
 /** One point per session on a time axis, a cut axis (a line, not bars), the start number hollow, the best ringed, deload
  *  sessions as blue ticks on the axis. */
-function TrendChart({ pts, deloads, step }: { pts: TrendPoint[]; deloads: string[]; step?: number }) {
+function TrendChart({ pts, deloads, step, lu }: { pts: TrendPoint[]; deloads: string[]; step?: number; lu?: LoadUnit }) {
   if (pts.length < 2) return null
   const W = 322, H = chartH(62, 88, 104), T = 12, B = 20, R = 30
   const vals = pts.map((x) => x.v)
@@ -375,8 +393,8 @@ function TrendChart({ pts, deloads, step }: { pts: TrendPoint[]; deloads: string
   const firstD = dates.reduce((a, b) => (a < b ? a : b)), lastD = dates.reduce((a, b) => (a > b ? a : b))
   const mid = deloads.find((d) => x(d) > 70 && x(d) < W - R - 70)
   return (
-    <svg className="pf-chart mt-12" viewBox={`0 0 ${W} ${H}`} height={H} role="img" aria-label={`From ${fmtKg(pts[0].v)} on ${short(pts[0].date)} to ${fmtKg(pts[pts.length - 1].v)} on ${short(pts[pts.length - 1].date)}`}>
-      {ticks.slice(-3).map((v) => <g key={v}><line x1={0} x2={W - R + 4} y1={y(v)} y2={y(v)} stroke="rgba(255,255,255,.07)" /><text x={W} y={y(v) + 3.5} textAnchor="end">{fmtKg(v)}</text></g>)}
+    <svg className="pf-chart mt-12" viewBox={`0 0 ${W} ${H}`} height={H} role="img" aria-label={`From ${fmtKg(pts[0].v, lu)} on ${short(pts[0].date)} to ${fmtKg(pts[pts.length - 1].v, lu)} on ${short(pts[pts.length - 1].date)}`}>
+      {ticks.slice(-3).map((v) => <g key={v}><line x1={0} x2={W - R + 4} y1={y(v)} y2={y(v)} stroke="rgba(255,255,255,.07)" /><text x={W} y={y(v) + 3.5} textAnchor="end">{fmtKg(v, lu)}</text></g>)}
       <polyline points={pts.map((p, i) => `${x(p.date, i).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')} fill="none" stroke="#fff" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
       {deloads.map((d, i) => <rect key={i} x={x(d) - 5} y={H - B - 1} width={10} height={4} rx={2} fill="#0099FF" />)}
       {pts.map((p, i) => <circle key={i} cx={x(p.date, i)} cy={y(p.v)} r={i === best ? 4.5 : 3} fill={p.start ? '#16181A' : '#fff'} stroke={i === best ? '#16181A' : p.start ? '#fff' : 'none'} strokeWidth={i === best ? 2 : 1.5} />)}
@@ -459,6 +477,7 @@ function Zones({ period }: { period: Period }) {
   const { s } = useStore()
   const p = s.profile!
   const data = zonePaces(p.hr, s.logs)
+  const du = distUnitOf(p) // values stay km and sec per km; labels and the export follow her unit
   const [zone, setZone] = useState<number | null>(null)
   const [m, setM] = useState<ZoneMeasure>('pace')
   const noHr = runsWithoutHr(s.logs)
@@ -467,8 +486,8 @@ function Zones({ period }: { period: Period }) {
   const cur = data.find((x) => x.zone === zone) ?? data.find((x) => x.zone === 2) ?? data[0]
   const rows = cur.points.filter((x) => x.date >= since(period))
   const pts = rows.map((x) => ({ date: x.date, value: x[m] }))
-  const fmt = (v: number) => (m === 'pace' ? `${fmtPace(v)} /km` : m === 'bpm' ? `${Math.round(v)} bpm` : `${+v.toFixed(1)} km`)
-  const fmtD = (v: number) => (m === 'pace' ? `${fmtClock(v)} /km` : m === 'bpm' ? `${Math.round(v)} bpm` : `${+v.toFixed(1)} km`)
+  const fmt = (v: number) => (m === 'pace' ? `${paceNum(v, du)} ${paceLabel(du)}` : m === 'bpm' ? `${Math.round(v)} bpm` : `${distNum(v, du)} ${du}`)
+  const fmtD = (v: number) => (m === 'pace' ? `${paceNum(Math.abs(v), du)} ${paceLabel(du)}` : m === 'bpm' ? `${Math.round(v)} bpm` : `${distNum(v, du)} ${du}`)
   return (
     <>
       <div className="hscroll">{data.map((z) => <button key={z.zone} className={`chip ${cur.zone === z.zone ? 'on' : ''}`} onClick={() => { haptic.pick(); setZone(z.zone) }}>Z{z.zone} · {ZONE_INFO[z.zone].name}</button>)}</div>
@@ -480,12 +499,12 @@ function Zones({ period }: { period: Period }) {
         {[...rows].reverse().map((x, k) => (
           <div key={k} className="li">
             <span className="small muted" style={{ width: 64 }}>{short(x.date)}</span>
-            <span className="grow small">{x.km.toFixed(1)} km · {x.bpm} bpm</span>
-            <span className="num small">{fmtPace(x.pace)} /km</span>
+            <span className="grow small">{distNum(x.km, du).toFixed(1)} {du} · {x.bpm} bpm</span>
+            <span className="num small">{paceNum(x.pace, du)} {paceLabel(du)}</span>
           </div>
         ))}
       </div>}
-      <ExportBtn name={`zone ${cur.zone}`} header={['date', 'zone', 'distance_km', 'pace_sec_per_km', 'pace', 'avg_bpm']} rows={rows.map((x) => [x.date, cur.zone, x.km, x.pace, fmtPace(x.pace), x.bpm])} />
+      <ExportBtn name={`zone ${cur.zone}`} header={['date', 'zone', `distance_${du}`, `pace_sec_per_${du}`, 'pace', 'avg_bpm']} rows={rows.map((x) => [x.date, cur.zone, distNum(x.km, du, 2), paceSec(x.pace, du), paceNum(x.pace, du), x.bpm])} />
       {noHr > 0 && <p className="tiny dim">{noHr} run{noHr > 1 ? 's' : ''} without heart rate left out.</p>}
     </>
   )
@@ -494,9 +513,10 @@ function Zones({ period }: { period: Period }) {
 // ---------- Distances ----------
 function Distances({ period }: { period: Period }) {
   const { s } = useStore()
-  const data = distanceBests(s)
+  const du = distUnitOf(s.profile)
+  const data = distanceBests(s, du)
   const [km, setKm] = useState<number | null>(null)
-  if (!data.length) return <Why icon="run">Each run lands on its closest distance: 5 km, 10 km, half marathon and more. Race results you log in Dashboard count too.</Why>
+  if (!data.length) return <Why icon="run">Each run lands on its closest distance: 5K, 10K, half marathon and more. Race results you log in Dashboard count too.</Why>
   const cur = data.find((x) => x.km === km) ?? data.find((x) => x.km === 5) ?? data[0]
   const rows = cur.points.filter((x) => x.date >= since(period))
   const pts = rows.map((x) => ({ date: x.date, value: x.time }))
@@ -510,12 +530,12 @@ function Distances({ period }: { period: Period }) {
         {[...rows].reverse().map((x, k) => (
           <div key={k} className="li">
             <span className="small muted" style={{ width: 64 }}>{short(x.date)}</span>
-            <span className="grow small">{fmtPace(x.pace)} /km{x.source === 'race' ? ' · race' : ''}</span>
+            <span className="grow small">{paceNum(x.pace, du)} {paceLabel(du)}{x.source === 'race' ? ' · race' : ''}</span>
             <span className="num small">{fmtClock(x.time)}</span>
           </div>
         ))}
       </div>}
-      <ExportBtn name={cur.label} header={['date', 'distance', 'time_sec', 'time', 'pace', 'source']} rows={rows.map((x) => [x.date, cur.label, x.time, fmtClock(x.time), fmtPace(x.pace), x.source])} />
+      <ExportBtn name={cur.label} header={['date', 'distance', 'time_sec', 'time', 'pace', 'source']} rows={rows.map((x) => [x.date, cur.label, x.time, fmtClock(x.time), `${paceNum(x.pace, du)} ${paceLabel(du)}`, x.source])} />
     </>
   )
 }

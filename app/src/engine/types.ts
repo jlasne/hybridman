@@ -37,7 +37,7 @@ export interface Profile {
   guided?: string // ISO date the numbers guide was finished (guide.ts guidePatch): never asked again, even when the week changes
   // ---------- v1.8 (optional: older saves load unchanged) ----------
   retarget?: Retarget // the last goal change made in Profile: when it starts and how the plan ramps (engine/retarget.ts)
-  units?: Units // the units she picked for her body numbers (onboarding, Profile). Values are always stored in cm and kg
+  units?: Units // the units she picked (onboarding, Profile): body, lifting loads, distance. Values are always stored metric
   custom?: CustomPlan // v1.8 Programs, "Build your own": the session types, pins and removed moves she chose (engine/programs.ts)
   // v1.8 Programs, "Beginner start": { from } = on it, with the level she had before (restored when she leaves it).
   // false = a beginner who picked another program (no longer labeled "Beginner start"). Missing: the old reading.
@@ -86,9 +86,10 @@ export interface CustomPlan {
   drops?: string[] // slot keys ("upper.4") of removed moves. Main lifts can only be swapped, never removed
 }
 
-/** Display units for height and body weight (engine/units.ts). Storage stays metric: BodyStats is cm and kg.
- *  Lifting loads stay in kg. Missing on old saves: engine/units.ts unitsOf() keeps cm and kg when a body is saved, else the phone's region. */
-export interface Units { height: 'cm' | 'ftin'; weight: 'kg' | 'lb' }
+/** Display units (engine/units.ts). Storage stays metric: BodyStats cm and kg, logged sets kg, runs km, paces sec per km.
+ *  Missing on old saves: engine/units.ts unitsOf() keeps cm and kg when a body is saved, else the phone's region.
+ *  load and distance (imperial pass) are optional: a save without them keeps kg loads and km. */
+export interface Units { height: 'cm' | 'ftin'; weight: 'kg' | 'lb'; load?: 'kg' | 'lb'; distance?: 'km' | 'mi' }
 
 /** The settings that shape the plan, as they were before a goal change. null = not set (JSON keeps null, drops undefined). */
 export interface PlanShape { mode: Mode; days: number[]; priority: Priority | null; race: Race | null; target: Target | null

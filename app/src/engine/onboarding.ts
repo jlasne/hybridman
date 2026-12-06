@@ -225,7 +225,7 @@ export function projection(p: Profile): Panel[] {
   } else out.push(sessionsPanel(p))
   if (p.mode === 'hybrid') {
     if (p.runBase === false) out.push(nonStopPanel(p))
-    else if (p.fiveK && RUN_F[pr] > 0) out.push(estimatePanel(p, { side: 'miles', kind: 'fiveK', label: '5 km time', v0: p.fiveK, rate: fiveKRate(p.fiveK) * RUN_F[pr], better: 'down', round: r5 }))
+    else if (p.fiveK && RUN_F[pr] > 0) out.push(estimatePanel(p, { side: 'miles', kind: 'fiveK', label: '5K time', v0: p.fiveK, rate: fiveKRate(p.fiveK) * RUN_F[pr], better: 'down', round: r5 }))
     else out.push(runMinPanel(p))
   }
   return out

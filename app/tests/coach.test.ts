@@ -616,8 +616,8 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
   ok('units: every whole lb from 77 to 551 reads back the same after kg storage', Array.from({ length: 475 }, (_, i) => 77 + i).every((lb) => kgToLb(lbToKg(lb)) === lb))
   ok('units: every whole inch from 51 to 87 reads back the same after cm storage', Array.from({ length: 37 }, (_, i) => 51 + i).every((n) => cmToIn(inToCm(n)) === n))
   ok('units: 5 ft 11 in is 180 cm, 185 lb is 83.9 kg', inToCm(71) === 180 && lbToKg(185) === 83.9)
-  ok('units: US phones start in ft in and lb, others in cm and kg', JSON.stringify(defaultUnits('en-US')) === '{"height":"ftin","weight":"lb"}' && JSON.stringify(defaultUnits('fr-FR')) === '{"height":"cm","weight":"kg"}' && defaultUnits('en').height === 'cm')
-  ok('units: a v1.7 save with a body and no units stays cm and kg (L10)', JSON.stringify(unitsOf({ body: { sex: 'male', age: 30, heightCm: 180, weightKg: 80 } })) === JSON.stringify({ height: 'cm', weight: 'kg' }))
+  ok('units: US phones start in ft in and lb, others in cm and kg', JSON.stringify(defaultUnits('en-US')) === '{"height":"ftin","weight":"lb","load":"lb","distance":"mi"}' && JSON.stringify(defaultUnits('fr-FR')) === '{"height":"cm","weight":"kg","load":"kg","distance":"km"}' && defaultUnits('en').height === 'cm')
+  ok('units: a v1.7 save with a body and no units stays cm and kg (L10)', JSON.stringify(unitsOf({ body: { sex: 'male', age: 30, heightCm: 180, weightKg: 80 } })) === JSON.stringify({ height: 'cm', weight: 'kg', load: 'kg', distance: 'km' }))
   ok('goal pace: a cut of 0.5% a week within 250 to 500 kcal, a gain by experience', Math.abs(goalPace(base, 90, 'lose') - 495 / 1100) < 0.001 && Math.abs(goalPace(base, 50, 'lose') - 275 / 1100) < 0.001 && goalPace({ ...base, experience: 'beginner' }, 80, 'gain') > goalPace(base, 80, 'gain'))
   ok('units: a save with units keeps them; display strings', unitsOf({ units: { height: 'cm', weight: 'lb' } }).weight === 'lb' && fmtHeight(178, { height: 'ftin', weight: 'kg' }) === '5 ft 10 in' && fmtWeight(80.5, { height: 'cm', weight: 'kg' }) === '80.5 kg' && fmtWeight(80, { height: 'cm', weight: 'lb' }) === '176 lb')
   ok('source: "My gym" leaves the screen, App Store joins it, Google Play stays, Other last', !SOURCE_ASK.includes('gym' as never) && SOURCE_ASK.includes('appstore') && SOURCE_ASK.includes('store') && SOURCE_ASK[SOURCE_ASK.length - 1] === 'other' && SOURCE_ASK.length === 10)
@@ -1387,6 +1387,150 @@ import { NUDGE_DECK as DECK6 } from '../src/engine/nudgeCopy'
   const chs: EditChange[] = [{ k: 'swap', slot: hinge.slot, to: alt }, { k: 'off', slot: hinge.slot }, { k: 'add', move: addedDose(addEx) }, { k: 'dose', slot: main.slot, sets: 5, reps: [5, 6], load: 90 }, { k: 'day', to: 2, stack: false }, { k: 'reset' }]
   const cl = [...chs.map((c) => changeLine(lower, c)), warn ?? '', sgX.why, sgD.why]
   ok('edit copy: no em dash, sentences under 30 words', cl.every((t) => !t.includes('—') && t.split(/[.:] /).every((x) => x.split(' ').length < 30)), cl)
+}
+
+// ---------- Imperial pass: lifting loads in lb (engine/units.ts, progress.ts on her lb grid) ----------
+import { IMPERIAL, METRIC, LB_PER_KG, fmtMax, loadIn, loadFrom, lbToKgExact, fmtLoad, platesFor, gridOf, lbStepOf, systemOf, fmtVolume, fmtDist, fmtPaceU } from '../src/engine/units'
+import { startWeight as startW, deloadLoad as dlLoad, addedText as addTxt } from '../src/engine/progress'
+import { fmtValue as mFmt, fmtDelta as mDelta } from '../src/engine/metrics'
+{
+  // Conversions: every lb load from 2.5 to 1100 on a 2.5 step reads back the same after kg storage
+  ok('lb loads: every 2.5 lb step from 2.5 to 1100 reads back the same after kg storage', Array.from({ length: 440 }, (_, i) => 2.5 * (i + 1)).every((lb) => loadIn(lbToKgExact(lb), 'lb') === lb))
+  ok('lb loads: 225 lb is stored as exact kg (102.06), shows "225 lb"', Math.abs(loadFrom(225, 'lb') - 225 / LB_PER_KG) < 1e-12 && fmtLoad(loadFrom(225, 'lb'), 'lb') === '225 lb')
+  ok('kg loads: unchanged (loadIn kg to 0.01, fmtLoad 1 decimal)', loadIn(102.5, 'kg') === 102.5 && fmtLoad(102.5, 'kg') === '102.5 kg' && loadFrom(100, 'kg') === 100)
+  ok('lb steps from the kg step: 5 kg -> 10 lb, 2.5 -> 5, dumbbells 2 -> 5, 1 -> 2.5, leg press 10 -> 20', lbStepOf(5) === 10 && lbStepOf(2.5) === 5 && lbStepOf(2) === 5 && lbStepOf(1) === 2.5 && lbStepOf(10) === 20)
+  // Plate math in lb: 45 lb bar, plates 45/35/25/10/5/2.5 each side
+  const pl = (lb: number) => platesFor(loadFrom(lb, 'lb'), 'lb')
+  ok('plates lb: 225 = 45 bar + 2 x 45 each side', JSON.stringify(pl(225)?.side) === '[45,45]' && pl(225)?.short === 0 && pl(225)?.bar === 45)
+  ok('plates lb: 135 = one 45 each side, 315 = three, 185 = 45 + 25 each side', JSON.stringify(pl(135)?.side) === '[45]' && JSON.stringify(pl(315)?.side) === '[45,45,45]' && JSON.stringify(pl(185)?.side) === '[45,25]')
+  ok('plates lb: 230 = 45 + 45 + 2.5 each side, 45 lb = empty bar (null)', JSON.stringify(pl(230)?.side) === '[45,45,2.5]' && pl(45) === null)
+  ok('plates lb: 237.5 is 2.5 short (no 1.25 lb plate)', pl(237.5)?.short === 2.5, pl(237.5))
+  ok('plates kg: unchanged, 100 kg = 25 + 15 each side on the 20 kg bar', JSON.stringify(platesFor(100, 'kg')?.side) === '[25,15]' && platesFor(100, 'kg')?.bar === 20)
+  // Rounding grid
+  const gSq = gridOf(exById('back-squat'), 'lb'), gB = gridOf(exById('bench'), 'lb'), gDb = gridOf(exById('db-bench'), 'lb')
+  ok('lb rounding: real plates, 5 lb on squat, bench and dumbbells (2.5 lb on small moves); squat steps 10 lb', loadIn(gSq.round(loadFrom(223, 'lb')), 'lb') === 225 && gSq.step === 10 && loadIn(gridOf(exById('db-curl'), 'lb').round(loadFrom(13, 'lb')), 'lb') === 12.5 && loadIn(gB.round(loadFrom(223, 'lb')), 'lb') === 225 && loadIn(gDb.round(loadFrom(52, 'lb')), 'lb') === 50)
+  ok('lb grid: a kg load from before the switch lands on the lb grid (100 kg + 10 lb = 230 lb)', loadIn(gSq.add(100), 'lb') === 230 && gSq.stepText === '+10 lb' && gB.stepText === '+5 lb')
+  ok('kg grid: unchanged math (+5 kg, round to 2.5)', gridOf(exById('back-squat'), 'kg').add(100) === 105 && gridOf(exById('bench'), 'kg').round(71) === 70)
+  // Light start in lb
+  ok('light start lb: 45 lb bar, 95 lb deadlift, 90 lb leg press, 15 lb dumbbells, 20 lb goblet', loadIn(startW(exById('back-squat'), 'lb'), 'lb') === 45 && loadIn(startW(exById('deadlift'), 'lb'), 'lb') === 95 && loadIn(startW(exById('leg-press'), 'lb'), 'lb') === 90 && loadIn(startW(exById('db-bench'), 'lb'), 'lb') === 15 && loadIn(startW(exById('goblet-squat'), 'lb'), 'lb') === 20)
+  ok('light start kg: unchanged (20 kg bar, 40 kg deadlift)', startW(exById('back-squat')) === 20 && startW(exById('deadlift')) === 40)
+  ok('deload lb: 80% of 225 lb on the 10 lb squat grid = 180 lb, never under the 45 lb bar', loadIn(dlLoad(exById('back-squat'), loadFrom(225, 'lb'), 'lb'), 'lb') === 180 && loadIn(dlLoad(exById('back-squat'), loadFrom(50, 'lb'), 'lb'), 'lb') === 45)
+
+  // The engine for an imperial member: start, progression, warm-up, copy, all in lb; no drift over sessions
+  const F = 12
+  const imp: Profile = { ...base, baselines: {}, units: { ...IMPERIAL }, maxes: { 'back-squat': { w: loadFrom(225, 'lb'), r: 5, date: dIso(F, 0) } } }
+  const x = pe(imp, F, [])
+  const sg = suggest(imp, [], x, F)
+  const lbOf = (w: number | null) => (w == null ? NaN : loadIn(w, 'lb'))
+  ok('imperial start: 225 lb x 5 on the squat starts on real plates (5 lb), the why line in lb', sg.tag === 'start' && lbOf(sg.weight) % 5 === 0 && sg.why.includes('225 lb × 5') && sg.why.includes(`${lbOf(sg.weight)} lb`) && !/kg/.test(sg.why), sg)
+  ok('imperial warm-up: ramp sets on real plates (5 lb), the empty 45 lb bar at least', !!sg.warmup?.length && sg.warmup.every((u) => lbOf(u.w) % 5 === 0 && lbOf(u.w) >= 45), sg.warmup)
+  // She logs exactly what the coach set, hits the top of the range at RPE 8: +10 lb each time, exact, 6 sessions in a row
+  let logs: Log[] = [], w = sg.weight!, lastLogged = w, drift = false, seen: number[] = []
+  const wks = Array.from({ length: 12 }, (_, i) => F + i).filter((k) => !deloadWeek(imp, k)).slice(0, 6) // deload-week sets never drive progression
+  for (const wk of wks) {
+    logs = [...logs, sq(wk, 0, w, [x.repMax, x.repMax, x.repMax, x.repMax], 8)]
+    lastLogged = w
+    const next = suggest(imp, logs, { ...pe(imp, F, logs), repMin: x.repMin, repMax: x.repMax }, F)
+    if (next.tag !== 'up' || Math.abs(lbOf(next.weight) - (lbOf(w) + 10)) > 1e-9 || loadIn(next.weight!, 'lb') !== Math.round(next.weight! * LB_PER_KG)) drift = true
+    seen.push(lbOf(next.weight)); w = next.weight!
+  }
+  ok('imperial progression: a logged lb load comes back +10 lb exactly, 6 sessions in a row, no drift', !drift && seen.every((v, i) => i === 0 || v - seen[i - 1] === 10), seen)
+  const up = suggest(imp, logs, { ...pe(imp, F, logs), repMin: x.repMin, repMax: x.repMax }, F)
+  ok('imperial "up" copy: "+10 lb: you hit ... at N lb", no kg', up.why.startsWith('+10 lb: you hit') && !/kg/.test(up.why), up.why)
+  // The same history read in kg: the kg member keeps her kg rules (exact kg of a lb load still progresses +5 kg)
+  const kgView = suggest({ ...imp, units: { ...METRIC } }, logs, { ...pe(imp, F, logs), repMin: x.repMin, repMax: x.repMax }, F)
+  ok('switching back to kg: the same logs progress about +5 kg, snapped onto the 2.5 kg plates', kgView.tag === 'up' && Math.abs(kgView.weight! / 2.5 - Math.round(kgView.weight! / 2.5)) < 1e-9 && Math.abs(kgView.weight! - (lastLogged + 5)) <= 2.5 && kgView.why.startsWith('+5 kg'), kgView)
+  // A hold after a unit switch shows the same load on her plates (kg history read in lb, lb history read in kg)
+  const kgHist: Log[] = [sq(wks[0], 0, 100, [x.repMax, x.repMax, x.repMax, x.repMax], 9.5)]
+  const holdLb = suggest(imp, kgHist, { ...pe(imp, F, kgHist), repMin: x.repMin, repMax: x.repMax }, F)
+  ok('unit switch kg -> lb: a "same weight" hold on 100 kg shows 220 lb (real plates), not 220.5', holdLb.tag === 'hold' && lbOf(holdLb.weight) % 5 === 0 && holdLb.why.includes('220 lb') && !/kg/.test(holdLb.why), holdLb)
+  const lbHist: Log[] = [sq(wks[0], 0, loadFrom(225, 'lb'), [x.repMax, x.repMax, x.repMax, x.repMax], 9.5)]
+  const holdKg = suggest({ ...imp, units: { ...METRIC } }, lbHist, { ...pe(imp, F, lbHist), repMin: x.repMin, repMax: x.repMax }, F)
+  ok('unit switch lb -> kg: a "same weight" hold on 225 lb shows 102.5 kg on the kg plates', holdKg.tag === 'hold' && holdKg.weight === 102.5 && holdKg.why.includes('102.5 kg'), holdKg)
+  const typedKg: Log[] = [sq(wks[0], 0, 101, [x.repMax, x.repMax, x.repMax, x.repMax], 8)]
+  const typedUp = suggest({ ...imp, units: { ...METRIC } }, typedKg, { ...pe(imp, F, typedKg), repMin: x.repMin, repMax: x.repMax }, F)
+  ok('kg member: a typed 101 kg still goes +5 to 106 kg exactly (old math)', typedUp.tag === 'up' && typedUp.weight === 106, typedUp)
+  // Bench: +5 lb upper body
+  const benchP: Profile = { ...imp, maxes: { bench: { w: loadFrom(185, 'lb'), r: 5, date: dIso(F, 0) } } }
+  const bx = plannedExercises(benchP, 'upper', F, []).find((e) => e.exId === 'bench')
+  if (bx) {
+    const b0 = suggest(benchP, [], bx, F)
+    const bl: StrengthLog = { type: 'strength', key: `${F}:upper`, week: F, sessionId: 'upper', date: dIso(F, 1), durationSec: 3600, exercises: [{ exId: 'bench', rpe: 8, sets: Array.from({ length: bx.sets }, () => ({ w: b0.weight!, r: bx.repMax, done: true })) }] }
+    const b1 = suggest(benchP, [bl], bx, F)
+    ok('imperial bench: starts on the 5 lb grid, then +5 lb', lbOf(b0.weight) % 5 === 0 && b1.tag === 'up' && lbOf(b1.weight) - lbOf(b0.weight) === 5 && b1.why.startsWith('+5 lb'), [b0, b1])
+  } else ok('imperial bench: the upper session has a bench', false)
+  // Light start for an imperial beginner
+  const beg = suggest({ ...base, experience: 'beginner', baselines: {}, units: { ...IMPERIAL } }, [], pe(base, F, []), F)
+  ok('imperial beginner: first squat at the empty 45 lb bar, copy in lb', lbOf(beg.weight) === 45 && beg.why.includes('45 lb') && !/kg/.test(beg.why), beg)
+  // Added load on the belt: 5 lb steps
+  const mon = iso(mondayOf(today))
+  const v3: Signup = { v: 3, at: mon, coach: 'self', source: null, experienceFrom: 'default', weeklyMin: 180 }
+  const gp: Profile = { name: 'T', mode: 'strength', days: [0, 1, 3, 4], experience: 'advanced', setup: 'gym', fiveK: null, baselines: {}, startDate: mon, firstDay: null, swaps: {}, signup: v3, body: { sex: 'male', age: 30, heightCm: 180, weightKg: lbToKg(180) }, units: { ...IMPERIAL }, addedMax: { 'pull-up': { w: loadFrom(45, 'lb'), r: 5, date: mon } } }
+  const PU = { slot: 'x', exId: 'pull-up', sets: 4, repMin: 5, repMax: 8, rest: 150, main: false }
+  const a0 = suggest(gp, [], PU, 0)
+  ok('imperial belt: +45 lb x 5 starts on 5 lb plates, the why line in lb', a0.weight != null && lbOf(a0.weight) % 5 === 0 && a0.why.includes('+45 lb × 5') && !/kg/.test(a0.why), a0)
+  const al: StrengthLog = { type: 'strength', key: '0:upper', week: 0, sessionId: 'upper', date: mon, durationSec: 3600, exercises: [{ exId: 'pull-up', rpe: 8, sets: Array.from({ length: 4 }, () => ({ w: a0.weight!, r: 8, done: true })) }] }
+  const a1 = suggest(gp, [al], PU, 0)
+  ok('imperial belt: the next load is +5 lb exactly', a1.tag === 'up' && lbOf(a1.weight) - lbOf(a0.weight) === 5 && a1.why.startsWith('+5 lb'), [a0, a1])
+  ok('added text: "+25 lb", "+7.5 kg"', addTxt(loadFrom(25, 'lb'), 'lb') === '+25 lb' && addTxt(7.5) === '+7.5 kg')
+  // Units model
+  ok('units model: an old save with units but no load or distance keeps kg and km', JSON.stringify(unitsOf({ units: { height: 'ftin', weight: 'lb' } })) === JSON.stringify({ height: 'ftin', weight: 'lb', load: 'kg', distance: 'km' }))
+  ok('units model: an old save with no units and no body keeps kg loads (whatever the region)', unitsOf({}).load === 'kg' && unitsOf({}).distance === 'km')
+  ok('units model: systemOf metric, imperial, mixed', systemOf(METRIC) === 'metric' && systemOf(IMPERIAL) === 'imperial' && systemOf({ ...IMPERIAL, load: 'kg' }) === 'mixed')
+  // Metrics and volume
+  const liftM = { id: 'l', kind: 'lift' as const, label: 'Squat', exId: 'back-squat', measure: 'e1rm' as const }
+  ok('metrics: a lift value and delta in lb', mFmt(liftM, loadFrom(315, 'lb'), 'lb') === '315 lb' && mDelta(liftM, loadFrom(20, 'lb'), 'lb') === '+20 lb' && mFmt(liftM, 140) === '140 kg')
+  ok('volume: lb under 10k in full, then "12.5k lb"; kg in t from 1000', fmtVolume(loadFrom(8450, 'lb'), 'lb').v === '8,450' && fmtVolume(loadFrom(12500, 'lb'), 'lb').v === '12.5k' && fmtVolume(3400, 'kg').u === 't')
+  ok('distance helpers: 5 km is 3.1 mi, 5:00 /km is 8:03 /mi', fmtDist(5, 'mi') === '3.1 mi' && fmtPaceU(300, 'mi') === '8:03 /mi' && fmtPaceU(300, 'km') === '5:00 /km')
+  // startNext on the lb grid (the starting-point question)
+  // Units model hardening: a restored backup with odd values falls back to metric, never crashes the load screens
+  ok('units model: unknown values ("LB", "lbs", null units) fall back to metric', JSON.stringify(unitsOf({ units: { height: 'FT', weight: 'lbs', load: 'LB', distance: 'miles' } as never, body: { sex: 'male', age: 30, heightCm: 180, weightKg: 80 } })) === JSON.stringify(METRIC) && unitsOf({ units: null as never, body: { sex: 'male', age: 30, heightCm: 180, weightKg: 80 } }).load === 'kg')
+  ok('region default: the first tag with a region wins; "en" alone is metric', defaultUnits('en-US').load === 'lb' && defaultUnits('en_US').distance === 'mi' && defaultUnits('es-419').load === 'kg' && defaultUnits('en').load === 'kg')
+  ok('estimated maxes in whole lb: 346.5 lb reads "347 lb"; kg to 0.1', fmtMax(loadFrom(346.5, 'lb'), 'lb') === '347 lb' && fmtMax(157.2, 'kg') === '157.2 kg')
+  ok('metrics: an lb lift max and its delta print whole lb', mFmt(liftM, loadFrom(286.4, 'lb'), 'lb') === '286 lb' && mDelta(liftM, loadFrom(46.5, 'lb'), 'lb') === '+47 lb')
+  ok('kg grid after a lb history: 225 lb + 5 kg snaps onto the kg plates (107.5 kg)', (() => { const g = gridOf(exById('back-squat'), 'kg'); return Math.abs(g.add(loadFrom(225, 'lb')) - 107.5) < 1e-9 })())
+  { const gl = gridOf(exById('back-squat'), 'lb'), wu = (lb: number) => warmupFor(loadFrom(lb, 'lb'), gl.inc, true, gl)
+    ok('warm-up lb: 65 lb gives no ramp sets, 95 lb ramps on real plates from the 45 lb bar', wu(65).length === 0 && wu(95).length > 0 && wu(95).every((u) => loadIn(u.w, 'lb') % 5 === 0 && loadIn(u.w, 'lb') >= 45), [wu(65), wu(95)]) }
+  ok('starting point lb: up from 95 lb is 105 lb on the deadlift (10 lb), down is 85 lb', loadIn(startNext(loadFrom(95, 'lb'), 'up', 5, gridOf(exById('deadlift'), 'lb')), 'lb') === 105 && loadIn(startNext(loadFrom(95, 'lb'), 'down', 5, gridOf(exById('deadlift'), 'lb')), 'lb') === 85)
+}
+
+// ==== Imperial pass, lane 2: distance and pace (engine/units.ts distance helpers, perf.ts buckets, plan.ts pace copy) ====
+import { distIn as dIn, distFrom as dFrom, distNum as dNum, paceNum as pNum, paceSec as pSec, pacePer as pPer, DIST_BUCKETS as DB, KM_PER_MI as KPM } from '../src/engine/units'
+import { distanceBests as dBests } from '../src/engine/perf'
+import { fmtPace as fPace } from '../src/engine/dates'
+{
+  // Conversion: a mile is 1.609344 km, storage stays km
+  ok('distance: 1 mi = 1.609344 km, 10 km = 6.2 mi, a marathon = 26.2 mi', dFrom(1, 'mi') === KPM && dNum(10, 'mi') === 6.2 && dNum(42.195, 'mi') === 26.2 && dIn(5, 'km') === 5)
+  ok('distance: every 0.1 mi from 0.1 to 50 typed, stored in km, reads back the same', Array.from({ length: 500 }, (_, i) => +((i + 1) / 10).toFixed(1)).every((v) => dNum(dFrom(v, 'mi'), 'mi') === v))
+  ok('distance: every 0.1 km reads back the same in km (metric unchanged)', Array.from({ length: 500 }, (_, i) => +((i + 1) / 10).toFixed(1)).every((v) => dNum(v, 'km') === v))
+  // Pace: sec per km x 1.609344 per mile; a target rounds to 5 s in miles, a logged pace to the second
+  ok('pace: 5:00 /km is 8:03 /mi logged, 8:05 /mi as a target', pNum(300, 'mi') === '8:03' && pNum(300, 'mi', true) === '8:05')
+  ok('pace: 6:21 /km (easy from a 25:00 5K) is 10:15 per mile as a target', pPer(381, 'mi', true) === '10:15 per mile' && pPer(381, 'km', true) === '6:21 per km')
+  ok('pace: every target pace in miles sits on 5 s, within 2.5 s of the exact pace', Array.from({ length: 600 }, (_, i) => 150 + i).every((s) => pSec(s, 'mi', true) % 5 === 0 && Math.abs(pSec(s, 'mi', true) - s * KPM) <= 2.5))
+  ok('pace: km paces read exactly as before (target or not)', Array.from({ length: 600 }, (_, i) => 150 + i * 0.7).every((s) => pNum(s, 'km') === fPace(s) && pNum(s, 'km', true) === fPace(s)))
+  ok('pace: a 9:59 /mi pace rolls to 10:00, never "9:60"', pNum(599.6 / KPM, 'mi') === '10:00')
+  // Buckets
+  ok('buckets: imperial 1 mi, 2 mi, 5K, 5 mi, 10K, 10 mi, half, marathon; metric keeps 3 km to marathon', DB.mi.map((x) => x.label).join(',') === '1 mi,2 mi,5K,5 mi,10K,10 mi,Half marathon,Marathon' && DB.km.map((x) => x.label).join(',') === '3 km,5K,8 km,10K,15 km,Half marathon,30 km,Marathon')
+  const r = (d: string, km: number, sec: number): RunLog => ({ type: 'run', key: `${d}:easy`, week: 0, sessionId: 'easy', date: d, durationSec: sec, distanceKm: km, rpe: 5 })
+  const st = { logs: [r('2026-11-02', 1.62, 480), r('2026-11-04', 3.2, 1000), r('2026-11-06', 5.0, 1500), r('2026-11-08', 8.1, 2700), r('2026-11-10', 16.0, 5800)], metrics: [], entries: [] } as unknown as AppState
+  const bi = dBests(st, 'mi'), bk = dBests(st, 'km')
+  ok('buckets: imperial runs land on 1 mi, 2 mi, 5K, 5 mi and 10 mi', bi.map((x) => x.label).join(',') === '1 mi,2 mi,5K,5 mi,10 mi', bi.map((x) => x.label))
+  ok('buckets: a 1.62 km run scales to the exact mile (480 s x 1.609/1.62)', bi[0].points[0].time === Math.round((480 / 1.62) * KPM))
+  ok('buckets: the same runs in metric land on 3 km, 5K, 8 km, 15 km', bk.map((x) => x.label).join(',') === '3 km,5K,8 km,15 km', bk.map((x) => x.label))
+  ok('buckets: the profile decides when no unit is passed', dBests({ ...st, profile: { ...base, units: { ...IMPERIAL } } } as AppState)[0].label === '1 mi' && dBests({ ...st, profile: base } as AppState)[0].label === '3 km')
+  // Plan copy follows her distance unit; reps stay in meters
+  const imp: Profile = { ...base, units: { ...IMPERIAL } }
+  const ez = runPlan(imp, 'easy', 1, []), ezk = runPlan(base, 'easy', 1, [])
+  ok('plan copy: an imperial easy run reads per mile on 5 s steps, never per km', /\d+:\d[05] per mile/.test(ez.paceWhy) && !/per km|\/km/.test(ez.paceWhy) && ez.paceWhy.includes('your 5K pace is 8:05 per mile'), ez.paceWhy)
+  ok('plan copy: metric easy run unchanged in km', /per km/.test(ezk.paceWhy) && !/mile/.test(ezk.paceWhy) && ez.distanceKm === ezk.distanceKm, ezk.paceWhy)
+  const ivi = runPlan(imp, 'intervals', 1, [])
+  ok('plan copy: imperial intervals at 8:05 per mile, reps still in meters', ivi.paceWhy.startsWith('Reps at 8:05 per mile') && /× \d+ m$/.test(ivi.summary) && ivi.steps.filter((x) => x.kind === 'run').every((x) => x.distanceM && x.distanceM >= 400), [ivi.paceWhy, ivi.summary])
+  ok('plan copy: no 5K time reads "No 5K time yet" in both units', runPlan({ ...imp, fiveK: null }, 'easy', 1, []).paceWhy.startsWith('No 5K time yet'))
+  // Metrics: race pace, z2 pace and a custom distance in her unit
+  const z2 = { id: 'z2', kind: 'z2pace' as const, label: 'Zone 2 pace' }
+  const cd = { id: 'c', kind: 'custom' as const, label: 'Ruck', unit: 'km' as const }
+  ok('metrics: zone 2 pace and its delta in /mi', mFmt(z2, 381, 'lb', 'mi') === '10:13 /mi' && mDelta(z2, -12, 'lb', 'mi') === '−0:19 /mi' && mFmt(z2, 381) === '6:21 /km')
+  ok('metrics: a custom distance stored in km shows in mi', mFmt(cd, dFrom(6.2, 'mi'), 'lb', 'mi') === '6.2 mi' && mDelta(cd, dFrom(1.5, 'mi'), 'lb', 'mi') === '+1.5 mi' && mFmt(cd, 10) === '10 km')
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

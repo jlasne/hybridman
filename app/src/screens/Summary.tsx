@@ -5,11 +5,12 @@ import { byId } from '../data/exercises'
 import { suggest, TAG_LABEL } from '../engine/progress'
 import { BLOCK_LEN, blockWeek, deloadWeek, planFor, sessionsFor, weekPlan } from '../engine/plan'
 import { ZONES } from '../engine/coach'
-import { dateOf, fmtClock, fmtDay, fmtDur, fmtPace, lc } from '../engine/dates'
+import { dateOf, fmtClock, fmtDay, fmtDur, lc } from '../engine/dates'
 import type { BodyZone, Log, PlannedSession } from '../engine/types'
 import { useStore } from '../store'
 import { better, defaultMetrics, fmtDelta, fmtValue, series } from '../engine/metrics'
 import './summary.css'
+import { LB_PER_KG, distIn, distNum, distUnitOf, loadNum, loadUnitOf, paceLabel, paceNum } from '../engine/units'
 
 const GYM = '/media/gym.jpg'
 const RUN = '/media/run.jpg'
@@ -45,6 +46,8 @@ function Stat({ icon, v, u, label }: { icon: IconName; v: ReactNode; u?: string;
 export function Summary({ log, session, prs, onClose }: { log: Log; session: PlannedSession; prs: string[]; onClose: () => void }) {
   const { s, d } = useStore()
   const p = s.profile!
+  const lu = loadUnitOf(p)
+  const du = distUnitOf(p)
   const [pain, setPain] = useState<BodyZone[]>(log.pain ?? [])
   const cur = { ...log, ...(pain.length ? { pain } : { pain: undefined }) } as Log
   const logs = [...s.logs.filter((l) => l.key !== log.key), cur]
@@ -109,7 +112,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                 })()}
                 <Stat icon="check" v={<Count to={sets} fmt={(v) => `${Math.round(v)}`} />} label="Sets" />
                 {vol > 0
-                  ? <Stat icon="dumbbell" v={<Count to={vol} fmt={(v) => Math.round(v).toLocaleString('en-US')} />} u="kg" label="Volume" />
+                  ? <Stat icon="dumbbell" v={<Count to={lu === 'lb' ? vol * LB_PER_KG : vol} fmt={(v) => Math.round(v).toLocaleString('en-US')} />} u={lu} label="Volume" />
                   : <Stat icon="dumbbell" v={<Count to={reps} fmt={(v) => `${Math.round(v)}`} />} label="Reps" />}
                 {/* The lifts behind the count are named in "Your numbers today" */}
                 <Stat icon="trophy" v={prs.length} label={prs.length === 1 ? 'New best' : 'New bests'} />
@@ -117,9 +120,9 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
             )
           })() : (
             <div className="stat-grid sm-stats">
-              <Stat icon="run" v={<Count to={log.distanceKm} fmt={(v) => v.toFixed(1)} />} u="km" label="Distance" />
+              <Stat icon="run" v={<Count to={distIn(log.distanceKm, du)} fmt={(v) => v.toFixed(1)} />} u={du} label="Distance" />
               <Stat icon="clock" v={<Count to={log.durationSec} fmt={(v) => fmtClock(Math.round(v))} />} label="Time" />
-              <Stat icon="bolt" v={log.distanceKm > 0 ? fmtPace(log.durationSec / log.distanceKm) : '0:00'} u="/km" label="Average pace" />
+              <Stat icon="bolt" v={log.distanceKm > 0 ? paceNum(log.durationSec / log.distanceKm, du) : '0:00'} u={paceLabel(du)} label="Average pace" />
               {log.avgHr
                 ? <Stat icon="heart" v={log.avgHr} u="bpm" label="Average heart rate" />
                 : <Stat icon="flame" v={log.rpe} u="/10" label="Effort" />}
@@ -141,8 +144,8 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                   <div key={m.id} className="li">
                     <div className="grow stack"><span className="t">{focus ? '★ ' : ''}{m.label}</span><span className="s">{m.kind === 'z2pace' ? 'Zone 2 pace' : m.kind === 'total' ? 'Total' : 'Estimated max'}</span></div>
                     <div className="stack sm-val">
-                      <span className="num">{fmtValue(m, value)}</span>
-                      <span className={`s ${good ? 'up' : ''}`}>{delta == null ? 'Your baseline' : delta === 0 ? 'Same as last time' : `${fmtDelta(m, delta)} vs last time`}</span>
+                      <span className="num">{fmtValue(m, value, lu, du)}</span>
+                      <span className={`s ${good ? 'up' : ''}`}>{delta == null ? 'Your baseline' : delta === 0 ? 'Same as last time' : `${fmtDelta(m, delta, lu, du)} vs last time`}</span>
                     </div>
                   </div>
                 )
@@ -172,7 +175,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                       {!plain && <span className="s"><Gloss text={sg.why} /></span>}
                     </div>
                     <div className="stack sm-val">
-                      {sg.weight != null && <Qty size="s" v={`${ex.loadType !== 'weight' ? '+' : ''}${sg.weight}`} u="kg" />}
+                      {sg.weight != null && <Qty size="s" v={`${ex.loadType !== 'weight' ? '+' : ''}${loadNum(sg.weight, lu)}`} u={lu} />}
                       <span className="s">{sg.sets} × {sg.reps}{ex.loadType === 'time' ? ' s' : ''}</span>
                       {chip && <span className={`chip ${sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{TAG_LABEL[sg.tag]}</span>}
                     </div>
@@ -192,7 +195,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                   <span className="t">{nextSess.run.summary}</span>
                   <span className="s"><Gloss text={nextSess.run.paceWhy} /></span>
                 </div>
-                <div className="stack sm-val"><Qty size="s" v={nextSess.run.distanceKm} u="km" /></div>
+                <div className="stack sm-val"><Qty size="s" v={distNum(nextSess.run.distanceKm, du)} u={du} /></div>
               </div>
             </div>
           )}

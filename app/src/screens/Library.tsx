@@ -10,6 +10,7 @@ import { DAY_LONG } from '../engine/dates'
 import { weekPlan } from '../engine/plan'
 import { suggest } from '../engine/progress'
 import type { PlannedExercise, PlannedSession } from '../engine/types'
+import { loadNum, loadUnitOf } from '../engine/units'
 
 type Filter = 'mine' | 'all' | Pattern
 
@@ -130,7 +131,7 @@ export function ExerciseDetail({ id, compact, onOpen }: { id: string; compact?: 
                   <span className="tile-sub">{sg.why}</span>
                 </span>
                 {sg.weight != null
-                  ? <Qty v={`${ex.loadType !== 'weight' ? '+' : ''}${+sg.weight.toFixed(1)}`} u="kg" x={sg.reps} size="s" />
+                  ? <Qty v={`${ex.loadType !== 'weight' ? '+' : ''}${loadNum(sg.weight, loadUnitOf(p))}`} u={loadUnitOf(p)} x={sg.reps} size="s" />
                   : <Qty v={sg.sets} x={ex.loadType === 'time' ? `${sg.reps} s` : sg.reps} size="s" />}
               </div>
             )

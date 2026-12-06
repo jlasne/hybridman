@@ -7,13 +7,14 @@ import { CoachNotes } from '../ui/CoachNotes'
 import { byId } from '../data/exercises'
 import { maxesToAsk, suggest, TAG_LABEL, type Tag } from '../engine/progress'
 import { guideFlow, guideSteps } from '../engine/guide'
-import { DAY_LONG, dateOf, fmtClock, fmtDur, fmtPace, fmtShort } from '../engine/dates'
+import { DAY_LONG, dateOf, fmtClock, fmtDur, fmtShort } from '../engine/dates'
 import type { Log, PlannedSession } from '../engine/types'
 import { currentWeek, useStore } from '../store'
 import { useState } from 'react'
 import { iso, todayLocal } from '../engine/dates'
 import { reopenRun, reopenStrength } from '../engine/draft'
 import { EditSession } from '../ui/EditSession'
+import { distNum, distUnitOf, fmtVolume, loadNum, loadUnitOf, paceLabel, paceNum } from '../engine/units'
 
 /** Tags the why line already says ("Starting at 85 kg", "First time: pick a weight"): no chip for them. */
 const QUIET = new Set<Tag>(['start', 'calibrate'])
@@ -24,6 +25,8 @@ const QUIET = new Set<Tag>(['start', 'calibrate'])
 export function SessionPreview({ s: sess, onStart, startLabel, onReopen, onRemoved, onEdited }: { s: PlannedSession; onStart?: () => void; startLabel?: string; onReopen?: (x: PlannedSession) => void; onRemoved?: () => void; onEdited?: (x: PlannedSession) => void }) {
   const { s } = useStore()
   const p = s.profile!
+  const lu = loadUnitOf(p)
+  const du = distUnitOf(p)
   const [editing, setEditing] = useState(false)
   const log = s.logs.find((l) => l.key === sess.key)
   const done = !!log
@@ -46,11 +49,11 @@ export function SessionPreview({ s: sess, onStart, startLabel, onReopen, onRemov
           <div className="tile sp-stats">
             <div><Qty v={fmtClock(log.durationSec)} size="m" /><span className="tile-sub">Time</span></div>
             {log.type === 'run' ? <>
-              <div><Qty v={log.distanceKm.toFixed(1)} u="km" size="m" /><span className="tile-sub">Distance</span></div>
-              {log.distanceKm > 0 && <div><Qty v={fmtPace(log.durationSec / log.distanceKm)} u="/km" size="m" /><span className="tile-sub">Pace</span></div>}
+              <div><Qty v={distNum(log.distanceKm, du).toFixed(1)} u={du} size="m" /><span className="tile-sub">Distance</span></div>
+              {log.distanceKm > 0 && <div><Qty v={paceNum(log.durationSec / log.distanceKm, du)} u={paceLabel(du)} size="m" /><span className="tile-sub">Pace</span></div>}
             </> : <>
               <div><Qty v={log.exercises.reduce((a, e) => a + e.sets.length, 0)} u={log.exercises.reduce((a, e) => a + e.sets.length, 0) === 1 ? 'set' : 'sets'} size="m" /><span className="tile-sub">Work</span></div>
-              <div><Qty v={(log.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0) / 1000).toFixed(1)} u="t" size="m" /><span className="tile-sub">Volume</span></div>
+              {(() => { const v = fmtVolume(log.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0), lu); return <div><Qty v={v.v} u={v.u} size="m" /><span className="tile-sub">Volume</span></div> })()}
             </>}
           </div>
           {log.type === 'strength' && (
@@ -59,7 +62,7 @@ export function SessionPreview({ s: sess, onStart, startLabel, onReopen, onRemov
                 <div key={e.exId} className="li" style={{ alignItems: 'flex-start' }}>
                   <div className="grow stack gap-4">
                     <div className="row between gap-8"><span className="tile-title">{byId(e.exId).name}</span><span className="small muted">RPE {e.rpe}</span></div>
-                    <span className="num small muted">{e.sets.map((x) => x.w ? `${x.w}×${x.r}` : `${x.r}`).join('  ·  ')}</span>
+                    <span className="num small muted">{e.sets.map((x) => x.w ? `${loadNum(x.w, lu)}×${x.r}` : `${x.r}`).join('  ·  ')}</span>
                   </div>
                 </div>
               ))}
@@ -87,7 +90,7 @@ export function SessionPreview({ s: sess, onStart, startLabel, onReopen, onRemov
                   <div className="row between gap-8">
                     <span className="tile-title">{ex.name}</span>
                     <span className="sp-load">
-                      {sg.weight != null && <Qty v={`${ex.loadType !== 'weight' ? '+' : ''}${+sg.weight.toFixed(1)}`} u="kg" size="s" />}
+                      {sg.weight != null && <Qty v={`${ex.loadType !== 'weight' ? '+' : ''}${loadNum(sg.weight, lu)}`} u={lu} size="s" />}
                       <Qty v={sg.sets} x={time ? `${sg.reps} s` : sg.reps} size="s" />
                     </span>
                   </div>
@@ -100,11 +103,11 @@ export function SessionPreview({ s: sess, onStart, startLabel, onReopen, onRemov
         </div>
       ) : sess.run && (
         <>
-          <div className="tile row between"><Qty v={sess.run.distanceKm} u="km" size="m" /><span className="tile-title">{sess.run.summary}</span></div>
+          <div className="tile row between"><Qty v={distNum(sess.run.distanceKm, du)} u={du} size="m" /><span className="tile-title">{sess.run.summary}</span></div>
           <p className="small muted"><Gloss text={sess.run.paceWhy} /></p>
           <ul className="step-list">
             {sess.run.steps.slice(0, 7).map((st, k) => (
-              <li key={k}><span className={`step-bar ${st.kind}`} /><span className="grow">{st.label}</span><span className="num small">{st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0)}{st.pace ? <span className="dim"> · {fmtPace(st.pace)}</span> : null}</span></li>
+              <li key={k}><span className={`step-bar ${st.kind}`} /><span className="grow">{st.label}</span><span className="num small">{st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0)}{st.pace ? <span className="dim"> · {paceNum(st.pace, du, true)} {paceLabel(du)}</span> : null}</span></li>
             ))}
             {sess.run.steps.length > 7 && <li className="small dim">+ {sess.run.steps.length - 7} more steps</li>}
           </ul>

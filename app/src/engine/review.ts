@@ -2,6 +2,7 @@
 // Computed from the logs, so the history of past reviews always exists without being stored.
 import { program, weekPlan, weekFocus } from './plan'
 import { better, defaultMetrics, fmtDelta, series } from './metrics'
+import { distUnitOf, loadUnitOf } from './units'
 import { dateOf, iso } from './dates'
 import type { AppState, TrackedMetric } from './types'
 
@@ -11,7 +12,7 @@ export interface WeekReview {
   week: number
   done: number
   planned: number
-  km: number
+  km: number // run distance of the week, in km (storage): screens show it with fmtDist
   verdict: Verdict
   headline: string
   wins: Win[]
@@ -57,7 +58,7 @@ export function weekReview(s: AppState, w: number): WeekReview | null {
     const delta = bestNow - prev
     const good = better(m) === 'up' ? delta > 0 : delta < 0
     if (!good) return []
-    return [{ label: m.label, text: `${fmtDelta(m, delta)}`, focus: focusIds.includes(m.id), gain: Math.abs(delta) / Math.max(Math.abs(prev), 1) }]
+    return [{ label: m.label, text: `${fmtDelta(m, delta, loadUnitOf(p), distUnitOf(p))}`, focus: focusIds.includes(m.id), gain: Math.abs(delta) / Math.max(Math.abs(prev), 1) }]
   }).sort((a, b) => Number(b.focus) - Number(a.focus) || b.gain - a.gain).slice(0, 2).map(({ label, text, focus }) => ({ label, text, focus }))
 
   // What changes next week: a week event first, else the program line when it differs from this week's

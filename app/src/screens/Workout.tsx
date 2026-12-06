@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow, Gloss, type IconName } from '../ui/kit'
 import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL, type Exercise } from '../data/exercises'
-import { ADDED_STEP, addsLoad, bestE1rm, e1rm, history, startWeight, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
+import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
 import { startNext, startWord, strengthLogOf, type StartWord, type StrengthDraft } from '../engine/draft'
 import { completesWeek, plannedExercises } from '../engine/plan'
 import { CoachNotes } from '../ui/CoachNotes'
@@ -9,6 +9,7 @@ import { dateOf, fmtClock, iso, todayLocal } from '../engine/dates'
 import { awayGonePatch } from '../engine/away'
 import type { PlannedExercise, PlannedSession, StrengthLog } from '../engine/types'
 import { useStore } from '../store'
+import { ADDED_STEP_OF, BAR, fmtLoad, gridOf, loadFrom, loadIn, loadLabel, loadStep, loadUnitOf, platesFor, type LoadUnit } from '../engine/units'
 import { localStamp } from '../engine/nudge'
 import { ExerciseDetail } from './Library'
 import { Summary } from './Summary'
@@ -25,7 +26,8 @@ const RPE_OPTS: [number, string][] = [[6, '4+'], [7, '3'], [8, '2'], [9, '1'], [
 /** The starting-point question (founder R3) splits 4 from 5+: the target is 3 to 4 left. */
 const START_OPTS: [number, string][] = [[5, '5+'], [6, '4'], [7, '3'], [8, '2'], [9, '1'], [10, '0']]
 const GYM = '/media/gym.jpg' // racks and plates, no person: the backdrop for a move without a clip
-const kg = (x: number) => `${+x.toFixed(2)}`
+/** A load number in her unit (kg to 0.01, lb to the half pound). */
+const kg = (x: number, u: LoadUnit) => `${loadIn(x, u)}`
 type Field = 'w' | 'r'
 type Logged = 'blocked' | 'undone' | 'logged' | 'last'
 
@@ -36,6 +38,7 @@ function initEx(pe: PlannedExercise, sg: Suggestion): ExState {
 export default function Workout({ session, onClose }: { session: PlannedSession; onClose: () => void }) {
   const { s, d } = useStore()
   const p = s.profile!
+  const lu = loadUnitOf(p)
   // v1.8 beta 6 (engine/draft.ts): a session left half done comes back as she left it; a done one reopened brings its
   // logged sets back, done. Its own log never feeds its own suggestions or bests.
   const [draft0] = useState<StrengthDraft | null>(() => { const dr = s.drafts?.[session.key]; return dr?.kind === 'strength' ? dr : null })
@@ -95,7 +98,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     if (startNote == null) return
     const x = items[startNote], j = x.rows.findIndex((r) => !r.done)
     d({ t: 'startSeen', id: x.pe.exId })
-    if (j >= 0 && x.rows[j].w == null) setW(startNote, j, startWeight(byId(x.pe.exId)))
+    if (j >= 0 && x.rows[j].w == null) setW(startNote, j, startWeight(byId(x.pe.exId), lu))
     setStartNote(null)
   }
   /** Reps left after the first set: one word, and the sets left move one step with it. */
@@ -104,7 +107,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     const x = items[i], ex = byId(x.pe.exId)
     const w = x.rows.find((r) => r.done)?.w ?? 0
     const word = startWord(v)
-    const next = startNext(w, word, ex.increment)
+    const next = startNext(w, word, ex.increment, gridOf(ex, lu))
     update(i, (y) => ({ ...y, rows: y.rows.map((r) => (r.done ? r : { ...r, w: next })) }))
     setStartSaid({ word, w: next })
     window.setTimeout(() => { setStartAsk((k) => (k === i ? null : k)); setStartSaid(null) }, 1600)
@@ -141,7 +144,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     if (best) {
       prs.current.add(x.pe.exId)
       haptic.big()
-      setToast({ msg: `New best · ${ex.name} ${w} kg × ${row.r}`, icon: 'trophy' })
+      setToast({ msg: `New best · ${ex.name} ${fmtLoad(w, lu)} × ${row.r}`, icon: 'trophy' })
     } else haptic.tap()
     const isLast = x.rows.filter((r) => r.done).length + 1 >= x.rows.length
     if (!isLast) setRest({ until: Date.now() + x.pe.rest * 1000, total: x.pe.rest })
@@ -269,7 +272,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
         <button className="glass-btn" onClick={openList} aria-label="The whole session"><Icon n="list" s={20} /></button>
       </div>
 
-      {phase === 'set' && <SetView key={`set-${ci}-${cj}-${items[ci].pe.exId}`} x={items[ci]} j={cj} edit={edit}
+      {phase === 'set' && <SetView key={`set-${ci}-${cj}-${items[ci].pe.exId}`} x={items[ci]} j={cj} lu={lu} edit={edit}
         onEdit={(f) => { haptic.pick(); setEdit(edit === f ? null : f) }}
         onW={(v) => setW(ci, cj, v)} onR={(v) => setR(ci, cj, v)} onDone={logSet}
         onSwap={() => { haptic.tap(); setEdit(null); setAlt({ i: ci, reason: null }) }} />}
@@ -287,8 +290,8 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
             <div className="rest-foot">
               <span className="set-eyebrow">Next: set {cj + 1} of {x.rows.length}</span>
               <div className="qty q-l rest-qty">
-                {ex.loadType === 'weight' && <><span className="num">{r.w != null ? kg(r.w) : '?'}</span><span className="u">{isPerHand(ex) ? 'kg each' : 'kg'}</span><span className="x">×</span></>}
-                {ex.loadType !== 'weight' && (r.w ?? 0) > 0 && <><span className="num">+{kg(r.w!)}</span><span className="u">kg</span><span className="x">×</span></>}
+                {ex.loadType === 'weight' && <><span className="num">{r.w != null ? kg(r.w, lu) : '?'}</span><span className="u">{isPerHand(ex) ? `${lu} each` : lu}</span><span className="x">×</span></>}
+                {ex.loadType !== 'weight' && (r.w ?? 0) > 0 && <><span className="num">+{kg(r.w!, lu)}</span><span className="u">{lu}</span><span className="x">×</span></>}
                 <span className="num">{ex.loadType === 'time' ? fmtClock(r.r) : r.r}</span><span className="u">{ex.loadType === 'time' ? 'hold' : 'reps'}</span>
               </div>
               <div className="rest-ctl">
@@ -320,7 +323,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
             <span className="set-eyebrow"><span className="ok"><Icon n="check" s={12} /></span>Set 1 done</span>
             {startSaid ? <>
               <h2 className="display d-xl set-name start-word">{startSaid.word === 'up' ? 'Up' : startSaid.word === 'keep' ? 'Keep' : 'Down'}</h2>
-              <p className="set-tip">{startSaid.word === 'keep' ? `Stay at ${kg(startSaid.w)} kg${isPerHand(ex) ? ' each' : ''}.` : `Next set: ${kg(startSaid.w)} kg${isPerHand(ex) ? ' each' : ''}.`}</p>
+              <p className="set-tip">{startSaid.word === 'keep' ? `Stay at ${fmtLoad(startSaid.w, lu)}${isPerHand(ex) ? ' each' : ''}.` : `Next set: ${fmtLoad(startSaid.w, lu)}${isPerHand(ex) ? ' each' : ''}.`}</p>
             </> : <>
               <h2 className="display d-l set-name">Reps left in the tank?</h2>
               <div className="rpe-row set-rpe rpe-six">
@@ -379,16 +382,16 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                     {!allDone && i !== ci && <button className="chip" onClick={() => { haptic.tap(); setFocusEx(i); setEffortFor(null); setListOpen(false) }}>Go to it</button>}
                   </div>
                   <p className="small ex-why"><Gloss text={x.sg.why} /></p>
-                  {x.sg.warmup?.length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>Warm-up, not logged:</span> <span className="muted">{x.sg.warmup.map((u) => `${u.w} kg × ${u.r}`).join(' · ')}</span></p> : null}
+                  {x.sg.warmup?.length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>Warm-up, not logged:</span> <span className="muted">{x.sg.warmup.map((u) => `${fmtLoad(u.w, lu)} × ${u.r}`).join(' · ')}</span></p> : null}
                 </div>
-                <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? (isPerHand(ex) ? 'kg / hand' : 'kg') : addsLoad(ex.id) ? '+kg' : ''}</span><span>{unit}</span><span /></div>
+                <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? loadLabel(lu, isPerHand(ex)) : addsLoad(ex.id) ? `+${lu}` : ''}</span><span>{unit}</span><span /></div>
                 {x.rows.map((r, j) => (
                   <div key={j} className={`set-grid set-row ${r.done ? 'done' : ''}`}>
                     <span className="set-n">{j + 1}</span>
                     {ex.loadType === 'weight'
-                      ? <Stepper value={r.w} step={ex.increment} decimals={2} placeholder="kg" onChange={(v) => setW(i, j, v)} />
+                      ? <Stepper value={r.w == null ? null : loadIn(r.w, lu)} step={loadStep(ex, lu)} decimals={2} placeholder={lu} onChange={(v) => setW(i, j, v == null ? null : loadFrom(v, lu))} />
                       : addsLoad(ex.id) // pull-ups and dips: the load on the belt, empty = body weight (progress.ts addedNext)
-                        ? <Stepper value={r.w || null} step={ADDED_STEP} decimals={2} placeholder="body" onChange={(v) => setW(i, j, v)} />
+                        ? <Stepper value={r.w ? loadIn(r.w, lu) : null} step={ADDED_STEP_OF[lu]} decimals={2} placeholder="body" onChange={(v) => setW(i, j, v == null ? null : loadFrom(v, lu))} />
                         : <span className="small dim center">{ex.loadType === 'time' ? 'hold' : 'body'}</span>}
                     <Stepper value={r.r} step={ex.loadType === 'time' ? 5 : 1} onChange={(v) => setR(i, j, v)} />
                     <button className={`check ${r.done ? 'on' : ''}`} onClick={() => toggleSet(i, j)} aria-label="Set done"><Icon n="check" s={20} w={2.6} /></button>
@@ -449,7 +452,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
 
       <Sheet open={!!alt} onClose={() => setAlt(null)}>
         {alt && altFor && (
-          <AltSheet name={byId(altFor.pe.exId).name} reason={alt.reason} options={altOptions}
+          <AltSheet lu={lu} name={byId(altFor.pe.exId).name} reason={alt.reason} options={altOptions}
             canLater={altLeft(alt.i)} canSkip={items.length > 1 || altFor.rows.some((r) => r.done)} away={!!session.away || (!!session.setup && session.setup !== p.setup)}
             onReason={(reason) => setAlt({ ...alt, reason })} onPick={pickAlt} onLater={altLater} onSkip={altSkip} />
         )}
@@ -457,7 +460,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
 
       <Sheet open={!!infoFor} onClose={() => setInfoFor(null)}>{infoFor && <ExerciseDetail id={infoFor} compact />}</Sheet>
 
-      <Sheet open={plates != null} onClose={() => setPlates(null)}>{plates != null && <PlateCalc total={plates} />}</Sheet>
+      <Sheet open={plates != null} onClose={() => setPlates(null)}>{plates != null && <PlateCalc total={plates} u={lu} />}</Sheet>
 
       {/* The starting point (founder R3): once per move with no weight yet. One button. */}
       <Sheet open={startNote != null} onClose={closeNote}>
@@ -470,7 +473,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
               <p className="small">Pick a weight you can lift for every rep with 3 to 4 reps left. No need to go to the red. We build from there.</p>
               <div className="tile row gap-12">
                 <span className="ico-circle sm"><Icon n="dumbbell" s={18} /></span>
-                <span className="grow small">{startHint(ex)}</span>
+                <span className="grow small">{startHint(ex, lu)}</span>
               </div>
               <p className="small muted">After set 1, tap how it felt. You get one word: up, keep or down.</p>
               <button className="btn lime" onClick={() => { haptic.tap(); closeNote() }}>Got it</button>
@@ -496,12 +499,16 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
 }
 
 /** The concrete first try for a move with no weight yet: the coach's light start (engine/progress.ts startWeight). */
-function startHint(ex: Exercise): string {
-  const w = startWeight(ex), has = (e: string) => ex.equipment.includes(e as never)
-  if (has('barbell')) return w === 20 ? 'Try the empty bar first: 20 kg.' : `Try ${w} kg first: the bar and a 10 kg plate on each side.`
-  if (has('dumbbell')) return `Try light dumbbells first: ${w} kg${isPerHand(ex) ? ' each' : ''}.`
-  if (has('machine') || has('cable')) return `Try a light setting first: ${w} kg.`
-  return `Try ${w} kg first.`
+function startHint(ex: Exercise, u: LoadUnit): string {
+  const w = startWeight(ex, u), has = (e: string) => ex.equipment.includes(e as never), t = fmtLoad(w, u)
+  if (has('barbell')) {
+    const pl = platesFor(w, u)
+    if (!pl) return `Try the empty bar first: ${t}.`
+    return `Try ${t} first: the bar and ${pl.side.length === 1 ? `a ${pl.side[0]} ${u} plate` : pl.side.map((x) => `${x}`).join(' + ') + ` ${u}`} on each side.`
+  }
+  if (has('dumbbell')) return `Try light dumbbells first: ${t}${isPerHand(ex) ? ' each' : ''}.`
+  if (has('machine') || has('cable')) return `Try a light setting first: ${t}.`
+  return `Try ${t} first.`
 }
 
 /** Diogo's clip of the exercise, on the top 66% (his feet stay above the words). A move without a clip shows the gym
@@ -518,7 +525,7 @@ function SetMedia({ ex }: { ex: Exercise }) {
 }
 
 /** One set: "Set 2 of 4", the exercise, weight × reps big (a tap on a number opens its stepper), 1 tip, Done. */
-function SetView({ x, j, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExState; j: number; edit: Field | null; onEdit: (f: Field) => void; onW: (v: number | null) => void; onR: (v: number | null) => void; onDone: () => void; onSwap: () => void }) {
+function SetView({ x, j, lu, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExState; j: number; lu: LoadUnit; edit: Field | null; onEdit: (f: Field) => void; onW: (v: number | null) => void; onR: (v: number | null) => void; onDone: () => void; onSwap: () => void }) {
   const ex = byId(x.pe.exId)
   const r = x.rows[j]
   const added = ex.loadType !== 'weight' && addsLoad(ex.id) // a pull-up or dip: the weight is the load on the belt
@@ -537,7 +544,7 @@ function SetView({ x, j, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExState;
         {weight && (
           <>
             <button className={`nb ${edit === 'w' ? 'on' : ''} ${r.w == null ? 'empty' : ''}`} onClick={() => onEdit('w')} aria-label="Change the weight" aria-expanded={edit === 'w'}>
-              <span className="num">{r.w == null ? '--' : `${added ? '+' : ''}${kg(r.w)}`}</span><span className="u">{isPerHand(ex) ? 'kg each' : 'kg'}</span>
+              <span className="num">{r.w == null ? '--' : `${added ? '+' : ''}${kg(r.w, lu)}`}</span><span className="u">{isPerHand(ex) ? `${lu} each` : lu}</span>
             </button>
             <span className="x">×</span>
           </>
@@ -549,9 +556,9 @@ function SetView({ x, j, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExState;
       {edit ? (
         <div className="set-edit" key={edit}>
           {edit === 'w'
-            ? <Stepper value={r.w} step={added ? ADDED_STEP : ex.increment} decimals={2} placeholder="kg" onChange={onW} />
+            ? <Stepper value={r.w == null ? null : loadIn(r.w, lu)} step={added ? ADDED_STEP_OF[lu] : loadStep(ex, lu)} decimals={2} placeholder={lu} onChange={(v) => onW(v == null ? null : loadFrom(v, lu))} />
             : <Stepper value={r.r} step={ex.loadType === 'time' ? 5 : 1} onChange={onR} />}
-          <span className="u">{edit === 'w' ? (isPerHand(ex) ? 'kg each' : 'kg') : ex.loadType === 'time' ? 'sec' : 'reps'}</span>
+          <span className="u">{edit === 'w' ? (isPerHand(ex) ? `${lu} each` : lu) : ex.loadType === 'time' ? 'sec' : 'reps'}</span>
         </div>
       ) : tip ? <p className="set-tip">{tip}</p> : null}
       <button className="btn lime" onClick={onDone}>Done</button>
@@ -559,22 +566,27 @@ function SetView({ x, j, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExState;
   )
 }
 
-export function PlateCalc({ total }: { total: number }) {
-  const bar = 20
-  let side = Math.max(0, (total - bar) / 2)
-  const out: number[] = []
-  for (const pl of [25, 20, 15, 10, 5, 2.5, 1.25]) while (side >= pl - 0.001) { out.push(pl); side -= pl }
-  const colors: Record<number, string> = { 25: '#ff5b4f', 20: '#0099ff', 15: '#ffd84a', 10: '#3ccf72', 5: '#f4f4f4', 2.5: '#555', 1.25: '#888' }
+/** Plate colors by unit: kg competition colors, lb the usual bumper colors (45 blue, 35 yellow, 25 green). */
+const PLATE_COLOR: Record<LoadUnit, Record<number, string>> = {
+  kg: { 25: '#ff5b4f', 20: '#0099ff', 15: '#ffd84a', 10: '#3ccf72', 5: '#f4f4f4', 2.5: '#555', 1.25: '#888' },
+  lb: { 45: '#0099ff', 35: '#ffd84a', 25: '#3ccf72', 10: '#f4f4f4', 5: '#555', 2.5: '#888' },
+}
+/** total: the bar load in kg (storage). Plates in her unit: 20 kg bar or 45 lb bar (engine/units.ts platesFor). */
+export function PlateCalc({ total, u = 'kg' }: { total: number; u?: LoadUnit }) {
+  const pl = platesFor(total, u)
+  const out = pl?.side ?? []
+  const short = pl?.short ?? 0
+  const kgOf = (x: number) => (u === 'lb' ? x / 2.2 : x) // plate height scale, kg-like
   return (
     <div className="stack gap-16">
       <span className="eyebrow">Plate calculator</span>
-      <h3 className="display d-m">{total} kg · 20 kg bar</h3>
+      <h3 className="display d-m">{fmtLoad(total, u)} · {BAR[u]} {u} bar</h3>
       <div className="row" style={{ height: 120, justifyContent: 'center', gap: 3 }}>
         <div style={{ width: 70, height: 10, background: '#777', borderRadius: 2 }} />
-        {out.map((pl, i) => <div key={i} style={{ width: pl >= 10 ? 16 : 11, height: 40 + pl * 3, borderRadius: 4, background: colors[pl] }} />)}
+        {out.map((x, i) => <div key={i} style={{ width: kgOf(x) >= 10 ? 16 : 11, height: 40 + kgOf(x) * 3, borderRadius: 4, background: PLATE_COLOR[u][x] }} />)}
         <div style={{ width: 20, height: 10, background: '#777', borderRadius: 2 }} />
       </div>
-      <p className="center muted">Each side: <b className="lime">{out.length ? out.join(' + ') : 'empty bar'}</b>{side > 0.01 && <> · {side.toFixed(2)} kg short</>}</p>
+      <p className="center muted">Each side: <b className="lime">{out.length ? out.join(' + ') : 'empty bar'}</b>{short > 0.01 && <> · {+short.toFixed(2)} {u} short</>}</p>
     </div>
   )
 }

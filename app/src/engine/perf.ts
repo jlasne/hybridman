@@ -1,6 +1,7 @@
 // Performance explorer: every exercise, heart-rate zone and distance the member has logged, over time.
 import { byId } from '../data/exercises'
 import { history, knownMax } from './progress'
+import { DIST_BUCKETS, distUnitOf, fmtLoad, type DistUnit, type LoadUnit } from './units'
 import { zoneOf } from './hr'
 import { addDays, iso, mondayOf, parseIso } from './dates'
 import { blockNum, blockWeek, deloadWeek } from './plan'
@@ -24,7 +25,7 @@ export function loggedExercises(logs: Log[]): { exId: string; sessions: number; 
   return [...m.entries()].map(([exId, v]) => ({ exId, ...v })).sort((a, b) => b.sessions - a.sessions || b.last.localeCompare(a.last))
 }
 
-export function liftSeries(logs: Log[], exId: string): LiftPoint[] {
+export function liftSeries(logs: Log[], exId: string, lu: LoadUnit = 'kg'): LiftPoint[] {
   const weighted = byId(exId).loadType === 'weight'
   return history(logs, exId).map((h) => {
     const done = h.log.sets.filter((x) => x.done)
@@ -37,7 +38,7 @@ export function liftSeries(logs: Log[], exId: string): LiftPoint[] {
       volume: Math.round(done.reduce((a, x) => a + x.w * x.r, 0)),
       reps: done.reduce((a, x) => a + x.r, 0),
       most: Math.max(...done.map((x) => x.r)),
-      best: weighted ? `${bestSet.w} kg × ${bestSet.r}` : `${bestSet.r}`,
+      best: weighted ? `${fmtLoad(bestSet.w, lu)} × ${bestSet.r}` : `${bestSet.r}`,
       set: { w: bestSet.w, r: bestSet.r },
     }
   }).sort((a, b) => a.date.localeCompare(b.date))
@@ -58,14 +59,13 @@ export function zonePaces(hr: HrSetup | undefined, logs: Log[]): { zone: number;
 }
 export const runsWithoutHr = (logs: Log[]) => logs.filter(isRun).filter((l) => !l.avgHr).length
 
-export const DISTANCES: { km: number; label: string }[] = [
-  { km: 3, label: '3 km' }, { km: 5, label: '5 km' }, { km: 8, label: '8 km' }, { km: 10, label: '10 km' }, { km: 15, label: '15 km' },
-  { km: 21.1, label: 'Half marathon' }, { km: 30, label: '30 km' }, { km: 42.2, label: 'Marathon' },
-]
+/** The metric buckets (units.ts DIST_BUCKETS has both systems). */
+export const DISTANCES = DIST_BUCKETS.km
 
-/** Runs grouped by distance (within 10%), with the time scaled to the exact distance. Race results count too. */
-export function distanceBests(s: AppState): { km: number; label: string; points: { date: string; time: number; pace: number; source: 'run' | 'race' }[] }[] {
-  const out = DISTANCES.map((d) => ({ ...d, points: [] as { date: string; time: number; pace: number; source: 'run' | 'race' }[] }))
+/** Runs grouped by distance (within 10%), with the time scaled to the exact distance. Race results count too.
+ *  The buckets follow her distance unit: imperial adds 1 mi, 2 mi, 5 mi and 10 mi (the 5K, 10K, half and marathon stay). */
+export function distanceBests(s: AppState, du: DistUnit = distUnitOf(s.profile)): { km: number; label: string; points: { date: string; time: number; pace: number; source: 'run' | 'race' }[] }[] {
+  const out = DIST_BUCKETS[du].map((d) => ({ ...d, points: [] as { date: string; time: number; pace: number; source: 'run' | 'race' }[] }))
   for (const l of s.logs.filter(isRun)) {
     const d = out.find((x) => Math.abs(l.distanceKm - x.km) / x.km <= 0.1)
     if (!d) continue

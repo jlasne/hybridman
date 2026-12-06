@@ -7,6 +7,7 @@ import { fmtClock } from '../engine/dates'
 import { SWAP_REASON_LABEL, type SwapReason } from '../engine/swap'
 import type { Suggestion } from '../engine/progress'
 import './alt.css'
+import { loadIn, type LoadUnit } from '../engine/units'
 
 const GYM = '/media/gym.jpg'
 const REASONS: [SwapReason, IconName, string][] = [
@@ -18,16 +19,17 @@ const REASONS: [SwapReason, IconName, string][] = [
 export interface AltOption { ex: Exercise; sets: number; sg: Suggestion }
 
 /** "22 kg × 8 · 3 sets": the first load of the move, as the set screen will show it. */
-function loadLine(o: AltOption): string {
+function loadLine(o: AltOption, lu: LoadUnit): string {
   const { ex, sg } = o
   const work = ex.loadType === 'time' ? `${fmtClock(sg.reps)} hold`
     : ex.loadType === 'bodyweight' ? `${sg.reps} reps`
-      : sg.weight != null ? `${+sg.weight.toFixed(2)} ${isPerHand(ex) ? 'kg each' : 'kg'} × ${sg.reps}` : `${sg.reps} reps, find your weight`
+      : sg.weight != null ? `${loadIn(sg.weight, lu)} ${isPerHand(ex) ? `${lu} each` : lu} × ${sg.reps}` : `${sg.reps} reps, find your weight`
   return `${work} · ${o.sets} ${o.sets === 1 ? 'set' : 'sets'}`
 }
 
-export function AltSheet({ name, reason, options, canLater, canSkip, away = false, onReason, onPick, onLater, onSkip }: {
+export function AltSheet({ name, reason, options, canLater, canSkip, away = false, lu = 'kg', onReason, onPick, onLater, onSkip }: {
   name: string
+  lu?: LoadUnit // her load unit
   /** A "This week is different" session (engine/away.ts): "Not in my gym" holds for that period only. */
   away?: boolean
   reason: SwapReason | null
@@ -70,7 +72,7 @@ export function AltSheet({ name, reason, options, canLater, canSkip, away = fals
               <span className="ex-thumb alt-thumb"><img src={o.ex.poster ?? GYM} alt="" /></span>
               <span className="t">
                 {o.ex.name}
-                <span className="s">{loadLine(o)}</span>
+                <span className="s">{loadLine(o, lu)}</span>
               </span>
               {k === 0 && <span className="alt-best">Best match</span>}
             </button>

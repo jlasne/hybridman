@@ -25,7 +25,7 @@ export function builtLine(p: Profile): Seg[] {
   const out: Seg[] = [{ t: 'Built from your ' }]
   if (lifts === 1) out.push({ t: 'max' })
   else if (lifts > 1) out.push({ t: `${lifts}`, b: true }, { t: ' maxes' })
-  if (fiveK) out.push({ t: lifts ? ' and your 5 km time' : '5 km time' })
+  if (fiveK) out.push({ t: lifts ? ' and your 5K time' : '5K time' })
   out.push({ t: '.' })
   return out
 }

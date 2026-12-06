@@ -8,6 +8,7 @@
 import { available, byId, EXERCISES, PATTERN_LABEL, PATTERN_PREF, SETUP_EQUIPMENT, type EquipmentSetup, type Exercise, type Pattern } from '../data/exercises'
 import { DAY_LONG, DAY_SHORT } from './dates'
 import { deloadWeek, dropAllowed, maintenance, META, weekClashes, weekPlan } from './plan'
+import { fmtLoad, type LoadUnit } from './units'
 import type { AddedMove, Log, MoveEdit, PlannedExercise, PlannedSession, Profile, SessionEdit, SessionId, WeekOverride } from './types'
 
 /** A merged move edit, with the date its load was picked (a load holds until she logs that move on or after it). */
@@ -260,7 +261,7 @@ export function addedDose(ex: Exercise): AddedMove {
 }
 
 /** One line that says what a change does, for the "Just this session or all next ones" step. */
-export function changeLine(s: PlannedSession, ch: EditChange): string {
+export function changeLine(s: PlannedSession, ch: EditChange, lu: LoadUnit = 'kg'): string {
   const name = (slot: string) => { const e = s.exercises.find((x) => x.slot === slot); return e ? byId(e.exId).name : 'This move' }
   if (ch.k === 'swap') return `${name(ch.slot)} becomes ${byId(ch.to).name}. The coach sets its load.`
   if (ch.k === 'off') return `${name(ch.slot)} leaves ${s.title.toLowerCase()}.`
@@ -271,7 +272,7 @@ export function changeLine(s: PlannedSession, ch: EditChange): string {
     const parts = [
       ch.sets != null ? `${ch.sets} sets` : '',
       ch.reps ? `${ch.reps[0] === ch.reps[1] ? ch.reps[0] : `${ch.reps[0]} to ${ch.reps[1]}`}${time ? ' s' : ' reps'}` : '',
-      ch.load != null ? `${+ch.load.toFixed(1)} kg` : ch.load === null ? 'the coach’s load' : '',
+      ch.load != null ? fmtLoad(ch.load, lu) : ch.load === null ? 'the coach’s load' : '',
     ].filter(Boolean)
     return `${name(ch.slot)}: ${parts.join(', ')}. The coach progresses from there.`
   }

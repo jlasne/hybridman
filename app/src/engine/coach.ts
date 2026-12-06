@@ -146,13 +146,13 @@ export function intervalTune(logs: Log[]): { paceK: number; reps: number; why: s
   if (!last) return null
   if (last.rpe >= 9.5) return { paceK: 1, reps: -1, why: 'Your last intervals felt maximal: 1 fewer rep, same pace. Finishing every rep at the target builds more speed than failing the last one.' }
   const two = iv.slice(-2)
-  if (two.length === 2 && two.every((l) => l.rpe <= 6.5)) return { paceK: 0.985, reps: 0, why: 'Your last 2 interval sessions felt 6/10 or easier: reps 1.5% faster. Log a 5 km result to reset every pace.' }
+  if (two.length === 2 && two.every((l) => l.rpe <= 6.5)) return { paceK: 0.985, reps: 0, why: 'Your last 2 interval sessions felt 6/10 or easier: reps 1.5% faster. Log a 5K result to reset every pace.' }
   return null
 }
 
 // ---------- 6. Race ----------
 export const RACE_LABEL: Record<RaceKind, string> = {
-  '5k': '5 km', '10k': '10 km', half: 'Half marathon', marathon: 'Marathon', hyrox: 'HYROX', athx: 'ATHX',
+  '5k': '5K', '10k': '10K', half: 'Half marathon', marathon: 'Marathon', hyrox: 'HYROX', athx: 'ATHX',
   'deka-fit': 'DEKA FIT', 'deka-mile': 'DEKA MILE', 'deka-strong': 'DEKA STRONG',
   powerlifting: 'Powerlifting meet', streetlifting: 'Streetlifting meet', physique: 'Physique show',
 }

@@ -5,6 +5,7 @@ import { zoneLabel } from './coach'
 import { lc } from './dates'
 import { blockNum, DELOAD, deloadWeek } from './plan'
 import type { ExerciseLog, Log, PlannedExercise, PlannedSession, Profile, StrengthLog } from './types'
+import { ADDED_STEP_OF, BAR, fmtLoad, fmtMax, gridOf, LB_PER_KG, loadFrom, loadNum, loadUnitOf, offKg, START_LOADS, type LoadGrid, type LoadUnit } from './units'
 
 export type Tag = 'up' | 'hold' | 'reps' | 'down' | 'calibrate' | 'start' | 'deload' | 'return' | 'protect'
 
@@ -35,7 +36,8 @@ export function bestE1rm(entries: HistoryEntry[]): number {
 }
 
 const roundTo = (x: number, inc: number) => Math.max(inc, Math.round(x / inc) * inc)
-const kg = (x: number) => `${+x.toFixed(1)} kg`
+// Loads are kg in and out; the copy and the rounding follow her load unit (engine/units.ts gridOf).
+const kg = (x: number, u: LoadUnit = 'kg') => fmtLoad(x, u)
 const repsList = (l: ExerciseLog) => l.sets.filter((s) => s.done).map((s) => s.r).join(', ')
 
 // Starting point from onboarding numbers (estimated 1RM), ratios are defaults to validate
@@ -48,7 +50,7 @@ const BASE_EX = { squat: 'back-squat', bench: 'bench', deadlift: 'deadlift' } as
 /** Dumbbell lifts (not barbell): a dumbbell set only feeds other dumbbell lifts, never a barbell load. */
 const isDb = (ex: Exercise) => ex.equipment.includes('dumbbell') && !ex.equipment.includes('barbell')
 
-const setText = (m: { w: number; r: number }) => (m.r <= 1 ? `your ${kg(m.w)} max` : `your ${kg(m.w)} × ${m.r}`)
+const setText = (m: { w: number; r: number }, u: LoadUnit) => (m.r <= 1 ? `your ${kg(m.w, u)} max` : `your ${kg(m.w, u)} × ${m.r}`)
 
 /** The estimated max a first session starts from, and where it comes from (for the why line).
  *  1. The member's own set on this exact lift (Profile.maxes). 2. A barbell max, from onboarding or a set on
@@ -56,8 +58,9 @@ const setText = (m: { w: number; r: number }) => (m.r <= 1 ? `your ${kg(m.w)} ma
  *  (the guide asks one lift per family: a dumbbell bench set starts the dumbbell shoulder press).
  *  null: no number, the session finds the weight. */
 export function knownMax(p: Profile, exId: string): { orm: number; from: string; direct: boolean } | null {
+  const u = loadUnitOf(p)
   const m = p.maxes?.[exId]
-  if (m && m.w > 0) return { orm: e1rm(m.w, m.r), from: setText(m), direct: true }
+  if (m && m.w > 0) return { orm: e1rm(m.w, m.r), from: setText(m, u), direct: true }
   const b = BASE_MAP[exId]
   if (!b) return null
   const [key, ratio] = b
@@ -69,16 +72,19 @@ export function knownMax(p: Profile, exId: string): { orm: number; from: string;
       const m2 = p.maxes?.[id]
       if (k2 !== key || id === exId || !m2 || m2.w <= 0 || !isDb(byId(id))) continue
       const k = ratio / r2
-      return { orm: e1rm(m2.w, m2.r) * k, from: `${Math.round(k * 100)}% of your ${byId(id).name} set (${kg(m2.w)} × ${m2.r})`, direct: false }
+      return { orm: e1rm(m2.w, m2.r) * k, from: `${Math.round(k * 100)}% of your ${byId(id).name} set (${kg(m2.w, u)} × ${m2.r})`, direct: false }
     }
     return null
   }
   const est = p.baselines[key] ? '' : 'estimated '
-  return { orm: orm * ratio, from: ratio === 1 ? `your ${key} max of ${kg(orm)}` : `${Math.round(ratio * 100)}% of your ${est}${key} max (${kg(orm)})`, direct: ratio === 1 }
+  return { orm: orm * ratio, from: ratio === 1 ? `your ${key} max of ${fmtMax(orm, u)}` : `${Math.round(ratio * 100)}% of your ${est}${key} max (${fmtMax(orm, u)})`, direct: ratio === 1 }
 }
 
-/** First-session load from an estimated max: the top of the range with about 3 reps left. */
-export const startFrom = (orm: number, pe: Pick<PlannedExercise, 'repMax'>, inc: number) => roundTo((orm / (1 + pe.repMax / 30)) * 0.92, inc)
+/** First-session load from an estimated max: the top of the range with about 3 reps left. inc: a kg step, or her grid. */
+export const startFrom = (orm: number, pe: Pick<PlannedExercise, 'repMax'>, inc: number | LoadGrid) => {
+  const x = (orm / (1 + pe.repMax / 30)) * 0.92
+  return typeof inc === 'number' ? roundTo(x, inc) : inc.round(x)
+}
 
 /** Main lifts of a strength session that would start with no number: no logged set, no max, no barbell max
  *  that maps to them, not skipped before. Asked in the check-in, 2 at most. Beginners keep the light start.
@@ -91,13 +97,15 @@ export function maxesToAsk(p: Profile, logs: Log[], s: PlannedSession): string[]
     .slice(0, 2)
 }
 
-/** Ramp-up sets for main lifts: the joints and the nervous system get ready, fatigue stays low. */
-export function warmupFor(w: number, inc: number, barbell: boolean): { w: number; r: number }[] {
+/** Ramp-up sets for main lifts: the joints and the nervous system get ready, fatigue stays low. g: her lb grid
+ *  (the empty bar is then 45 lb and every ramp set lands on a lb step); kg keeps the kg step math. */
+export function warmupFor(w: number, inc: number, barbell: boolean, g?: LoadGrid): { w: number; r: number }[] {
   if (w < 30) return []
   const steps: [number, number][] = w >= 60 ? [[0.4, 5], [0.6, 3], [0.8, 1]] : [[0.5, 8], [0.75, 3]]
   const out: { w: number; r: number }[] = []
+  const lb = g?.u === 'lb'
   for (const [k, r] of steps) {
-    const x = Math.max(barbell ? 20 : inc, Math.round((w * k) / inc) * inc)
+    const x = lb ? Math.max(barbell ? loadFrom(BAR.lb, 'lb') : g!.inc, g!.round(w * k)) : Math.max(barbell ? 20 : inc, Math.round((w * k) / inc) * inc)
     if (x < w && !out.some((o) => o.w === x)) out.push({ w: x, r })
   }
   return out
@@ -106,7 +114,7 @@ export function warmupFor(w: number, inc: number, barbell: boolean): { w: number
 export function suggest(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Suggestion {
   const sg = core(p, logs, pe, week)
   const ex = byId(pe.exId)
-  if (pe.main && ex.loadType === 'weight' && sg.weight) sg.warmup = warmupFor(sg.weight, ex.increment, ex.equipment.includes('barbell'))
+  if (pe.main && ex.loadType === 'weight' && sg.weight) sg.warmup = warmupFor(sg.weight, ex.increment, ex.equipment.includes('barbell'), gridOf(ex, loadUnitOf(p)))
   return sg
 }
 
@@ -127,17 +135,24 @@ export const bwStart = (max: number, repMax: number) => Math.max(1, Math.min(rep
 /** The bodyweight moves that can carry a load on a belt. */
 export const ADDS_LOAD = ['pull-up', 'dip']
 export const addsLoad = (exId: string) => ADDS_LOAD.includes(exId)
-/** The smallest load step on a belt: a 2.5 kg plate. */
+/** The smallest load step on a belt: a 2.5 kg plate (kg). In lb: a 5 lb plate (addedStepKg). */
 export const ADDED_STEP = 2.5
+/** The belt step in kg for her unit: 2.5 kg, or 5 lb as exact kg. */
+export const addedStepKg = (u: LoadUnit) => loadFrom(ADDED_STEP_OF[u], u)
+/** An added load on her unit's belt steps (kg keeps the value as is). */
+const snapAdded = (x: number, u: LoadUnit) => (u === 'lb' ? loadFrom(Math.round((x * LB_PER_KG) / ADDED_STEP_OF.lb) * ADDED_STEP_OF.lb, 'lb') : offKg(x) ? Math.round(x / ADDED_STEP_OF.kg) * ADDED_STEP_OF.kg : x)
 /** Body weight for the total-load math when the profile has none (a save from before the body step). */
 const DEFAULT_BODY_KG = 75
 export const bodyKg = (p: Profile) => (p.body?.weightKg && p.body.weightKg > 0 ? p.body.weightKg : DEFAULT_BODY_KG)
 /** Her best set with added weight from the guide, when there is one (w > 0). */
 export const addedMax = (p: Profile, exId: string) => { const m = p.addedMax?.[exId]; return m && m.w > 0 ? m : null }
-/** Added kg from a total load: rounded to the 2.5 kg plate, null when it would be under one plate (body weight only). */
-const toAdded = (total: number, bw: number) => { const a = Math.round((total - bw) / ADDED_STEP) * ADDED_STEP; return a >= ADDED_STEP ? a : null }
-/** "+7.5 kg". */
-export const addedText = (w: number) => `+${+w.toFixed(1)} kg`
+/** Added kg from a total load: rounded to the smallest plate (2.5 kg or 5 lb), null when it would be under one plate. */
+const toAdded = (total: number, bw: number, u: LoadUnit = 'kg') => {
+  if (u === 'lb') { const st = ADDED_STEP_OF.lb, a = Math.round(((total - bw) * LB_PER_KG) / st) * st; return a >= st ? loadFrom(a, 'lb') : null }
+  const a = Math.round((total - bw) / ADDED_STEP) * ADDED_STEP; return a >= ADDED_STEP ? a : null
+}
+/** "+7.5 kg", "+15 lb". */
+export const addedText = (w: number, u: LoadUnit = 'kg') => `+${loadNum(w, u)} ${u}`
 
 /** The first session on a pull-up or dip from an added-load max. k: 0.8 for pain, 0.8 for a deload, on the total load.
  *  The load comes first: the most reps in the slot's range (top down to bottom) that still carry at least one plate.
@@ -146,11 +161,12 @@ export const addedText = (w: number) => `+${+w.toFixed(1)} kg`
 export function addedStart(p: Profile, exId: string, pe: Pick<PlannedExercise, 'repMax'> & Partial<Pick<PlannedExercise, 'repMin'>>, k = 1): { added: number | null; reps: number; orm: number; from: string } | null {
   const m = addedMax(p, exId)
   if (!m) return null
+  const u = loadUnitOf(p)
   const bw = bodyKg(p)
   const orm = e1rm(bw + m.w, m.r)
-  const from = `your ${addedText(m.w)}${m.r > 1 ? ` × ${m.r}` : ' max'}`
+  const from = `your ${addedText(m.w, u)}${m.r > 1 ? ` × ${m.r}` : ' max'}`
   for (let r = pe.repMax; r >= Math.min(pe.repMax, pe.repMin ?? pe.repMax); r--) {
-    const added = toAdded((orm / (1 + r / 30)) * 0.92 * k, bw)
+    const added = toAdded((orm / (1 + r / 30)) * 0.92 * k, bw, u)
     if (added != null) return { added, reps: r, orm, from }
   }
   const maxReps = Math.max(1, Math.round(30 * ((orm * k) / bw - 1)))
@@ -163,15 +179,17 @@ const NEG_REPS = 3
 const NEG_GRADUATE = 5 // negatives on every set before the "try 1 strict pull-up" line
 
 /** A light, safe first weight: the empty bar, light dumbbells, a light machine setting. Beginners, every "I don't know"
- *  (maxSkip) at any level, and a v1.7 main lift with no number. */
-export function startWeight(ex: Exercise): number {
+ *  (maxSkip) at any level, and a v1.7 main lift with no number. kg out; u picks the table (45 lb bar, 95 lb deadlift...). */
+export function startWeight(ex: Exercise, u: LoadUnit = 'kg'): number {
   const has = (e: string) => ex.equipment.includes(e as never)
-  if (has('barbell')) return /deadlift/.test(ex.id) ? 40 : 20
-  if (ex.id === 'leg-press') return 40
-  if (has('machine') || has('cable')) return ex.compound ? 20 : 10
-  if (has('sandbag')) return 20
-  if (has('dumbbell')) return ex.id === 'goblet-squat' ? 10 : ex.compound ? 8 : 4
-  return 10
+  const t = START_LOADS[u]
+  const v = has('barbell') ? (/deadlift/.test(ex.id) ? t.deadlift : t.bar)
+    : ex.id === 'leg-press' ? t.legPress
+      : has('machine') || has('cable') ? (ex.compound ? t.machine : t.machineSmall)
+        : has('sandbag') ? t.sandbag
+          : has('dumbbell') ? (ex.id === 'goblet-squat' ? t.goblet : ex.compound ? t.db : t.dbSmall)
+            : t.other
+  return loadFrom(v, u)
 }
 
 /** Deload reps on a bodyweight move: about 60% of the lowest set, 1 at least, and 2 under it from 3 reps up,
@@ -179,7 +197,7 @@ export function startWeight(ex: Exercise): number {
 export const bwDeloadReps = (n: number) => { const r = Math.max(1, Math.round(n * DELOAD.bwReps)); return n >= 3 ? Math.min(r, n - 2) : r }
 /** A deload load: 80% of the last build-week load, never under the light start (startWeight: the empty bar on a
  *  barbell), and never above the last load when that is already at or under the floor. */
-export const deloadLoad = (ex: Exercise, lastW: number) => Math.min(lastW, Math.max(startWeight(ex), roundTo(lastW * DELOAD.load, ex.increment)))
+export const deloadLoad = (ex: Exercise, lastW: number, u: LoadUnit = 'kg') => Math.min(lastW, Math.max(startWeight(ex, u), gridOf(ex, u).round(lastW * DELOAD.load)))
 const DELOAD_EFFORT = 'Stop every set with 4 or more reps left.'
 
 function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Suggestion {
@@ -228,58 +246,59 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     return { weight: null, reps: t, sets: pe.sets, tag: 'reps', why: `Beat last time: your lowest set was ${minDone}${unit}. Aim for ${t}${unit} on every set.` }
   }
 
+  const u = loadUnitOf(p), g = gridOf(ex, u)
   // v1.8 beta 6: a load she picked in "Edit" (engine/edits.ts) leads until she logs the move. A deload, a comeback or a
   // painful zone take their share of it, as they would of a logged load
   if (pe.load != null && pe.load > 0) {
     const mine = pe.load
     if (deload) {
-      const w = deloadLoad(ex, mine)
-      return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'deload', why: `Deload: ${kg(w)}${w < mine ? `, 80% of the ${kg(mine)} you picked` : ', already light'}, half the sets. ${DELOAD_EFFORT}` }
+      const w = deloadLoad(ex, mine, u)
+      return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'deload', why: `Deload: ${g.fmt(w)}${w < mine ? `, 80% of the ${g.fmt(mine)} you picked` : ', already light'}, half the sets. ${DELOAD_EFFORT}` }
     }
     if (pe.ret) {
-      const w = Math.min(mine, roundTo(mine * pe.ret.factor, ex.increment))
-      return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'return', why: `Comeback: ${kg(w)}, ${Math.round((w / mine) * 100)}% of the ${kg(mine)} you picked. Easy reps today, the load climbs back fast.` }
+      const w = Math.min(mine, g.round(mine * pe.ret.factor))
+      return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'return', why: `Comeback: ${g.fmt(w)}, ${Math.round((w / mine) * 100)}% of the ${g.fmt(mine)} you picked. Easy reps today, the load climbs back fast.` }
     }
     if (pe.pain) {
-      const w = roundTo(mine * 0.8, ex.increment)
-      return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${kg(w)}, 20% under the ${kg(mine)} you picked. Pain-free range only.` }
+      const w = g.round(mine * 0.8)
+      return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${g.fmt(w)}, 20% under the ${g.fmt(mine)} you picked. Pain-free range only.` }
     }
-    return { weight: mine, reps: pe.repMin, sets: pe.sets, tag: 'start', why: `Your pick: ${kg(mine)}. Log your sets and the coach sets every next load from there.` }
+    return { weight: mine, reps: pe.repMin, sets: pe.sets, tag: 'start', why: `Your pick: ${g.fmt(mine)}. Log your sets and the coach sets every next load from there.` }
   }
 
   if (!last && dlOnly) {
     // Only deload-week sets on this move: in a deload, keep that weight; after it, add back the 20% the deload took off
     const dw = Math.max(...dlOnly.sets.filter((s) => s.done).map((s) => s.w))
-    if (deload) return { weight: dw, reps: pe.repMin, sets: pe.sets, tag: 'deload', why: `Deload: same ${kg(dw)} as your last deload session, half the sets. ${DELOAD_EFFORT}` }
-    const w = Math.max(ex.increment, Math.floor(dw / DELOAD.load / ex.increment) * ex.increment)
+    if (deload) return { weight: dw, reps: pe.repMin, sets: pe.sets, tag: 'deload', why: `Deload: same ${g.fmt(dw)} as your last deload session, half the sets. ${DELOAD_EFFORT}` }
+    const w = g.floor(dw / DELOAD.load)
     // A painful zone or a comeback still take their share of it
     if (pe.pain) {
-      const pw = roundTo(w * 0.8, ex.increment)
-      return { weight: pw, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${kg(pw)}, 20% under your usual ${kg(w)}. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
+      const pw = g.round(w * 0.8)
+      return { weight: pw, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${g.fmt(pw)}, 20% under your usual ${g.fmt(w)}. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
     }
     if (pe.ret) {
-      const rw = Math.min(w, roundTo(w * pe.ret.factor, ex.increment))
-      return { weight: rw, reps: pe.repMax, sets: pe.sets, tag: 'return', why: `Comeback: ${kg(rw)}, ${Math.round((rw / w) * 100)}% of your usual ${kg(w)}. Easy reps today, the load climbs back fast.` }
+      const rw = Math.min(w, g.round(w * pe.ret.factor))
+      return { weight: rw, reps: pe.repMax, sets: pe.sets, tag: 'return', why: `Comeback: ${g.fmt(rw)}, ${Math.round((rw / w) * 100)}% of your usual ${g.fmt(w)}. Easy reps today, the load climbs back fast.` }
     }
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'start', why: `Back from the deload: ${kg(w)}, your ${kg(dw)} deload weight plus the 20% it took off. ${pe.repMin} reps should leave about 2 in the tank.` }
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'start', why: `Back from the deload: ${g.fmt(w)}, your ${g.fmt(dw)} deload weight plus the 20% it took off. ${pe.repMin} reps should leave about 2 in the tank.` }
   }
 
   if (!last) {
     // A known max first: the member's own set, else a barbell max through its ratio. Plain words, no RPE.
     const km = knownMax(p, ex.id)
     if (km) {
-      const full = startFrom(km.orm, pe, ex.increment)
+      const full = startFrom(km.orm, pe, g)
       const k = (pe.pain ? 0.8 : 1) * (deload ? DELOAD.load : 1)
-      const cut = k < 1 ? roundTo(full * k, ex.increment) : full
-      const w = deload ? Math.max(cut, Math.min(full, startWeight(ex))) : cut // a deload never goes under the empty bar
+      const cut = k < 1 ? g.round(full * k) : full
+      const w = deload ? Math.max(cut, Math.min(full, startWeight(ex, u))) : cut // a deload never goes under the empty bar
       const cuts = [pe.pain ? `20% lighter for your ${zoneLabel(pe.pain)}` : '', deload ? '20% lighter for the deload' : ''].filter(Boolean).join(' and ')
-      return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'start', why: `Starting at ${kg(w)}, from ${km.from}${cuts ? `, ${cuts}` : ''}. ${pe.repMax} reps should leave ${k < 1 ? '4 or more' : 'about 3'} in the tank.` }
+      return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'start', why: `Starting at ${g.fmt(w)}, from ${km.from}${cuts ? `, ${cuts}` : ''}. ${pe.repMax} reps should leave ${k < 1 ? '4 or more' : 'about 3'} in the tank.` }
     }
     // The light start: beginners, "I don't know" at any level (the guide or the check-in), and for v1.7 sign-ups a main
     // lift that appeared after the guide (a setup change, a swap): the guide asks once, never again.
     if (lightStart(p, pe)) {
-      const w = startWeight(ex)
-      return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: start at ${kg(w)}. If ${pe.repMin} reps feel easy, add weight on the next set. Stop adding when you could still do 2 or 3 more reps. The app sets every next load from there.` }
+      const w = startWeight(ex, u)
+      return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: start at ${g.fmt(w)}. If ${pe.repMin} reps feel easy, add weight on the next set. Stop adding when you could still do 2 or 3 more reps. The app sets every next load from there.` }
     }
     return { weight: null, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: pick a weight you could lift 2 or 3 more times at the end of each set. The app sets every next load from there.` }
   }
@@ -290,27 +309,30 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     const preLog = pre[pre.length - 1]?.log
     if (preLog) {
       const preW = Math.max(...preLog.sets.filter((s) => s.done).map((s) => s.w))
-      const target = roundTo(preW * (deload ? Math.min(pe.ret.factor, DELOAD.load) : pe.ret.factor), ex.increment) // comeback or deload: the lower wins
+      const target = g.round(preW * (deload ? Math.min(pe.ret.factor, DELOAD.load) : pe.ret.factor)) // comeback or deload: the lower wins
       const after = hist.filter((h) => h.date > pe.ret!.since)
       const normal = after.length ? core(p, logs, { ...pe, ret: undefined }, week).weight ?? 0 : 0
       const w = Math.min(preW, Math.max(target, normal))
-      return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'return', why: `Comeback: ${kg(w)}, ${Math.round((w / preW) * 100)}% of the ${kg(preW)} you lifted before your ${pe.ret.gap}-day break. Easy reps today, the load climbs back fast.` }
+      return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'return', why: `Comeback: ${g.fmt(w)}, ${Math.round((w / preW) * 100)}% of the ${g.fmt(preW)} you lifted before your ${pe.ret.gap}-day break. Easy reps today, the load climbs back fast.` }
     }
   }
 
   const done = last.sets.filter((s) => s.done)
   const lastW = Math.max(...done.map((s) => s.w))
+  // The same load shown again, on her unit's plates: a load logged in the other unit (kg history read in lb, or a lb
+  // load read in kg) rounds to the nearest real plate. Comparisons below stay on the raw lastW.
+  const lastShow = g.snap(lastW)
   if (pe.pain) {
-    const w = roundTo(lastW * 0.8, ex.increment)
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${kg(w)}, 20% under your last ${kg(lastW)}. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
+    const w = g.round(lastW * 0.8)
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${g.fmt(w)}, 20% under your last ${g.fmt(lastW)}. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
   }
   // New rep range (block change): convert the load through the estimated max
   const lastAvg = done.reduce((a, s) => a + s.r, 0) / Math.max(1, done.length)
   if (blockNum(hist[hist.length - 1].week) !== blockNum(week) && (lastAvg > pe.repMax || lastAvg < pe.repMin)) {
     const est = Math.max(...done.map((s) => e1rm(s.w, s.r)))
-    const full = roundTo((est / (1 + pe.repMax / 30)) * 0.97, ex.increment)
-    const w = deload ? deloadLoad(ex, full) : full // the why line names the weight on screen
-    return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'start', why: `New rep range, ${pe.repMin} to ${pe.repMax}: ${kg(w)} comes from your estimated max of ${kg(est)}${deload ? ', 20% lighter for the deload' : ''}. ${pe.repMax} reps should leave ${deload ? '4 or more' : '2'} in the tank.` }
+    const full = g.round((est / (1 + pe.repMax / 30)) * 0.97)
+    const w = deload ? deloadLoad(ex, full, u) : full // the why line names the weight on screen
+    return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'start', why: `New rep range, ${pe.repMin} to ${pe.repMax}: ${g.fmt(w)} comes from your estimated max of ${g.fmt(est)}${deload ? ', 20% lighter for the deload' : ''}. ${pe.repMax} reps should leave ${deload ? '4 or more' : '2'} in the tank.` }
   }
   const atW = done.filter((s) => s.w === lastW)
   const allAtMax = atW.length >= Math.min(pe.sets, done.length) && atW.every((s) => s.r >= pe.repMax)
@@ -319,30 +341,30 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   const minReps = Math.min(...atW.map((s) => s.r))
 
   if (deload) {
-    const w = deloadLoad(ex, lastW)
-    const what = w >= lastW ? `same ${kg(w)}, already light` : w > roundTo(lastW * DELOAD.load, ex.increment) ? `${kg(w)}, ${ex.equipment.includes('barbell') ? 'the empty bar' : 'the lightest start'}` : `${kg(w)}, 80% of your ${kg(lastW)}`
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'deload', why: `Deload: ${what}, half the sets. ${DELOAD_EFFORT}` }
+    const w = deloadLoad(ex, lastW, u)
+    const what = w >= lastW ? `same ${g.fmt(lastShow)}, already light` : w > g.round(lastW * DELOAD.load) ? `${g.fmt(w)}, ${ex.equipment.includes('barbell') ? 'the empty bar' : 'the lightest start'}` : `${g.fmt(w)}, 80% of your ${g.fmt(lastW)}`
+    return { weight: w >= lastW ? lastShow : w, reps: pe.repMin, sets: pe.sets, tag: 'deload', why: `Deload: ${what}, half the sets. ${DELOAD_EFFORT}` }
   }
   if (allAtMax && rpe <= 8.5 && pe.hold) {
-    return { weight: lastW, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Lighter day: you earned +${ex.increment} kg, but you said you feel off today. Same ${kg(lastW)}, the increase waits for your next session.` }
+    return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Lighter day: you earned ${g.stepText}, but you said you feel off today. Same ${g.fmt(lastShow)}, the increase waits for your next session.` }
   }
   if (allAtMax && rpe <= 8.5) {
-    const w = lastW + ex.increment
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `+${ex.increment} kg: you hit ${atW.length} × ${pe.repMax} at ${kg(lastW)} last time, at RPE ${rpe}. Time to go heavier.` }
+    const w = g.add(lastW)
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `${g.stepText}: you hit ${atW.length} × ${pe.repMax} at ${g.fmt(lastW)} last time, at RPE ${rpe}. Time to go heavier.` }
   }
   if (allAtMax) {
-    return { weight: lastW, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Same weight: all reps done at ${kg(lastW)}, but RPE ${rpe} was close to max. Own it once more before adding load.` }
+    return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Same weight: all reps done at ${g.fmt(lastShow)}, but RPE ${rpe} was close to max. Own it once more before adding load.` }
   }
   if (belowMin >= 2 || (belowMin >= 1 && rpe >= 9.5)) {
     // One bad day is noise: the load only drops after 2 missed sessions in a row at the same weight
     const prev = hist[hist.length - 2]?.log
     const prevMissed = prev && Math.max(...prev.sets.filter((s) => s.done).map((s) => s.w)) === lastW && prev.sets.filter((s) => s.done && s.w === lastW && s.r < pe.repMin).length >= 1
-    if (!prevMissed) return { weight: lastW, reps: pe.repMin, sets: pe.sets, tag: 'hold', why: `Tough day last time: ${repsList(last)} at ${kg(lastW)}. Same weight, aim for ${pe.repMin} reps on every set. If it happens twice in a row, the load drops 5%.` }
-    const w = roundTo(lastW * 0.95, ex.increment)
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'down', why: `−5% to ${kg(w)}: ${belowMin} set${belowMin > 1 ? 's' : ''} fell under ${pe.repMin} reps at RPE ${rpe}. A small step back to rebuild clean reps.` }
+    if (!prevMissed) return { weight: lastShow, reps: pe.repMin, sets: pe.sets, tag: 'hold', why: `Tough day last time: ${repsList(last)} at ${g.fmt(lastShow)}. Same weight, aim for ${pe.repMin} reps on every set. If it happens twice in a row, the load drops 5%.` }
+    const w = g.round(lastW * 0.95)
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'down', why: `−5% to ${g.fmt(w)}: ${belowMin} set${belowMin > 1 ? 's' : ''} fell under ${pe.repMin} reps at RPE ${rpe}. A small step back to rebuild clean reps.` }
   }
   const t = Math.min(pe.repMax, minReps + 1)
-  return { weight: lastW, reps: t, sets: pe.sets, tag: 'reps', why: `Same weight, chase reps: last time ${repsList(last)} at ${kg(lastW)}. Reach ${pe.repMax} on every set and the load goes up.` }
+  return { weight: lastShow, reps: t, sets: pe.sets, tag: 'reps', why: `Same weight, chase reps: last time ${repsList(last)} at ${g.fmt(lastShow)}. Reach ${pe.repMax} on every set and the load goes up.` }
 }
 
 /** A pull-up or dip with a load on the belt. First time: from her added-load max (addedStart). After a session with added
@@ -350,12 +372,13 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
  *  deload, pain and comeback take their share of the TOTAL load. null: no added load in play, the reps rules apply. */
 function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefined): Suggestion | null {
   const deload = !!pe.deload
+  const u = loadUnitOf(p), step = addedStepKg(u)
   if (!last) {
     const k = (pe.pain ? 0.8 : 1) * (deload ? DELOAD.load : 1)
     const st = addedStart(p, pe.exId, pe, k)
     if (!st) return null
     const cuts = [pe.pain ? `20% lighter for your ${zoneLabel(pe.pain)}` : '', deload ? '20% lighter for the deload' : ''].filter(Boolean).join(' and ')
-    if (st.added != null) return { weight: st.added, reps: st.reps, sets: pe.sets, tag: 'start', why: `Starting at ${addedText(st.added)} on the belt, from ${st.from}${cuts ? `, ${cuts}` : ''}. ${st.reps} reps should leave ${k < 1 ? '4 or more' : 'about 3'} in the tank.` }
+    if (st.added != null) return { weight: st.added, reps: st.reps, sets: pe.sets, tag: 'start', why: `Starting at ${addedText(st.added, u)} on the belt, from ${st.from}${cuts ? `, ${cuts}` : ''}. ${st.reps} reps should leave ${k < 1 ? '4 or more' : 'about 3'} in the tank.` }
     return { weight: null, reps: st.reps, sets: pe.sets, tag: 'start', why: `Body weight first: ${st.reps} reps per set, from ${st.from}${cuts ? `, ${cuts}` : ''}. Hit ${pe.repMax} on every set and the belt comes next.` }
   }
   const done = last.sets.filter((s) => s.done)
@@ -365,22 +388,22 @@ function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefine
     // RPE 8.5 or less (the promise of the first session's line). Otherwise the reps rules apply.
     if (!addedMax(p, pe.exId) || pe.ret || pe.pain || deload || pe.hold || !done.length) return null
     if (done.length < pe.sets || !done.every((s) => s.r >= pe.repMax) || last.rpe > 8.5) return null
-    return { weight: ADDED_STEP, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `Belt on: you hit ${done.length} × ${pe.repMax} at body weight last time, at RPE ${last.rpe}. Start at ${addedText(ADDED_STEP)} and build the reps back up.` }
+    return { weight: step, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `Belt on: you hit ${done.length} × ${pe.repMax} at body weight last time, at RPE ${last.rpe}. Start at ${addedText(step, u)} and build the reps back up.` }
   }
   const bw = bodyKg(p)
-  const share = (k: number) => toAdded((bw + lastW) * k, bw)
+  const share = (k: number) => toAdded((bw + lastW) * k, bw, u)
   const out = (w: number | null, reps: number, tag: Tag, why: string): Suggestion => ({ weight: w, reps, sets: pe.sets, tag, why })
-  const load = (w: number | null) => (w != null ? addedText(w) : 'body weight')
+  const load = (w: number | null) => (w != null ? addedText(w, u) : 'body weight')
   if (pe.ret) { const w = share(pe.ret.factor); return out(w, pe.repMin, 'return', `Comeback: ${load(w)}, about ${Math.round(pe.ret.factor * 100)}% of the total you moved before your ${pe.ret.gap}-day break. Easy reps today, the load climbs back fast.`) }
   if (pe.pain) { const w = share(0.8); return out(w, pe.repMin, 'protect', `Your ${zoneLabel(pe.pain)} hurt recently: ${load(w)}, 20% under your last total. Pain-free range only, stop the set if pain goes above 3 out of 10.`) }
   if (deload) { const w = share(DELOAD.load); return out(w, pe.repMin, 'deload', `Deload: ${load(w)}, 80% of your last total load, half the sets. ${DELOAD_EFFORT}`) }
   const atW = done.filter((s) => s.w === lastW)
   const allAtMax = atW.length >= Math.min(pe.sets, done.length) && atW.every((s) => s.r >= pe.repMax)
   const minReps = Math.min(...atW.map((s) => s.r))
-  if (allAtMax && last.rpe <= 8.5 && !pe.hold) { const w = lastW + ADDED_STEP; return out(w, pe.repMin, 'up', `${addedText(ADDED_STEP)}: you hit ${atW.length} × ${pe.repMax} at ${addedText(lastW)} last time, at RPE ${last.rpe}. Time to go heavier.`) }
-  if (allAtMax) return out(lastW, pe.repMax, 'hold', pe.hold ? `Lighter day: same ${addedText(lastW)}, the increase waits for your next session.` : `Same load: all reps done at ${addedText(lastW)}, but RPE ${last.rpe} was close to max. Own it once more before adding weight.`)
+  if (allAtMax && last.rpe <= 8.5 && !pe.hold) { const w = snapAdded(lastW + step, u); return out(w, pe.repMin, 'up', `${addedText(step, u)}: you hit ${atW.length} × ${pe.repMax} at ${addedText(lastW, u)} last time, at RPE ${last.rpe}. Time to go heavier.`) }
+  if (allAtMax) return out(lastW, pe.repMax, 'hold', pe.hold ? `Lighter day: same ${addedText(lastW, u)}, the increase waits for your next session.` : `Same load: all reps done at ${addedText(lastW, u)}, but RPE ${last.rpe} was close to max. Own it once more before adding weight.`)
   const t = Math.min(pe.repMax, minReps + 1)
-  return out(lastW, t, 'reps', `Same load, chase reps: last time ${repsList(last)} at ${addedText(lastW)}. Reach ${pe.repMax} on every set and the load goes up.`)
+  return out(lastW, t, 'reps', `Same load, chase reps: last time ${repsList(last)} at ${addedText(lastW, u)}. Reach ${pe.repMax} on every set and the load goes up.`)
 }
 
 /** True when a first session on this move starts from startWeight() rather than "pick a weight". */

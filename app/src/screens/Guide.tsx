@@ -9,11 +9,11 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { useStore } from '../store'
 import { useBack } from '../back'
 import { Icon, Qty, haptic, type IconName } from '../ui/kit'
-import { KgStepper, REPS, anchor, kgStep, useHold } from '../ui/MaxAsk'
+import { KgStepper, LOAD_MAX, REPS, anchor, kgStep, useHold } from '../ui/MaxAsk'
 import { byId, isPerHand, type Pattern } from '../data/exercises'
-import { DAY_LONG, dateOf, fmtClock, fmtDay, fmtPace, iso, lc, todayLocal } from '../engine/dates'
+import { DAY_LONG, dateOf, fmtClock, fmtDay, iso, lc, todayLocal } from '../engine/dates'
 import { BASE_MAP, addedMax, addedText, bwMax, knownMax, suggest } from '../engine/progress'
-import { kgToLb, lbToKg, unitsOf } from '../engine/units'
+import { distNum, distUnitOf, fmtPaceU, loadFrom, loadIn, loadLabel, loadNum, loadUnitOf, type DistUnit, type LoadUnit } from '../engine/units'
 import {
   DIP_SLOT_MIN, FIVEK_ANCHOR, RUN_ANSWERS, RUN_ANSWER_LABEL, bwAnswer, bwPreview, bwUndo, fiveKAnswer, fiveKPaces, firstSession,
   guideCount, guideFlow, guidePatch, liftAnswer, liftPreview, runAnswer, type BwAns, type BwStep, type GuideStep, type LiftStep,
@@ -44,14 +44,15 @@ const RUN_ICON: Record<RunAnswer, IconName> = { '30+': 'run', '10-30': 'clock', 
 const FIVEK_MIN = 720 // 12:00
 const FIVEK_MAX = 3600 // 60:00
 const FIVEK_STEP = 15
-/** The 5 km quick picks, in seconds: 20, 25, 30 and 35 min. */
+/** The 5K quick picks, in seconds: 20, 25, 30 and 35 min. */
 const FIVEK_PICKS = [1200, 1500, 1800, 2100]
 /** The rep quick picks of a pull-up or dip screen. 0 is "I can't yet". */
 const BW_PICKS = [0, 5, 10, 15]
 const BW_MAX = 60
 
 // ---------------------------------------------------------------- helpers
-const kg = (x: number) => `${+x.toFixed(1)}`
+/** A load number in her unit, no unit: "102.5" or "225". */
+const kg = (x: number, u: LoadUnit) => `${loadNum(x, u)}`
 const I = (i: number): CSSProperties => ({ ['--i' as string]: i })
 const stepKey = (st: GuideStep) => (st.k === 'lift' ? `lift-${st.exId}` : st.k === 'bw' ? `bw-${st.exId}` : st.k)
 
@@ -152,7 +153,7 @@ export default function Guide({ onDone, onExit, next = 'today' }: { onDone: () =
   }
   if (step.k === 'run') return <RunScreen key={key} {...frame} prev={cur != null ? p.run ?? null : null} onAnswer={(a) => answer(step, () => runAnswer(a))} />
   const prev = draft && 'sec' in draft ? draft.sec : cur != null ? p.fiveK : null
-  return <FiveKScreen key={key} {...frame} prev={prev} onDraft={keep} onAnswer={(sec) => answer(step, () => fiveKAnswer(sec))} />
+  return <FiveKScreen key={key} {...frame} du={distUnitOf(p)} prev={prev} onDraft={keep} onAnswer={(sec) => answer(step, () => fiveKAnswer(sec))} />
 }
 
 /** A pull-up or dip answer typed but not saved yet: which question (added weight first, reps as the fallback) and both
@@ -201,12 +202,13 @@ function AskFoot({ ready, onGo, onSkip }: { ready: boolean; onGo: () => void; on
 // ---------------------------------------------------------------- 1. a lift
 function LiftScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameProps & { p: Profile; logs: Log[]; step: LiftStep; prev: { w: number | null; r: number } | null; onDraft: (d: Draft) => void; onAnswer: (e: MaxEntry | null) => void }) {
   const ex = byId(step.exId)
+  const lu = loadUnitOf(p)
   const [w, setW] = useState<number | null>(prev?.w ?? null)
   const [r, setR] = useState(prev?.r ?? 5)
   const entry: MaxEntry | null = w ? { w, r, date: iso(todayLocal()) } : null
   const pv = useMemo(() => liftPreview(p, logs, step, entry), [p, logs, step, w, r]) // eslint-disable-line react-hooks/exhaustive-deps
   const pay = pv?.sg.weight != null ? (() => {
-    const load = <b>{kg(pv.sg.weight!)} kg × {pv.sg.reps}{isPerHand(byId(pv.exId)) ? ' per hand' : ''}</b>
+    const load = <b>{kg(pv.sg.weight!, lu)} {lu} × {pv.sg.reps}{isPerHand(byId(pv.exId)) ? ' per hand' : ''}</b>
     const name = byId(pv.exId).name
     const day = dayWord(p, pv.session)
     return entry ? <>{day}: {name} {load}.</> : <>I don’t know: {name} starts at {load}.</>
@@ -217,7 +219,7 @@ function LiftScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameP
     <Frame {...frame} photo={photoOf(step.exId)} long={ex.name.length > 12} title={<>Your <em>best</em> {ex.name}?</>}
       foot={<AskFoot ready={!!entry} onGo={() => entry && onAnswer(entry)} onSkip={() => onAnswer(null)} />}>
       <div className="gd-in" style={I(2)}>
-        <KgStepper big value={w} step={kgStep(ex)} first={anchor(ex)} label={`${ex.name} weight`} unit={step.perHand ? 'kg / hand' : 'kg'} onChange={setWeight} />
+        <KgStepper big value={w == null ? null : loadIn(w, lu)} step={kgStep(ex, lu)} first={anchor(ex, lu)} max={LOAD_MAX[lu]} label={`${ex.name} weight`} unit={loadLabel(lu, step.perHand)} onChange={(v) => setWeight(v == null ? null : loadFrom(v, lu))} />
       </div>
       <div className="gd-reps gd-in" style={I(3)} role="group" aria-label={`${ex.name} reps`}>
         {REPS.map((n) => (
@@ -266,7 +268,7 @@ const ADD_FIRST = { kg: 10, lb: 20 }
  *  first session with the move under this answer, or the move that takes its place. */
 function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameProps & { p: Profile; logs: Log[]; step: BwStep; prev: BwDraft | null; onDraft: (d: Draft) => void; onAnswer: (a: BwAns) => void }) {
   const pull = step.exId === 'pull-up'
-  const u = unitsOf(p).weight
+  const u = loadUnitOf(p)
   const [d, setD] = useState<BwDraft>(prev ?? { mode: 'added', w: null, r: 5, reps: null })
   const put = (x: Partial<BwDraft>) => { const nd = { ...d, ...x }; setD(nd); onDraft(nd) }
   const added = d.mode === 'added'
@@ -277,8 +279,8 @@ function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FramePro
   const move = pull ? 'pull-up' : 'dip'
   const day = pv ? dayWord(p, pv.session) : ''
   const sets = pv ? <b>{byId(pv.exId).name} {pv.sg.sets} × {pv.sg.reps}</b> : null
-  // Loads in the session stay in kg (the app's lifting unit): an lb member also sees her own unit beside it
-  const load = pv?.sg.weight ? <b>{addedText(pv.sg.weight)}{u === 'lb' ? ` (${kgToLb(pv.sg.weight)} lb)` : ''}</b> : null
+  // The added load in her lifting unit (stored in kg)
+  const load = pv?.sg.weight ? <b>{addedText(pv.sg.weight, u)}</b> : null
   const n = d.reps
   let pay: ReactNode
   if (ans == null) pay = pv ? <>I don’t know: {day}, {sets}.</> : <>I don’t know: your first sets aim for the bottom of the range.</>
@@ -292,9 +294,9 @@ function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FramePro
   else if (!pull && dipSlot && n != null && n < DIP_SLOT_MIN) pay = <>Dips join your plan at {DIP_SLOT_MIN} or more. Your plan keeps its triceps move.</>
   else if (pv) pay = <>{day}: {sets}{pv.replaced ? `, in place of ${byId(pv.replaced).name}` : ''}.</>
   else pay = <>{pull ? 'Your first pull-up sets' : 'Swap dips in from Program: your first sets'}: <b>{Math.max(1, Math.round((n ?? 0) * 0.7))} reps each</b>.</>
-  // The added weight shows in her unit; it is stored in kg
-  const shown = d.w == null ? null : u === 'lb' ? kgToLb(d.w) : d.w
-  const setW = (v: number | null) => put({ w: v == null ? null : u === 'lb' ? lbToKg(v) : v })
+  // The added weight shows in her unit; it is stored in kg (exact, so 25 lb reads back 25)
+  const shown = d.w == null ? null : loadIn(d.w, u)
+  const setW = (v: number | null) => put({ w: v == null ? null : loadFrom(v, u) })
   const less = useHold(() => { haptic.pick(); put({ reps: n == null ? 5 : Math.max(0, n - 1) }) })
   const more = useHold(() => { haptic.pick(); put({ reps: n == null ? 5 : Math.min(BW_MAX, n + 1) }) })
   const type = (raw: string) => {
@@ -362,8 +364,8 @@ function readDigits(dg: string): { sec: number | null; err: string | null } {
 }
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'del'] as const
 
-/** The 5 km time: a keypad that fills mm:ss from the right, 4 quick picks, and 15 s steps. Pace preview below. */
-function FiveKScreen({ prev, onDraft, onAnswer, ...frame }: FrameProps & { prev: number | null; onDraft: (d: Draft) => void; onAnswer: (sec: number | null) => void }) {
+/** The 5K time: a keypad that fills mm:ss from the right, 4 quick picks, and 15 s steps. Pace preview below. */
+function FiveKScreen({ du, prev, onDraft, onAnswer, ...frame }: FrameProps & { du: DistUnit; prev: number | null; onDraft: (d: Draft) => void; onAnswer: (sec: number | null) => void }) {
   const [dg, setDg] = useState(prev ? toDigits(prev) : '')
   const fresh = useRef(prev != null) // a pick, a step or her saved time: the next digit starts a new time
   const { sec, err } = readDigits(dg)
@@ -398,11 +400,11 @@ function FiveKScreen({ prev, onDraft, onAnswer, ...frame }: FrameProps & { prev:
   const digit = (i: number) => <span className={i < lead ? 'z' : ''}>{pad[i]}</span>
   const pc = sec ? fiveKPaces(sec) : null
   return (
-    <Frame {...frame} compact photo={RUN_PHOTO} py="30%" title={<>Your 5 km <em>time</em>?</>}
+    <Frame {...frame} compact photo={RUN_PHOTO} py="30%" title={<>Your 5K <em>time</em>?</>}
       foot={<AskFoot ready={sec != null} onGo={() => sec != null && onAnswer(sec)} onSkip={() => onAnswer(null)} />}>
       <div className="gd-kg gd-5k gd-in" style={I(2)}>
         <button className="gd-round" aria-label="15 seconds faster" {...less}><Icon n="minus" s={22} /></button>
-        <div className={`gd-kg-val ${dg ? '' : 'empty'} ${err ? 'err' : ''}`} role="status" aria-live="polite" aria-label={`5 km time ${sec != null ? fmtClock(sec) : dg ? `${pad.slice(0, 2)}:${pad.slice(2)}` : 'empty'}`}>
+        <div className={`gd-kg-val ${dg ? '' : 'empty'} ${err ? 'err' : ''}`} role="status" aria-live="polite" aria-label={`5K time ${sec != null ? fmtClock(sec) : dg ? `${pad.slice(0, 2)}:${pad.slice(2)}` : 'empty'}`}>
           <span className="gd-clock">{dg ? <>{digit(0)}{digit(1)}<span className={lead >= 2 ? 'z' : ''}>:</span>{digit(2)}{digit(3)}</> : '--:--'}</span><span className="u">min</span>
         </div>
         <button className="gd-round" aria-label="15 seconds slower" {...more}><Icon n="plus" s={22} /></button>
@@ -420,7 +422,7 @@ function FiveKScreen({ prev, onDraft, onAnswer, ...frame }: FrameProps & { prev:
         ))}
       </div>
       <p className={`gd-pay gd-in ${err ? 'err' : ''}`} style={I(5)} aria-live="polite">
-        {err ?? (pc ? <>Easy runs at <b>{fmtPace(pc.easy)} /km</b>. Intervals at <b>{fmtPace(pc.intervals)} /km</b>.</>
+        {err ?? (pc ? <>Easy runs at <b>{fmtPaceU(pc.easy, du, true)}</b>. Intervals at <b>{fmtPaceU(pc.intervals, du, true)}</b>.</>
           : dg ? <>Type 4 digits: 2 5 3 0 is 25:30.</> : <>I don’t know: your runs go by feel.</>)}
       </p>
     </Frame>
@@ -433,6 +435,7 @@ interface Row { name: string; sub: string; qty: ReactNode }
 /** A strength session's rows: each exercise with the load the engine sets now, and where that load comes from. */
 function liftRows(p: Profile, logs: Log[], s: PlannedSession): { rows: Row[]; light: number | null } {
   let light: number | null = null
+  const lu = loadUnitOf(p)
   const rows = s.exercises.map((pe): Row => {
     const ex = byId(pe.exId)
     const sg = suggest(p, logs, pe, s.week)
@@ -440,27 +443,27 @@ function liftRows(p: Profile, logs: Log[], s: PlannedSession): { rows: Row[]; li
     if (ex.loadType === 'time') return { name: ex.name, sub: sets, qty: <Qty v={sg.reps} u="s" size="s" /> }
     if (ex.loadType !== 'weight') {
       const am = addedMax(p, pe.exId)
-      if (am && sg.weight) return { name: ex.name, sub: `${sets} · from your ${addedText(am.w)} × ${am.r}`, qty: <Qty v={`+${kg(sg.weight)}`} u="kg" x={sg.reps} size="s" /> }
-      if (am) return { name: ex.name, sub: `${sets} · body weight, from your ${addedText(am.w)} × ${am.r}`, qty: <Qty v={sg.reps} u="reps" size="s" /> }
+      if (am && sg.weight) return { name: ex.name, sub: `${sets} · from your ${addedText(am.w, lu)} × ${am.r}`, qty: <Qty v={`+${kg(sg.weight, lu)}`} u={lu} x={sg.reps} size="s" /> }
+      if (am) return { name: ex.name, sub: `${sets} · body weight, from your ${addedText(am.w, lu)} × ${am.r}`, qty: <Qty v={sg.reps} u="reps" size="s" /> }
       const max = bwMax(p, pe.exId)
       return { name: ex.name, sub: max ? `${sets} · 70% of your ${max}` : sets, qty: <Qty v={sg.reps} u="reps" size="s" /> }
     }
     if (sg.weight == null) return { name: ex.name, sub: `${sets} · you pick, 2 or 3 reps left`, qty: <Qty v={sg.reps} u="reps" size="s" /> }
     const km = sg.tag === 'start' ? knownMax(p, pe.exId) : null
     if (!km && light == null) light = sg.reps
-    const u = isPerHand(ex) ? 'kg/hand' : 'kg'
-    return { name: ex.name, sub: km ? `${sets} · from ${km.from}` : `${sets} · light start`, qty: <Qty v={kg(sg.weight)} u={u} x={sg.reps} size="s" /> }
+    const u = isPerHand(ex) ? `${lu}/hand` : lu
+    return { name: ex.name, sub: km ? `${sets} · from ${km.from}` : `${sets} · light start`, qty: <Qty v={kg(sg.weight, lu)} u={u} x={sg.reps} size="s" /> }
   })
   return { rows, light }
 }
 
 const dur = (sec: number) => (sec < 60 ? `${sec} s` : sec % 60 ? fmtClock(sec) : `${sec / 60} min`)
 /** A run session's rows: warm-up, the main block (reps grouped), cool-down. */
-function runRows(run: RunPlan): Row[] {
+function runRows(run: RunPlan, du: DistUnit): Row[] {
   const rows: Row[] = []
   const reps = run.steps.filter((x) => x.kind === 'run')
   const rec = run.steps.find((x) => x.kind === 'recover')
-  const at = (pace?: number, effort?: string) => (pace ? `${fmtPace(pace)} /km` : effort ?? '')
+  const at = (pace?: number, effort?: string) => (pace ? fmtPaceU(pace, du, true) : effort ?? '')
   for (const x of run.steps.filter((y) => y.kind === 'warmup')) rows.push({ name: x.label, sub: at(x.pace, x.effort), qty: <Qty v={Math.round((x.durationSec ?? 0) / 60)} u="min" size="s" /> })
   if (reps.length > 1) {
     const r0 = reps[0]
@@ -468,7 +471,7 @@ function runRows(run: RunPlan): Row[] {
     rows.push({ name: run.walk != null ? 'Run' : 'Reps', sub: [at(r0.pace, r0.effort), rec?.durationSec ? `${dur(rec.durationSec)} ${lc(rec.label)} between` : ''].filter(Boolean).join(' · '), qty: each })
   } else if (reps[0]) {
     const r0 = reps[0]
-    rows.push({ name: r0.label, sub: at(r0.pace, r0.effort), qty: r0.distanceM && !r0.durationSec ? <Qty v={r0.distanceM / 1000} u="km" size="s" /> : <Qty v={Math.round((r0.durationSec ?? 0) / 60)} u="min" size="s" /> })
+    rows.push({ name: r0.label, sub: at(r0.pace, r0.effort), qty: r0.distanceM && !r0.durationSec ? <Qty v={distNum(r0.distanceM / 1000, du)} u={du} size="s" /> : <Qty v={Math.round((r0.durationSec ?? 0) / 60)} u="min" size="s" /> })
   }
   for (const x of run.steps.filter((y) => y.kind === 'cooldown')) rows.push({ name: x.label, sub: at(x.pace, x.effort), qty: <Qty v={Math.round((x.durationSec ?? 0) / 60)} u="min" size="s" /> })
   return rows
@@ -483,7 +486,7 @@ function FirstSession({ p, logs, weeks, cta, onGo, ...frame }: FrameProps & { p:
   const date = fmtDay(dateOf(p.startDate, s.week, s.day ?? 0))
   const when = word === 'Today' || word === 'Tomorrow' ? `${word} · ${date}` : date
   const strength = s.kind === 'strength'
-  const { rows, light } = strength ? liftRows(p, logs, s) : { rows: s.run ? runRows(s.run) : [], light: null }
+  const { rows, light } = strength ? liftRows(p, logs, s) : { rows: s.run ? runRows(s.run, distUnitOf(p)) : [], light: null }
   const why = strength ? (light != null ? `Easy at ${light} reps? Add weight on the next set.` : null) : s.run?.paceWhy.split(/(?<=\.)\s/)[0] ?? null
   const lead = strength ? s.exercises.find((e) => e.main)?.exId ?? s.exercises[0]?.exId : null
   return (

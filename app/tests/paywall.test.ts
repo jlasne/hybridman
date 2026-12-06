@@ -85,6 +85,9 @@ ok('laterMonday: other months -> next Monday', laterMonday('2027-03-10').date ==
   ok('block: back squat load comes from the 117 kg max', !!squat && squat.value != null && squat.unit === 'kg' && /117 kg max/.test(squat.sub), o.first)
   const run = o.first.find((r) => r.kind === 'run')
   ok('block: a run row carries a pace from the 5 km time', !!run && /\/km/.test(run.unit ?? ''), o.first)
+  // Imperial pass, lane 2: the same row in miles, the target pace on 5 s steps
+  const runMi = outcome(state({ ...p, units: { height: 'ftin', weight: 'lb', load: 'lb', distance: 'mi' } }), '2026-12-07')!.first.find((r) => r.kind === 'run')
+  ok('block, imperial: the run row pace is per mile, on 5 s steps', !!runMi && runMi.unit === '/mi' && /^\d+:\d[05]$/.test(runMi.value ?? '') && runMi.best === run?.best, [runMi, run])
 }
 {
   // A new member before the numbers guide: no load is shown (the light default would change after the guide)
@@ -110,14 +113,14 @@ const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 
   ok('v2: squat row: her best and the load it sets', !!sq && sq.best === 'Your best: 100 kg × 6' && sq.value != null && sq.unit === 'kg' && /^× \d/.test(sq.reps ?? ''), sq)
   ok('v2: squat load is below her best set', !!sq && Number(sq.value) < 100 && Number(sq.value) > 50, sq?.value)
   const run = o.first.find((r) => r.kind === 'run')
-  ok('v2: run row: from her 5 km time', !!run && run.best === 'From your 5 km: 25:00' && /\d:\d\d/.test(run.value ?? ''), run)
+  ok('v2: run row: from her 5 km time', !!run && run.best === 'From your 5K: 25:00' && /\d:\d\d/.test(run.value ?? ''), run)
   ok('v2: every row carries its session title and minutes', o.first.every((r) => !!r.session && r.minutes > 0), o.first)
   ok('v2: numbers given: 3 lifts and a 5 km time', numbersGiven(p).lifts === 3 && numbersGiven(p).fiveK)
-  ok('v2: built line', segs(builtLine(p)) === 'Built from your 3 maxes and your 5 km time.', segs(builtLine(p)))
+  ok('v2: built line', segs(builtLine(p)) === 'Built from your 3 maxes and your 5K time.', segs(builtLine(p)))
   ok('v2: built line, one max', segs(builtLine({ ...p, maxes: { bench: MAXES.bench }, fiveK: null })) === 'Built from your max.')
   ok('v2: built line, nothing given', segs(builtLine({ ...p, maxes: {}, fiveK: null })) === 'Built from your answers.')
   ok('v2: built line, "I don\'t know" is not a number', numbersGiven({ ...p, maxes: {}, maxSkip: { 'back-squat': true }, fiveK: null }).lifts === 0)
-  ok('v2: sub line, race', segs(subLine(o, p)) === '13 weeks, 51 sessions, 2 deloads. Built from your 3 maxes and your 5 km time.', segs(subLine(o, p)))
+  ok('v2: sub line, race', segs(subLine(o, p)) === '13 weeks, 51 sessions, 2 deloads. Built from your 3 maxes and your 5K time.', segs(subLine(o, p)))
 }
 {
   const p = sam({ race: null, maxes: MAXES })
@@ -132,7 +135,7 @@ const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 
 }
 // ---------- Paywall v3: the dream (her goal, her date, her numbers projected) ----------
 {
-  const KG = { height: 'cm' as const, weight: 'kg' as const }, LB = { height: 'in' as const, weight: 'lb' as const }
+  const KG = { height: 'cm' as const, weight: 'kg' as const, load: 'kg' as const, distance: 'km' as const }, LB = { height: 'ftin' as const, weight: 'lb' as const, load: 'lb' as const, distance: 'mi' as const }
   const BODY = { sex: 'male' as const, age: 31, heightCm: 180, weightKg: 88, goalKg: 82 }
   const NUT = { goalSet: '2026-12-07', goalStartKg: 88, weightDate: '2026-12-07', health: { flags: [], date: '2026-12-07' }, checkIns: [{ date: '2026-12-07', kg: 88, yes: false }], log: true }
   const D = (p: Profile, o: Partial<AppState> = {}, today = '2026-12-07') => { const st = state(p, o); return dream(st, outcome(st, today)!, today) }
@@ -154,7 +157,7 @@ const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 
   ok('dream race: DEKA STRONG (no running) keeps the lift first', (() => { const r = D(g({ mode: 'hybrid', priority: 'strength', race: { kind: 'deka-strong', date: '2027-03-06' } })).rows; return !r.length || r[0].key === 'lift' || !r.some((x) => x.key === 'lift') })())
   // Run races: the 5 km first, "half marathon" spelled out
   const tk = D(g({ race: { kind: '10k', date: '2027-02-27' } }))
-  ok('dream 10 km: finish line, Feb 27, 5 km first', tk.lead === 'Sam, cross the 10 km finish line' && tk.em === 'Feb 27' && tk.rows[0].key === 'fiveK', [tk.lead, tk.rows.map((r) => r.key)])
+  ok('dream 10 km: finish line, Feb 27, 5 km first', tk.lead === 'Sam, cross the 10K finish line' && tk.em === 'Feb 27' && tk.rows[0].key === 'fiveK', [tk.lead, tk.rows.map((r) => r.key)])
   const hm = D(g({ race: { kind: 'half', date: '2027-04-11' }, priority: 'run' }))
   ok('dream half: "half marathon finish line", running first holds the lift (no lift row)', hm.lead === 'Sam, cross the half marathon finish line' && hm.em === 'Apr 11' && !lifts(hm).length, hm)
   ok('dream race: a race more than 300 days away carries its year', D(g({ race: { kind: 'hyrox', date: '2028-03-04' } })).em === 'Mar 4, 2028')
@@ -185,9 +188,10 @@ const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 
     const kgRows = projectedRows({ ...q, units: KG }, [], '2026-12-07', '2027-03-01').filter((r) => r.key === 'lift')
     ok(`dream lb, ${nm}: now is the kg start in lb, the lb gain at most the kg gain x 2.2046, 5 lb steps`, lbRows.every((r, i) => {
       const k = kgRows[i]
-      return !!k && Number(r.now) === Math.round(Number(k.now) * 2.20462) && Number(r.goal) - Number(r.now) <= (Number(k.goal) - Number(k.now)) * 2.2046 + 1e-9 && (Number(r.goal) - Number(r.now)) % 5 === 0 && /kg$/.test(r.alt ?? '')
+      return !!k && Number(r.now) === Math.round(Number(k.now) * 2.20462) && Number(r.goal) - Number(r.now) <= (Number(k.goal) - Number(k.now)) * 2.2046 + 1e-9 && (Number(r.goal) - Number(r.now)) % 5 === 0 && r.alt == null
     }), [lbRows, kgRows])
   }
+  ok('dream units: lift rows follow the LOAD unit, not the body unit (lb body, kg loads -> kg rows)', projectedRows(g({ ...SO, units: { ...LB, load: 'kg' } }), [], '2026-12-07', '2027-03-01').filter((r) => r.key === 'lift').every((r) => r.unit === 'kg') && projectedRows(g({ ...SO, units: { ...KG, load: 'lb' } }), [], '2026-12-07', '2027-03-01').filter((r) => r.key === 'lift').every((r) => r.unit === 'lb'))
   ok('dream lb: 265 lb typed reads 265', projectedRows(g({ ...SO, units: LB, maxes: { 'back-squat': { w: 120.2, r: 1, date: '2026-12-07' } } }), [], '2026-12-07', '2027-03-01').find((r) => r.key === 'lift')?.now === '265')
   // Run-walk: the slow side of the graph's range, a whole stage, tagged projected
   {
@@ -212,7 +216,7 @@ const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 
   ok('dream weight gain: up, the pace and its share', gain.shape === 'weight' && gain.dir === 'up' && /^6 kg up at about .* a week\. That is about .*% of your weight a week\.$/.test(segs(gain.sub)), segs(gain.sub))
   const wlb = D(g({ race: null, body: BODY, units: LB }), { nutrition: NUT as never })
   ok('dream lb member: "181 lb by about", weight row in lb, no lift row in a cut', wlb.lead === 'Sam, 181 lb by about' && wlb.rows[0].unit === 'lb' && wlb.rows[0].now === '194' && !lifts(wlb).length, wlb)
-  ok('dream lb strength only: "a 280 lb squat on plan by", kg underneath', (() => { const d = D(g({ ...SO, units: LB })); return d.lead === 'Sam, a 280 lb squat on plan by' && /kg$/.test(d.rows[0].alt ?? '') })())
+  ok('dream lb strength only: "a 280 lb squat on plan by", no kg underneath', (() => { const d = D(g({ ...SO, units: LB })); return d.lead === 'Sam, a 280 lb squat on plan by' && d.rows[0].alt == null })())
   ok('dream weight: hidden behind the safety gates (eating disorder flag)', D(g({ race: null, body: BODY }), { nutrition: { ...NUT, health: { flags: ['eating-disorder'], date: '2026-12-07' } } as never }).shape !== 'weight')
   ok('dream weight: the eating disorder flag also drops the row on a race card', !D(g({ body: BODY }), { nutrition: { ...NUT, health: { flags: ['eating-disorder'], date: '2026-12-07' } } as never }).rows.some((r) => r.key === 'weight'))
   ok('dream weight: no check-in, no weight row', !D(g({ race: null, body: BODY }), { nutrition: { ...NUT, checkIns: [] } as never }).rows.some((r) => r.key === 'weight'))

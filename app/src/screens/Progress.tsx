@@ -8,7 +8,7 @@ import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon, Qty, Sheet, Stepper, Why, haptic, type IconName } from '../ui/kit'
 import { EXERCISES, byId } from '../data/exercises'
 import { history, knownMax } from '../engine/progress'
-import { addDays, dateOf, fmtClock, fmtDay, fmtDur, fmtPace, fmtShort, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
+import { addDays, dateOf, fmtClock, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
 import { planFor, program, sessionsFor, targetLift, targetWeek, weekFocus, weekPlan } from '../engine/plan'
 import { RACES, best, better, defaultMetrics, fiveKFrom, fmtDelta, fmtValue, isAuto, newEntry, newMetric, parseTime, series, unitOf } from '../engine/metrics'
 import { RACE_FAMILY, RACE_LABEL, RACE_TRAINS, TARGET_LABEL, daysBetween } from '../engine/coach'
@@ -26,7 +26,7 @@ import Weight from './Weight'
 import { foodMode, weighGate } from '../engine/food'
 import { fuelTarget } from '../engine/fuel'
 import { barsHeader, weightSummary } from '../engine/weight'
-import { LB_PER_KG, unitsOf } from '../engine/units'
+import { ADDED_STEP_OF, LB_PER_KG, distFrom, distIn, distNum, distUnitOf, loadFrom, loadNum, loadUnitOf, paceLabel, paceNum, unitsOf, type DistUnit, type LoadUnit } from '../engine/units'
 import { currentWeek, useStore } from '../store'
 import { useBack } from '../back'
 import './dashboard.css'
@@ -64,6 +64,7 @@ export default function Progress({ onProfile }: { onProfile: () => void }) {
   const pend = pendingRace(p)
   const plannedIn = (w: number) => weekPlan(p, w, s.weeks[w], s.logs).filter((x) => x.day != null).length || sessionsFor(planFor(p, w)).length
   const weekLogs = (w: number) => s.logs.filter((l) => l.week === w)
+  const du = distUnitOf(p)
   const runKm = (w: number) => weekLogs(w).filter((l): l is RunLog => l.type === 'run').reduce((a, r) => a + r.distanceKm, 0)
   const weeks = Array.from({ length: 8 }, (_, k) => cw - 7 + k).filter((w) => w >= 0)
   const pct = (w: number) => Math.min(1, weekLogs(w).length / plannedIn(w))
@@ -109,12 +110,12 @@ export default function Progress({ onProfile }: { onProfile: () => void }) {
             </div>
             {p.mode === 'hybrid' && weeks.some((w) => runKm(w) > 0) && (
               <div className="dash-runbars">
-                <div className="row between"><span className="tile-title">Weekly running</span><span className="tile-sub">km</span></div>
+                <div className="row between"><span className="tile-title">Weekly running</span><span className="tile-sub">{du}</span></div>
                 <div className="bars" style={{ height: 70 }}>
                   {weeks.map((w) => {
                     const km = runKm(w)
                     const max = Math.max(1, ...weeks.map(runKm))
-                    return <div key={w}><span className="tiny" style={{ color: 'var(--cyan)' }}>{km ? km.toFixed(0) : ''}</span><div className="bar" style={{ height: `${Math.max(4, (km / max) * 80)}%`, background: km ? 'var(--cyan)' : undefined }} /><span className="tiny dim">{w === cw ? 'Now' : `W${w + 1}`}</span></div>
+                    return <div key={w}><span className="tiny" style={{ color: 'var(--cyan)' }}>{km ? distIn(km, du).toFixed(0) : ''}</span><div className="bar" style={{ height: `${Math.max(4, (km / max) * 80)}%`, background: km ? 'var(--cyan)' : undefined }} /><span className="tiny dim">{w === cw ? 'Now' : `W${w + 1}`}</span></div>
                   })}
                 </div>
               </div>
@@ -263,12 +264,14 @@ function RaceDateSheet({ p, kind, cw, onSave }: { p: Profile; kind: RaceKind; cw
   )
 }
 
-/** The best estimated max on a lift: her logs first, else her starting number. */
+/** The best estimated max on a lift: her logs first, else her starting number. kg and gain: whole numbers in her load
+ *  unit (the field keeps its old name). */
 function liftBest(s: AppState, p: Profile, exId: string): { kg: number; gain: number; since: string | null; n: number } | null {
+  const u = (x: number) => (loadUnitOf(p) === 'lb' ? x * LB_PER_KG : x)
   const pts = liftSeries(s.logs, exId).filter((x) => x.e1rm > 0)
-  if (pts.length) return { kg: Math.round(Math.max(...pts.map((x) => x.e1rm))), gain: Math.round(pts[pts.length - 1].e1rm - pts[0].e1rm), since: pts[0].date, n: pts.length }
+  if (pts.length) return { kg: Math.round(u(Math.max(...pts.map((x) => x.e1rm)))), gain: Math.round(u(pts[pts.length - 1].e1rm) - u(pts[0].e1rm)), since: pts[0].date, n: pts.length }
   const k = knownMax(p, exId)
-  return k ? { kg: Math.round(k.orm), gain: 0, since: null, n: 0 } : null
+  return k ? { kg: Math.round(u(k.orm)), gain: 0, since: null, n: 0 } : null
 }
 
 /** The best 5 km: runs within 10% of 5 km and logged results, else her starting time. */
@@ -292,10 +295,10 @@ function TargetTile({ s, p, cw }: { s: AppState; p: Profile; cw: number }) {
   let now: ReactNode = null
   if (t.kind === 'heavier') {
     const ex = targetLift(p), b = ex ? liftBest(s, p, ex) : null
-    if (ex && b && b.gain > 0) now = <>{byId(ex).name} now <b>{b.kg} kg</b>, +{b.gain} kg since {fmtShort(b.since!)}.</>
+    if (ex && b && b.gain > 0) now = <>{byId(ex).name} now <b>{b.kg} {loadUnitOf(p)}</b>, +{b.gain} {loadUnitOf(p)} since {fmtShort(b.since!)}.</>
   } else if (t.kind === 'faster') {
     const b = fiveKBest(s, p)
-    if (b?.from === 'log') now = <>5 km now <b>{fmtClock(b.sec)}</b>, {fmtPace(b.sec / 5)} /km.</>
+    if (b?.from === 'log') now = <>5K now <b>{fmtClock(b.sec)}</b>, {paceNum(b.sec / 5, distUnitOf(p))} {paceLabel(distUnitOf(p))}.</>
   } else if (t.kind === 'longer') {
     const runs = s.logs.filter((l): l is RunLog => l.type === 'run')
     if (runs.length) now = <>Longest run so far <b>{fmtDur(Math.max(...runs.map((r) => r.durationSec)) / 60)}</b>.</>
@@ -353,6 +356,8 @@ function StatTiles({ s, p, cw, plannedIn, upcoming }: { s: AppState; p: Profile;
   const km = runs.reduce((a, r) => a + r.distanceKm, 0)
   const weekKm = runs.filter((r) => r.week === cw).reduce((a, r) => a + r.distanceKm, 0)
   const five = hybrid ? fiveKBest(s, p) : null
+  const du = distUnitOf(p)
+  const kmU = distIn(km, du)
   // Best lifts: the first 2 weighted main lifts of her week, once she has a number on them
   const known = mainLifts(p, logs).slice(0, 2).map((id) => ({ id, b: liftBest(s, p, id) })).filter((x) => x.b)
 
@@ -367,10 +372,10 @@ function StatTiles({ s, p, cw, plannedIn, upcoming }: { s: AppState; p: Profile;
       sub: weekMin ? <>This week <b>{fmtDur(weekMin, 5)}</b></> : <>{fmtDur(plannedMin, 5)} planned this week</> } as StatProps] : []),
     // The streak counts finished weeks: hidden in week 1
     ...(cw > 0 ? [{ k: 's', icon: 'flame', v: streak, u: streak === 1 ? 'week' : 'weeks', t: 'Streak', sub: '75% or more of your plan' } as StatProps] : []),
-    ...known.map(({ id, b }): StatProps => ({ k: id, icon: 'lift', v: b!.kg, u: 'kg', t: byId(id).name,
-      sub: b!.n === 0 ? 'Your starting number' : b!.gain > 0 ? <><b>+{b!.gain} kg</b> since {fmtShort(b!.since!)}</> : 'Estimated max' })),
-    ...(five ? [{ k: '5k', icon: 'bolt', v: fmtClock(five.sec), t: '5 km best', sub: five.from === 'log' ? <><b>{fmtPace(five.sec / 5)}</b> /km</> : 'Your starting time' } as StatProps] : []),
-    ...(hybrid && runs.length ? [{ k: 'km', icon: 'run', v: km >= 100 ? Math.round(km) : +km.toFixed(1), u: 'km', t: 'Distance run', sub: <>This week <b>{+weekKm.toFixed(1)}</b> km</> } as StatProps] : []),
+    ...known.map(({ id, b }): StatProps => ({ k: id, icon: 'lift', v: b!.kg, u: loadUnitOf(p), t: byId(id).name,
+      sub: b!.n === 0 ? 'Your starting number' : b!.gain > 0 ? <><b>+{b!.gain} {loadUnitOf(p)}</b> since {fmtShort(b!.since!)}</> : 'Estimated max' })),
+    ...(five ? [{ k: '5k', icon: 'bolt', v: fmtClock(five.sec), t: '5K best', sub: five.from === 'log' ? <><b>{paceNum(five.sec / 5, du)}</b> {paceLabel(du)}</> : 'Your starting time' } as StatProps] : []),
+    ...(hybrid && runs.length ? [{ k: 'km', icon: 'run', v: kmU >= 100 ? Math.round(kmU) : +kmU.toFixed(1), u: du, t: 'Distance run', sub: <>This week <b>{distNum(weekKm, du)}</b> {du}</> } as StatProps] : []),
   ]
   return (
     <div className="stat-grid">
@@ -394,13 +399,13 @@ function PerfTile({ s, wide, onOpen }: { s: AppState; wide: boolean; onOpen: () 
 
 // ---------------------------------------------------------------- Metrics
 /** A metric value as a number and its small unit. */
-function qtyOf(m: TrackedMetric, v: number): { v: ReactNode; u?: string } {
+function qtyOf(m: TrackedMetric, v: number, lu: LoadUnit, du: DistUnit): { v: ReactNode; u?: string } {
   const u = unitOf(m)
-  if (u === 'kg') return { v: +v.toFixed(1), u: 'kg' }
+  if (u === 'kg') return { v: loadNum(v, lu), u: lu }
   if (u === 'time') return { v: fmtClock(v) }
-  if (u === 'pace') return { v: fmtPace(v), u: '/km' }
+  if (u === 'pace') return { v: paceNum(v, du), u: paceLabel(du) }
   if (u === 'reps') return { v: Math.round(v), u: 'reps' }
-  if (u === 'km') return { v: +v.toFixed(1), u: 'km' }
+  if (u === 'km') return { v: distNum(v, du), u: du }
   return { v: +v.toFixed(1) }
 }
 
@@ -417,7 +422,9 @@ function MetricCard({ m, all, upcoming, starred, onStar, onLog, onOpen }: { m: T
   const sub = m.kind === 'lift' ? (m.measure === 'top' ? 'Heaviest set' : 'Estimated max') : m.kind === 'race' ? `Best ${m.label.replace(' time', '')}` : m.kind === 'z2pace' ? 'Easy runs in zone 2' : m.kind === 'total' ? `Sum of ${m.parts?.length ?? 0} lifts` : 'Your metric'
   // An auto metric with no point yet: the session that fills it, with its date
   const fills = m.kind === 'z2pace' ? upcoming.find((x) => x.run && x.run.type !== 'intervals') : m.kind === 'lift' && m.exId ? upcoming.find((x) => x.exercises.some((e) => e.exId === m.exId)) : null
-  const q = last ? qtyOf(m, m.kind === 'race' ? b! : last.value) : null
+  const lu = loadUnitOf(p)
+  const du = distUnitOf(p)
+  const q = last ? qtyOf(m, m.kind === 'race' ? b! : last.value, lu, du) : null
   return (
     <div className={`tile metric-card ${starred ? 'focus-on' : ''}`} onClick={() => { haptic.tap(); onOpen() }}>
       <div className="row between gap-8" style={{ alignItems: 'flex-start' }}>
@@ -435,9 +442,9 @@ function MetricCard({ m, all, upcoming, starred, onStar, onLog, onOpen }: { m: T
         <>
           <div className="row between gap-8 dash-mval">
             <Qty v={q.v} u={q.u} size="m" />
-            {delta != null && delta !== 0 && <span className={`chip ${good ? 'lime-o' : ''}`}>{fmtDelta(m, delta)} since {fmtShort(first.date)}</span>}
+            {delta != null && delta !== 0 && <span className={`chip ${good ? 'lime-o' : ''}`}>{fmtDelta(m, delta, lu, du)} since {fmtShort(first.date)}</span>}
           </div>
-          {m.kind === 'race' && m.distanceKm && <span className="tile-sub">{fmtClock(b! / m.distanceKm).replace(/^0:/, '')} /km average</span>}
+          {m.kind === 'race' && m.distanceKm && <span className="tile-sub">{paceNum(b! / m.distanceKm, du)} {paceLabel(du)} average</span>}
           {pts.length > 1 && <Spark values={pts.map((x) => x.value)} invert={better(m) === 'down'} />}
         </>
       ) : (
@@ -458,7 +465,7 @@ function MetricRow({ m, all, upcoming, onStar, onLog, onOpen }: { m: TrackedMetr
   const delta = last && first && pts.length > 1 ? last.value - first.value : null
   const fills = m.kind === 'z2pace' ? upcoming.find((x) => x.run && x.run.type !== 'intervals') : m.kind === 'lift' && m.exId ? upcoming.find((x) => x.exercises.some((e) => e.exId === m.exId)) : null
   const sub: ReactNode = last
-    ? <><b>{fmtValue(m, m.kind === 'race' ? b! : last.value)}</b>{delta ? <>, {fmtDelta(m, delta)} since {fmtShort(first.date)}</> : null}</>
+    ? <><b>{fmtValue(m, m.kind === 'race' ? b! : last.value, loadUnitOf(p), distUnitOf(p))}</b>{delta ? <>, {fmtDelta(m, delta, loadUnitOf(p), distUnitOf(p))} since {fmtShort(first.date)}</> : null}</>
     : isAuto(m) ? (fills ? <>After {fills.title}, {whenOf(p, fills)}</> : 'After your next session') : 'No result yet'
   return (
     <div className="li dash-mrow" role="button" tabIndex={0} onClick={() => { haptic.tap(); onOpen() }}>
@@ -494,7 +501,9 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
   const [name, setName] = useState('')
   const [unit, setUnit] = useState<TrackedMetric['unit']>('kg')
   const [dir, setDir] = useState<'up' | 'down'>('up')
-  const [raceKm, setRaceKm] = useState<number | null>(15)
+  // The other distance is asked in her unit (15 km or 10 mi first) and stored in km
+  const du = distUnitOf(s.profile)
+  const [raceKm, setRaceKm] = useState<number | null>(du === 'mi' ? 10 : 15)
   const has = (pred: (m: TrackedMetric) => boolean) => existing.some(pred)
   // Android Back inside the sheet: back to the list of metric types first, then the sheet closes
   useBack(step !== null, () => setStep(null))
@@ -526,8 +535,8 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
     return (
       <div className="stack gap-12">
         <h3 className="display d-m">Total of lifts</h3>
-        <p className="small muted">Pick the lifts that make your total. A powerlifting total is squat, bench and deadlift. A streetlifting total adds your 4 lifts: add them first as lifts or as your own metrics in kg.</p>
-        {kgMetrics.length < 2 ? <Why tone="warn" icon="warn">Add at least 2 lifts in kg first.</Why> : (
+        <p className="small muted">Pick the lifts that make your total. A powerlifting total is squat, bench and deadlift. A streetlifting total adds your 4 lifts: add them first as lifts or as your own metrics in {loadUnitOf(s.profile)}.</p>
+        {kgMetrics.length < 2 ? <Why tone="warn" icon="warn">Add at least 2 lifts in {loadUnitOf(s.profile)} first.</Why> : (
           <div className="list">
             {kgMetrics.map((m) => (
               <button key={m.id} className="li" onClick={() => { haptic.pick(); setParts(parts.includes(m.id) ? parts.filter((x) => x !== m.id) : [...parts, m.id]) }}>
@@ -546,8 +555,8 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
     return (
       <div className="stack gap-12">
         <h3 className="display d-m">Other distance</h3>
-        <div className="row between"><span className="muted">Distance (km)</span><div style={{ width: 160 }}><Stepper value={raceKm} step={1} decimals={1} onChange={setRaceKm} /></div></div>
-        <button className="btn lime" disabled={!raceKm} onClick={() => onAdd(newMetric({ kind: 'race', label: `${raceKm} km time`, distanceKm: raceKm! }))}>Add</button>
+        <div className="row between"><span className="muted">Distance ({du})</span><div style={{ width: 160 }}><Stepper value={raceKm} step={1} decimals={1} onChange={setRaceKm} /></div></div>
+        <button className="btn lime" disabled={!raceKm} onClick={() => onAdd(newMetric({ kind: 'race', label: `${raceKm} ${du} time`, distanceKm: distFrom(raceKm!, du) }))}>Add</button>
       </div>
     )
   }
@@ -558,7 +567,8 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
         <input className="text-input" placeholder="Name, e.g. Weighted pull-up" value={name} onChange={(e) => setName(e.target.value)} />
         <span className="small muted">Unit</span>
         <div className="seg">
-          {(['kg', 'reps', 'time', 'km', 'other'] as const).map((u) => <button key={u} className={unit === u ? 'on' : ''} onClick={() => { haptic.pick(); setUnit(u); setDir(u === 'time' ? 'down' : 'up') }}>{u}</button>)}
+          {/* 'kg' and 'km' are the stored ids of a weight and a distance metric (values in kg and km); the buttons show her units */}
+          {(['kg', 'reps', 'time', 'km', 'other'] as const).map((u) => <button key={u} className={unit === u ? 'on' : ''} onClick={() => { haptic.pick(); setUnit(u); setDir(u === 'time' ? 'down' : 'up') }}>{u === 'kg' ? loadUnitOf(s.profile) : u === 'km' ? du : u}</button>)}
         </div>
         <span className="small muted">Progress means</span>
         <div className="seg">
@@ -610,10 +620,14 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
 function LogResult({ m, onSave }: { m: TrackedMetric; onSave: (v: number, updatePaces: boolean) => void }) {
   const { s } = useStore()
   const u = unitOf(m)
+  const lu = loadUnitOf(s.profile)
+  const du = distUnitOf(s.profile)
   const [txt, setTxt] = useState('')
   const [num, setNum] = useState<number | null>(null)
   const [upd, setUpd] = useState(true)
-  const v = u === 'time' ? parseTime(txt) : num
+  // A weight metric: typed in her unit, stored in kg (exact, so 225 lb reads back 225)
+  // A distance metric: typed in km or mi, stored in km
+  const v = u === 'time' ? parseTime(txt) : u === 'kg' && num != null ? loadFrom(num, lu) : u === 'km' && num != null ? distFrom(num, du) : num
   const hybrid = s.profile?.mode === 'hybrid' && m.kind === 'race' && m.distanceKm
   return (
     <div className="stack gap-12">
@@ -621,11 +635,11 @@ function LogResult({ m, onSave }: { m: TrackedMetric; onSave: (v: number, update
       <h3 className="display d-m">{m.label}</h3>
       {u === 'time'
         ? <input className="text-input num" inputMode="numeric" placeholder={m.distanceKm && m.distanceKm > 20 ? 'h:mm:ss, e.g. 1:52:30' : 'mm:ss, e.g. 24:45'} value={txt} onChange={(e) => setTxt(e.target.value)} autoFocus />
-        : <Stepper value={num} step={u === 'kg' ? 2.5 : 1} decimals={1} placeholder={u} onChange={setNum} />}
-      {v && m.distanceKm ? <span className="small muted">{fmtClock(v / m.distanceKm).replace(/^0:/, '')} /km average</span> : null}
+        : <Stepper value={num} step={u === 'kg' ? ADDED_STEP_OF[lu] : 1} decimals={1} placeholder={u === 'kg' ? lu : u === 'km' ? du : u} onChange={setNum} />}
+      {v && m.distanceKm ? <span className="small muted">{paceNum(v / m.distanceKm, du)} {paceLabel(du)} average</span> : null}
       {hybrid && v ? (
         <button className="li" style={{ borderRadius: 14, border: '1px solid var(--stroke)' }} onClick={() => { haptic.pick(); setUpd(!upd) }}>
-          <div className="grow stack"><span style={{ fontWeight: 700 }}>Update my run paces</span><span className="small muted">Easy, long and interval paces follow your new level (5 km equivalent {fmtClock(fiveKFrom(v, m.distanceKm!))}).</span></div>
+          <div className="grow stack"><span style={{ fontWeight: 700 }}>Update my run paces</span><span className="small muted">Easy, long and interval paces follow your new level (5K equivalent {fmtClock(fiveKFrom(v, m.distanceKm!))}).</span></div>
           <span className={`tick-box ${upd ? 'on' : ''}`}>{upd && <Icon n="check" s={12} w={3} />}</span>
         </button>
       ) : null}
@@ -650,7 +664,7 @@ function MetricDetail({ m, all, onRemove }: { m: TrackedMetric; all: TrackedMetr
             return (
               <div key={i} className="li">
                 <span className="grow small muted">{fmtDay(x.date)}</span>
-                <span className="num">{fmtValue(m, x.value)}</span>
+                <span className="num">{fmtValue(m, x.value, loadUnitOf(s.profile), distUnitOf(s.profile))}</span>
                 {e && <button className="icon-btn" style={{ width: 30, height: 30 }} aria-label="Delete" onClick={() => d({ t: 'entryDel', id: e.id })}><Icon n="close" s={12} /></button>}
               </div>
             )

@@ -8,24 +8,28 @@ import { byId, isPerHand, type Exercise } from '../data/exercises'
 import { iso, todayLocal } from '../engine/dates'
 import { suggest } from '../engine/progress'
 import type { MaxEntry, PlannedSession } from '../engine/types'
+import { fmtLoad, loadFrom, loadIn, loadLabel, loadUnitOf, type LoadUnit } from '../engine/units'
 import { useStore } from '../store'
 import { Icon, haptic } from './kit'
 
 /** The rep chips of a "best set" question. 5 is preselected. */
 export const REPS = [1, 3, 5, 8]
-/** The highest weight the field takes, in kg. */
-const KG_MAX = 500
+/** The highest weight the field takes, in her unit. */
+export const LOAD_MAX: Record<LoadUnit, number> = { kg: 500, lb: 1100 }
 
-/** The first + or - on an empty field jumps here, so nobody taps 40 times to reach a squat. */
-export function anchor(ex: Exercise): number {
+/** The first + or - on an empty field jumps here (her unit), so nobody taps 40 times to reach a squat. lb: real plate
+ *  loads (135 = a 45 lb plate each side, 185, 95 on the press). */
+export function anchor(ex: Exercise, u: LoadUnit = 'kg'): number {
   const bar = ex.equipment.includes('barbell')
-  if (!bar && ex.equipment.includes('dumbbell')) return ex.pattern === 'squat' || ex.pattern === 'hinge' ? 20 : 14
-  if (bar) return ex.pattern === 'hinge' ? 80 : ex.pattern === 'squat' ? 60 : ex.pattern === 'vpush' ? 30 : 50
-  return 40
+  const lb = u === 'lb'
+  if (!bar && ex.equipment.includes('dumbbell')) return ex.pattern === 'squat' || ex.pattern === 'hinge' ? (lb ? 45 : 20) : (lb ? 30 : 14)
+  if (bar) return ex.pattern === 'hinge' ? (lb ? 185 : 80) : ex.pattern === 'squat' ? (lb ? 135 : 60) : ex.pattern === 'vpush' ? (lb ? 65 : 30) : (lb ? 115 : 50)
+  return lb ? 90 : 40
 }
 
-/** Kg per + or - press: a dumbbell moves by its own step (2 kg, also for the one dumbbell of a goblet squat), plates by 2.5 kg. */
-export const kgStep = (ex: Exercise): number => (ex.equipment.includes('dumbbell') && !ex.equipment.includes('barbell') ? ex.increment : 2.5)
+/** One + or - press, in her unit. kg: a dumbbell moves by its own step (2 kg, also for the one dumbbell of a goblet
+ *  squat), plates by 2.5 kg. lb: 5 lb (a pair of 2.5 lb plates, or the next dumbbell). */
+export const kgStep = (ex: Exercise, u: LoadUnit = 'kg'): number => (u === 'lb' ? 5 : ex.equipment.includes('dumbbell') && !ex.equipment.includes('barbell') ? ex.increment : 2.5)
 
 /** Press and hold: one step at once, then it repeats after 420 ms and speeds up to every 50 ms.
  *  Spread the returned props on a <button>. Enter and Space still step once (keyboard clicks have detail 0). */
@@ -44,22 +48,23 @@ export function useHold(fn: () => void) {
   }
 }
 
-/** Kg stepper, the value updates while typing so the button below enables at once. The first + or - lands on `first`.
+/** Load stepper, in her unit (callers convert to kg with engine/units.ts loadFrom). The value updates while typing so
+ *  the button below enables at once. The first + or - lands on `first`.
  *  Compact (the check-in): 44 px buttons around a small field. Big (the numbers guide): 56 px round buttons, press and
  *  hold to run, and the number itself is the field, with its unit beside it (styles: screens/guide.css). */
-export function KgStepper({ value, step, first, label, onChange, big, unit = 'kg' }: { value: number | null; step: number; first: number; label: string; onChange: (v: number | null) => void; big?: boolean; unit?: string }) {
+export function KgStepper({ value, step, first, label, onChange, big, unit = 'kg', max = LOAD_MAX.kg }: { value: number | null; step: number; first: number; label: string; onChange: (v: number | null) => void; big?: boolean; unit?: string; max?: number }) {
   const show = (v: number | null) => (v == null ? '' : String(+v.toFixed(2)))
   const [txt, setTxt] = useState(show(value))
   const [seen, setSeen] = useState(value)
   if (value !== seen) { setSeen(value); setTxt(show(value)) } // a + or - press rewrites the field
-  const bump = (d: number) => { haptic.pick(); onChange(value == null ? first : Math.min(KG_MAX, Math.max(step, +(value + d).toFixed(2)))) }
+  const bump = (d: number) => { haptic.pick(); onChange(value == null ? first : Math.min(max, Math.max(step, +(value + d).toFixed(2)))) }
   const less = useHold(() => bump(-step))
   const more = useHold(() => bump(step))
   const type = (raw: string) => {
     const t = raw.replace(',', '.').replace(/[^\d.]/g, '').slice(0, 5)
     setTxt(t)
     const v = parseFloat(t)
-    onChange(isNaN(v) || v <= 0 ? null : Math.min(KG_MAX, v))
+    onChange(isNaN(v) || v <= 0 ? null : Math.min(max, v))
   }
   if (big) {
     return (
@@ -86,6 +91,7 @@ export function KgStepper({ value, step, first, label, onChange, big, unit = 'kg
 export function MaxAsk({ session, ids }: { session: PlannedSession; ids: string[] }) {
   const { s, d } = useStore()
   const p = s.profile!
+  const lu = loadUnitOf(p)
   const [vals, setVals] = useState<Record<string, { w: number | null; r: number }>>({})
   const get = (id: string) => vals[id] ?? { w: null, r: 5 }
   const put = (id: string, x: Partial<{ w: number | null; r: number }>) => setVals((v) => ({ ...v, [id]: { ...(v[id] ?? { w: null, r: 5 }), ...x } }))
@@ -111,22 +117,22 @@ export function MaxAsk({ session, ids }: { session: PlannedSession; ids: string[
           const pe = session.exercises.find((e) => e.exId === id)
           const v = get(id)
           const perHand = isPerHand(ex)
-          const step = kgStep(ex)
+          const step = kgStep(ex, lu)
           const sg = pe && v.w ? suggest({ ...p, maxes: { ...p.maxes, [id]: { w: v.w, r: v.r, date } } }, s.logs, pe, session.week) : null
           const left = pe?.deload || pe?.pain ? '4 or more' : 'about 3'
           return (
             <div key={id} className="stack gap-12" style={{ padding: '16px 0 4px' }}>
               <span style={{ fontWeight: 700 }}>Your heaviest recent set on {ex.name}?</span>
               <div className="row gap-12">
-                <KgStepper value={v.w} step={step} first={anchor(ex)} label={`${ex.name} weight`} onChange={(w) => put(id, { w })} />
-                <span className="small muted">{perHand ? 'kg / hand' : 'kg'}</span>
+                <KgStepper value={v.w == null ? null : loadIn(v.w, lu)} step={step} first={anchor(ex, lu)} max={LOAD_MAX[lu]} label={`${ex.name} weight`} onChange={(w) => put(id, { w: w == null ? null : loadFrom(w, lu) })} />
+                <span className="small muted">{loadLabel(lu, perHand)}</span>
               </div>
               <div className="row gap-8" role="group" aria-label={`${ex.name} reps`}>
                 {REPS.map((n) => (
                   <button key={n} className={`chip ${v.r === n ? 'on' : ''}`} aria-pressed={v.r === n} onClick={() => { haptic.pick(); put(id, { r: n }) }}>{n} rep{n > 1 ? 's' : ''}</button>
                 ))}
               </div>
-              {sg?.weight != null && <p className="small muted">Today: <b className="num" style={{ color: 'var(--ink)' }}>{sg.weight} kg × {sg.reps}</b>, {left} reps left in the tank.</p>}
+              {sg?.weight != null && <p className="small muted">Today: <b className="num" style={{ color: 'var(--ink)' }}>{fmtLoad(sg.weight, lu)} × {sg.reps}</b>, {left} reps left in the tank.</p>}
               <button className="btn soft sm" style={{ alignSelf: 'flex-start', boxShadow: 'inset 0 0 0 1px var(--hair-2)' }} onClick={() => skip(id)}>I don’t know</button>
             </div>
           )

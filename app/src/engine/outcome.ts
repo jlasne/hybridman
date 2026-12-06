@@ -4,14 +4,14 @@
 // Three shapes: a race the plan trains for, a target (10, 15 or 20 weeks), or neither (the current 5-week block).
 import { byId, isPerHand } from '../data/exercises'
 import { RACE_LABEL, RACE_TRAINS, TARGET_LABEL, weeksToRace } from './coach'
-import { addDays, dateOf, fmtClock, fmtPace, fmtShort, iso, mondayOf, parseIso, weekIndexOf } from './dates'
+import { addDays, dateOf, fmtClock, fmtShort, iso, mondayOf, parseIso, weekIndexOf } from './dates'
 import { fuelTarget } from './fuel'
 import { goalPace, projectKg } from './nutrition'
 import { HORIZON, projection, type Panel } from './onboarding'
 import { BLOCK_LEN, blockKind, blockNum, deloadWeek, racePhase, weekPlan } from './plan'
 import { bestE1rm, history, knownMax, suggest } from './progress'
 import { targetWeek } from './plan'
-import { LB_PER_KG, kgToLb, unitsOf } from './units'
+import { LB_PER_KG, distUnitOf, paceLabel, paceNum, fmtLoad, kgToLb, loadNum, loadUnitOf, unitsOf } from './units'
 import type { AppState, PlannedSession, Profile, RaceKind, TargetKind } from './types'
 
 /** One cell of the timeline. build: white, block: cyan, deload: blue, taper: faded cyan, end: the race or target week. */
@@ -140,11 +140,11 @@ export function firstRows(p: Profile, s: Pick<AppState, 'weeks' | 'logs'>, today
     if (ps.kind === 'run' && ps.run) {
       const step = ps.run.steps.find((st) => st.kind === 'run' && st.pace)
       const title = ps.run.type === 'intervals' ? `Intervals, ${ps.run.summary}` : `${ps.title}, ${Math.round(ps.run.totalMin)} min`
-      const sub = ps.run.type === 'intervals' ? (step ? `${step.effort}` : `Zone ${ps.run.zone}`) : (p.fiveK && step ? 'from your 5 km time' : `Zone ${ps.run.zone}, by feel`)
+      const sub = ps.run.type === 'intervals' ? (step ? `${step.effort}` : `Zone ${ps.run.zone}`) : (p.fiveK && step ? 'from your 5K time' : `Zone ${ps.run.zone}, by feel`)
       const paced = !!step?.pace && !!p.fiveK
       return {
-        date, kind: 'run', title, sub, value: step?.pace ? fmtPace(step.pace) : null, unit: step?.pace ? '/km' : null,
-        name: ps.run.type === 'intervals' ? 'Intervals' : ps.title, best: paced ? `From your 5 km: ${fmtClock(p.fiveK!)}` : null, reps: null, perHand: false, minutes, session: ps.title,
+        date, kind: 'run', title, sub, value: step?.pace ? paceNum(step.pace, distUnitOf(p), true) : null, unit: step?.pace ? paceLabel(distUnitOf(p)) : null,
+        name: ps.run.type === 'intervals' ? 'Intervals' : ps.title, best: paced ? `From your 5K: ${fmtClock(p.fiveK!)}` : null, reps: null, perHand: false, minutes, session: ps.title,
       }
     }
     const main = ps.exercises.find((e) => e.main) ?? ps.exercises[0]
@@ -154,15 +154,16 @@ export function firstRows(p: Profile, s: Pick<AppState, 'weeks' | 'logs'>, today
     const hasLog = s.logs.some((l) => l.type === 'strength' && l.exercises.some((e) => e.exId === main.exId))
     const sg = km || hasLog ? suggest(p, s.logs, main, ps.week) : null
     const load = sg?.weight && ex.loadType === 'weight' ? sg.weight : null
-    const from = km?.direct ? ` · from your ${Math.round(km.orm)} kg max` : ''
+    const lu = loadUnitOf(p)
+    const from = km?.direct ? ` · from your ${Math.round(lu === 'lb' ? km.orm * LB_PER_KG : km.orm)} ${lu} max` : ''
     const perHand = isPerHand(ex)
     const own = p.maxes?.[main.exId]
     const best = load == null ? null
-      : own && own.w > 0 ? `Your best: ${+own.w.toFixed(1)} kg${perHand ? ' / hand' : ''} × ${own.r}`
+      : own && own.w > 0 ? `Your best: ${fmtLoad(own.w, lu)}${perHand ? ' / hand' : ''} × ${own.r}`
       : km ? `From ${km.from}` : hasLog ? 'From your logged sets' : null
     return {
       date, kind: 'strength', title: ex.name, sub: `${main.sets} sets of ${reps(main.repMin, main.repMax)}${load ? from : ''}`,
-      value: load != null ? `${+load.toFixed(1)}` : null, unit: load != null ? 'kg' : null,
+      value: load != null ? `${loadNum(load, lu)}` : null, unit: load != null ? lu : null,
       name: ex.name, best, reps: load != null ? `× ${reps(main.repMin, main.repMax)}` : null, perHand, minutes: ps.durationMin, session: ps.title,
     }
   })
@@ -280,7 +281,7 @@ const RACE_NAME: Partial<Record<RaceKind, string>> = { half: 'half marathon', ma
 /** Races that are mostly running: the 5 km row comes first. */
 const RUN_FIRST: RaceKind[] = ['5k', '10k', 'half', 'marathon', 'hyrox', 'athx', 'deka-fit', 'deka-mile']
 const TARGET_LEAD: Record<TargetKind, string> = {
-  heavier: 'heavier lifts by', faster: 'a faster 5 km by', longer: 'longer runs by', muscle: 'more muscle', fat: 'leaner', consistent: '',
+  heavier: 'heavier lifts by', faster: 'a faster 5K by', longer: 'longer runs by', muscle: 'more muscle', fat: 'leaner', consistent: '',
 }
 const TRAINS: TargetKind[] = ['heavier', 'faster', 'longer']
 /** A lift gain under this share of the start is left out: inside the noise of an estimated max. */
@@ -319,7 +320,7 @@ export function projectedRows(p: Profile, logs: AppState['logs'], today: string,
   // later-start copy does)
   const q: Profile = w0 > 0 ? { ...p, startDate: monday, firstDay: null, retarget: undefined, deloads: undefined } : p
   const t = Math.min(HORIZON, Math.max(0, daysBetween(today, end) / 7))
-  const lb = unitsOf(p).weight === 'lb'
+  const lb = unitsOf(p).load === 'lb' // lift rows follow the load unit (the weight row has its own, weightRow)
   const out: DreamRow[] = []
   for (const panel of projection(q)) {
     if (panel.kind === 'lift' && panel.exId && !panel.held && panel.start > 0) {
@@ -331,12 +332,12 @@ export function projectedRows(p: Profile, logs: AppState['logs'], today: string,
       if (lb) {
         const nowLb = kgToLb(v0), goalLb = nowLb + Math.floor(((v - v0) * LB_PER_KG) / 5 + 1e-9) * 5
         if (goalLb <= nowLb) continue
-        out.push({ key: 'lift', label: `${name}, est. max`, now: `${nowLb}`, goal: `${goalLb}`, unit: 'lb', tag: 'projected', alt: `${+v0.toFixed(1)} to ${+v.toFixed(1)} kg`, projected: true })
+        out.push({ key: 'lift', label: `${name}, est. max`, now: `${nowLb}`, goal: `${goalLb}`, unit: 'lb', tag: 'projected', alt: null, projected: true })
       } else out.push({ key: 'lift', label: `${name}, est. max`, now: `${+v0.toFixed(1)}`, goal: `${+v.toFixed(1)}`, unit: 'kg', tag: 'projected', alt: null, projected: true })
     } else if (panel.kind === 'fiveK' && panel.start > 0) {
       const v = up5(rawAt(panel, t))
       if (v >= panel.start) continue
-      out.push({ key: 'fiveK', label: '5 km', now: fmtClock(panel.start), goal: fmtClock(v), unit: '', tag: 'projected', alt: null, projected: true })
+      out.push({ key: 'fiveK', label: '5K', now: fmtClock(panel.start), goal: fmtClock(v), unit: '', tag: 'projected', alt: null, projected: true })
     } else if (panel.kind === 'nonstop') {
       // The slow side of the graph's range (one stage every 3 runs), on whole weeks: always a real stage
       const v = Math.floor(at(panel.lowPts ?? panel.points, Math.floor(t + 1e-9)))
@@ -482,7 +483,7 @@ export function dream(s: AppState, o: Outcome, today: string): Dream {
   const pr = order(rowsAt(end12), runPriority)
   const lead = pr[0]
   if (lead && lead.key !== 'nonstop') {
-    const what = lead.key === 'lift' ? `a ${lead.goal} ${lead.unit} ${liftName(lead)} on plan by` : `a ${lead.goal} 5 km on plan by`
+    const what = lead.key === 'lift' ? `a ${lead.goal} ${lead.unit} ${liftName(lead)} on plan by` : `a ${lead.goal} 5K on plan by`
     return build({
       shape: 'projection', eyebrow: 'Your numbers, projected', lead: named(nm, what), em: when(end12), end: end12,
       sub: [{ t: 'Projected from your numbers, if you train the plan.' }],

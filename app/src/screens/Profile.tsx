@@ -5,7 +5,7 @@ import { type Activity } from '../engine/nutrition'
 import { HealthForm, NutritionNote } from '../ui/HealthForm'
 import { SETUP_LABEL, byId, type EquipmentSetup } from '../data/exercises'
 import { undoNotInGymPatch } from '../engine/swap'
-import { DAY_SHORT, dateOf, fmtClock, fmtPace, fmtDay } from '../engine/dates'
+import { DAY_SHORT, dateOf, fmtClock, fmtDay } from '../engine/dates'
 import type { AppState, BodyStats, Experience, Profile as P, Units } from '../engine/types'
 import { RACE_LABEL, TARGET_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
 import { planFor, rampNow, sessionsFor } from '../engine/plan'
@@ -20,7 +20,7 @@ import { ampm, usTimes } from '../ui/coachText'
 import { GLOSSARY } from '../data/glossary'
 import { fmtDate, parseIso } from '../engine/dates'
 import { SAME } from '../engine/target'
-import { cmToIn, fmtFtIn, inToCm, kgToLb, lbToKg, unitsOf } from '../engine/units'
+import { IMPERIAL, METRIC, cmToIn, fmtPaceU, fmtFtIn, inToCm, kgToLb, lbToKg, systemOf, unitsOf } from '../engine/units'
 import { GoalSheet, bodyDir, focusLabel, type GoalKind } from '../ui/GoalSheet'
 import './profile.css'
 
@@ -107,9 +107,11 @@ export default function Profile() {
   const num = (v: number | null, lo: number, hi: number, step = 1) => (v == null ? undefined : clamp(Math.round(v / step) * step, lo, hi))
   /** The first + or - on an empty number lands on a typical value (the goal: today's weight), not on the range minimum. */
   const first = (prev: number | undefined, v: number | null, step: number, anchor: number | undefined) => (prev == null && v != null && v <= step && anchor != null ? anchor : v)
-  // Units (engine/units.ts): height in cm or ft and in, weight in kg or lb. Storage stays cm and kg.
+  // Units (engine/units.ts): Metric or Imperial in one tap, then each dimension on its own (height, body weight, lifting
+  // loads, distance and pace). Storage stays metric: every screen reads the profile, so a change shows everywhere at once.
   const un = unitsOf(p)
   const setUnits = (x: Partial<Units>) => { haptic.pick(); d({ t: 'patch', p: { units: { ...un, ...x } } }) }
+  const sys = systemOf(un)
   const lb = un.weight === 'lb', ftin = un.height === 'ftin'
   const dir = bodyDir(p.body)
   const noGoalAge = bd.age != null && bd.age < 18
@@ -188,7 +190,7 @@ export default function Profile() {
               </div>
               {p.runBase === false && <span className="pf-line">{walkStage(p, s.logs) == null ? 'Run-walk complete: you now run continuously.' : `Run-walk stage ${walkStage(p, s.logs)! + 1} of ${WALK_STAGES.length}.`}</span>}
               <div className="row between mt-8">
-                <span className="pf-lbl">Recent 5 km time</span>
+                <span className="pf-lbl">Recent 5K time</span>
                 {p.fiveK != null
                   ? <button className="chip" onClick={() => { haptic.pick(); setSet5k(false); d({ t: 'patch', p: { fiveK: null } }) }}>I don’t know it</button>
                   : !set5k && <button className="chip" onClick={() => { haptic.pick(); setSet5k(true) }}>I know it</button>}
@@ -197,11 +199,11 @@ export default function Profile() {
                 <>
                   <div className="row between">
                     {p.fiveK != null ? <Qty size="s" v={fmtClock(p.fiveK)} /> : <span className="pf-line">Slide to set</span>}
-                    {p.fiveK != null && <span className="pf-line">{fmtPace(p.fiveK / 5)} /km</span>}
+                    {p.fiveK != null && <span className="pf-line">{fmtPaceU(p.fiveK / 5, un.distance)}</span>}
                   </div>
-                  <input className="slider" type="range" min={900} max={2700} step={15} value={p.fiveK ?? 1650} aria-label="5 km time" aria-valuetext={p.fiveK != null ? fmtClock(p.fiveK) : 'Not set'} style={{ ['--p' as string]: ((p.fiveK ?? 1650) - 900) / 1800 }} onChange={(e) => d({ t: 'patch', p: { fiveK: +e.target.value } })} />
+                  <input className="slider" type="range" min={900} max={2700} step={15} value={p.fiveK ?? 1650} aria-label="5K time" aria-valuetext={p.fiveK != null ? fmtClock(p.fiveK) : 'Not set'} style={{ ['--p' as string]: ((p.fiveK ?? 1650) - 900) / 1800 }} onChange={(e) => d({ t: 'patch', p: { fiveK: +e.target.value } })} />
                 </>
-              ) : <span className="pf-line">Your runs go by feel. Add a recent time to get your paces in min per km.</span>}
+              ) : <span className="pf-line">Your runs go by feel. Add a recent time to get your paces in min per {un.distance === 'mi' ? 'mile' : 'km'}.</span>}
             </>
           )}
         </div>
@@ -230,12 +232,25 @@ export default function Profile() {
           ) : (
             <BodyRow icon="weight" label="Weight" u="kg"><Stepper label="Weight" value={bd.weightKg ?? null} step={0.5} decimals={1} placeholder="Add" onChange={(v) => setBody({ weightKg: num(first(bd.weightKg, v, 0.5, bd.sex === 'female' ? 65 : 75), 30, 250, 0.5) })} /></BodyRow>
           )}
-          <div className="pf-row">
-            <span className="lbl">Units</span>
-            <div className="seg pf-unit"><button className={!ftin ? 'on' : ''} aria-pressed={!ftin} onClick={() => setUnits({ height: 'cm' })}>cm</button><button className={ftin ? 'on' : ''} aria-pressed={ftin} onClick={() => setUnits({ height: 'ftin' })}>ft in</button></div>
-            <div className="seg pf-unit"><button className={!lb ? 'on' : ''} aria-pressed={!lb} onClick={() => setUnits({ weight: 'kg' })}>kg</button><button className={lb ? 'on' : ''} aria-pressed={lb} onClick={() => setUnits({ weight: 'lb' })}>lb</button></div>
-          </div>
           <p className="pf-line pf-foot">{bodyDone(bd) || !Object.keys(bd).length ? `Stays on this phone. ${SAME}` : 'Add sex, age, height and weight to save.'}</p>
+        </div>
+      </Section>
+
+      {/* Units: one Metric or Imperial choice, then each dimension on its own. Values are stored metric */}
+      <Section t="Units">
+        <div className="pf-pad pf-rows">
+          <div className="pf-row">
+            <span className="lbl">System<span className="sub">{sys === 'mixed' ? 'Your own mix' : 'Sets the 4 below'}</span></span>
+            <div className="seg pf-sys" role="radiogroup" aria-label="Unit system">
+              {([['metric', 'Metric', METRIC], ['imperial', 'Imperial', IMPERIAL]] as const).map(([k, l, u]) => (
+                <button key={k} role="radio" className={sys === k ? 'on' : ''} aria-checked={sys === k} onClick={() => setUnits({ ...u })}>{l}</button>
+              ))}
+            </div>
+          </div>
+          <UnitRow label="Height" value={un.height} items={[['cm', 'cm'], ['ftin', 'ft in']]} set={(height) => setUnits({ height })} />
+          <UnitRow label="Body weight" value={un.weight} items={[['kg', 'kg'], ['lb', 'lb']]} set={(weight) => setUnits({ weight })} />
+          <UnitRow label="Lifting loads" value={un.load} items={[['kg', 'kg'], ['lb', 'lb']]} set={(load) => setUnits({ load })} />
+          <UnitRow label="Distance and pace" value={un.distance} items={[['km', 'km'], ['mi', 'mi']]} set={(distance) => setUnits({ distance })} />
         </div>
       </Section>
 
@@ -489,6 +504,18 @@ export default function Profile() {
 }
 
 /** A section: its condensed title on the ground, its content in one grey tile. */
+/** One unit row: the label and a two-way switch. */
+function UnitRow<T extends string>({ label, value, items, set }: { label: string; value: T; items: [T, string][]; set: (v: T) => void }) {
+  return (
+    <div className="pf-row">
+      <span className="lbl">{label}</span>
+      <div className="seg pf-unit" role="radiogroup" aria-label={`${label} unit`}>
+        {items.map(([k, l]) => <button key={k} role="radio" className={value === k ? 'on' : ''} aria-checked={value === k} onClick={() => { if (value !== k) set(k) }}>{l}</button>)}
+      </div>
+    </div>
+  )
+}
+
 function Section({ t, children }: { t: string; children: ReactNode }) {
   return (
     <section className="pf-sec">

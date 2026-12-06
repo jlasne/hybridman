@@ -547,7 +547,7 @@ export function pickTemplate(deck: Template[], sit: Situation, slots: Slots, ctx
 // ---------- Slot values: training data only (5.2) ----------
 const RACE_NAME: Record<RaceKind, string> = {
   hyrox: 'HYROX', athx: 'ATHX', 'deka-fit': 'DEKA FIT', 'deka-mile': 'DEKA MILE', 'deka-strong': 'DEKA STRONG',
-  '5k': 'your 5 km', '10k': 'your 10 km', half: 'your half marathon', marathon: 'your marathon',
+  '5k': 'your 5K', '10k': 'your 10K', half: 'your half marathon', marathon: 'your marathon',
   powerlifting: 'your meet', streetlifting: 'your meet', physique: 'your show',
 }
 const TARGET_NAME: Record<TargetKind, string> = { heavier: 'lifting heavier', faster: 'running faster', longer: 'running longer', consistent: 'staying consistent', muscle: 'your goal', fat: 'your goal' }

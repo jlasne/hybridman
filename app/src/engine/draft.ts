@@ -3,6 +3,7 @@
 // screen re-reads the logs. Drafts live on this phone only, in AppState.drafts, one per session key.
 import { fatigue, FATIGUE_THRESHOLD } from './coach'
 import type { AppState, BodyZone, Log, PlannedExercise, PlannedSession, Readiness, RunLog, StrengthLog } from './types'
+import type { LoadGrid } from './units'
 
 export interface DraftRow { w: number | null; r: number; done: boolean }
 /** What a reopened log keeps: its day, its start and its check-in. A draft without it is a session not logged yet. */
@@ -118,7 +119,9 @@ export type StartWord = 'up' | 'keep' | 'down'
 export const startWord = (rpe: number): StartWord => (rpe <= 5 ? 'up' : rpe <= 7 ? 'keep' : 'down')
 
 /** The next sets' weight after that word: one step up or down, never under one step. */
-export function startNext(w: number, word: StartWord, step: number): number {
+export function startNext(w: number, word: StartWord, step: number, g?: LoadGrid): number {
+  // lb (engine/units.ts gridOf): one step on her lb grid, as exact kg
+  if (g?.u === 'lb') return word === 'up' ? g.add(w) : word === 'down' ? g.round(w - g.inc) : w
   const n = word === 'up' ? w + step : word === 'down' ? w - step : w
   return Math.max(step, +n.toFixed(2))
 }

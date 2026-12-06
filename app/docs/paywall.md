@@ -106,7 +106,7 @@ Start over clears the log. No new AppState field: old saves load and behave as b
   "5 km 25:00 > 24:10, projected", "Squat, est. max 120 > 127.5 kg, projected", "Weight 88 > 82 kg, about March 2027",
   "Weight 88 > 85 kg, on plan by Mar 6" (a race, meet or target card that ends before her goal date), "Run non-stop
   1 > 7 min, projected", "Sessions done 0 > 20, on plan". Races that are mostly running (run races, HYROX, ATHX, DEKA FIT,
-  DEKA MILE) list the 5 km first. An lb member reads lifts and weight in lb (the kg range under a lift). Footnote when a
+  DEKA MILE) list the 5 km first. An lb member reads lifts in lb (her lifting load unit) and weight in lb (her body weight unit), with no kg line under them. Runs read /mi for a member in miles (targets on 5 s steps). Footnote when a
   row is projected: "Projected at the plan's pace, from your own numbers." The line draws in once (1.1 s), the flag pops
   after it; reduced motion shows it drawn.
 - **The quiet plan line:** "13 weeks, 51 sessions, 2 deloads. Built from your 3 maxes and your 5 km time." (block and

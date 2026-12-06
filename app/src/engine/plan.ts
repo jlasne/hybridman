@@ -1,10 +1,11 @@
 // Plan engine. Every rule here is a default suggestion that Diogo validates.
 import { alternatives, available, byId, candidatesFor, pickFor, SETUP_EQUIPMENT, type EquipmentSetup, type Exercise, type Pattern } from '../data/exercises'
-import { addDays, DAY_LONG, dateOf, fmtDur, fmtPace, fmtShort, iso, lc, parseIso, weekday, weekIndexOf } from './dates'
+import { addDays, DAY_LONG, dateOf, fmtDur, fmtShort, iso, lc, parseIso, weekday, weekIndexOf } from './dates'
 import { activePain, comeback, intervalTune, learnedEasyPace, RACE_LABEL, RACE_LONG_BONUS, RACE_LONG_CAP, raceDay, refDate, RUN_STRESS, stressOf, TARGET_LABEL, TARGET_TRAINS, WALK_STAGES, walkStage, weeksToRace, zoneLabel, type Comeback } from './coach'
 import { zones } from './hr'
 import { AWAY_BACK, KIT_TEXT, awayDays, awayOn, awayProfile, awayRange, awaySetup, awayWeekLine, backFrom } from './away'
 import { applyDays, applyEdit, editOf, editSwaps, hasEdit } from './edits'
+import { distUnitOf, pacePer } from './units'
 import type { BodyZone, CoachNote, FocusTarget, Log, PlannedExercise, PlannedSession, Priority, Profile, RunLog, RunPlan, RunStep, SessionId, WeekOverride } from './types'
 
 // ---------- Goal change (v1.8): which settings shape week w ----------
@@ -652,7 +653,8 @@ export function deloadRunFactor(p: Profile, w: number): number {
 function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr: number | null, notes: CoachNote[], focus?: FocusTarget, o: RunOpts = {}): RunPlan {
   const bw = blockWeek(w), blk = blockNum(w), beg = p.experience === 'beginner'
   const p5 = p.fiveK ? p.fiveK / 5 : null
-  const noPace = 'No 5 km time yet: run by feel. Add one in Profile and every pace becomes exact.'
+  const du = distUnitOf(p) // paces in the copy: per km or per mile (5 s steps in miles); reps stay in meters
+  const noPace = 'No 5K time yet: run by feel. Add one in Profile and every pace becomes exact.'
   let [reps, dist] = INTERVAL_TABLE[Math.min(bw, 3)] // an early deload can fall on any block week
   if (deload) {
     // Planned deload: 400 m reps at 5 km pace, about half of week 4's interval distance, 4 to 8 reps (beginners 4)
@@ -675,7 +677,7 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   const pace = p5 ? p5 * paceK : undefined
   const steps: RunStep[] = [{ label: 'Warm-up jog', kind: 'warmup', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy', zone: 2 }]
   for (let i = 0; i < reps; i++) {
-    steps.push({ label: `Rep ${i + 1} of ${reps}`, kind: 'run', distanceM: dist, pace, effort: deload ? 'Fast but relaxed, finish with more in the tank' : 'Hard, 5 km race effort', zone: deload ? 3 : 4 })
+    steps.push({ label: `Rep ${i + 1} of ${reps}`, kind: 'run', distanceM: dist, pace, effort: deload ? 'Fast but relaxed, finish with more in the tank' : 'Hard, 5K race effort', zone: deload ? 3 : 4 })
     if (i < reps - 1) steps.push({ label: 'Recovery jog', kind: 'recover', durationSec: dist >= 1000 ? 150 : 120, effort: 'Walk or slow jog', zone: 1 })
   }
   steps.push({ label: 'Cool-down jog', kind: 'cooldown', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy', zone: 1 })
@@ -686,16 +688,17 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
     type: 'intervals', steps, totalMin: Math.round(totalSec / 60), distanceKm: round1(distanceKm),
     summary: `${reps} × ${dist} m`,
     lead: 'pace', zone: deload ? 3 : 4, notes,
-    goal: deload ? `${reps} short reps at your 5 km pace keep your speed. Relaxed form, finish each rep with more in the tank.`
+    goal: deload ? `${reps} short reps at your 5K pace keep your speed. Relaxed form, finish each rep with more in the tank.`
       : 'Raise your speed. Pace rules this run: hit the target on every rep, the last one included. Heart rate lags 30 to 60 s behind effort, so ignore it during reps. Before each new rep, check it has dropped back toward zone 2.',
-    paceWhy: deload ? `Deload week: ${pace ? `reps at ${fmtPace(pace)} per km, your 5 km pace` : 'short reps by feel, fast but relaxed'}. About half your usual interval distance: you keep your speed while fatigue drops.`
-      : pace ? `Reps at ${fmtPace(pace)} per km, ${paceK < 1 ? 'a notch faster than' : ''} your 5 km race pace. Hard enough to raise your speed, short enough to recover between reps.` : noPace,
+    paceWhy: deload ? `Deload week: ${pace ? `reps at ${pacePer(pace, du, true)}, your 5K pace` : 'short reps by feel, fast but relaxed'}. About half your usual interval distance: you keep your speed while fatigue drops.`
+      : pace ? `Reps at ${pacePer(pace, du, true)}, ${paceK < 1 ? 'a notch faster than' : ''} your 5K race pace. Hard enough to raise your speed, short enough to recover between reps.` : noPace,
   }
 }
 
 function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deload: boolean, cb: Comeback | null, pain: BodyZone[], wtr: number | null, notes: CoachNote[], o: RunOpts, focus?: FocusTarget, strides = false): RunPlan {
   const isLong = id === 'long'
   const p5 = p.fiveK ? p.fiveK / 5 : null
+  const du = distUnitOf(p)
   const base = baseMins(p, id, w)
   // Deload: the run's own build minutes, cut by deloadRunFactor, never under 20 min easy or 30 min long, never longer than build
   let mins = deload ? Math.min(base, Math.max(isLong ? DELOAD.longMin : DELOAD.easyMin, f5(base * deloadRunFactor(p, w)))) : base
@@ -732,9 +735,9 @@ function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deloa
     : prevBase === null || blockWeek(w) === 0 ? 'First week of the block: base volume.'
     : mins > prevBase ? `+${mins - prevBase} min vs last week: run volume rises step by step, then drops on the deload week.`
     : 'Same duration as last week: you consolidate before the next step.'
-  const paceText = learned ? `${fmtPace(pace!)} per km: the average of your last ${learned.n} easy run${learned.n > 1 ? 's' : ''}, corrected by heart rate and effort. The guide follows your real fitness.`
-    : p5 ? `${fmtPace(pace!)} per km: your 5 km pace is ${fmtPace(p5)}. ${isLong ? 'Long runs sit about 30% slower: time on feet matters more than speed.' : 'Easy runs sit about 25% slower, so you build endurance without hurting tomorrow’s lift.'}`
-    : 'No 5 km time yet: run by feel. Add one in Profile and every pace becomes exact.'
+  const paceText = learned ? `${pacePer(pace!, du, true)}: the average of your last ${learned.n} easy run${learned.n > 1 ? 's' : ''}, corrected by heart rate and effort. The guide follows your real fitness.`
+    : p5 ? `${pacePer(pace!, du, true)}: your 5K pace is ${pacePer(p5, du, true)}. ${isLong ? 'Long runs sit about 30% slower: time on feet matters more than speed.' : 'Easy runs sit about 25% slower, so you build endurance without hurting tomorrow’s lift.'}`
+    : 'No 5K time yet: run by feel. Add one in Profile and every pace becomes exact.'
   return {
     type: isLong ? 'long' : 'easy',
     steps: strides ? [
@@ -1020,7 +1023,7 @@ function deloadNote(p: Profile, id: SessionId, w: number, why: string | undefine
   if (why) return `Deload brought forward: ${why}. Half the sets, loads at 80%${runs ? ', runs 40% shorter, no intervals' : ''}.`
   if (META[id].kind === 'strength') return 'Deload week: half the sets, loads at 80%, 4 reps left in the tank. Your 4 build weeks turn into progress.'
   if (walk) return 'Deload week: 25% fewer run-walk repeats, same stage.'
-  if (id === 'intervals') return 'Deload week: short reps at your 5 km pace, about half the usual distance.'
+  if (id === 'intervals') return 'Deload week: short reps at your 5K pace, about half the usual distance.'
   return `Deload week: runs ${Math.round((1 - deloadRunFactor(p, w)) * 100)}% shorter, same easy pace.`
 }
 
@@ -1109,7 +1112,7 @@ export function sessionFocus(s: PlannedSession): string {
   const r = s.run
   if (r) {
     if (r.walk != null) return `Run-walk stage ${r.walk + 1} of ${WALK_STAGES.length}: builds up to 30 min of running non-stop.`
-    if (r.type === 'intervals') return s.deload ? `Speed, deload week: ${r.summary} at your 5 km pace, relaxed.` : `Speed: ${r.summary} at your 5 km race pace.`
+    if (r.type === 'intervals') return s.deload ? `Speed, deload week: ${r.summary} at your 5K pace, relaxed.` : `Speed: ${r.summary} at your 5K race pace.`
     return `${r.type === 'long' ? 'Endurance' : 'Aerobic base'}: ${fmtDur(r.totalMin)} in zone 2.`
   }
   const m = s.exercises.find((e) => e.main) ?? s.exercises[0]

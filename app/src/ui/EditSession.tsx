@@ -15,6 +15,7 @@ import {
 import type { PlannedExercise, PlannedSession } from '../engine/types'
 import { currentWeek, useStore } from '../store'
 import './edit.css'
+import { fmtLoad, loadFrom, loadIn, loadStep, loadUnitOf, type LoadUnit } from '../engine/units'
 
 type View =
   | { k: 'list' }
@@ -32,6 +33,7 @@ const repsText = (e: Pick<PlannedExercise, 'repMin' | 'repMax'>, time: boolean) 
 export function EditSession({ sess, onDone }: { sess: PlannedSession; onDone: (live: PlannedSession) => void }) {
   const { s, d } = useStore()
   const p = s.profile!
+  const lu = loadUnitOf(p)
   const w = sess.week
   const plan = useMemo(() => weekPlan(p, w, s.weeks[w], s.logs), [p, w, s.weeks, s.logs])
   const live = plan.find((x) => x.key === sess.key) ?? sess
@@ -72,7 +74,7 @@ export function EditSession({ sess, onDone }: { sess: PlannedSession; onDone: (l
       <div className="ed stack gap-12">
         <Head back={view.back} eyebrow={`Edit · ${live.title}`} />
         <h3 className="display d-m">Just this session?</h3>
-        <Why>{changeLine(live, ch)}</Why>
+        <Why>{changeLine(live, ch, lu)}</Why>
         {warn && <p className="ed-warn"><Icon n="warn" s={16} /><span>{warn}</span></p>}
         <button className="btn lime" onClick={() => apply(ch, 'once')}>Just this session</button>
         {allOk && <button className="btn ghost" onClick={() => apply(ch, 'all')}>All next ones</button>}
@@ -130,7 +132,7 @@ export function EditSession({ sess, onDone }: { sess: PlannedSession; onDone: (l
     const usualSets = ed?.moves[e.slot]?.sets ?? add?.m.sets ?? nominalSets(p, w, e.main) + (e.focus === 'first' ? 1 : 0)
     const usualLoad = byId(e.exId).loadType !== 'weight' ? null
       : e.load ?? suggest(p, s.logs, { ...e, deload: undefined, ret: undefined, pain: undefined, hold: undefined }, w).weight
-    return <Dose key={e.slot} e={e} sg={suggest(p, s.logs, e, w)} usualSets={usualSets} usualLoad={usualLoad} onBack={() => go({ k: 'list' })}
+    return <Dose key={e.slot} lu={lu} e={e} sg={suggest(p, s.logs, e, w)} usualSets={usualSets} usualLoad={usualLoad} onBack={() => go({ k: 'list' })}
       onSave={(ch) => go({ k: 'scope', ch: { k: 'dose', slot: e.slot, ...ch }, back: view })} />
   }
 
@@ -214,7 +216,7 @@ export function EditSession({ sess, onDone }: { sess: PlannedSession; onDone: (l
             const ex = byId(e.exId)
             const time = ex.loadType === 'time'
             const sg = suggest(p, s.logs, e, w)
-            const load = sg.weight != null && ex.loadType === 'weight' ? ` · ${+sg.weight.toFixed(1)} kg` : ''
+            const load = sg.weight != null && ex.loadType === 'weight' ? ` · ${fmtLoad(sg.weight, lu)}` : ''
             return (
               <div key={e.slot} className="li ed-row">
                 <button className="grow ed-main" onClick={() => go({ k: 'dose', slot: e.slot })} aria-label={`Change sets, reps or load of ${ex.name}`}>
@@ -259,8 +261,8 @@ export function EditSession({ sess, onDone }: { sess: PlannedSession; onDone: (l
 
 /** Sets, reps and load of one move, as her usual numbers (a build week). Load: weighted moves only, in the move's own step.
  *  Only the fields she changes are saved: the others stay with the coach (a new block's rep range, the next loads). */
-function Dose({ e, sg, usualSets, usualLoad, onBack, onSave }: {
-  e: PlannedExercise; sg: ReturnType<typeof suggest>; usualSets: number; usualLoad: number | null; onBack: () => void
+function Dose({ e, lu, sg, usualSets, usualLoad, onBack, onSave }: {
+  lu: LoadUnit; e: PlannedExercise; sg: ReturnType<typeof suggest>; usualSets: number; usualLoad: number | null; onBack: () => void
   onSave: (ch: { sets?: number; reps?: [number, number]; load?: number | null }) => void
 }) {
   const ex = byId(e.exId)
@@ -279,7 +281,7 @@ function Dose({ e, sg, usualSets, usualLoad, onBack, onSave }: {
   const valid = sets != null && sets >= 1 && sets <= SETS_MAX && lo != null && lo >= 1 && hi != null && hi >= lo && (load == null || load > 0)
   const ok = valid && Object.keys(ch).length > 0
   const lighter = e.deload ? null : e.sets !== usualSets || (sg.weight != null && usualLoad != null && sg.weight < usualLoad)
-    ? `This week the coach takes some off: ${e.sets} sets${sg.weight != null && ex.loadType === 'weight' ? ` at ${+sg.weight.toFixed(1)} kg` : ''}.` : null
+    ? `This week the coach takes some off: ${e.sets} sets${sg.weight != null && ex.loadType === 'weight' ? ` at ${fmtLoad(sg.weight, lu)}` : ''}.` : null
   return (
     <div className="ed stack gap-12">
       <div className="ed-head">
@@ -295,7 +297,7 @@ function Dose({ e, sg, usualSets, usualLoad, onBack, onSave }: {
           <div className="ed-field"><span className="tile-sub">To</span><Stepper label="To" value={hi} step={step} onChange={(v) => setHi(v == null ? null : Math.max(1, Math.round(v)))} /></div>
         </div>
         {ex.loadType === 'weight' && (
-          <div className="ed-field"><span className="tile-sub">Load, kg</span><Stepper label="Load" value={load} step={ex.increment} decimals={1} placeholder="Coach picks" onChange={(v) => setLoad(v == null || v <= 0 ? null : v)} /></div>
+          <div className="ed-field"><span className="tile-sub">Load, {lu}</span><Stepper label="Load" value={load == null ? null : loadIn(load, lu)} step={loadStep(ex, lu)} decimals={1} placeholder="Coach picks" onChange={(v) => setLoad(v == null || v <= 0 ? null : loadFrom(v, lu))} /></div>
         )}
       </div>
       {e.deload && <p className="small muted">Light week: you do half of these sets at 80%. Full sets come back next week.</p>}

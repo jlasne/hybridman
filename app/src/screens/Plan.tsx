@@ -21,6 +21,7 @@ import { LogDetail, logSummary } from '../ui/LogDetail'
 import Programs from './Programs'
 import { programLabel } from '../engine/programs'
 import './program.css'
+import { distUnitOf, loadUnitOf, type LoadUnit } from '../engine/units'
 
 type View = 'week' | 'plan' | 'exercises'
 const VIEWS: [View, string][] = [['week', 'Week'], ['plan', 'Plan'], ['exercises', 'Exercises']]
@@ -75,7 +76,7 @@ export default function Plan({ onStart, onOpen }: { onStart: (s: PlannedSession,
       {programs && <Programs build={programs === 'build'} onClose={() => setPrograms(false)} />}
       {/* A done session (founder R1): add sets or remove it. Reopening needs its planned session; an old log only removes. */}
       <Sheet open={!!logOpen} onClose={() => setLogOpen(null)}>{logOpen && <>
-        <LogDetail log={logOpen} />
+        <LogDetail log={logOpen} lu={loadUnitOf(p)} du={distUnitOf(p)} />
         <DoneActions log={logOpen} session={weekPlan(p, logOpen.week, s.weeks[logOpen.week], s.logs).find((x) => x.key === logOpen.key)}
           onReopen={(x) => { setLogOpen(null); onStart(x, true) }} onRemoved={() => setLogOpen(null)} />
       </>}</Sheet>
@@ -87,7 +88,7 @@ export default function Plan({ onStart, onOpen }: { onStart: (s: PlannedSession,
             {[...s.logs].sort((a, b) => b.date.localeCompare(a.date)).map((l) => (
               <button key={l.key} className="li" onClick={() => { haptic.tap(); setHistory(false); setLogOpen(l) }}>
                 <div className={`sess-badge ${l.type === 'run' ? 'run' : 'str'} done`} style={{ width: 36, height: 36 }}><Icon n={l.type === 'run' ? 'run' : 'dumbbell'} s={17} /></div>
-                <div className="grow stack"><span className="tile-title">{META[l.sessionId].title}</span><span className="tile-sub">{fmtDay(parseIso(l.date))} · {logSummary(l)}</span></div>
+                <div className="grow stack"><span className="tile-title">{META[l.sessionId].title}</span><span className="tile-sub">{fmtDay(parseIso(l.date))} · {logSummary(l, loadUnitOf(p), distUnitOf(p))}</span></div>
                 <Icon n="chevron" s={16} />
               </button>
             ))}
@@ -150,7 +151,7 @@ function WeekView({ p, w, cw, setW, onPreview, onLog, onStart }: { p: Profile; w
                       <button key={x.key} className="tile pw-sess" onClick={() => { haptic.tap(); if (log) onLog(log); else onPreview(x) }}>
                         <div className="row gap-12">
                           <div className={`sess-badge ${x.kind === 'run' ? 'run' : 'str'} ${log ? 'done' : ''}`} style={{ width: 36, height: 36 }}><Icon n={log ? 'check' : x.kind === 'run' ? 'run' : 'dumbbell'} s={19} /></div>
-                          <div className="grow stack"><span className="tile-title">{x.title}</span><span className="tile-sub">{log ? logSummary(log) : planSub(x)}</span></div>
+                          <div className="grow stack"><span className="tile-title">{x.title}</span><span className="tile-sub">{log ? logSummary(log, loadUnitOf(p), distUnitOf(p)) : planSub(x)}</span></div>
                           {log ? <span className="chip cyan">See log</span> : missed ? <span className="chip">Missed</span> : isToday ? <span className="chip on">Today</span> : null}
                         </div>
                       </button>
@@ -320,9 +321,10 @@ function PlanView({ p, cw, onWeek, onHistory, onPrograms }: { p: Profile; cw: nu
 
 // ---------------------------------------------------------------- How your plan works (also opened from Today and Profile)
 /** The rules behind every suggestion, as the engine applies them (docs/coaching-engine.md). */
-const RULES: [string, string][] = [
-  ['Start weights', 'Before session 1, the guide asks your best recent set on each main lift, once. Your first load leaves about 3 reps in the tank. “I don’t know” starts light: an empty 20 kg bar (40 kg on deadlifts) or 8 kg dumbbells, then add weight each set until 2 or 3 reps are left.'],
-  ['Load goes up', 'Hit the top of the rep range on every set at RPE 8.5 or less: the weight goes up one step (2.5 kg upper body, 5 kg lower body, 2 kg dumbbells).'],
+/** The rules, with loads in her unit (kg or lb). */
+const rulesOf = (lu: LoadUnit): [string, string][] => [
+  ['Start weights', `Before session 1, the guide asks your best recent set on each main lift, once. Your first load leaves about 3 reps in the tank. “I don’t know” starts light: ${lu === 'lb' ? 'an empty 45 lb bar (95 lb on deadlifts) or 15 lb dumbbells' : 'an empty 20 kg bar (40 kg on deadlifts) or 8 kg dumbbells'}, then add weight each set until 2 or 3 reps are left.`],
+  ['Load goes up', `Hit the top of the rep range on every set at RPE 8.5 or less: the weight goes up one step (${lu === 'lb' ? '5 lb upper body, 10 lb lower body, 5 lb dumbbells' : '2.5 kg upper body, 5 kg lower body, 2 kg dumbbells'}).`],
   ['Load holds', 'All reps done but RPE 9 or more: same weight once more. Inside the range: same weight, add reps.'],
   ['Load steps back', 'Missed reps 2 sessions in a row at the same weight: −5%. One bad day is noise, two is a signal.'],
   ['Warm-up', 'Main lifts start with 2 to 3 lighter ramp-up sets, calculated from your work weight. Session times include them, plus 10 min of general warm-up.'],
@@ -331,7 +333,7 @@ const RULES: [string, string][] = [
   ['Pain', 'Report pain at the end of a session: moves that load the zone are swapped or lightened, runs shortened, until 2 sessions in a row are pain-free. 3 reports in 3 weeks: see a physical therapist.'],
   ['Lifting and running', 'Never legs two days in a row. No hard run the day after legs. No legs the day after a long run. Easy runs go after leg days to help recovery.'],
   ['Running volume', 'Never more than 10% above your highest weekly run time of the last 2 weeks. Easy runs that felt hard or ran above zone 2: same duration next week.'],
-  ['Paces', 'From your 5 km time, then from your real runs: the easy pace guide follows your last 3 easy runs, intervals adjust to how hard they felt.'],
+  ['Paces', 'From your 5K time, then from your real runs: the easy pace guide follows your last 3 easy runs, intervals adjust to how hard they felt.'],
   ['Priority', 'Strength first, balanced or running first. One quality grows while the other holds: about a third less lifting volume keeps strength while running leads.'],
   ['Competition', 'Running and hybrid races: 8 weeks out, a race block with longer long runs and lifting at maintenance. Last 2 weeks: a taper, 30% then 50% less running, no heavy legs 3 days before. Strength meets and physique shows: a countdown, your training stays the same.'],
   ['Target', 'It ends on a deload week, 10, 15 or 20 weeks out, so you test fresh. Lift heavier: your squat goes first with 1 extra set. Run faster: 1 extra interval. Run longer: your long run grows 10% in build weeks. Other targets: your training stays the same.'],
@@ -343,6 +345,8 @@ const RULES: [string, string][] = [
 ]
 
 export function HowItWorks() {
+  const { s } = useStore()
+  const RULES = rulesOf(loadUnitOf(s.profile))
   return (
     <div className="stack gap-8 rules">
       <span className="eyebrow">Transparent by design</span>

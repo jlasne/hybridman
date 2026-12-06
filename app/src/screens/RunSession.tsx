@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon, Qty, Sheet, Stepper, Why, haptic, useNow, Gloss } from '../ui/kit'
 import { HrSetupForm, HrWhy } from '../ui/HrZones'
 import { ZONE_INFO, zoneOf, zoneText, zones } from '../engine/hr'
-import { fmtClock, fmtDur, fmtPace, iso, todayLocal } from '../engine/dates'
+import { fmtClock, fmtDur, iso, todayLocal } from '../engine/dates'
+import { distFrom, distNum, distUnitOf, paceLabel, paceNum, perDist } from '../engine/units'
 import { CoachNotes } from '../ui/CoachNotes'
 import { WALK_STAGES } from '../engine/coach'
 import type { PlannedSession, RunLog, RunStep } from '../engine/types'
@@ -26,6 +27,9 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
   const p = s.profile!
   const run = session.run!
   const hasZones = !!zones(p.hr)
+  // Distance and pace in her unit (km or mi); the log stores km. Target paces show on 5 s steps in miles.
+  const du = distUnitOf(p)
+  const tp = (sec: number) => paceNum(sec, du, true)
   const [sheet, setSheet] = useState<null | 'zones' | 'why' | 'leave' | 'steps'>(null)
   const [hr, setHr] = useState<number | null>(() => { const dr = s.drafts?.[session.key]; return dr?.kind === 'run' ? dr.hr : null })
   const now = useNow(250)
@@ -136,8 +140,8 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
             </div>
             <div className="rs-facts">
               {(run.type === 'intervals' || run.walk != null) && <Qty size="s" v={run.totalMin} u="min" />}
-              <Qty size="s" v={run.distanceKm} u="km" />
-              {lead?.pace ? <Qty size="s" v={fmtPace(lead.pace)} u="/km" /> : null}
+              <Qty size="s" v={distNum(run.distanceKm, du)} u={du} />
+              {lead?.pace ? <Qty size="s" v={tp(lead.pace)} u={paceLabel(du)} /> : null}
               {zoneChip(run.zone)}
             </div>
             <p className="set-tip"><Gloss text={firstSentence(run.walk != null ? run.goal : run.paceWhy)} /></p>
@@ -155,7 +159,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
                 u={step.distanceM ? `left · ${step.distanceM} m` : step.durationSec ? 'left' : 'elapsed'} />
             </div>
             <div className="rs-facts">
-              {step.pace ? <Qty size={run.lead === 'pace' && step.kind === 'run' ? 'l' : 's'} v={fmtPace(step.pace)} u="/km" /> : null}
+              {step.pace ? <Qty size={run.lead === 'pace' && step.kind === 'run' ? 'l' : 's'} v={tp(step.pace)} u={paceLabel(du)} /> : null}
               {step.zone ? zoneChip(step.zone) : null}
             </div>
             <p className="set-tip">{step.effort}</p>
@@ -172,9 +176,9 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
             <span className="set-eyebrow">{reopen ? 'Logged run' : startAt ? <><span className="ok"><Icon n="check" s={12} /></span>{fmtClock(elapsed)} run</> : 'Your watch'}</span>
             <h2 className="display d-l set-name">{reopen ? 'Edit your run' : 'Log your run'}</h2>
             <div className="tile rs-form">
-              <div className="rs-row"><span className="lbl">Distance</span><Stepper value={dist} step={0.1} decimals={1} placeholder="km" onChange={setDist} /><span className="u">km</span></div>
+              <div className="rs-row"><span className="lbl">Distance</span><Stepper value={dist == null ? null : distNum(dist, du)} step={0.1} decimals={1} placeholder={du} onChange={(v) => setDist(v == null ? null : distFrom(v, du))} /><span className="u">{du}</span></div>
               <div className="rs-row"><span className="lbl">Time</span><Stepper value={mins} step={1} placeholder="min" onChange={setMins} /><span className="u">min</span></div>
-              {dist && mins ? <div className="rs-row"><span className="lbl">Average pace</span><Qty size="s" v={fmtPace((mins * 60) / dist)} u="/km" /></div> : null}
+              {dist && mins ? <div className="rs-row"><span className="lbl">Average pace</span><Qty size="s" v={paceNum((mins * 60) / dist, du)} u={paceLabel(du)} /></div> : null}
               <div className="rs-row"><span className="lbl">Avg heart rate</span><Stepper value={hr} step={1} placeholder="bpm" onChange={setHr} /><span className="u">bpm</span></div>
               {hr && hasZones ? (() => {
                 const z = zoneOf(p.hr, hr)!
@@ -200,7 +204,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
         <div className="set-sheet stack gap-12">
           <div className="row between gap-12">
             <span className="display d-m">{session.title}</span>
-            <Qty size="s" v={run.distanceKm} u="km" />
+            <Qty size="s" v={distNum(run.distanceKm, du)} u={du} />
           </div>
           <Why icon="calendar">{session.why}</Why>
           {session.adjustNote && <Why tone="lime" icon="spark">{session.adjustNote}</Why>}
@@ -213,8 +217,8 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
             <Target lead={run.lead === 'hr'} label="Heart rate" val={`Zone ${run.zone}`}
               sub={hasZones ? zoneText(p.hr, run.zone) : 'Set your zones'} onClick={openZones} />
             <Target lead={run.lead === 'pace'} label={run.type === 'intervals' ? 'Rep pace' : 'Pace guide'}
-              val={lead?.pace ? fmtPace(lead.pace) : 'By feel'} sub={run.lead === 'pace' ? 'per km, every rep' : 'per km, changes with the day'} />
-            <Target label={run.type === 'intervals' ? 'Distance' : 'Time'} val={run.type === 'intervals' ? `${run.distanceKm} km` : fmtDur(run.totalMin)} sub={run.type === 'intervals' ? `about ${fmtDur(run.totalMin)}` : `about ${run.distanceKm} km`} />
+              val={lead?.pace ? tp(lead.pace) : 'By feel'} sub={run.lead === 'pace' ? `${perDist(du)}, every rep` : `${perDist(du)}, changes with the day`} />
+            <Target label={run.type === 'intervals' ? 'Distance' : 'Time'} val={run.type === 'intervals' ? `${distNum(run.distanceKm, du)} ${du}` : fmtDur(run.totalMin)} sub={run.type === 'intervals' ? `about ${fmtDur(run.totalMin)}` : `about ${distNum(run.distanceKm, du)} ${du}`} />
           </div>
           {!hasZones && (
             <button className="tile row gap-12" onClick={openZones}>
@@ -230,7 +234,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
               <div key={k} className={`li ${mode === 'live' && k === idx ? 'cur' : ''} ${mode === 'log' || (mode === 'live' && k < idx) ? 'done' : ''}`}>
                 <span className={`step-bar ${st.kind}`} />
                 <div className="grow stack"><span className="t">{st.label}</span><span className="s">{st.zone ? `Zone ${st.zone} · ` : ''}{st.effort}</span></div>
-                <span className="num small">{stepAmount(st)}{st.pace ? <span className="dim"> · {fmtPace(st.pace)}</span> : null}</span>
+                <span className="num small">{stepAmount(st)}{st.pace ? <span className="dim"> · {tp(st.pace)} {paceLabel(du)}</span> : null}</span>
               </div>
             ))}
           </div>

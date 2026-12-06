@@ -3,6 +3,7 @@
 // blocked. "Not in my gym" is remembered (Profile.notInGym) and future plans leave that move out (plan.ts baseExercises).
 import { alternatives, available, byId, isPerHand, PATTERN_PREF, SETUP_EQUIPMENT, type EquipmentSetup, type Exercise } from '../data/exercises'
 import { history, knownMax, startWeight, suggest, type Suggestion } from './progress'
+import { gridOf, loadUnitOf } from './units'
 import { plannedExercises } from './plan'
 import type { Log, NotInGym, PlannedExercise, PlannedSession, Profile } from './types'
 
@@ -86,7 +87,8 @@ export function altSuggest(p: Profile, logs: Log[], fromPe: PlannedExercise, fro
   const now = loadNow(from, fromSg, done)
   if (!now) return sg
   const per = isPerHand(to) ? 2 : 1
-  const w = Math.max(startWeight(to), Math.round((now.total * carry(from, to)) / per / to.increment) * to.increment)
+  const u = loadUnitOf(p)
+  const w = Math.max(startWeight(to, u), gridOf(to, u).round((now.total * carry(from, to)) / per))
   const reps = Math.min(toPe.repMax, Math.max(toPe.repMin, now.reps))
   return { ...sg, weight: w, reps, warmup: undefined, tag: 'start', why: `From your ${from.name.toLowerCase()} today: about ${Math.round(carry(from, to) * 100)}% of that load. Adjust after the first set if it feels off.` }
 }

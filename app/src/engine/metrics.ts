@@ -2,15 +2,16 @@
 // race times, Hyrox and custom metrics come from results the member logs.
 import { byId } from '../data/exercises'
 import { addsLoad, bodyKg, e1rm, history } from './progress'
-import { fmtClock, fmtPace } from './dates'
+import { fmtClock } from './dates'
 import { plannedExercises, sessionsFor } from './plan'
 import { zoneOf, zones } from './hr'
 import type { AppState, MetricEntry, Profile, RunLog, TrackedMetric } from './types'
+import { distIn, fmtLoad, fmtMax, fmtPaceU, loadNum, maxNum, paceNum, type DistUnit, type LoadUnit } from './units'
 
 export interface Point { date: string; value: number }
 
 export const RACES: { km: number; label: string }[] = [
-  { km: 5, label: '5 km' }, { km: 10, label: '10 km' }, { km: 21.1, label: 'Half marathon' }, { km: 42.2, label: 'Marathon' },
+  { km: 5, label: '5K' }, { km: 10, label: '10K' }, { km: 21.1, label: 'Half marathon' }, { km: 42.2, label: 'Marathon' },
 ]
 
 const uid = () => Math.random().toString(36).slice(2, 9)
@@ -21,7 +22,7 @@ export function defaultMetrics(p: Profile): TrackedMetric[] {
   const mains = ids.flatMap((id) => plannedExercises(p, id, 1).filter((e) => e.main && byId(e.exId).loadType === 'weight').map((e) => e.exId))
   for (const exId of [...new Set(mains)].slice(0, 2)) out.push({ id: `lift-${exId}`, kind: 'lift', label: byId(exId).name, exId, measure: 'e1rm' })
   if (p.mode === 'hybrid') {
-    out.push({ id: 'race-5', kind: 'race', label: '5 km time', distanceKm: 5 })
+    out.push({ id: 'race-5', kind: 'race', label: '5K time', distanceKm: 5 })
     out.push({ id: 'z2', kind: 'z2pace', label: 'Zone 2 pace' })
   }
   return out
@@ -37,22 +38,27 @@ export const unitOf = (m: TrackedMetric) =>
 
 export const isAuto = (m: TrackedMetric) => m.kind === 'lift' || m.kind === 'z2pace' || m.kind === 'total'
 
-export function fmtValue(m: TrackedMetric, v: number): string {
+/** lu: her load unit. A 'kg' metric (lifts, totals, a custom weight) stores kg and shows in her unit. du: her distance
+ *  unit. A 'km' metric (a custom distance) stores km, a pace stores seconds per km; both show in her unit. */
+export function fmtValue(m: TrackedMetric, v: number, lu: LoadUnit = 'kg', du: DistUnit = 'km'): string {
   const u = unitOf(m)
-  if (u === 'kg') return `${+v.toFixed(1)} kg`
+  if (u === 'kg') return m.kind === 'lift' || m.kind === 'total' ? fmtMax(v, lu) : fmtLoad(v, lu) // a max: whole lb
   if (u === 'time') return fmtClock(v)
-  if (u === 'pace') return `${fmtPace(v)} /km`
+  if (u === 'pace') return fmtPaceU(v, du)
   if (u === 'reps') return `${Math.round(v)} reps`
-  if (u === 'km') return `${+v.toFixed(1)} km`
+  if (u === 'km') return `${+distIn(v, du).toFixed(1)} ${du}`
   return `${+v.toFixed(1)}`
 }
 
-export function fmtDelta(m: TrackedMetric, d: number): string {
+export function fmtDelta(m: TrackedMetric, d: number, lu: LoadUnit = 'kg', du: DistUnit = 'km'): string {
   const u = unitOf(m)
   const sign = d > 0 ? '+' : d < 0 ? '−' : ''
   const a = Math.abs(d)
-  if (u === 'time' || u === 'pace') return `${sign}${fmtClock(a)}${u === 'pace' ? ' /km' : ''}`
-  return `${sign}${+a.toFixed(1)}${u === 'kg' ? ' kg' : u === 'reps' ? ' reps' : u === 'km' ? ' km' : ''}`
+  if (u === 'pace') return `${sign}${paceNum(a, du)} /${du}`
+  if (u === 'time') return `${sign}${fmtClock(a)}`
+  if (u === 'kg') return `${sign}${m.kind === 'lift' || m.kind === 'total' ? maxNum(a, lu) : loadNum(a, lu)} ${lu}`
+  if (u === 'km') return `${sign}${+distIn(a, du).toFixed(1)} ${du}`
+  return `${sign}${+a.toFixed(1)}${u === 'reps' ? ' reps' : ''}`
 }
 
 export function series(m: TrackedMetric, s: AppState, all: TrackedMetric[], depth = 0): Point[] {
@@ -98,7 +104,7 @@ export function best(m: TrackedMetric, pts: Point[]): number | null {
   return better(m) === 'up' ? Math.max(...pts.map((x) => x.value)) : Math.min(...pts.map((x) => x.value))
 }
 
-/** Riegel: equivalent 5 km time from any race result, to keep run paces current. */
+/** Riegel: equivalent 5K time from any race result, to keep run paces current. */
 export const fiveKFrom = (sec: number, km: number) => Math.round(sec * Math.pow(5 / km, 1.06))
 
 export function newEntry(metricId: string, date: string, value: number): MetricEntry { return { id: uid(), metricId, date, value } }

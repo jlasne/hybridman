@@ -14,7 +14,7 @@ import { asksContraception, checkInPatch, fuelState, fuelTarget, fuelWeek, logPa
 import { redsQuestions, weighInCheck, type WeighInCheck } from '../engine/nutrition'
 import { foodMode, fmtN, lowIntake, recentLogLine, recentLogs, weighGate } from '../engine/food'
 import { barsHeader, lastWeight, weekBars, weighedToday, weightSummary, type WeekBar, type WeightSummary } from '../engine/weight'
-import { LB_PER_KG, unitsOf } from '../engine/units'
+import { kgToLb, LB_PER_KG, unitsOf } from '../engine/units'
 import './food.css'
 
 const one = (x: number) => (Math.round(x * 10) / 10).toFixed(1)
@@ -190,6 +190,8 @@ function TrendTile({ sum, show, U, compact, note }: { sum: WeightSummary; show: 
   const W = 320, H = compact ? 96 : 140, pl = 0, pr = 34, pt = 8, pb = 22
   const vals = [...pts.flatMap((x) => [x.kg, x.trend]), ...sum.plan.map((x) => x.kg), ...(sum.goalKg != null ? [sum.goalKg] : [])].map(toU)
   const step = U === 'lb' ? 4 : 2
+  // The goal reads as Profile and the goal sheet write it: whole lb, kg to 0.1.
+  const goalTxt = (kg: number) => (U === 'lb' ? String(kgToLb(kg)) : show(kg).replace(/\.0$/, ''))
   const lo = Math.floor(Math.min(...vals) / step) * step, hi = Math.ceil(Math.max(...vals) / step) * step
   const span = Math.max(step, hi - lo)
   const d0 = parseIso(sum.plan[0]?.date && sum.plan[0].date < pts[0].date ? sum.plan[0].date : pts[0].date).getTime()
@@ -207,11 +209,11 @@ function TrendTile({ sum, show, U, compact, note }: { sum: WeightSummary; show: 
         {sum.planToday != null
           ? <div><span className="qty"><span className="num">{show(sum.planToday)}</span><span className="u">{U}</span></span><span className="fd-sub">plan for today</span></div>
           : <div><span className="qty"><span className="num">{show(lastT.trend)}</span><span className="u">{U}</span></span><span className="fd-sub">trend today</span></div>}
-        {sum.toGo != null && <div><span className="qty"><span className="num">{show(sum.toGo)}</span><span className="u">{U} to go</span></span><span className="fd-sub">to {show(sum.goalKg!).replace(/\.0$/, '')} {U}</span></div>}
+        {sum.toGo != null && <div><span className="qty"><span className="num">{show(sum.toGo)}</span><span className="u">{U} to go</span></span><span className="fd-sub">to {goalTxt(sum.goalKg!)} {U}</span></div>}
       </div>
       <svg className="wt-chart" viewBox={`0 0 ${W} ${H}`} width="100%" height={H} aria-label={`Trend ${show(lastT.trend)} ${U}`}>
         {ticks.map((v) => <g key={v}><line x1={0} x2={W - pr} y1={y(v)} y2={y(v)} stroke="rgba(255,255,255,.07)" /><text x={W - pr + 6} y={y(v) + 3.5}>{v}</text></g>)}
-        {sum.goalKg != null && <g><line x1={0} x2={W - pr} y1={y(toU(sum.goalKg))} y2={y(toU(sum.goalKg))} stroke="rgba(255,255,255,.4)" /><text className="strong" x={0} y={y(toU(sum.goalKg)) - 5}>Goal {show(sum.goalKg).replace(/\.0$/, '')} {U}</text></g>}
+        {sum.goalKg != null && <g><line x1={0} x2={W - pr} y1={y(toU(sum.goalKg))} y2={y(toU(sum.goalKg))} stroke="rgba(255,255,255,.4)" /><text className="strong" x={0} y={y(toU(sum.goalKg)) - 5}>Goal {goalTxt(sum.goalKg)} {U}</text></g>}
         {sum.plan.length > 1 && <path d={line(sum.plan.map((q) => ({ date: q.date, v: toU(q.kg) })))} fill="none" stroke="#959595" strokeWidth="1.5" strokeDasharray="4 4" />}
         {pts.map((q) => <circle key={q.date} cx={x(q.date)} cy={y(toU(q.kg))} r={2.8} fill="#8A8F96" />)}
         <path d={line(pts.map((q) => ({ date: q.date, v: toU(q.trend) })))} fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />

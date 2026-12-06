@@ -19,6 +19,7 @@ import {
   validBarcode, weekLine, withQty, type FoodEntry, type FoodItem, type FoodMode, type FoodTemplate, type OffProduct, type Portion, type UsualRow,
 } from '../engine/food'
 import type { NutritionTarget } from '../engine/nutrition'
+import { LB_PER_KG, unitsOf } from '../engine/units'
 import './food.css'
 
 /** The camera scan ships when a barcode plugin release for Capacitor 9 is at least 14 days old and tested on phones.
@@ -156,7 +157,9 @@ function ProteinTile({ t, g, isToday, hidden }: { t: NutritionTarget; g: number;
   const target = t.proteinG ?? 0
   const pct = target ? Math.min(1, g / target) : 0
   const ref = t.raw?.refKg ?? 0
-  const rate = t.raw && ref ? Math.round((target / ref) * 10) / 10 : null
+  // The rate follows her body weight unit: 2.2 g per kg is 1 g per lb (as the fuel card and the why sheet say it)
+  const lb = unitsOf(useStore().s.profile).weight === 'lb'
+  const rate = t.raw && ref ? Math.round((target / ref / (lb ? LB_PER_KG : 1)) * 10) / 10 : null
   const h = new Date().getHours()
   const meal = h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 21 ? 'Dinner' : null
   // A meal with 0.4 to 0.55 g per kg of reference weight (Schoenfeld and Aragon 2018): a tip, never a countdown
@@ -166,7 +169,7 @@ function ProteinTile({ t, g, isToday, hidden }: { t: NutritionTarget; g: number;
       <span className="fd-label">Protein, your daily number</span>
       <div className="fd-prot-n"><span className="qty"><span className="num">{r0(g)}</span></span><span className="fd-of">of {target} g</span></div>
       <div className="fd-track"><i style={{ width: `${pct * 100}%` }} /></div>
-      <p className="fd-sub">{rate ? `${rate} g per kg.` : ''}{hidden ? ' Calorie number off: change it in Profile.' : tip}</p>
+      <p className="fd-sub">{rate ? `${rate} g per ${lb ? 'lb' : 'kg'}.` : ''}{hidden ? ' Calorie number off: change it in Profile.' : tip}</p>
     </section>
   )
 }
