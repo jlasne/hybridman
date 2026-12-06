@@ -63,9 +63,13 @@ export function finePrint(live: boolean, skippable: boolean, renew: string): str
 // ---------------------------------------------------------------- when it shows
 /** The sign-up paywall is still owed: not hidden, no access, and never shown on this profile (a reset clears the log). */
 export const signupWallDue = (wallDue: boolean, log: PaywallLog | undefined): boolean => wallDue && !log?.first
+// The sign-up paywall at the end of a new member's first run: only a fresh sign-up, and then with the preview flag or
+// while it is owed. App uses it for the guide's last button ("Continue" or "Go to Today") and endFirstRun.
+export const signupOwed = (x: { fresh: boolean; preview: boolean; wallDue: boolean; log: PaywallLog | undefined }): boolean =>
+  x.fresh && (x.preview || signupWallDue(x.wallDue, x.log))
 
-/** After the reveal: the guide when it has questions (the paywall follows its last answer), else the paywall when it is
- *  due, else Today. */
+/** After the reveal: the guide when it has questions (the paywall follows its first-session screen), else the paywall
+ *  when it is owed, else Today. The paywall is always the last screen of the first run, right before Today. */
 export function afterReveal(needsGuide: boolean, wallDue: boolean): 'guide' | 'wall' | 'today' {
   if (needsGuide) return 'guide'
   return wallDue ? 'wall' : 'today'
@@ -87,14 +91,21 @@ export const PAYWALL_V2_FROM = '2026-12-05'
 export const freshSignup = (p: Pick<Profile, 'signup'> | null | undefined, logs: number): boolean =>
   !!p?.signup?.at && p.signup.at >= PAYWALL_V2_FROM && logs === 0
 
-/** Which paywall the launch opens, if any. A new sign-up who left mid-guide gets no app-open paywall while it can be
- *  skipped: hers follows the guide's last answer. Once it cannot be skipped she gets the sign-up version at launch, so
- *  nothing stays free. Existing members keep the app-open rule. The preview flag always opens the sign-up version. */
-export function launchWall(x: { profile: boolean; preview: boolean; wallDue: boolean; openDue: boolean; log: PaywallLog | undefined; needsSetup: boolean; fresh: boolean; skippable: boolean }): 'signup' | 'open' | null {
+/** What the launch opens, if anything. The sign-up paywall is the last screen of the first run, so it never jumps
+ *  ahead of the numbers guide:
+ *  - a new sign-up who left mid-guide (killed, Back, a coach message tap) with her paywall still owed: nothing while it
+ *    can be skipped (Today's gate reopens the guide, the paywall follows it); once it cannot be skipped, the guide
+ *    itself ('guide'), so nothing stays free and the order holds. The preview flag waits for the guide too.
+ *  - a new sign-up who finished the guide but never reached her paywall (killed on the first-session screen): the
+ *    sign-up version, then Today.
+ *  - the preview flag: the sign-up version. Existing members keep the app-open rule. */
+export function launchWall(x: { profile: boolean; preview: boolean; wallDue: boolean; openDue: boolean; log: PaywallLog | undefined; needsSetup: boolean; fresh: boolean; skippable: boolean }): 'signup' | 'open' | 'guide' | null {
   if (!x.profile) return null
+  const owed = x.fresh && (x.preview || (x.wallDue && !x.log?.first))
+  if (owed && x.needsSetup) return x.skippable ? null : 'guide'
   if (x.preview) return 'signup'
   if (!x.wallDue) return null
-  if (x.fresh && !x.log?.first && x.needsSetup) return x.skippable ? null : 'signup'
+  if (owed) return 'signup'
   if (!x.openDue) return null
   return 'open'
 }

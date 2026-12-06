@@ -22,6 +22,7 @@ import { HealthChoices, NutritionNote } from '../ui/HealthForm'
 import { CheckInForm } from '../ui/CheckInForm'
 import { DEFAULT_REMINDERS, askReminderPermission, native } from '../native'
 import { devMode, newProfileStart, useStore } from '../store'
+import { needsSetup } from '../engine/guide'
 import './onboarding.css'
 
 type Scr = 'welcome' | 'goal' | 'coach' | 'setup' | 'days' | 'race' | 'target' | 'graph'
@@ -1058,7 +1059,7 @@ function Reveal({ leaving, p, remind, setRemind, onGo }: Common & { p: Profile; 
         )}
       </main>
       <footer className="obx-foot">
-        <button className="obx-btn shine" onClick={() => { haptic.hit(); onGo() }}>Set my starting numbers</button>
+        <button className="obx-btn shine" onClick={() => { haptic.hit(); onGo() }}>{needsSetup(p, []) ? 'Set my starting numbers' : 'Continue'}</button>
       </footer>
     </>
   )

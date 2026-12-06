@@ -77,9 +77,9 @@ function undo(p: Profile, st: GuideStep): Partial<Profile> {
 }
 
 // ---------------------------------------------------------------- the guide
-/** onFinal (paywall v2, docs/paywall.md): a new sign-up's last answer hands over to the sign-up paywall, in place of the
- *  first-session screen. Without it, the first-session screen shows as before. */
-export default function Guide({ onDone, onExit, onFinal }: { onDone: () => void; onExit?: () => void; onFinal?: () => void }) {
+/** The guide always ends on the first-session screen. next (docs/paywall.md): 'wall' when the sign-up paywall follows
+ *  it (its button reads "Continue"), 'today' otherwise ("Go to Today"). */
+export default function Guide({ onDone, onExit, next = 'today' }: { onDone: () => void; onExit?: () => void; next?: 'wall' | 'today' }) {
   const { s, d } = useStore()
   const p = s.profile
   const [trail, setTrail] = useState<GuideStep[]>([]) // the steps answered in this visit, in order
@@ -104,11 +104,8 @@ export default function Guide({ onDone, onExit, onFinal }: { onDone: () => void;
   useBack(!!p && canBack, back)
   // Nothing to ask (done before, or a member the guide never gates): straight back
   useEffect(() => { if (p && !step && !final) onDone() }, [p, step, final]) // eslint-disable-line react-hooks/exhaustive-deps
-  // The last answer is saved: the sign-up paywall takes over (App passes onFinal only while it is owed)
-  const handed = useRef(false)
-  useEffect(() => { if (final && onFinal && !handed.current) { handed.current = true; onFinal() } }, [final]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!p || (!step && !final) || (final && onFinal)) return null
+  if (!p || (!step && !final)) return null
 
   /** Saves one answer. make() builds it on the profile as it was before this step (undo), so a revisit replaces it. */
   const answer = (st: GuideStep, make: (b: Profile) => Partial<Profile>) => {
@@ -136,7 +133,7 @@ export default function Guide({ onDone, onExit, onFinal }: { onDone: () => void;
   const pos = Math.min(total, Math.max(1, cur != null ? answered - (trail.length - cur) + 1 : answered + 1))
   const frame = { dir, canBack, onBack: back, k: final ? 1 : (pos - 1) / Math.max(1, total), eyebrow: final ? null : `Before session 1 · ${pos} of ${total}` }
 
-  if (final || !step) return <FirstSession {...frame} p={p} logs={s.logs} weeks={s.weeks} onGo={() => { haptic.hit(); onDone() }} />
+  if (final || !step) return <FirstSession {...frame} p={p} logs={s.logs} weeks={s.weeks} cta={next === 'wall' ? 'Continue' : 'Go to Today'} onGo={() => { haptic.hit(); onDone() }} />
   const base: Profile = cur != null ? { ...p, ...undo(p, step) } : p // the profile before this answer: previews read it
   const sk = stepKey(step)
   const key = `${sk}-${cur ?? 'next'}`
@@ -477,9 +474,9 @@ function runRows(run: RunPlan): Row[] {
   return rows
 }
 
-function FirstSession({ p, logs, weeks, onGo, ...frame }: FrameProps & { p: Profile; logs: Log[]; weeks: Parameters<typeof firstSession>[2]; onGo: () => void }) {
+function FirstSession({ p, logs, weeks, cta, onGo, ...frame }: FrameProps & { p: Profile; logs: Log[]; weeks: Parameters<typeof firstSession>[2]; cta: string; onGo: () => void }) {
   const s = firstSession(p, logs, weeks)
-  const foot = <button className="btn lime" onClick={onGo}>Go to Today</button>
+  const foot = <button className="btn lime" onClick={onGo}>{cta}</button>
   const title = <>Your <em>first</em> session</>
   if (!s) return <Frame {...frame} photo="/media/gym.jpg" title={title} foot={foot}>{null}</Frame>
   const word = dayWord(p, s)

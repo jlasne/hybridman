@@ -6,6 +6,9 @@ Real billing (RevenueCat on Google Play) plugs in later without touching the scr
 ## tl;dr
 
 - v2 (Dec 5, 2026): one screen, shown **after the member enters her maxes** in the numbers guide, not after the reveal.
+- Dec 6, 2026 (founder: "the paywall must be at the very end of the onboarding"): the sign-up paywall is the **last
+  screen of the first run**, after the guide and its first-session screen, right before Today. Nothing opens after it,
+  and nothing (Back, a coach message tap, a relaunch) shows it earlier.
 - v3 (Dec 6, 2026, founder note "Paywall outcome dream oriented"): the screen sells her finish line, not the plan
   mechanics. Headline: her goal and her date ("Sam, cross the HYROX finish line *Mar 6*"). Hero: a goal card, a line from
   Today to the goal's flag and her numbers now -> projected. The mechanics (weeks, sessions, deloads) are one quiet line.
@@ -25,27 +28,40 @@ Real billing (RevenueCat on Google Play) plugs in later without touching the scr
 | `src/engine/paywallCopy.ts` | Pure helpers: the quiet plan line (`subLine`, `builtLine`), fine print, and the flow rules (when it shows) |
 | `src/engine/outcome.ts` | The outcome numbers, read from the plan engine at render time, never stored. v3: `dream()` (headline, goal card), `projectedRows()` (lift, 5 km, run-walk at the goal date), `weightGoal()` (the goal weight row behind the nutrition gates). `first` (v2's proof rows) is still computed, no longer shown |
 | `src/billing.ts` | The billing interface, the stub provider, prices, access cache, founder flag |
-| `src/App.tsx` | Opens the paywall after the guide's last answer (`Guide onFinal`), on an early exit from the guide, and at app open |
-| `src/screens/Guide.tsx` | `onFinal`: a new sign-up's last answer hands over to the paywall in place of the first-session screen |
+| `src/App.tsx` | Opens the sign-up paywall at the end of the first run (`endFirstRun`, from the guide's `onDone` or the reveal), and at app open (`launchWall`) |
+| `src/screens/Guide.tsx` | Always ends on the first-session screen. `next: 'wall'` makes its button read "Continue" (the paywall follows), else "Go to Today" |
 | `AppState.paywall` (types.ts) | The paywall log: first and last day shown, views, plan changes, skips, "Start my plan" taps |
 | `tests/paywall.test.ts` | `npm run test:paywall`: outcome numbers for Sam, proof rows, copy, the dream for every goal shape, flow rules, prices, access, stub |
 
 ### When it shows
 
+The first run, in order: onboarding, reveal, numbers guide questions, "Your first session" screen, **sign-up paywall**,
+Today with nothing open over it. The paywall is always the last screen.
+
 1. **Sign-up.** "Set my starting numbers" on the reveal opens the numbers guide. Each answer is saved at once.
-   When the last answer is saved, the paywall opens (`why: 'signup'`). Skip or buy lands on Today, with today's
-   check-in when today has a session. The first-session screen is not shown in this case.
-2. **Nothing to ask.** If the guide has no question for her, the paywall opens right after the reveal.
-3. **Leaving the guide early.** Back out of the guide as a new sign-up: the paywall opens once, with the answers given
-   so far. Every answer "I don't know": the guide still ends, the paywall opens with its block fallback.
-4. **App killed mid-guide, or a coach message tap mid-guide.** A coach message tap that closes the guide opens the
-   sign-up paywall, as the guide's own exit does. At the next launch the app-open paywall stays away while the sign-up
-   paywall is still owed (`paywall.first` unset) and the guide still gates. The gate reopens the guide; the paywall
-   follows its last answer. Once the paywall cannot be skipped, that launch opens the sign-up version instead, so the
-   app is never free mid-guide.
-5. **App open.** At launch, if the member has no subscription: the first launch after the update, then every 7 days
+   After the last answer comes the first-session screen (her session 1 loads); its lime button reads "Continue" and
+   opens the paywall (`why: 'signup'`). Skip or buy lands on Today. Today's check-in opens only when she taps Start.
+2. **Nothing to ask.** If the guide has no question for her, the reveal button reads "Continue" and the paywall opens
+   right after it, then Today.
+3. **Leaving the guide early.** Back out of the guide's first screen: the guide closes, no paywall. Today's gate
+   ("Set your starting numbers") reopens the guide on Start; the paywall stays owed and follows its first-session
+   screen whenever she finishes it. She cannot start a session without the guide, so the paywall still comes before
+   session 1. Every answer "I don't know": the guide still ends, the paywall opens with its block fallback.
+4. **A coach message tap mid-guide.** It opens its screen and closes the guide; no paywall. Same as 3. Once the paywall cannot
+   be skipped and she still owes it, a tap is counted but leaves her in the guide. A tap while the sign-up paywall is
+   open is counted and moves nothing under it.
+5. **App killed mid-way.** During onboarding: onboarding starts again (no profile saved yet). Mid-guide: the launch
+   shows no paywall while it can be skipped; Today's gate reopens the guide. Once it cannot be skipped, the launch
+   reopens the guide itself (`launchWall` returns `'guide'`), the guide has no way out but its end, and the paywall
+   follows it. On the first-session screen (guide done, paywall never shown): the launch opens the sign-up version,
+   then Today.
+6. **Preview flag** (`hybridman.paywall = preview`): the sign-up version at every launch, except mid-guide for a new
+   sign-up, where it waits for the end of the guide like the real one. A new sign-up with the flag sees it at the end of
+   her first run.
+7. **App open.** At launch, if the member has no subscription: the first launch after the update, then every 7 days
    while it can be skipped (once a day once billing is real). Never over a workout. A coach message tap closes it.
-6. **Never:** with the founder flag, or with active access. Then the guide ends on the first-session screen, as before.
+   Existing members (onboarded before `PAYWALL_V2_FROM`, or with a session logged) keep this rule, guide or not.
+8. **Never:** with the founder flag, or with active access. Then the first-session button reads "Go to Today".
 
 The sign-up paywall is owed until it has shown once on this profile (`AppState.paywall.first`), and only to a new
 sign-up: onboarded on or after `PAYWALL_V2_FROM` (2026-12-05, read from `profile.signup.at`) with nothing logged

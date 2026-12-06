@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { Icon, Sheet, haptic, type IconName } from './ui/kit'
 import { READINESS, adapt } from './engine/adapt'
-import { StoreProvider, currentWeek, useStore } from './store'
-import { iso, todayLocal, weekday } from './engine/dates'
+import { StoreProvider, useStore } from './store'
+import { iso, todayLocal } from './engine/dates'
 import { freezePatch, planKey } from './engine/fuel'
-import { weekPlan } from './engine/plan'
 import { needsSetup } from './engine/guide'
 import type { PlannedSession } from './engine/types'
 import Onboarding from './screens/Onboarding'
@@ -27,7 +26,7 @@ import { maxesToAsk } from './engine/progress'
 import { MaxAsk } from './ui/MaxAsk'
 import Paywall from './screens/Paywall'
 import { PAYWALL_SKIPPABLE, hasAccess, paywallHidden, paywallPreview, refreshAccess } from './billing'
-import { afterReveal, freshSignup, launchWall, openDue, signupWallDue } from './engine/paywallCopy'
+import { afterReveal, freshSignup, launchWall, openDue, signupOwed } from './engine/paywallCopy'
 
 // v1.7: 3 tabs in a floating pill. Today is today's session, Program holds the week, the plan and the exercises,
 // Dashboard holds progress and the countdown. Profile stays behind the avatar on Today.
@@ -52,26 +51,27 @@ function Shell() {
   const [pending, setPending] = useState<PlannedSession | null>(null)
   const [me, setMe] = useState(false) // profile, opened from the avatar on Today
   const [guide, setGuide] = useState(false) // the numbers guide, over everything
-  const guideRef = useRef(guide) // read by the coach message tap handler (set once)
-  guideRef.current = guide
-  // The paywall (docs/paywall.md, v2): for a new member, right after the numbers guide's last answer (the maxes she just
-  // typed fill its proof card), and at app open while not subscribed. Skippable for now ("Continue free for now"); the
-  // founder flag hides it entirely (billing.ts paywallHidden).
+  // The paywall (docs/paywall.md): for a new member, the last screen of the first run, after the numbers guide and its
+  // first-session screen, right before Today. At app open while not subscribed. Skippable for now ("Continue free for
+  // now"); the founder flag hides it entirely (billing.ts paywallHidden).
   const [wall, setWall] = useState<{ why: 'signup' | 'open'; then?: () => void } | null>(null)
   const wallDue = () => !paywallHidden() && !hasAccess(iso(todayLocal()))
   // The sign-up paywall is owed until it has shown once on this profile (AppState.paywall.first; a reset clears it)
-  // Only a new sign-up (engine/paywallCopy.ts freshSignup): an older member keeps the app-open paywall
-  const signupDue = () => signupWallDue(wallDue(), stateRef.current.paywall) && freshSignup(stateRef.current.profile, stateRef.current.logs.length)
+  // Only a new sign-up (engine/paywallCopy.ts freshSignup): an older member keeps the app-open paywall. The preview flag
+  // shows it at the end of the first run too.
+  const signupDue = () => signupOwed({ fresh: freshSignup(stateRef.current.profile, stateRef.current.logs.length),
+    preview: paywallPreview(), wallDue: wallDue(), log: stateRef.current.paywall })
   useEffect(() => {
     // At app open: once a day with real billing. While it can be skipped: once after the update, then at most once every
-    // 7 days (review U3). A sign-up who left mid-guide gets hers after the guide instead. A coach message tap closes it
-    // (listenNudgeTaps below).
+    // 7 days (review U3). A sign-up who left mid-guide gets hers after the guide instead (once it cannot be skipped, the
+    // launch reopens the guide). A coach message tap closes it (listenNudgeTaps below).
     const why = launchWall({
       profile: !!s.profile, preview: paywallPreview(), wallDue: wallDue(), openDue: openDue(s.paywall?.shown, iso(todayLocal()), PAYWALL_SKIPPABLE),
       log: s.paywall, needsSetup: !!s.profile && needsSetup(s.profile, s.logs),
       fresh: freshSignup(s.profile, s.logs.length), skippable: PAYWALL_SKIPPABLE,
     })
-    if (why) setWall({ why })
+    if (why === 'guide') setGuide(true)
+    else if (why) setWall({ why })
     // At app start only, never during a workout: a real provider may confirm access after the first paint
     refreshAccess().then(() => { if (hasAccess(iso(todayLocal()))) setWall((w) => (w?.why === 'open' ? null : w)) })
   }, []) // eslint-disable-line
@@ -113,6 +113,11 @@ function Shell() {
   stateRef.current = s
   const activeRef = useRef(active)
   activeRef.current = active
+  // The tap handler is registered once: it reads the guide and the paywall through these
+  const guideRef = useRef(guide)
+  guideRef.current = guide
+  const wallRef = useRef(wall)
+  wallRef.current = wall
   // An open on launch and on each return to the front: when this member uses the app is what the timing learns from
   useEffect(() => {
     const opened = async () => { const shown = await shownNudgeIds(); d({ t: 'opened', at: localStamp(new Date()), nowMs: Date.now(), shown }); clearShownNudges((day) => day < iso(todayLocal())) }
@@ -161,12 +166,15 @@ function Shell() {
     d({ t: 'opened', at: localStamp(new Date()), nowMs: Date.now(), shown: [] })
     // no profile yet, or a session in progress (the tap may land mid-workout): counted, nothing moves
     if (!st.profile || activeRef.current) return
+    // The sign-up paywall is the last screen of the first run: a tap while it is open is counted, nothing moves under it
+    if (wallRef.current?.why === 'signup') return
+    // Once the paywall cannot be skipped, a new sign-up who owes it leaves the guide only by its end
+    if (!PAYWALL_SKIPPABLE && guideRef.current && signupDue()) return
     const route = tapRoute(x.sit, st.profile)
     setPending(null); setExStack([])
     if (route === 'guide' && needsSetup(st.profile, st.logs)) { setMe(false); setGuide(true); return }
     if (route === 'profile-days') { setTab('today'); openProfileAt('Your goal'); return }
-    // Leaving the guide this way still owes a new sign-up her paywall, as the guide's own exit does
-    if (guideRef.current && signupDue()) setWall({ why: 'signup' })
+    // Leaving the guide this way keeps a new sign-up's paywall owed: it follows the guide whenever she finishes it
     setMe(false); setGuide(false)
     if (route === 'dashboard') { openDash('countdown'); return }
     if (route === 'checkin') { openDash('fuel'); return }
@@ -218,26 +226,17 @@ function Shell() {
     setTab('today'); setActive(null); setPending(null); setMe(false); setExStack([]); setGuide(false); setWall(null)
   }, [s.profile])
 
-  // Where a new member lands after the sign-up paywall: Today, with today's session check-in when today has one and the
-  // guide does not gate it. Read 50 ms later, so the state holds the profile and the answers just saved.
-  function landToday() {
-    setTab('today')
-    setTimeout(() => {
-      const st = stateRef.current
-      const p = st.profile
-      if (!p || activeRef.current || needsSetup(p, st.logs)) return
-      const t = weekday(todayLocal())
-      const w = currentWeek(p)
-      const sess = weekPlan(p, w, st.weeks[w], st.logs).find((x) => x.day === t && !st.logs.some((l) => l.key === x.key))
-      if (sess) setPending(sess)
-    }, 50)
-  }
+  // Where a new member lands at the end of the first run: Today, with nothing open over it. The paywall is the last
+  // screen; today's check-in opens when she taps Start, as for every session.
+  const landToday = () => setTab('today')
+  // The end of the first run: the sign-up paywall when it is owed, then Today; else Today
+  const endFirstRun = () => { if (signupDue()) setWall({ why: 'signup', then: landToday }); else landToday() }
 
   if (!s.profile) {
     return <Onboarding onDone={(_now, p) => {
-      // The reveal's "Set my starting numbers": the guide opens over Today. The sign-up paywall follows its last answer
-      // (Guide onFinal below). Nothing to ask: the paywall opens now, then Today.
-      const next = afterReveal(needsSetup(p, []), wallDue())
+      // The reveal's button: the guide opens over Today. The sign-up paywall follows its first-session screen (Guide
+      // onDone below). Nothing to ask: the paywall opens now, then Today.
+      const next = afterReveal(needsSetup(p, []), wallDue() || paywallPreview())
       if (next === 'guide') setGuide(true)
       else if (next === 'wall') setWall({ why: 'signup', then: landToday })
       else landToday()
@@ -294,11 +293,12 @@ function Shell() {
           </div>
         )}
       </Sheet>
-      {/* A new sign-up: the guide's last answer opens the paywall in place of her first-session screen (its proof card
-          carries session 1's loads); Back out of the guide opens it too, once. Founder flag or access: as before. */}
-      {guide && <Guide onDone={() => { setGuide(false); setTab('today') }}
-        onExit={() => { setGuide(false); if (signupDue()) setWall({ why: 'signup' }) }}
-        onFinal={signupDue() ? () => { setGuide(false); setWall({ why: 'signup', then: landToday }) } : undefined} />}
+      {/* The guide ends on her first-session screen; its button opens the sign-up paywall when it is owed ("Continue"),
+          else Today. Back out of the guide only closes it: the paywall stays owed and follows the guide later. Once the
+          paywall cannot be skipped, a new sign-up who owes it has no way out of the guide but its end (no Back, and a
+          coach message tap does not close it). */}
+      {guide && <Guide onDone={() => { setGuide(false); endFirstRun() }} next={signupDue() ? 'wall' : 'today'}
+        onExit={PAYWALL_SKIPPABLE || !signupDue() ? () => setGuide(false) : undefined} />}
       {me && (
         <div className="player">
           <div className="player-top"><button className="icon-btn" onClick={() => { haptic.tap(); setMe(false) }} aria-label="Back"><Icon n="back" s={18} /></button><span className="display d-s">Profile</span></div>

@@ -7,7 +7,7 @@ import { projection } from '../src/engine/onboarding'
 import { fuelTarget } from '../src/engine/fuel'
 import { parseIso } from '../src/engine/dates'
 import type { AppState, Profile, StrengthLog } from '../src/engine/types'
-import { afterReveal, builtLine, finePrint, freshSignup, launchWall, PAYWALL_V2_FROM, numbersGiven, openDue, signupWallDue, subLine, type Seg } from '../src/engine/paywallCopy'
+import { afterReveal, builtLine, finePrint, freshSignup, launchWall, PAYWALL_V2_FROM, numbersGiven, openDue, signupOwed, signupWallDue, subLine, type Seg } from '../src/engine/paywallCopy'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { if (cond) pass++; else fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -287,11 +287,21 @@ ok('flow: after the reveal, the guide comes first when it has questions', afterR
 ok('flow: nothing to ask: the paywall at once, else Today', afterReveal(false, true) === 'wall' && afterReveal(false, false) === 'today')
 ok('flow: the sign-up paywall is owed until it shows once', signupWallDue(true, undefined) && signupWallDue(true, {}) && !signupWallDue(true, { first: '2026-12-07' }))
 ok('flow: never owed with the founder flag or access', !signupWallDue(false, undefined))
+ok('flow: end of first run: preview shows it even once seen', signupOwed({ fresh: true, preview: true, wallDue: false, log: { first: '2026-12-06' } }))
+ok('flow: end of first run: never for an older member, even with preview', !signupOwed({ fresh: false, preview: true, wallDue: true, log: undefined }))
+ok('flow: end of first run: nothing with access or the founder flag and no preview', !signupOwed({ fresh: true, preview: false, wallDue: false, log: undefined }))
+ok('flow: end of first run: owed once, then not', signupOwed({ fresh: true, preview: false, wallDue: true, log: undefined }) && !signupOwed({ fresh: true, preview: false, wallDue: true, log: { first: '2026-12-06' } }))
+ok('flow: preview after the reveal opens the paywall when the guide has nothing to ask', afterReveal(false, true) === 'wall')
 const L = (o: Partial<Parameters<typeof launchWall>[0]>) => launchWall({ profile: true, preview: false, wallDue: true, openDue: true, log: { first: '2026-12-01', shown: '2026-12-01' }, needsSetup: false, fresh: false, skippable: true, ...o })
 ok('flow: launch, existing member: the app-open paywall', L({}) === 'open')
 ok('flow: launch, a new sign-up mid-guide: nothing (hers follows the guide)', L({ log: undefined, needsSetup: true, fresh: true }) === null)
 ok('flow: launch, an old member with the guide still to do: the app-open paywall', L({ log: undefined, needsSetup: true, fresh: false }) === 'open')
-ok('flow: launch, a new sign-up mid-guide once it cannot be skipped: the sign-up version', L({ log: undefined, needsSetup: true, fresh: true, skippable: false }) === 'signup')
+ok('flow: launch, a new sign-up mid-guide once it cannot be skipped: the guide, never the paywall first', L({ log: undefined, needsSetup: true, fresh: true, skippable: false }) === 'guide')
+ok('flow: launch, killed on the first-session screen: the sign-up version (still the last screen before Today)', L({ log: undefined, fresh: true }) === 'signup' && L({ log: undefined, fresh: true, openDue: false }) === 'signup')
+ok('flow: launch, killed on the first-session screen with access or the founder flag: nothing', L({ log: undefined, fresh: true, wallDue: false }) === null)
+ok('flow: launch, preview flag mid-guide: waits for the guide', L({ preview: true, log: undefined, needsSetup: true, fresh: true }) === null && L({ preview: true, needsSetup: true, fresh: true }) === null && L({ preview: true, needsSetup: true, fresh: true, skippable: false }) === 'guide')
+ok('flow: launch, preview flag after the guide: the sign-up version', L({ preview: true, fresh: true }) === 'signup')
+ok('flow: launch, an old member with the preview flag mid-guide: the sign-up version', L({ preview: true, needsSetup: true, fresh: false }) === 'signup')
 ok('flow: launch, a new sign-up who already saw it: the normal open rule', L({ needsSetup: true, fresh: true }) === 'open' && L({ needsSetup: true, fresh: true, openDue: false }) === null)
 ok('flow: fresh sign-up: onboarded on or after v2, nothing logged', freshSignup({ signup: { v: 3, at: PAYWALL_V2_FROM } as never }, 0) && !freshSignup({ signup: { v: 3, at: PAYWALL_V2_FROM } as never }, 1))
 ok('flow: not fresh: onboarded before v2, or no signup record (old saves)', !freshSignup({ signup: { v: 3, at: '2026-11-20' } as never }, 0) && !freshSignup({}, 0) && !freshSignup(null, 0))

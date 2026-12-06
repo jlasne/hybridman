@@ -2,8 +2,9 @@
 // a goal card (a line from Today to the goal, her numbers now -> projected), the plan mechanics in one quiet line, then a
 // sticky sheet with the 2 plans, the one lime button, the fine print and the skip. Built and
 // skippable: billing is a stub (billing.ts), so "Continue free for now" passes it and is recorded (AppState.paywall).
-// Sign-up (why 'signup'): opens after the numbers guide's last answer, so the projections start from the maxes she just
-// typed. App open (why 'open'): the same frame, compact, with the safety tools.
+// Sign-up (why 'signup'): the last screen of the first run, after the numbers guide and its first-session screen, right
+// before Today, so the projections start from the maxes she just typed. App open (why 'open'): the same frame, compact,
+// with the safety tools.
 // Google Play: the billed amount is the big price, the monthly equivalent is small and white, the fine print follows the
 // chosen plan. No fake reviews, ratings, member counts, timers, scarcity or trial: every number is the member's own.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
