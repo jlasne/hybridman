@@ -19,6 +19,7 @@ const TERMS: Term[] = [
   { href: "/letters/strength-training-for-runners", phrases: ["strength training for runners", "running economy", "faster runner", "lifting for runners", "half squats"] },
   { href: "/letters/protein-for-hybrid-athletes", phrases: ["how much protein", "protein per meal", "protein timing", "protein before bed"] },
   { href: "/letters/hybrid-race-calendar-2027", phrases: ["World Championships", "championships", "2027 season", "Hong Kong"] },
+  { href: "/letters/zone-2-vs-intervals", phrases: ["Zone 2 or intervals", "polarized training", "4 x 4 intervals"] },
   ];
 
 const MAX_LINKS = 8;

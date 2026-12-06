@@ -105,7 +105,7 @@ A 2018 meta-analysis found 6.9% more lower-body strength gains when people lifte
 Explosive power is the quality cardio hits hardest. Do your box jumps and burpee broad jumps before your legs are tired.
 
 **4. Make 4 runs out of 5 easy.**
-Interference grows with cardio volume. Easy runs build your engine at the lowest cost to your legs. Your hard run gets the rest of your energy.
+Interference grows with cardio volume. Easy runs build your engine at the lowest cost to your legs. Your hard run gets the rest of your energy. Why this split works: [Zone 2 or intervals, what 10 studies say](/letters/zone-2-vs-intervals).
 
 **5. Eat 1.6 g of protein per kg of body weight a day.**
 A 2018 meta-analysis of 49 trials and 1,863 people found that muscle gains plateau around 1.6 g per kg. For an 80 kg athlete, that's 130 g a day. 4 meals of 30 to 35 g get you there. Per meal, timing and bedtime protein: [protein for hybrid athletes](/letters/protein-for-hybrid-athletes).
