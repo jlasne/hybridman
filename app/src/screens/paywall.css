@@ -1,7 +1,7 @@
-/* Paywall v2 (screens/Paywall.tsx, docs/paywall.md). One screen: a scrolling body (Diogo's photo, the plan built from her
-   numbers, what happens next) over a sticky decision sheet (2 plans side by side, the one lime button, the fine print,
+/* Paywall v3 (screens/Paywall.tsx, docs/paywall.md). One screen: a scrolling body (Diogo's photo, her goal and date, the
+   goal card with her numbers now -> projected, one quiet plan line) over a sticky decision sheet (2 plans side by side, the one lime button, the fine print,
    the skip). The sheet always stays in view at 390 x 844 and 360 x 740.
-   Lime: the button only. Cyan: the chosen plan, the "Save 44%" badge, eyebrows. Blue: the deload dot only.
+   Lime: the button only. Cyan: the chosen plan, the "Save 44%" badge, eyebrows, the goal line and its flag.
    Every class has the pwl- prefix, so no other screen's rule can reach it (the Plan screen owns pw-). Motion: transform and opacity only. */
 .pwl {
   position: fixed; inset: 0; z-index: 55; display: flex; flex-direction: column; overflow: hidden;
@@ -19,9 +19,11 @@
 /* ---------- the scrolling body. Its bottom runs under the sheet's rounded corners */
 .pwl-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 44px; }
 
-.pwl-hero { position: relative; height: calc(var(--top) + 244px); overflow: hidden; background: var(--card); }
+.pwl-hero { position: relative; height: calc(var(--top) + 178px); overflow: hidden; background: var(--card); }
 .pwl.open .pwl-hero { height: calc(var(--top) + 160px); }
-.pwl-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; animation: pwPhoto 900ms var(--ios) both; }
+/* a 3-row goal card: a shorter photo, so the footnote clears the sheet at 390 x 844 */
+.pwl.rows3 .pwl-hero { height: calc(var(--top) + 140px); }
+.pwl-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; animation: pwPhoto 900ms var(--ios) both; }
 .pwl.open .pwl-hero img { object-position: 50% 12%; }
 /* the veil: the photo's lower 60% fades into the ground; a light shade on top keeps the bar readable */
 .pwl-hero::after {
@@ -29,13 +31,13 @@
   background: linear-gradient(180deg, rgba(12, 13, 14, .5) 0, rgba(12, 13, 14, 0) calc(var(--top) + 70px), rgba(12, 13, 14, 0) 40%, rgba(12, 13, 14, .55) 70%, var(--bg) 100%);
 }
 .pwl-chip {
-  position: absolute; z-index: 1; left: var(--gut); bottom: 70px; display: inline-flex; align-items: center; height: 26px; padding: 0 11px;
+  position: absolute; z-index: 1; left: var(--gut); bottom: 58px; display: inline-flex; align-items: center; height: 26px; padding: 0 11px;
   border-radius: 13px; font: 700 12px/1 var(--text); color: var(--ink); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-ring);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: fade 600ms 300ms linear backwards;
 }
 @keyframes pwPhoto { from { opacity: 0; transform: scale(1.04); } }
 
-.pwl-body { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 14px; padding: 0 var(--gut); margin-top: -56px; }
+.pwl-body { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 14px; padding: 0 var(--gut); margin-top: -46px; }
 .pwl.open .pwl-body { margin-top: -44px; }
 .pwl-rise { animation: rise var(--t-rise) var(--spring-rise) backwards; animation-delay: calc(120ms + var(--i, 0) * 40ms); }
 
@@ -43,7 +45,8 @@
 .pwl-head { display: flex; flex-direction: column; gap: 8px; }
 .pwl-eyebrow { font: 700 11px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); text-shadow: 0 1px 10px rgba(12, 13, 14, .7); }
 .pwl-h1 { margin: 0; font: 700 40px/.98 var(--display); font-stretch: var(--wdth-title); text-transform: uppercase; letter-spacing: 0; color: var(--ink); text-wrap: balance; }
-.pwl.open .pwl-h1 { font-size: 34px; }
+.pwl-h1.long { font-size: 34px; }
+.pwl.open .pwl-h1 { font-size: 32px; }
 .pwl-h1 em { font: italic 400 1.12em/.8 var(--serif); text-transform: none; letter-spacing: 0; }
 .pwl-sub { margin: 2px 0 0; font: 400 16px/1.42 var(--text); color: var(--muted); text-wrap: pretty; }
 .pwl-sub b { color: var(--ink); font-weight: 700; }
@@ -53,46 +56,45 @@
 .pwl-card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 4px; font: 700 15px/1.25 var(--text); color: var(--ink); }
 .pwl-card-h .m { font: 700 11px/1 var(--text); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 
-/* proof rows: the lift, her best, the load it sets */
-.pwl-prow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 0; }
-.pwl-prow + .pwl-prow { box-shadow: inset 0 1px 0 var(--line); }
-.pwl-prow .txt { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.pwl-prow .t { font: 700 15px/1.2 var(--text); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pwl-prow .s { font: 400 12.5px/1.3 var(--text); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pwl-prow .v { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.pwl-prow .n { font: 600 24px/1 var(--display); font-stretch: var(--wdth-num-s); color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
-.pwl-prow .n small { font: 400 12.5px/1 var(--text); color: var(--muted); letter-spacing: 0; }
-.pwl-prow .x { font: 700 11.5px/1 var(--text); color: var(--ink-2); white-space: nowrap; }
-.pwl-proof-f { margin: 6px 0 2px; padding-top: 10px; box-shadow: inset 0 1px 0 var(--line); font: 400 13px/1.4 var(--text); color: var(--ink-2); }
-
-/* "What happens next": a 2 px track, one node a step. today: solid white ring; future: dotted cyan ring at 45%;
-   deload: a blue dot; end: the flag */
-.pwl-tl { position: relative; margin-top: 8px; }
-.pwl-tl ol { position: relative; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
-/* the track: one segment from each dot down to the next, drawn top to bottom once the card is in view */
-.pwl-node:not(:last-child)::before {
-  content: ""; position: absolute; left: 72px; top: 9px; height: calc(100% + 14px); width: 2px; border-radius: 1px; background: var(--card-3);
-  transform-origin: 50% 0; transform: scaleY(0); transition: transform 600ms var(--out); transition-delay: calc(var(--i) * 110ms);
+/* the goal card: a line from Today to the goal's flag (cyan), her goal metrics under it */
+.pwl-dream { padding: 14px 16px 10px; }
+.pwl-graph { position: relative; height: 84px; margin: 4px 0 0; }
+.pwl.open .pwl-dream .pwl-graph, .pwl-dream.compact .pwl-graph { height: 64px; }
+.pwl-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.pwl-graph .line { fill: none; stroke: var(--cyan); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; animation: pwDraw 1100ms var(--out) 380ms forwards; }
+.pwl-graph .area { opacity: 0; animation: pwShow 700ms linear 900ms forwards; }
+@keyframes pwDraw { to { stroke-dashoffset: 0; } }
+@keyframes pwShow { to { opacity: 1; } }
+.pwl-graph .start, .pwl-graph .end { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; }
+.pwl-graph .start { width: 10px; height: 10px; background: var(--ink); box-shadow: 0 0 0 3px var(--card); }
+.pwl-graph .end {
+  width: 24px; height: 24px; display: grid; place-items: center; color: #000; background: var(--cyan); box-shadow: 0 0 0 3px var(--card), 0 0 18px rgba(36, 199, 214, .45);
+  opacity: 0; scale: .6; animation: pwPop var(--t-pop) var(--spring-pop) 1350ms forwards;
 }
-.pwl-tl.in .pwl-node::before { transform: scaleY(1); }
-.pwl-node { position: relative; display: grid; grid-template-columns: 56px 18px 1fr; align-items: start; column-gap: 8px; }
-.pwl-node .when { padding-top: 1px; font: 600 13.5px/1.2 var(--display); font-stretch: var(--wdth-num-s); text-transform: uppercase; letter-spacing: .02em; color: var(--ink); white-space: nowrap; }
-.pwl-node .dot {
-  position: relative; z-index: 1; justify-self: center; width: 18px; height: 18px; border-radius: 50%; background: var(--card);
-  display: grid; place-items: center; color: var(--ink);
-  box-shadow: 0 0 0 3px var(--card); opacity: 0; scale: .6;
+.pwl-graph .goal {
+  position: absolute; transform: translate(calc(-100% - 18px), -50%); padding: 4px 9px; border-radius: 10px; white-space: nowrap;
+  font: 700 13px/1 var(--text); color: var(--ink); background: var(--card-2); box-shadow: inset 0 0 0 1px var(--hair);
+  opacity: 0; animation: pwShow 400ms linear 1450ms forwards;
 }
-.pwl-tl.in .pwl-node .dot { animation: pwPop var(--t-pop) var(--spring-pop) both; animation-delay: calc(200ms + var(--i) * 110ms); }
 @keyframes pwPop { from { opacity: 0; scale: .6; } to { opacity: 1; scale: 1; } }
-.pwl-node.now .dot { box-shadow: 0 0 0 3px var(--card), inset 0 0 0 2px var(--ink); }
-.pwl-node.next .dot { background: var(--card); border: 2px dotted rgba(36, 199, 214, .45); }
-.pwl-node.deload .dot::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
-.pwl-node.deload .when { color: var(--ink); }
-.pwl-node.end .dot { background: var(--ink); color: #000; }
-.pwl-node .what { font: 400 15px/1.35 var(--text); color: var(--ink-2); text-wrap: pretty; }
-.pwl-node .what b { color: var(--ink); font-weight: 700; }
-.pwl-goal { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 2px; padding-top: 10px; box-shadow: inset 0 1px 0 var(--line); font: 400 13px/1.4 var(--text); color: var(--ink-2); }
-.pwl-goal svg { flex: none; margin-top: 2px; color: var(--cyan); }
+.pwl-axis { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 2px; font: 600 12px/1.2 var(--display); font-stretch: var(--wdth-num-s); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.pwl-axis b { color: var(--ink); font-weight: 700; }
+.pwl-rows { margin: 8px 0 0; padding: 0; list-style: none; }
+.pwl-rows li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 0; box-shadow: inset 0 1px 0 var(--line); }
+.pwl-rows .l { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.pwl-rows .t { font: 700 14.5px/1.2 var(--text); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pwl-rows .s { font: 400 12px/1.2 var(--text); color: var(--muted); white-space: nowrap; }
+.pwl-rows .v { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+.pwl-rows .n { display: inline-flex; align-items: baseline; gap: 5px; font: 600 21px/1 var(--display); font-stretch: var(--wdth-num-s); font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; }
+.pwl-rows .n .now { font-size: 15px; color: var(--muted); }
+.pwl-rows .n svg { align-self: center; color: var(--cyan); }
+.pwl-rows .n b { color: var(--ink); font-weight: 600; }
+.pwl-rows .n small { font: 400 12.5px/1 var(--text); color: var(--muted); letter-spacing: 0; }
+.pwl-rows .alt { font: 400 11.5px/1 var(--text); color: var(--muted); }
+.pwl-foot { margin: 4px 0 2px; font: 400 12px/1.35 var(--text); color: var(--muted); }
+/* the plan mechanics, one quiet line */
+.pwl-proof { margin: -2px 2px 0; font: 400 13.5px/1.4 var(--text); color: var(--muted); text-wrap: pretty; }
+.pwl-proof b { color: var(--ink-2); font-weight: 700; }
 
 /* "Included" */
 .pwl-incl { display: flex; flex-direction: column; gap: 10px; margin: 2px 0 0; padding: 0 2px; list-style: none; }
@@ -160,9 +162,12 @@
 
 /* ---------- small phones (360 x 740 and shorter) */
 @media (max-height: 780px) {
-  .pwl-hero { height: calc(var(--top) + 176px); }
-  .pwl.open .pwl-hero { height: calc(var(--top) + 130px); }
+  .pwl-hero { height: calc(var(--top) + 118px); }
+  .pwl.open .pwl-hero { height: calc(var(--top) + 110px); }
+  .pwl.rows3 .pwl-hero { height: calc(var(--top) + 118px); }
   .pwl-chip { bottom: 58px; }
+  .pwl-graph { height: 64px; }
+  .pwl-rows li { min-height: 40px; padding: 4px 0; }
   .pwl-body { gap: 12px; }
   .pwl-sub { font-size: 15px; }
   .pwl-sheet { gap: 6px; padding-top: 12px; }
@@ -174,14 +179,14 @@
 }
 @media (max-width: 369px) {
   .pwl-h1 { font-size: 34px; }
-  .pwl.open .pwl-h1 { font-size: 30px; }
+  .pwl-h1.long { font-size: 30px; }
+  .pwl.open .pwl-h1 { font-size: 29px; }
   .pwl-plan .eq { font-size: 11px; letter-spacing: -.01em; }
   .pwl-plan .big small { font-size: 11.5px; }
-  .pwl-node { grid-template-columns: 52px 18px 1fr; }
-  .pwl-node:not(:last-child)::before { left: 68px; }
+  .pwl-rows .n { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pwl-light { display: none; }
-  .pwl-node::before { transform: none !important; transition: none !important; }
-  .pwl-node .dot { opacity: 1; scale: 1; animation: none !important; }
+  .pwl-graph .line { stroke-dasharray: none; stroke-dashoffset: 0; animation: none; }
+  .pwl-graph .area, .pwl-graph .end, .pwl-graph .goal { opacity: 1; scale: 1; animation: none; }
 }

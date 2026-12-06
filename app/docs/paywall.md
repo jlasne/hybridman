@@ -1,14 +1,16 @@
 # Paywall (v1.8)
 
-Status, Dec 5, 2026: v2 built and skippable. No real billing yet. Every member passes it with "Continue free for now".
+Status, Dec 6, 2026: v3 built and skippable (v2's frame and flow, outcome-led content). No real billing yet. Every member passes it with "Continue free for now".
 Real billing (RevenueCat on Google Play) plugs in later without touching the screens.
 
 ## tl;dr
 
 - v2 (Dec 5, 2026): one screen, shown **after the member enters her maxes** in the numbers guide, not after the reveal.
-- The screen: Diogo's photo, "Built from your numbers" (her best sets and the loads they set), "What happens next"
-  with real plan dates, what is included, then a sticky sheet with the 2 plans side by side, one lime button, the fine
-  print and "Continue free for now".
+- v3 (Dec 6, 2026, founder note "Paywall outcome dream oriented"): the screen sells her finish line, not the plan
+  mechanics. Headline: her goal and her date ("Sam, cross the HYROX finish line *Mar 6*"). Hero: a goal card, a line from
+  Today to the goal's flag and her numbers now -> projected. The mechanics (weeks, sessions, deloads) are one quiet line.
+- The screen: Diogo's photo strip, the dream headline, the goal card, the quiet plan line, what is included, then a
+  sticky sheet with the 2 plans side by side, one lime button, the fine print and "Continue free for now".
 - At app open, while the member has no subscription: the same screen in a compact form (cadence below, unchanged).
 - Prices: $199.00/year (big) with "$16.58/mo, billed yearly" (199 / 12, rounded down to the cent) (small, white), or $29.99/month. No trial.
 - "Continue free for now" always. Android Back does the same. Nobody is blocked.
@@ -19,23 +21,23 @@ Real billing (RevenueCat on Google Play) plugs in later without touching the scr
 
 | File | What |
 |---|---|
-| `src/screens/Paywall.tsx`, `paywall.css` | The one screen, sign-up and app-open versions, and the sticky decision sheet |
-| `src/engine/paywallCopy.ts` | Pure helpers: title, sub line, timeline nodes, fine print, and the flow rules (when it shows) |
-| `src/engine/outcome.ts` | The outcome numbers, read from the plan engine at render time, never stored. `first` (the proof rows) is filled for every shape |
+| `src/screens/Paywall.tsx`, `paywall.css` | The one screen, sign-up and app-open versions, the goal card (`DreamCard`) and the sticky decision sheet |
+| `src/engine/paywallCopy.ts` | Pure helpers: the quiet plan line (`subLine`, `builtLine`), fine print, and the flow rules (when it shows) |
+| `src/engine/outcome.ts` | The outcome numbers, read from the plan engine at render time, never stored. v3: `dream()` (headline, goal card), `projectedRows()` (lift, 5 km, run-walk at the goal date), `weightGoal()` (the goal weight row behind the nutrition gates). `first` (v2's proof rows) is still computed, no longer shown |
 | `src/billing.ts` | The billing interface, the stub provider, prices, access cache, founder flag |
 | `src/App.tsx` | Opens the paywall after the guide's last answer (`Guide onFinal`), on an early exit from the guide, and at app open |
 | `src/screens/Guide.tsx` | `onFinal`: a new sign-up's last answer hands over to the paywall in place of the first-session screen |
 | `AppState.paywall` (types.ts) | The paywall log: first and last day shown, views, plan changes, skips, "Start my plan" taps |
-| `tests/paywall.test.ts` | `npm run test:paywall`: outcome numbers for Sam, proof rows, copy, timeline, flow rules, prices, access, stub |
+| `tests/paywall.test.ts` | `npm run test:paywall`: outcome numbers for Sam, proof rows, copy, the dream for every goal shape, flow rules, prices, access, stub |
 
 ### When it shows
 
 1. **Sign-up.** "Set my starting numbers" on the reveal opens the numbers guide. Each answer is saved at once.
    When the last answer is saved, the paywall opens (`why: 'signup'`). Skip or buy lands on Today, with today's
-   check-in when today has a session. The first-session screen is not shown in this case: the proof card carries its loads.
+   check-in when today has a session. The first-session screen is not shown in this case.
 2. **Nothing to ask.** If the guide has no question for her, the paywall opens right after the reveal.
 3. **Leaving the guide early.** Back out of the guide as a new sign-up: the paywall opens once, with the answers given
-   so far. Every answer "I don't know": the guide still ends, the paywall opens with its fallback card.
+   so far. Every answer "I don't know": the guide still ends, the paywall opens with its block fallback.
 4. **App killed mid-guide, or a coach message tap mid-guide.** A coach message tap that closes the guide opens the
    sign-up paywall, as the guide's own exit does. At the next launch the app-open paywall stays away while the sign-up
    paywall is still owed (`paywall.first` unset) and the guide still gates. The gate reopens the guide; the paywall
@@ -50,33 +52,80 @@ sign-up: onboarded on or after `PAYWALL_V2_FROM` (2026-12-05, read from `profile
 (`freshSignup`, engine/paywallCopy.ts). An older member keeps the app-open paywall, even with the guide still to do.
 Start over clears the log. No new AppState field: old saves load and behave as before.
 
-### The sign-up screen, top to bottom
+### The sign-up screen, top to bottom (v3)
 
 - **Status-bar shade:** clear over the photo, glass once the content scrolls under it. Nothing in the top corners:
   Restore lives in the footer, not where people look for a close button.
-- **Photo:** `/media/diogo-coach.jpg`, full-bleed, 244 px (176 px on short phones), a "Programmed by Coach Diogo" chip.
-- **Header:** "Your plan is ready", then the title with the date in the serif:
-  - race with a taper: "Sam, trained and tapered by *Mar 6*"
-  - race without a taper, or a target: "Sam, 51 sessions to *Mar 6*"
-  - neither: "Sam, 20 sessions ready to *Jan 10*"
-  Sub line: "13 weeks, 51 sessions, 2 deloads. Built from your 3 maxes and your 5 km time." (block: "5 weeks. ..."). With no number given: "Built from your answers."
-- **Built from your numbers:** up to 3 rows from the next 7 days, no icons. A lift: "Back Squat, Your best: 100 kg × 6",
-  then the load the coach sets ("85 kg", "Mon · × 6 to 8"). Loads stay in kg, the guide's and the workout's lifting
-  unit; an lb member also reads "load 187 lb" in the sub line. A run: "Easy run, From your 5 km: 25:00", "6:21 /km",
-  "Tue · 40 min". Every row says its day. A load shows
-  only when it comes from her own number. Strength-only members get no run row. Fallback with no number: "Your first
-  week", the first 3 sessions with their day and length, and "You find your load in set 1. The coach takes it from there."
-- **What happens next:** 3 to 4 dated nodes. Race: today's session 1, race block start, a deload, race day with the
-  taper date. Target: session 1, a deload, the target week, the target. Block: session 1, the deload, block end, block 2
-  with its reps. More than 4: the deload goes first, then the race block. The goal line ("Goal 82 kg. Plan pace: about
-  May 2027. A plan estimate.") shows only when the nutrition safety rules allow it.
+- **Photo strip:** `/media/diogo-coach.jpg`, full-bleed, 178 px (140 px when the goal card has 3 rows, so its footnote
+  clears the sheet at 390 x 844; 118 px on short phones), a "Programmed by Coach Diogo" chip. Coach credibility under the dream.
+- **Headline (the dream):** an eyebrow, then her goal with the date in the serif. First match wins:
+
+  | Shape | When | Eyebrow | Headline |
+  |---|---|---|---|
+  | race | a race the plan trains for | Your finish line | "Sam, cross the HYROX finish line *Mar 6*", "Sam, cross the 10 km finish line *Feb 27*", "Sam, cross the half marathon finish line *Apr 11*" |
+  | meet | a dated powerlifting or streetlifting meet | Your meet day, projected | "Sam, a 127.5 kg squat by meet day *Apr 10*" (no lift gain to show: "Your goal", "Sam, your meet day") |
+  | meet | a physique show | Your goal | "Sam, your show day *Apr 10*" |
+  | target | Lift heavier, Run faster, Run longer | Your goal | "Sam, heavier lifts by *Feb 14*", "a faster 5 km by", "longer runs by" |
+  | weight | a goal weight the nutrition gates allow, with a plan month | Your goal weight, on plan pace | "Sam, 82 kg by about *March 2027*" (lb: "Sam, 181 lb by about") |
+  | target | Stay consistent | Your goal | "Sam, 40 sessions done by *Feb 14*" |
+  | target | Build muscle, Lose fat (no goal weight) | Your goal | "Sam, your goal: more muscle by *Mar 21*", "Sam, your goal: leaner by" |
+  | projection | no anchor, a lift max or a 5 km time | Your numbers, projected | "Alex, a 127.5 kg squat on plan by *Feb 28*", "a 24:10 5 km on plan by" |
+  | block | nothing to project yet | Your first block | "Sam, your first 20 sessions done by *Jan 10*" (later blocks: "block 2 done by") |
+
+  No name: the same line without "Sam, ". A date more than 300 days away carries its year ("Mar 4, 2028").
+  Sub lines:
+  - race: "Every week builds to race day. The last **2 weeks** taper so you start rested." (the taper length from the plan)
+  - meet: "Your lifts build block by block, from your own maxes." Show: "Your training and daily fuel, counted down to
+    show day." The plan does no meet peaking or show prep yet (coach.ts `RACE_TRAINS`), so the copy claims none.
+  - weight: "**6 kg** down at about **0.4 kg** a week. That is about **0.5%** of your weight a week." (the average pace
+    to the goal month, and its share of her weight; gain: "up")
+  - Build muscle, Lose fat: "**15 weeks** of training and daily fuel aimed at it." Stay consistent: "Stay consistent.
+    Every session you log counts toward it."
+  - projection: "Projected from your numbers, if you train the plan."
+  - block: "Your first block, built around your **4 days**. Your numbers start here." (later: "Block 2, built around your 4 days.")
+- **The goal card:** a cyan line from "Today" (a white dot) to the goal's flag (trophy for a race or meet, flag for a
+  target or projection, target icon for a weight goal), the goal on a pill ("HYROX", "82 kg", "127.5 kg"), "Today" and the
+  goal date under it. Up for strength and races, down for a weight loss. The line is eased for projections (gains slow
+  down) and straight for a steady pace (weight, sessions, the block). Then up to 3 rows, now -> goal:
+  "5 km 25:00 > 24:10, projected", "Squat, est. max 120 > 127.5 kg, projected", "Weight 88 > 82 kg, about March 2027",
+  "Weight 88 > 85 kg, on plan by Mar 6" (a race, meet or target card that ends before her goal date), "Run non-stop
+  1 > 7 min, projected", "Sessions done 0 > 20, on plan". Races that are mostly running (run races, HYROX, ATHX, DEKA FIT,
+  DEKA MILE) list the 5 km first. An lb member reads lifts and weight in lb (the kg range under a lift). Footnote when a
+  row is projected: "Projected at the plan's pace, from your own numbers." The line draws in once (1.1 s), the flag pops
+  after it; reduced motion shows it drawn.
+- **The quiet plan line:** "13 weeks, 51 sessions, 2 deloads. Built from your 3 maxes and your 5 km time." (block and
+  other undated shapes: "4 sessions a week, deloads planned. Built from ...").
 - **Included:** loads and paces adjust after every logged session; deloads (and the taper); daily calories and protein
   from her goal when the food side is open to her, else pain swaps and readiness checks.
 - **Footer:** "Your training and body data stay on this phone." Restore purchases, Terms, Privacy.
 - **Sticky sheet:** Yearly (preselected, "Save 44%" on a cyan badge) and Monthly ("$359.88 a year", 12 x the monthly
   price, a real anchor with no strike-through) side by side, the one lime "Start my plan", the fine print for the chosen
   plan (or a status note in its place), "Continue free for now" in grey, secondary. 16 px of padding under the sheet.
-- No reviews, ratings, member counts, timers, scarcity, guilt, trial or refund promise.
+- The headline, sub line and goal graph stay above the sheet at 390 x 844 and 360 x 740.
+- No reviews, ratings, member counts, other people's photos, timers, scarcity, guilt, trial or refund promise.
+
+### Honesty rules for the dream (v3)
+
+- Only her own answers: goal type, race or meet and its date, target and its date, goal weight, maxes, 5 km time.
+- Lift and 5 km projections reuse the onboarding projection (engine/onboarding.ts `projection`, the 12-week graph's
+  rate by level and priority, frozen in the taper and race-block maintenance weeks), run on her plan from this week
+  (an existing member's copy drops the week-indexed retarget and deloads, as the later-start copy does). Read at the
+  goal date on the projection's own line (before the graph rounds its end) and never past week 12: held flat after it,
+  no extrapolation. Never above the onboarding graph's own week-12 number.
+- Lifts round down to 2.5 kg. lb: "now" is her start in lb (to the lb, what she typed), the gain rounds down to 5 lb,
+  so the lb gain never reads larger than the kg gain. 5 km times round up to 5 s. A lift gain under 3% is hidden (inside
+  the noise of an estimated max), and so is any row with no gain. A logged set above the guide's max lifts the start
+  (estimated max, Epley).
+- A cut (goal weight under her weight): no lift row at all. The projection does not model a deficit. The 5 km stays.
+- Run-walk: the slow side of the graph's range (one stage every 3 runs) at whole weeks, so it is always a real stage.
+  Tagged "projected".
+- The weight date is the nutrition engine's own (`fuelTarget` goalWeeks, goalMonth), shown only when not excluded, no
+  helpline, and a goal month exists. Its "now" is the engine's weight (the trend, or its prediction when weigh-ins are
+  stale). Headline and row say "about <month>". On a card that ends sooner (race, meet, target), the row shows the
+  engine's own weight on the card's end date (`projectKg`, rounded toward her start weight, hidden under 1 kg or 2 lb
+  of change), tagged "on plan by <date>". A weight class paced to a meet the safe pace cannot make: no weight row.
+- Every row says "projected", "on plan", "on plan by <date>" or "about". Body data stays on screen: never in
+  notifications, support metadata or the paywall log.
 
 ### Prices and fine print (Google Play rules)
 
@@ -101,9 +150,11 @@ Start over clears the log. No new AppState field: old saves load and behave as b
 
 ### App open (compact)
 
-Same frame and sheet. A 160 px photo with no chip, "Mon, Dec 7 · Your plan is saved" (the date in the eyebrow), "Sam, 51 sessions to
-*Mar 6*", weeks and days left and the next session, the timeline from "This week: 3 of 4 sessions left", "Your plan and
-your 12 logged sessions are kept.", and the safety tools that stay open without paying: Export backup, Delete body data
+Same frame and sheet. A 160 px photo with no chip, "Mon, Dec 7 · Your plan is saved" (the date in the eyebrow), the
+same dream headline ("Sam, cross the HYROX finish line *Mar 6*"), "12 weeks and 3 days to go. Next session Thu: Upper body."
+(dated goals, "Today is the day." on the day itself; the others start at the next session), the goal card (shorter
+graph, the one-line footnote "Projected from your own numbers."), "Your plan and your
+12 logged sessions are kept.", and the safety tools that stay open without paying: Export backup, Delete body data
 (with a confirm sheet), Get help (the support chat, Android only).
 
 ### Flags

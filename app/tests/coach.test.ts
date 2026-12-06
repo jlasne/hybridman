@@ -534,7 +534,9 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
     { ...sq(W - 1, 4, 60, [8, 8, 8, 8]), key: `${W - 1}:upper`, sessionId: 'upper' }, { ...sq(W - 1, 5, 80, [8, 8, 8, 8]), key: `${W - 1}:full_b`, sessionId: 'full_b' },
   ]
   const S = { profile: hy, logs: lastWeek }
-  const toRun = retarget(S, { priority: 'run' }, today)
+  // A fixed Tuesday of week W: these checks need training days left in the week, whatever the real day is
+  const rtDay = addDays(mondayOf(today), 1)
+  const toRun = retarget(S, { priority: 'run' }, rtDay)
   const pr = { ...hy, ...toRun.patch } as Profile
   ok('retarget: nothing trained this week, so it starts today', toRun.from === W && toRun.preview.startsToday && toRun.preview.canStartToday && toRun.resetWeek, toRun)
   ok('retarget: the record keeps the old settings and a run ramp of 1 to 3 weeks at 20% a week at most', !!pr.retarget && pr.retarget.before.priority === 'strength' && !!pr.retarget.run && pr.retarget.run.weeks >= 1 && pr.retarget.run.weeks <= 3 && pr.retarget.run.rate <= 1.2, pr.retarget)
@@ -559,14 +561,14 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
   // Trained this week: the change waits for Monday, this week and her moves stay
   const thisWeek: Log[] = [...lastWeek, sq(W, 0, 100, [8, 8, 8, 8])]
   const ov = { assign: { upper: 3 }, note: '', seen: true }
-  const nx = retarget({ profile: hy, logs: thisWeek }, { priority: 'run' }, today)
+  const nx = retarget({ profile: hy, logs: thisWeek }, { priority: 'run' }, rtDay)
   const pn = { ...hy, ...nx.patch } as Profile
   ok('retarget: trained this week, so it starts next Monday and this week is unchanged', nx.from === W + 1 && !nx.resetWeek && !nx.preview.canStartToday && /^Starts Mon, /.test(nx.preview.lines[0])
     && JSON.stringify(weekPlan(pn, W, ov, thisWeek)) === JSON.stringify(weekPlan(hy, W, ov, thisWeek)) && program(pn, W, thisWeek).name === 'Strength first' && program(pn, W + 1, thisWeek).name === 'Running first', nx.preview.lines)
   ok('retarget: next week follows the new plan', weekPlan(pn, W + 1, undefined, thisWeek).some((x) => x.id === 'long') && !weekPlan(pn, W, undefined, thisWeek).some((x) => x.id === 'long'))
   ok('retarget: the record survives a save (JSON) unchanged', JSON.stringify(weekPlan(JSON.parse(JSON.stringify(pn)), W, ov, thisWeek)) === JSON.stringify(weekPlan(pn, W, ov, thisWeek))
     && JSON.stringify(weekPlan(JSON.parse(JSON.stringify(pn)), W + 1, undefined, thisWeek)) === JSON.stringify(weekPlan(pn, W + 1, undefined, thisWeek)))
-  const back = retarget({ profile: pn, logs: thisWeek }, { priority: 'strength' }, today)
+  const back = retarget({ profile: pn, logs: thisWeek }, { priority: 'strength' }, rtDay)
   // L1: a later change while a ramp still runs carries the ramp on; a change that keeps the week the same keeps the record
   const nextMon = addDays(mondayOf(today), 7)
   const mid = retarget({ profile: pr, logs: lastWeek }, { days: [0, 2, 4, 6] }, nextMon)
@@ -576,7 +578,7 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
   ok('retarget: a change with the same typical week keeps the ramp record', keep.preview.same && !('retarget' in keep.patch), keep.patch)
   // L2: the same sessions on other days is a change: a line says which session moves
   const s3d: Profile = { ...base, mode: 'strength', days: [0, 2, 4], firstDay: null }
-  const mv = retarget({ profile: s3d, logs: [] }, { days: [0, 1, 4] }, today)
+  const mv = retarget({ profile: s3d, logs: [] }, { days: [0, 1, 4] }, rtDay)
   ok('retarget: a days change with the same sessions shows the move', !mv.preview.same && mv.preview.lines.some((l) => / moves from [A-Z][a-z]+ to [A-Z][a-z]+\.$/.test(l) || /^Your days: /.test(l)), mv.preview.lines)
   // L6: Sunday with no session left starts next Monday
   const sun = addDays(mondayOf(today), 6)
@@ -587,7 +589,7 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
   // More lifting days: hard sets ramp, main lifts keep 2 sets at least, every screen reads the same sets
   const s3: Profile = { ...base, mode: 'strength', days: [0, 2, 4], firstDay: null }
   const s3logs: Log[] = [sq(W - 1, 0, 100, [8, 8, 8, 8]), { ...sq(W - 1, 2, 60, [8, 8, 8, 8]), key: `${W - 1}:upper`, sessionId: 'upper' }, { ...sq(W - 1, 4, 80, [8, 8, 8, 8]), key: `${W - 1}:full_b`, sessionId: 'full_b' }]
-  const to5 = retarget({ profile: s3, logs: s3logs }, { days: [0, 1, 2, 4, 5] }, today)
+  const to5 = retarget({ profile: s3, logs: s3logs }, { days: [0, 1, 2, 4, 5] }, rtDay)
   const p5 = { ...s3, ...to5.patch } as Profile
   const sets = (p: Profile, w: number) => weekPlan(p, w, undefined, s3logs).filter((x) => x.day != null).reduce((a, x) => a + x.exercises.reduce((b, e) => b + e.sets, 0), 0)
   const cap = rampCap(p5, W, 'sets')
@@ -599,14 +601,14 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
 
   // Decreases apply at once; body goal changes no training; old saves load unchanged
   const pRun: Profile = { ...hy, priority: 'run' }
-  const down = retarget({ profile: pRun, logs: [] }, { priority: 'strength' }, today)
+  const down = retarget({ profile: pRun, logs: [] }, { priority: 'strength' }, rtDay)
   ok('retarget: less running applies at once, no run ramp', !down.patch.retarget?.run && runMin({ ...pRun, ...down.patch } as Profile, W + 1) === weekNumbers(hy, W + 1).runMin, down.patch.retarget)
-  const body = retarget({ profile: hy, logs: lastWeek }, { body: { sex: 'male', age: 30, heightCm: 180, weightKg: 88, goalKg: 82 } }, today)
+  const body = retarget({ profile: hy, logs: lastWeek }, { body: { sex: 'male', age: 30, heightCm: 180, weightKg: 88, goalKg: 82 } }, rtDay)
   ok('retarget: a body goal changes no training', body.preview.same && body.preview.lines.join() === SAME && !('retarget' in body.patch) && !body.resetWeek, body)
   ok('old saves: no retarget record, planFor returns the same profile', planFor(hy, W) === hy && rampCap(hy, W, 'run') === null && setCuts(hy, W) === null)
   ok('rampOf: small rises and decreases apply at once; a 5x jump starts at half and takes 3 weeks', rampOf(100, 115) === null && rampOf(100, 80) === null
     && (() => { const r = rampOf(30, 157)!; return r.ref === 79 && r.weeks === 3 && r.rate <= 1.2 && Math.abs(r.ref * r.rate ** 4 - 157) < 2 })(), rampOf(30, 157))
-  ok('retargetPreview equals retarget().preview', JSON.stringify(retargetPreview(S, { priority: 'run' }, today)) === JSON.stringify(toRun.preview))
+  ok('retargetPreview equals retarget().preview', JSON.stringify(retargetPreview(S, { priority: 'run' }, rtDay)) === JSON.stringify(toRun.preview))
 }
 
 // ---------------------------------------------------------------- v1.8 onboarding: body units, source answers

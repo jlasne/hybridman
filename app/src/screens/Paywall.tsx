@@ -1,19 +1,19 @@
-// Paywall v2 (docs/paywall.md). One screen: Diogo's photo, the member's plan built from the numbers she just typed, what
-// happens next, then a sticky sheet with the 2 plans, the one lime button, the fine print and the skip. Built and
+// Paywall v3 (docs/paywall.md). One screen that sells her finish line: Diogo's photo, her goal and date as the headline,
+// a goal card (a line from Today to the goal, her numbers now -> projected), the plan mechanics in one quiet line, then a
+// sticky sheet with the 2 plans, the one lime button, the fine print and the skip. Built and
 // skippable: billing is a stub (billing.ts), so "Continue free for now" passes it and is recorded (AppState.paywall).
-// Sign-up (why 'signup'): opens after the numbers guide's last answer, so the proof card shows her own maxes and the loads
-// they produce. App open (why 'open'): the same frame, compact, with the safety tools.
+// Sign-up (why 'signup'): opens after the numbers guide's last answer, so the projections start from the maxes she just
+// typed. App open (why 'open'): the same frame, compact, with the safety tools.
 // Google Play: the billed amount is the big price, the monthly equivalent is small and white, the fine print follows the
 // chosen plan. No fake reviews, ratings, member counts, timers, scarcity or trial: every number is the member's own.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon, Sheet, haptic } from '../ui/kit'
 import { useStore } from '../store'
 import { leaveApp, useBack } from '../back'
-import { fmtDay, fmtDur, iso, todayLocal } from '../engine/dates'
-import { outcome, weeksDays, type FirstRow, type Outcome } from '../engine/outcome'
-import { dayCol, finePrint, subLine, timelineNodes, titleParts, type Seg, type TimeNode } from '../engine/paywallCopy'
+import { fmtDay, iso, parseIso, todayLocal } from '../engine/dates'
+import { dream, outcome, weeksDays, type Dream, type Outcome } from '../engine/outcome'
+import { builtLine, dayCol, finePrint, subLine, type Seg } from '../engine/paywallCopy'
 import { deleteBodyPatch, fuelTarget } from '../engine/fuel'
-import { fmtWeight, kgToLb, unitsOf } from '../engine/units'
 import { saveBackup } from '../native'
 import { openSupport, supportAvailable } from '../support'
 import {
@@ -35,7 +35,6 @@ const COACH_PHOTO = '/media/diogo-coach.jpg'
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const I = (i: number): CSSProperties => ({ ['--i' as string]: i })
-const reducedMotion = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return false } }
 const Segs = ({ segs }: { segs: Seg[] }) => <>{segs.map((x, i) => (x.b ? <b key={i}>{x.t}</b> : <span key={i}>{x.t}</span>))}</>
 
 export default function Paywall({ why, onDone }: { why: Why; onDone: (how: PaywallExit) => void }) {
@@ -120,12 +119,13 @@ export default function Paywall({ why, onDone }: { why: Why; onDone: (how: Paywa
 
   if (!o) return null
   const open = why === 'open'
+  const rows3 = !open && dream(s, o, today).rows.length >= 3
   const cta = busy ? 'Opening Google Play' : live && !loaded ? (slow ? 'Try again' : 'Loading prices') : soon ? 'Continue free for now' : 'Start my plan'
   const shownNote = note ?? (live && !loaded && slow ? 'Prices did not load. Check your connection.' : null)
   const fine = live && !loaded ? null : !live && soon ? null : finePrint(live, PAYWALL_SKIPPABLE, renewLine(chosen))
 
   return (
-    <div className={`pwl ${open ? 'open' : 'signup'}`} role="dialog" aria-modal="true" aria-label="Your plan">
+    <div className={`pwl ${open ? 'open' : 'signup'}${rows3 ? ' rows3' : ''}`} role="dialog" aria-modal="true" aria-label="Your plan">
       <div className={`pwl-top ${scrolled ? 'on' : ''}`} aria-hidden="true" />
       <div className="pwl-scroll" onScroll={(e) => { const y = e.currentTarget.scrollTop > (open ? 110 : 190); if (y !== scrolled) setScrolled(y) }}>
         <div className="pwl-hero" aria-hidden="true">
@@ -194,36 +194,67 @@ function PlanTile({ p, on, onPick, badge, loading }: { p: Product; on: boolean; 
 }
 
 // ---------------------------------------------------------------- pieces
-/** A number that counts up once (900 ms, ease-out cubic, from 300 ms). Reduced motion: the final value at once. */
-function CountUp({ to, dec = 0 }: { to: number; dec?: number }) {
-  const [v, setV] = useState(() => (reducedMotion() ? to : 0))
-  useEffect(() => {
-    if (reducedMotion()) { setV(to); return }
-    let raf = 0
-    const t0 = performance.now() + 300
-    const tick = (t: number) => {
-      const k = Math.min(1, Math.max(0, (t - t0) / 900))
-      setV(to * (1 - Math.pow(1 - k, 3)))
-      if (k < 1) raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [to])
-  return <>{v.toFixed(dec)}</>
+/** The line's shape: fast early, slower later (the projection's diminishing gains), or straight for a steady pace
+ *  (the nutrition engine's weight pace, sessions done). */
+const ease = (x: number) => (1 - Math.exp(-2.6 * x)) / (1 - Math.exp(-2.6))
+const GW = 300, GH = 80, GX0 = 8, GX1 = 286, GY_LO = 66, GY_HI = 18
+
+/** The goal card: a line from Today to the goal's flag, then her goal metrics, now -> goal. */
+function DreamCard({ d, i0, compact }: { d: Dream; i0: number; compact?: boolean }) {
+  const N = 28
+  const pts = Array.from({ length: N }, (_, i) => {
+    const x = i / (N - 1), k = d.curve === 'straight' ? x : ease(x)
+    return { x: GX0 + x * (GX1 - GX0), y: d.dir === 'up' ? GY_LO - k * (GY_LO - GY_HI) : GY_HI + k * (GY_LO - GY_HI) }
+  })
+  const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ')
+  const area = `${line} L${GX1} ${GH} L${GX0} ${GH} Z`
+  const a = pts[0], b = pts[N - 1]
+  const pct = (p: { x: number; y: number }): CSSProperties => ({ left: `${(p.x / GW) * 100}%`, top: `${(p.y / GH) * 100}%` })
+  const endTxt = d.em
+  return (
+    <section className={`pwl-card pwl-dream pwl-rise ${compact ? 'compact' : ''}`} style={I(i0)} aria-label={`Today to ${d.goal}, ${endTxt}`}>
+      <div className={`pwl-graph ${d.dir}`} aria-hidden="true">
+        <svg viewBox={`0 0 ${GW} ${GH}`} preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="pwl-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="var(--cyan)" stopOpacity=".28" />
+              <stop offset="1" stopColor="var(--cyan)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <path className="area" d={area} fill="url(#pwl-fill)" />
+          <path className="line" d={line} pathLength={1} />
+        </svg>
+        <span className="start" style={pct(a)} />
+        <span className="end" style={pct(b)}><Icon n={d.icon} s={12} /></span>
+        <span className={`goal ${d.dir}`} style={pct(b)}>{d.goal}</span>
+      </div>
+      <div className="pwl-axis" aria-hidden="true"><span>Today</span><b>{endTxt}</b></div>
+      {d.rows.length > 0 && (
+        <ul className="pwl-rows">
+          {d.rows.map((r) => (
+            <li key={r.key}>
+              <span className="l"><span className="t">{r.label}</span><span className="s">{r.tag}</span></span>
+              <span className="v">
+                <span className="n"><span className="now">{r.now}</span><Icon n="chevron" s={12} /><b>{r.goal}</b>{r.unit && <small> {r.unit}</small>}</span>
+                {r.alt && <span className="alt">{r.alt}</span>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.projected && <p className="pwl-foot">{compact ? 'Projected from your own numbers.' : <>Projected at the plan&apos;s pace, from your own numbers.</>}</p>}
+    </section>
+  )
 }
 
-function Title({ o, className = '' }: { o: Outcome; className?: string }) {
-  const t = titleParts(o)
-  return <h1 className={`pwl-h1 ${className}`}>{t.lead} <em>{t.em}</em></h1>
+function Title({ d, className = '' }: { d: Dream; className?: string }) {
+  return <h1 className={`pwl-h1 ${d.lead.length + d.em.length > 34 ? 'long' : ''} ${className}`}>{d.lead} <em>{d.em}</em></h1>
 }
 
-/** The goal-weight line, only when the nutrition safety rules allow it (spec rule 6): a target with a goal month, not
- *  excluded, no helpline. */
-function goalLine(s: St, today: string): string | null {
-  const f = fuelTarget(s, today)
-  const goal = s.profile?.body?.goalKg
-  if (!f || !goal || f.target.excluded || f.target.helpline || !f.target.goalMonth) return null
-  return `Goal ${fmtWeight(goal, unitsOf(s.profile))}. Plan pace: about ${f.target.goalMonth}. A plan estimate.`
+/** The quiet proof line: the plan mechanics, then where the numbers come from. */
+function proofLine(o: Outcome, p: NonNullable<St['profile']>): Seg[] {
+  if (o.shape !== 'block') return subLine(o, p)
+  return [{ t: `${o.perWeek}`, b: true }, { t: ` session${o.perWeek === 1 ? '' : 's'} a week, deloads planned. ` }, ...builtLine(p)]
 }
 
 /** The third "Included" line, by the nutrition gates (spec rule 15). */
@@ -235,81 +266,19 @@ function fuelTick(s: St, today: string): ReactNode {
   return 'Daily calories and protein, from your goal'
 }
 
-/** "What happens next": a vertical track, one node a step. The track draws when it comes into view. */
-function Timeline({ nodes, goal, title, i0 }: { nodes: TimeNode[]; goal?: string | null; title: string; i0: number }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [seen, setSeen] = useState(() => reducedMotion())
-  useEffect(() => {
-    if (seen || !ref.current) return
-    if (typeof IntersectionObserver === 'undefined') { setSeen(true); return }
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect() } }, { threshold: 0.2 })
-    io.observe(ref.current)
-    return () => io.disconnect()
-  }, [seen])
-  return (
-    <section className="pwl-card pwl-next pwl-rise" style={I(i0)} aria-label={title}>
-      <h2 className="pwl-card-h"><span>{title}</span></h2>
-      <div ref={ref} className={`pwl-tl ${seen ? 'in' : ''}`}>
-        <ol>
-          {nodes.map((n, i) => (
-            <li key={n.key} className={`pwl-node ${n.kind}`} style={I(i)}>
-              <span className="when">{n.when}</span>
-              <span className="dot" aria-hidden="true">{n.kind === 'end' && <Icon n="flag" s={11} />}</span>
-              <span className="what"><Segs segs={n.text} /></span>
-            </li>
-          ))}
-        </ol>
-      </div>
-      {goal && <p className="pwl-goal"><Icon n="target" s={14} />{goal}</p>}
-    </section>
-  )
-}
-
-/** One row of the proof card: what she gave, and what it sets for her week. Every row says its day. Loads stay in kg,
- *  the lifting unit of the guide and the workout; an lb member also sees her own unit, as in the guide. */
-function ProofRow({ r, today, proof, lb }: { r: FirstRow; today: string; proof: boolean; lb: boolean }) {
-  const run = r.kind === 'run'
-  const num = r.value != null && r.kind === 'strength' ? Number(r.value) : null
-  const showVal = proof && r.value != null && !!r.best
-  const day = cap(dayCol(r.date, today))
-  const sub = showVal ? `${r.best}${lb && num != null ? ` · load ${kgToLb(num)} lb` : ''}` : `${day} · about ${fmtDur(r.minutes)}`
-  return (
-    <div className={`pwl-prow ${run ? 'run' : ''}`}>
-      <span className="txt">
-        <span className="t">{showVal ? r.name : r.session}</span>
-        <span className="s">{sub}</span>
-      </span>
-      {showVal && (
-        <span className="v">
-          <span className="n">{num != null ? <CountUp to={num} dec={Number.isInteger(num) ? 0 : 1} /> : r.value}<small>{run ? ' /km' : r.perHand ? ' kg / hand' : ' kg'}</small></span>
-          <span className="x">{run ? `${day} · ${fmtDur(r.minutes)}` : `${day} · ${r.reps}`}</span>
-        </span>
-      )}
-    </div>
-  )
-}
-
 // ---------------------------------------------------------------- sign-up body
 function SignupBody({ o, s, today }: { o: Outcome; s: St; today: string }) {
   const p = s.profile!
-  const rows = o.first.filter((r) => p.mode !== 'strength' || r.kind === 'strength')
-  const proof = rows.some((r) => r.best && r.value != null)
-  const shown = proof ? rows.filter((r) => r.best && r.value != null) : rows
+  const d = useMemo(() => dream(s, o, today), [o, s.nutrition, today]) // eslint-disable-line
   return (
     <>
       <header className="pwl-head">
-        <span className="pwl-eyebrow pwl-rise" style={I(0)}>Your plan is ready</span>
-        <span className="pwl-rise" style={I(1)}><Title o={o} /></span>
-        <p className="pwl-sub pwl-rise" style={I(2)}><Segs segs={subLine(o, p)} /></p>
+        <span className="pwl-eyebrow pwl-rise" style={I(0)}>{d.eyebrow}</span>
+        <span className="pwl-rise" style={I(1)}><Title d={d} /></span>
+        <p className="pwl-sub pwl-rise" style={I(2)}><Segs segs={d.sub} /></p>
       </header>
-      {shown.length > 0 && (
-        <section className="pwl-card pwl-proof pwl-rise" style={I(3)} aria-label={proof ? 'Built from your numbers' : 'Your first week'}>
-          <h2 className="pwl-card-h"><span>{proof ? 'Built from your numbers' : 'Your first week'}</span>{proof && <span className="m">Next 7 days</span>}</h2>
-          {shown.map((r, i) => <ProofRow key={r.date + r.session + i} r={r} today={today} proof={proof} lb={unitsOf(p).weight === 'lb'} />)}
-          {!proof && <p className="pwl-proof-f">You find your load in set 1. The coach takes it from there.</p>}
-        </section>
-      )}
-      <Timeline nodes={timelineNodes(o, today, 'signup', fmtDur)} goal={goalLine(s, today)} title="What happens next" i0={4} />
+      <DreamCard d={d} i0={3} />
+      <p className="pwl-proof pwl-rise" style={I(4)}><Segs segs={proofLine(o, p)} /></p>
       <ul className="pwl-incl pwl-rise" style={I(5)} aria-label="Included">
         <li><span className="ck"><Icon n="check" s={12} /></span><span>Loads and paces adjust after every session you log</span></li>
         <li><span className="ck"><Icon n="check" s={12} /></span><span>{o.hasTaper ? 'Deloads and the taper, planned for you' : 'Deloads, planned for you'}</span></li>
@@ -322,18 +291,20 @@ function SignupBody({ o, s, today }: { o: Outcome; s: St; today: string }) {
 // ---------------------------------------------------------------- app-open body
 function OpenBody({ o, s, today, onExport, onDelete, onHelp }: { o: Outcome; s: St; today: string; onExport: () => void; onDelete: (() => void) | null; onHelp: (() => void) | null }) {
   const n = o.next
-  const to = o.shape === 'block' ? `the end of block ${o.block}` : o.label
+  const d = useMemo(() => dream(s, o, today), [o, s.nutrition, today]) // eslint-disable-line
   const logged = s.logs.length
+  const dated = d.shape === 'race' || d.shape === 'meet' || d.shape === 'target'
+  const left = Math.max(0, Math.round((parseIso(d.end).getTime() - parseIso(today).getTime()) / 86400000))
   return (
     <>
       <header className="pwl-head">
         <span className="pwl-eyebrow pwl-rise" style={I(0)}>{fmtDay(today)} · Your plan is saved</span>
-        <span className="pwl-rise" style={I(1)}><h1 className="pwl-h1">{o.name ? `${o.name}, ` : ''}{plural(o.sessions, 'session')} to <em>{titleParts(o).em}</em></h1></span>
+        <span className="pwl-rise" style={I(1)}><Title d={d} /></span>
         <p className="pwl-sub pwl-rise" style={I(2)}>
-          <b>{cap(weeksDays(Math.max(0, o.daysLeft)))}</b> to {to}.{n ? <> Next session {dayCol(n.date, today).toLowerCase() === 'today' ? 'today' : dayCol(n.date, today)}: <b>{n.title}</b>.</> : null}
+          {dated && (left === 0 ? <><b>Today</b> is the day.</> : <><b>{cap(weeksDays(left))}</b> to go.</>)}{n ? <>{dated ? ' ' : ''}Next session {dayCol(n.date, today).toLowerCase() === 'today' ? 'today' : dayCol(n.date, today)}: <b>{n.title}</b>.</> : null}
         </p>
       </header>
-      <Timeline nodes={timelineNodes(o, today, 'open', fmtDur)} title="Your plan" i0={3} />
+      <DreamCard d={d} i0={3} compact />
       <p className="pwl-kept pwl-rise" style={I(4)}>{logged > 0 ? <>Your plan and your <b>{plural(logged, 'logged session')}</b> are kept.</> : 'Your plan is kept.'}</p>
       <div className="pwl-safe pwl-rise" style={I(5)}>
         <button onClick={onExport}><Icon n="download" s={14} />Export backup</button>
