@@ -1693,6 +1693,7 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   const k225 = loadOnStep(loadFrom(225, 'lb'), 'kg', 2.5)
   ok('switch on the spot: 225 lb typed reads 102.5 kg, and 225 lb again', k225 === 102.5 && loadIn(loadOnStep(k225, 'lb', 5), 'lb') === 225, k225)
   const l100 = loadOnStep(100, 'lb', 5)
+  ok('best lift switch is exact: 100 kg stays 100 kg stored, reads 220.5 lb, then 100 kg again', lIn11(100, 'lb') === 220.5 && lIn11(100, 'kg') === 100 && lIn11(lFrom11(225, 'lb'), 'lb') === 225)
   ok('switch on the spot: 100 kg typed reads 220 lb, and 100 kg again', loadIn(l100, 'lb') === 220 && loadOnStep(l100, 'kg', 2.5) === 100)
   ok('switch on the spot: a kg load never shows more than 1 decimal after a switch (5 to 600 lb)', Array.from({ length: 120 }, (_, i) => 5 + i * 5).every((lb) => { const x = loadIn(loadOnStep(loadFrom(lb, 'lb'), 'kg', 2.5), 'kg'); return Math.abs(x * 10 - Math.round(x * 10)) < 1e-9 }))
   // Workout: the sets not done yet move onto the plates of the new unit (190 lb = 86.18 kg reads 85 kg)

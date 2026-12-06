@@ -8,7 +8,7 @@ import { byId, isPerHand, type Exercise } from '../data/exercises'
 import { iso, todayLocal } from '../engine/dates'
 import { suggest } from '../engine/progress'
 import type { MaxEntry, PlannedSession } from '../engine/types'
-import { fmtLoad, loadFrom, loadIn, loadOnStep, loadUnitOf, type LoadUnit } from '../engine/units'
+import { fmtLoad, loadFrom, loadIn, loadUnitOf, type LoadUnit } from '../engine/units'
 import { useStore } from '../store'
 import { Icon, haptic } from './kit'
 import { UnitChip } from './UnitChip'
@@ -127,7 +127,7 @@ export function MaxAsk({ session, ids }: { session: PlannedSession; ids: string[
               <div className="row gap-12">
                 <KgStepper value={v.w == null ? null : loadIn(v.w, lu)} step={step} first={anchor(ex, lu)} max={LOAD_MAX[lu]} label={`${ex.name} weight`} onChange={(w) => put(id, { w: w == null ? null : loadFrom(w, lu) })} />
                 {perHand && <span className="small muted">/ hand</span>}
-                <UnitChip dim="load" onSwitch={(nu) => { if (v.w != null) put(id, { w: loadOnStep(v.w, nu, kgStep(ex, nu)) }) }} />
+                <UnitChip dim="load" />
               </div>
               <div className="row gap-8" role="group" aria-label={`${ex.name} reps`}>
                 {REPS.map((n) => (
