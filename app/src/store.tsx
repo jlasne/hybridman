@@ -6,6 +6,8 @@ import { zones } from './engine/hr'
 import { applyFuel, migrateFuel, startNutrition, type FuelPatch } from './engine/fuel'
 import { applySched, formedFlag, localStamp, onRestore, recordDeliveries, recordOpen, recordSessionStart, recordTap, toScheduled, type Nudge } from './engine/nudge'
 import { dropDraft, putDraft, removeLog, type SessionDraft } from './engine/draft'
+import { keepUnitsNote, migrateUnits } from './engine/units'
+import { migrateMetricLabels } from './engine/metrics'
 import type { AppState, Log, Profile, WeekOverride, SessionId, ExerciseLog, TrackedMetric, MetricEntry, NutritionData } from './engine/types'
 
 const KEY = 'hybridman.v1'
@@ -51,7 +53,9 @@ function reducer(s: AppState, a: Action): AppState {
     case 'seen': return s.weeks[a.w] ? { ...s, weeks: { ...s.weeks, [a.w]: { ...s.weeks[a.w], seen: true } } } : s
     case 'skip': return { ...s, skipped: { ...s.skipped, [a.key]: true } }
     // a restored backup or the demo: nothing of the old schedule counts, so no comeback message fires (nudge.ts onRestore)
-    case 'replace': return { ...a.s, nudge: onRestore(a.s.nudge, localStamp(new Date())) }
+    // an old backup gets the same one-time upgrades as an old save (units, race names)
+    // a units notice she already closed stays closed after an older backup
+    case 'replace': return keepUnitsNote(s, upgrade({ ...a.s, nudge: onRestore(a.s.nudge, localStamp(new Date())) }))
     case 'metrics': return { ...s, metrics: a.m }
     case 'entry': return { ...s, entries: [...(s.entries ?? []), a.e] }
     case 'entryDel': return { ...s, entries: (s.entries ?? []).filter((e) => e.id !== a.id) }
@@ -71,10 +75,14 @@ function reducer(s: AppState, a: Action): AppState {
   }
 }
 
+/** v1.8 beta 10, on every load and restored backup, idempotent: an old save gets the load and distance units of its body
+ *  units (engine/units.ts migrateUnits) and the race names ("5 km time" -> "5K time", engine/metrics.ts). */
+export const upgrade = (s: AppState): AppState => migrateMetricLabels(migrateUnits(s))
+
 function load(): AppState {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return migrateFuel({ ...EMPTY, ...JSON.parse(raw) }, iso(todayLocal())) // dates a v1.7 preview goal (engine/fuel.ts)
+    if (raw) return upgrade(migrateFuel({ ...EMPTY, ...JSON.parse(raw) }, iso(todayLocal()))) // dates a v1.7 preview goal (engine/fuel.ts)
   } catch { /* first launch */ }
   return EMPTY
 }

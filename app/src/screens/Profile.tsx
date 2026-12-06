@@ -20,7 +20,7 @@ import { ampm, usTimes } from '../ui/coachText'
 import { GLOSSARY } from '../data/glossary'
 import { fmtDate, parseIso } from '../engine/dates'
 import { SAME } from '../engine/target'
-import { IMPERIAL, METRIC, cmToIn, fmtPaceU, fmtFtIn, inToCm, kgToLb, lbToKg, systemOf, unitsOf } from '../engine/units'
+import { IMPERIAL, METRIC, cmToIn, fmtPaceU, fmtFtIn, inToCm, kgToLb, lbToKg, systemOf, unitsOf, UNITS_NOTE } from '../engine/units'
 import { GoalSheet, bodyDir, focusLabel, type GoalKind } from '../ui/GoalSheet'
 import './profile.css'
 
@@ -110,7 +110,8 @@ export default function Profile() {
   // Units (engine/units.ts): Metric or Imperial in one tap, then each dimension on its own (height, body weight, lifting
   // loads, distance and pace). Storage stays metric: every screen reads the profile, so a change shows everywhere at once.
   const un = unitsOf(p)
-  const setUnits = (x: Partial<Units>) => { haptic.pick(); d({ t: 'patch', p: { units: { ...un, ...x } } }) }
+  // a units choice of her own retires the one-time units notice on Today (it never comes back on a later switch)
+  const setUnits = (x: Partial<Units>) => { haptic.pick(); d({ t: 'patch', p: { units: { ...un, ...x } } }); d({ t: 'dismiss', key: UNITS_NOTE }) }
   const sys = systemOf(un)
   const lb = un.weight === 'lb', ftin = un.height === 'ftin'
   const dir = bodyDir(p.body)

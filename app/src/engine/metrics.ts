@@ -14,6 +14,37 @@ export const RACES: { km: number; label: string }[] = [
   { km: 5, label: '5K' }, { km: 10, label: '10K' }, { km: 21.1, label: 'Half marathon' }, { km: 42.2, label: 'Marathon' },
 ]
 
+/** The name of a race distance typed in km: 5 -> "5K", 10 -> "10K", 21.1 -> "Half marathon", 42.2 -> "Marathon", else
+ *  null (15 km, 8 km keep "15 km"). Miles have no race name here: "3 mi" stays "3 mi". */
+export function raceName(v: number, du: DistUnit = 'km'): string | null {
+  if (du !== 'km') return null
+  const near = (x: number, d = 0.05) => Math.abs(v - x) <= d
+  return near(5) ? '5K' : near(10) ? '10K' : near(21.1, 0.1) ? 'Half marathon' : near(42.2, 0.1) ? 'Marathon' : null
+}
+/** The label of a race metric for a distance she typed: "5K time", "15 km time", "3 mi time". */
+export const raceLabel = (v: number, du: DistUnit = 'km') => `${raceName(v, du) ?? `${v} ${du}`} time`
+
+/** v1.8 beta 10: a race metric saved before the race names ("5 km time", "10 km time", the default and the custom ones)
+ *  reads "5K time", "10K time" (also "21.1 km time" -> "Half marathon time", "42.2 km time" -> "Marathon time"). Only
+ *  race metrics whose label is exactly the old "N km time" (and the copy of it a starred metric keeps in profile.focus);
+ *  any other label is hers and stays. Idempotent: nothing to rename returns the same state. */
+export function migrateMetricLabels<S extends { metrics?: TrackedMetric[]; profile?: Profile | null }>(s: S): S {
+  const renamed = (label: unknown): string | null => {
+    const hit = typeof label === 'string' ? /^(\d+(?:\.\d+)?) km time$/.exec(label.trim()) : null
+    const name = hit ? raceName(Number(hit[1])) : null
+    return name ? `${name} time` : null
+  }
+  let out = s
+  if (Array.isArray(s.metrics) && s.metrics.some((m) => m?.kind === 'race' && renamed(m.label))) {
+    out = { ...out, metrics: s.metrics.map((m) => (m?.kind === 'race' && renamed(m.label) ? { ...m, label: renamed(m.label)! } : m)) }
+  }
+  const focus = s.profile?.focus
+  if (Array.isArray(focus) && focus.some((f) => f?.kind === 'run' && renamed(f.label))) {
+    out = { ...out, profile: { ...s.profile!, focus: focus.map((f) => (f?.kind === 'run' && renamed(f.label) ? { ...f, label: renamed(f.label)! } : f)) } }
+  }
+  return out
+}
+
 const uid = () => Math.random().toString(36).slice(2, 9)
 
 export function defaultMetrics(p: Profile): TrackedMetric[] {

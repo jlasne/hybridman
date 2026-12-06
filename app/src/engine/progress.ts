@@ -5,7 +5,7 @@ import { zoneLabel } from './coach'
 import { lc } from './dates'
 import { blockNum, DELOAD, deloadWeek } from './plan'
 import type { ExerciseLog, Log, PlannedExercise, PlannedSession, Profile, StrengthLog } from './types'
-import { ADDED_STEP_OF, BAR, fmtLoad, fmtMax, gridOf, LB_PER_KG, loadFrom, loadNum, loadUnitOf, offKg, START_LOADS, type LoadGrid, type LoadUnit } from './units'
+import { ADDED_STEP_OF, BAR, fmtLoad, fmtMax, gridOf, isDumbbellMove, LB_PER_KG, loadFrom, loadNum, loadUnitOf, offKg, START_LOADS, type LoadGrid, type LoadUnit } from './units'
 
 export type Tag = 'up' | 'hold' | 'reps' | 'down' | 'calibrate' | 'start' | 'deload' | 'return' | 'protect'
 
@@ -322,6 +322,10 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   // The same load shown again, on her unit's plates: a load logged in the other unit (kg history read in lb, or a lb
   // load read in kg) rounds to the nearest real plate. Comparisons below stay on the raw lastW.
   const lastShow = g.snap(lastW)
+  // The load named in the copy. A lb dumbbell logged off the rack (kg history) names what she lifted ("33 lb"), and the
+  // hold says which dumbbell to take instead of "Same weight".
+  const lastSaid = g.say ? g.say(lastW) : g.fmt(lastShow)
+  const sameW = lastSaid === g.fmt(lastShow) ? 'Same weight' : `${g.fmt(lastShow)}, the closest dumbbell`
   if (pe.pain) {
     const w = g.round(lastW * 0.8)
     return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${g.fmt(w)}, 20% under your last ${g.fmt(lastW)}. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
@@ -346,25 +350,27 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     return { weight: w >= lastW ? lastShow : w, reps: pe.repMin, sets: pe.sets, tag: 'deload', why: `Deload: ${what}, half the sets. ${DELOAD_EFFORT}` }
   }
   if (allAtMax && rpe <= 8.5 && pe.hold) {
-    return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Lighter day: you earned ${g.stepText}, but you said you feel off today. Same ${g.fmt(lastShow)}, the increase waits for your next session.` }
+    return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Lighter day: you earned ${g.upText(lastW)}, but you said you feel off today. ${sameW === 'Same weight' ? `Same ${g.fmt(lastShow)}` : sameW}, the increase waits for your next session.` }
   }
   if (allAtMax && rpe <= 8.5) {
     const w = g.add(lastW)
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `${g.stepText}: you hit ${atW.length} × ${pe.repMax} at ${g.fmt(lastW)} last time, at RPE ${rpe}. Time to go heavier.` }
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `${g.upText(lastW)}: you hit ${atW.length} × ${pe.repMax} at ${lastSaid} last time, at RPE ${rpe}. Time to go heavier.` }
   }
   if (allAtMax) {
-    return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Same weight: all reps done at ${g.fmt(lastShow)}, but RPE ${rpe} was close to max. Own it once more before adding load.` }
+    return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `${sameW}: all reps done at ${lastSaid}, but RPE ${rpe} was close to max. Own it once more before adding load.` }
   }
   if (belowMin >= 2 || (belowMin >= 1 && rpe >= 9.5)) {
     // One bad day is noise: the load only drops after 2 missed sessions in a row at the same weight
     const prev = hist[hist.length - 2]?.log
     const prevMissed = prev && Math.max(...prev.sets.filter((s) => s.done).map((s) => s.w)) === lastW && prev.sets.filter((s) => s.done && s.w === lastW && s.r < pe.repMin).length >= 1
-    if (!prevMissed) return { weight: lastShow, reps: pe.repMin, sets: pe.sets, tag: 'hold', why: `Tough day last time: ${repsList(last)} at ${g.fmt(lastShow)}. Same weight, aim for ${pe.repMin} reps on every set. If it happens twice in a row, the load drops 5%.` }
-    const w = g.round(lastW * 0.95)
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'down', why: `−5% to ${g.fmt(w)}: ${belowMin} set${belowMin > 1 ? 's' : ''} fell under ${pe.repMin} reps at RPE ${rpe}. A small step back to rebuild clean reps.` }
+    if (!prevMissed) return { weight: lastShow, reps: pe.repMin, sets: pe.sets, tag: 'hold', why: `Tough day last time: ${repsList(last)} at ${lastSaid}. ${sameW}, aim for ${pe.repMin} reps on every set. If it happens twice in a row, ${u === 'lb' && isDumbbellMove(ex) ? 'you go one dumbbell down' : 'the load drops 5%'}.` }
+    // Dumbbells in lb: 5% of a 20 lb dumbbell is no dumbbell at all, so the step back is the next dumbbell down at least
+    const rack = u === 'lb' && isDumbbellMove(ex)
+    const w = rack ? Math.min(g.round(lastW * 0.95), g.down(lastW)) : g.round(lastW * 0.95)
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'down', why: `${rack ? `One dumbbell down` : '−5%'} to ${g.fmt(w)}: ${belowMin} set${belowMin > 1 ? 's' : ''} fell under ${pe.repMin} reps at RPE ${rpe}. A small step back to rebuild clean reps.` }
   }
   const t = Math.min(pe.repMax, minReps + 1)
-  return { weight: lastShow, reps: t, sets: pe.sets, tag: 'reps', why: `Same weight, chase reps: last time ${repsList(last)} at ${g.fmt(lastShow)}. Reach ${pe.repMax} on every set and the load goes up.` }
+  return { weight: lastShow, reps: t, sets: pe.sets, tag: 'reps', why: `${sameW}, chase reps: last time ${repsList(last)} at ${lastSaid}. Reach ${pe.repMax} on every set and the load goes up.` }
 }
 
 /** A pull-up or dip with a load on the belt. First time: from her added-load max (addedStart). After a session with added

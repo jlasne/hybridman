@@ -10,7 +10,7 @@ import { EXERCISES, byId } from '../data/exercises'
 import { history, knownMax } from '../engine/progress'
 import { addDays, dateOf, fmtClock, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
 import { planFor, program, sessionsFor, targetLift, targetWeek, weekFocus, weekPlan } from '../engine/plan'
-import { RACES, best, better, defaultMetrics, fiveKFrom, fmtDelta, fmtValue, isAuto, newEntry, newMetric, parseTime, series, unitOf } from '../engine/metrics'
+import { RACES, best, better, defaultMetrics, fiveKFrom, fmtDelta, fmtValue, isAuto, newEntry, newMetric, parseTime, raceLabel, series, unitOf } from '../engine/metrics'
 import { RACE_FAMILY, RACE_LABEL, RACE_TRAINS, TARGET_LABEL, daysBetween } from '../engine/coach'
 import { SAME, countdown, pendingRace, targetEffect, type Anchor, type Countdown } from '../engine/target'
 import { mainLifts, upcomingSessions } from '../engine/guide'
@@ -556,7 +556,7 @@ function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: 
       <div className="stack gap-12">
         <h3 className="display d-m">Other distance</h3>
         <div className="row between"><span className="muted">Distance ({du})</span><div style={{ width: 160 }}><Stepper value={raceKm} step={1} decimals={1} onChange={setRaceKm} /></div></div>
-        <button className="btn lime" disabled={!raceKm} onClick={() => onAdd(newMetric({ kind: 'race', label: `${raceKm} ${du} time`, distanceKm: distFrom(raceKm!, du) }))}>Add</button>
+        <button className="btn lime" disabled={!raceKm} onClick={() => onAdd(newMetric({ kind: 'race', label: raceLabel(raceKm!, du), distanceKm: distFrom(raceKm!, du) }))}>Add</button>
       </div>
     )
   }

@@ -25,7 +25,7 @@ import { askReminderPermission, daysSince, DEFAULT_REMINDERS, native, notifPermi
 import { weekReview } from '../engine/review'
 import { openSupport, supportAvailable, useSupportUnread } from '../support'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
-import { distNum, distUnitOf } from '../engine/units'
+import { distNum, distUnitOf, unitsNoteText, unitsOf, UNITS_NOTE } from '../engine/units'
 import { useBack } from '../back'
 import './today.css'
 
@@ -41,7 +41,7 @@ const away = (days: number, weeks: number) => (days >= 14 ? `${weeks} weeks` : `
 /** "2,650": en-US grouping, as the fuel card. */
 const fmtN = (n: number) => n.toLocaleString('en-US')
 
-export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s: PlannedSession, resume?: boolean) => void; onProfile: () => void; onDashboard?: (card: DashCard) => void }) {
+export default function Today({ onStart, onProfile, onUnits, onDashboard }: { onStart: (s: PlannedSession, resume?: boolean) => void; onProfile: () => void; onUnits?: () => void; onDashboard?: (card: DashCard) => void }) {
   const { s, d } = useStore()
   const p = s.profile!
   const w = currentWeek(p)
@@ -161,8 +161,11 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
   const monthKey = `backup:${todayIso.slice(0, 7)}`
   const age = daysSince(s.lastBackup)
   const askBackup = s.logs.length >= 6 && (age == null || age > 30) && !s.dismissed?.[monthKey]
+  // v1.8 beta 10: an old save given lb loads or miles (engine/units.ts migrateUnits) says so once, first, until closed
+  const unitsLine = s.unitsNote && !s.dismissed?.[UNITS_NOTE] ? unitsNoteText(unitsOf(p), p.mode) : null
+  const closeUnits = () => { haptic.tap(); d({ t: 'dismiss', key: UNITS_NOTE }) }
   // One message at a time, most important first
-  const prompt = ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
+  const prompt = unitsLine ? 'units' : ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
   /** "Today", "Tomorrow", else "Thu, Dec 10". */
   const when = (x: PlannedSession) => (x.day == null ? '' : x.week === w && x.day === tIdx ? 'Today' : x.week * 7 + x.day === w * 7 + tIdx + 1 ? 'Tomorrow' : fmtDay(dateOf(p.startDate, x.week, x.day)))
   const open = (x: PlannedSession) => { haptic.tap(); setPreview(x) }
@@ -255,6 +258,10 @@ export default function Today({ onStart, onProfile, onDashboard }: { onStart: (s
         </div>
 
         {/* One prompt at a time, one line each: the full text opens in a sheet */}
+        {prompt === 'units' && unitsLine && (
+          <Banner icon="profile" t={unitsLine} sub="Change it in Profile > Units." onOpen={() => { closeUnits(); (onUnits ?? onProfile)() }}
+            onClose={closeUnits} closeLabel="Got it" />
+        )}
         {prompt === 'adjusted' && (
           <Banner icon="calendar" t="Your week, adjusted" sub={ov!.note} onOpen={() => { haptic.tap(); setNoteOpen('adjusted') }}
             onClose={() => { haptic.tap(); d({ t: 'seen', w }) }} closeLabel="Got it" />

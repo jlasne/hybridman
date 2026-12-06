@@ -50,19 +50,52 @@ export function defaultUnits(lang?: string): AllUnits {
 
 /** The units a member picked, every dimension filled. Body: a save from before v1.8 with body numbers keeps cm and kg
  *  (v1.7 asked them first); the region default is only for a member with no units and no body yet. Loads and distance:
- *  a saved profile without them (every save from before the imperial pass) keeps kg and km, the units she has been
- *  training in, whatever her region. New sign-ups write all 4 (onboarding). No profile at all: the region. */
+ *  a saved profile with body units but no load or distance (every save from before the imperial pass) follows her body
+ *  weight (inferUnits): lb body weight reads lb loads and miles, kg reads kg and km. store.tsx writes the result once
+ *  (migrateUnits) so it never flips. New sign-ups write all 4 (onboarding). No profile at all: the region. */
 export const unitsOf = (p: Pick<Profile, 'units' | 'body'> | null | undefined): AllUnits => {
   if (!p) return defaultUnits()
   const u = p.units && typeof p.units === 'object' ? p.units : null
   const body = u ?? (p.body ? METRIC : defaultUnits())
   // Only the known values pass (a restored backup can hold anything): an unknown value falls back to metric.
+  const height = body.height === 'ftin' ? 'ftin' : 'cm'
+  const weight = body.weight === 'lb' ? 'lb' : 'kg'
+  const guess = u ? inferUnits({ height, weight }) : { load: 'kg' as const, distance: 'km' as const }
   return {
-    height: body.height === 'ftin' ? 'ftin' : 'cm',
-    weight: body.weight === 'lb' ? 'lb' : 'kg',
-    load: u?.load === 'lb' ? 'lb' : 'kg',
-    distance: u?.distance === 'mi' ? 'mi' : 'km',
+    height, weight,
+    load: u?.load === 'lb' ? 'lb' : u?.load === 'kg' ? 'kg' : guess.load,
+    distance: u?.distance === 'mi' ? 'mi' : u?.distance === 'km' ? 'km' : guess.distance,
   }
+}
+/** The load and distance units of a save from before the imperial pass, from the body units she picked then. Body
+ *  weight is the signal: lb body weight (the US habit) gives lb loads and miles. Feet and inches alone (with kg) stay kg
+ *  and km: that mix is the UK and Irish habit, where gyms load kg and parkrun is 5 km. */
+export const inferUnits = (b: Pick<Units, 'height' | 'weight'>): { load: LoadUnit; distance: DistUnit } =>
+  b.weight === 'lb' ? { load: 'lb', distance: 'mi' } : { load: 'kg', distance: 'km' }
+
+/** The one-time notice key (AppState.dismissed) of the units an old save was given. */
+export const UNITS_NOTE = 'units-note'
+/** On load and on a restored backup: a profile with body units but no load or distance gets them, once, from its body
+ *  units (inferUnits), so the app speaks one system and the units never flip again. Storage stays kg and km: nothing
+ *  else moves. unitsNote: set only when something non-metric was filled, for the one-time notice on Today. Idempotent. */
+export function migrateUnits<S extends { profile: Profile | null; unitsNote?: true }>(s: S): S {
+  const p = s.profile
+  const u = p?.units && typeof p.units === 'object' ? p.units : null
+  if (!p || !u || (u.load != null && u.distance != null)) return s
+  const all = unitsOf(p)
+  const load = u.load ?? all.load, distance = u.distance ?? all.distance
+  const note = (u.load == null && load === 'lb') || (u.distance == null && distance === 'mi')
+  return { ...s, profile: { ...p, units: { ...u, load, distance } }, ...(note ? { unitsNote: true as const } : {}) }
+}
+/** A restored backup keeps the units notice closed when she closed it already (the backup's own dismissed may predate it). */
+export function keepUnitsNote<S extends { dismissed?: Record<string, true> }>(cur: S, next: S): S {
+  return cur.dismissed?.[UNITS_NOTE] && !next.dismissed?.[UNITS_NOTE] ? { ...next, dismissed: { ...(next.dismissed ?? {}), [UNITS_NOTE]: true } } : next
+}
+/** The notice title for the units an old save was given (one line on Today): "Loads in lb, runs in miles". A
+ *  strength-only member (no runs in her plan) hears about loads only. */
+export function unitsNoteText(u: AllUnits, mode?: Profile['mode']): string | null {
+  const lb = u.load === 'lb', mi = u.distance === 'mi' && mode !== 'strength'
+  return lb && mi ? 'Loads in lb, runs in miles' : lb ? 'Loads in lb' : mi ? 'Runs in miles' : null
 }
 /** 'metric' or 'imperial' when all 4 agree, else 'mixed'. */
 export const systemOf = (u: AllUnits): 'metric' | 'imperial' | 'mixed' => {
@@ -138,40 +171,101 @@ export interface LoadGrid {
   round: (kg: number) => number // kg: to the nearest step, one step at least. lb: to the nearest 5 lb (2.5 on small moves)
   floor: (kg: number) => number // down the same way
   add: (kg: number) => number // one step up, on the grid
+  down: (kg: number) => number // one step down, on the grid
   snap: (kg: number) => number // the same load on her plates: a load logged in the other unit moves to the nearest plate
   fmt: (kg: number) => string
   stepText: string // "+2.5 kg", "+5 lb"
+  upText: (kg: number) => string // the step add() takes from this load: stepText, or "+2.5 lb" from 12.5 lb on a dumbbell
+  say?: (kg: number) => string // the load named in the coach's copy when not fmt(snap(kg)): a lb dumbbell logged off the rack
 }
-export function gridOf(ex: Pick<Exercise, 'increment'>, u: LoadUnit): LoadGrid {
+
+/** Dumbbells in lb (v1.8 beta 10): US racks go 2.5 lb at a time up to 15 lb (5, 7.5, 10, 12.5, 15), then 5 lb at a time
+ *  (20, 25, 30...). Every move held in dumbbells (goblet squat, curls, raises, presses) loads on that rack. */
+export const DB_FINE_MAX = 15
+export const isDumbbellMove = (ex: Partial<Pick<Exercise, 'equipment'>>) => !!ex.equipment?.includes('dumbbell') && !ex.equipment.includes('barbell')
+const E = 1e-6
+/** A lb number onto the dumbbell rack: to the nearest ('round') or the one under ('floor'). */
+export function dbRack(lb: number, mode: 'round' | 'floor' = 'round'): number {
+  const to = (st: number) => (mode === 'round' ? Math.round(lb / st) : Math.floor(lb / st + E)) * st
+  const fine = to(2.5)
+  return fine <= DB_FINE_MAX + E ? Math.max(2.5, fine) : Math.max(DB_FINE_MAX, to(5))
+}
+/** The next dumbbell up the rack (lb): 12.5 -> 15, 15 -> 20, 20 -> 25. */
+export const dbNext = (lb: number) => (lb < DB_FINE_MAX - E ? (Math.floor(lb / 2.5 + E) + 1) * 2.5 : (Math.floor(lb / 5 + E) + 1) * 5)
+/** The next dumbbell down the rack (lb), 2.5 at least: 20 -> 15, 15 -> 12.5. */
+export const dbPrev = (lb: number) => Math.max(2.5, lb <= DB_FINE_MAX + E ? (Math.ceil(lb / 2.5 - E) - 1) * 2.5 : Math.max(DB_FINE_MAX, (Math.ceil(lb / 5 - E) - 1) * 5))
+
+/** One tap of the load stepper, in her unit (Workout, Edit): + or - one step; dumbbells in lb move along the rack. */
+export function bumpLoad(ex: Pick<Exercise, 'increment'> & Partial<Pick<Exercise, 'equipment'>>, u: LoadUnit, v: number | null, dir: 1 | -1): number {
+  const cur = v ?? 0
+  if (u === 'lb' && isDumbbellMove(ex)) return dir > 0 ? dbNext(cur) : cur <= 2.5 + E ? 0 : dbPrev(cur)
+  return Math.max(0, +(cur + dir * loadStep(ex, u)).toFixed(2))
+}
+
+export function gridOf(ex: Pick<Exercise, 'increment'> & Partial<Pick<Exercise, 'equipment'>>, u: LoadUnit): LoadGrid {
   if (u === 'kg') {
     const inc = ex.increment
     const pl = Math.min(inc, 2.5) // the kg plates make 2.5 kg steps (1.25 each side)
     const snapKg = (x: number) => Math.max(pl, Math.round(x / pl) * pl)
+    const add = (x: number) => (offKg(x) ? snapKg(x + inc) : x + inc)
     return {
       u, step: inc, inc,
       round: (x) => Math.max(inc, Math.round(x / inc) * inc),
       floor: (x) => Math.max(inc, Math.floor(x / inc) * inc),
       // A load logged in lb (exact kg) snaps onto the kg plates; a typed kg load keeps the old +inc exactly.
-      add: (x) => (offKg(x) ? snapKg(x + inc) : x + inc),
+      add,
+      down: (x) => Math.max(inc, +(x - inc).toFixed(2)),
       snap: (x) => (offKg(x) ? snapKg(x) : x),
       fmt: (x) => fmtLoad(x, 'kg'),
       stepText: `+${inc} kg`,
+      upText: () => `+${inc} kg`,
     }
   }
-  // lb: the progression step (10 lb lower body, 5 lb upper body and dumbbells) and the rounding (real plates: 5 lb, a
-  // 2.5 lb plate each side; 2.5 lb on the small moves), so a 95 lb start goes to 105, never forced onto a 10 lb grid.
   const step = lbStepOf(ex.increment)
-  const res = Math.min(step, 5)
   const inLb = (x: number) => x * LB_PER_KG
+  const fmt = (x: number) => fmtLoad(x, 'lb')
+  if (isDumbbellMove(ex)) {
+    // Dumbbells on the US rack: the step (5 lb, 2.5 lb on the small moves) lands on the rack, one dumbbell up at least, so
+    // 12.5 goes to 15 (never 17.5) and a 15 lb curl goes to 20 (there is no 17.5 lb dumbbell).
+    // A logged load off the rack (kg history read in lb, or a typed 17.5) never rounds up into a bigger jump:
+    // - snap (hold, chase reps): a whole 2.5 lb load is kept (she owns that dumbbell); else the rack weight at or under
+    //   it, 1 lb over at most (20 kg = 44.1 lb reads 45, 15 kg = 33.1 lb reads 30, 8 kg = 17.6 lb reads 15).
+    // - add (up): the first rack weight more than 1 lb over what she lifted, or a full step when the rack has it: 33.1 -> 35,
+    //   17.6 -> 20, 44.1 -> 50, 17.5 -> 20, 12.5 -> 15.
+    // - say: the load named in the copy, the rack weight when within 1 lb, else what she logged ("33 lb").
+    const round = (x: number) => lbToKgExact(dbRack(inLb(x)))
+    const grid25 = (lb: number) => Math.abs(lb / 2.5 - Math.round(lb / 2.5)) < 1e-4
+    const snapLb = (lb: number) => (grid25(lb) ? Math.max(2.5, Math.round(lb / 2.5) * 2.5) : dbRack(lb + 1, 'floor'))
+    const addLb = (lb: number) => { let n = dbNext(lb + 1); const cap = dbRack(lb + step, 'floor'); if (cap > n) n = cap; return n }
+    const sayLb = (lb: number) => { const r = dbRack(lb); return Math.abs(r - lb) <= 1 + E ? r : Math.round(lb * 2) / 2 }
+    const add = (x: number) => lbToKgExact(addLb(inLb(x)))
+    return {
+      u, step, inc: lbToKgExact(step),
+      round,
+      floor: (x) => lbToKgExact(dbRack(inLb(x), 'floor')),
+      add,
+      down: (x) => lbToKgExact(dbPrev(snapLb(inLb(x)))),
+      snap: (x) => lbToKgExact(snapLb(inLb(x))),
+      fmt,
+      say: (x) => `${sayLb(inLb(x))} lb`,
+      stepText: `+${step} lb`,
+      upText: (x) => `+${+(addLb(inLb(x)) - sayLb(inLb(x))).toFixed(1)} lb`,
+    }
+  }
+  // lb: the progression step (10 lb lower body, 5 lb upper body), and the rounding (real plates: 5 lb, a 2.5 lb plate
+  // each side; 2.5 lb on the small moves), so a 95 lb start goes to 105, never forced onto a 10 lb grid.
+  const res = Math.min(step, 5)
   const round = (x: number) => lbToKgExact(Math.max(res, Math.round(inLb(x) / res) * res))
   return {
     u, step, inc: lbToKgExact(step),
     round,
     floor: (x) => lbToKgExact(Math.max(res, Math.floor(inLb(x) / res + 1e-6) * res)),
     add: (x) => round(x + lbToKgExact(step)),
+    down: (x) => round(x - lbToKgExact(step)),
     snap: round,
-    fmt: (x) => fmtLoad(x, 'lb'),
+    fmt,
     stepText: `+${step} lb`,
+    upText: () => `+${step} lb`,
   }
 }
 /** A load from the light-start table in kg. */

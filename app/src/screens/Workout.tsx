@@ -9,7 +9,7 @@ import { dateOf, fmtClock, iso, todayLocal } from '../engine/dates'
 import { awayGonePatch } from '../engine/away'
 import type { PlannedExercise, PlannedSession, StrengthLog } from '../engine/types'
 import { useStore } from '../store'
-import { ADDED_STEP_OF, BAR, fmtLoad, gridOf, loadFrom, loadIn, loadLabel, loadStep, loadUnitOf, platesFor, type LoadUnit } from '../engine/units'
+import { ADDED_STEP_OF, BAR, bumpLoad, fmtLoad, gridOf, loadFrom, loadIn, loadLabel, loadStep, loadUnitOf, platesFor, type LoadUnit } from '../engine/units'
 import { localStamp } from '../engine/nudge'
 import { ExerciseDetail } from './Library'
 import { Summary } from './Summary'
@@ -389,7 +389,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                   <div key={j} className={`set-grid set-row ${r.done ? 'done' : ''}`}>
                     <span className="set-n">{j + 1}</span>
                     {ex.loadType === 'weight'
-                      ? <Stepper value={r.w == null ? null : loadIn(r.w, lu)} step={loadStep(ex, lu)} decimals={2} placeholder={lu} onChange={(v) => setW(i, j, v == null ? null : loadFrom(v, lu))} />
+                      ? <Stepper value={r.w == null ? null : loadIn(r.w, lu)} step={loadStep(ex, lu)} next={(v, dir) => bumpLoad(ex, lu, v, dir)} decimals={2} placeholder={lu} onChange={(v) => setW(i, j, v == null ? null : loadFrom(v, lu))} />
                       : addsLoad(ex.id) // pull-ups and dips: the load on the belt, empty = body weight (progress.ts addedNext)
                         ? <Stepper value={r.w ? loadIn(r.w, lu) : null} step={ADDED_STEP_OF[lu]} decimals={2} placeholder="body" onChange={(v) => setW(i, j, v == null ? null : loadFrom(v, lu))} />
                         : <span className="small dim center">{ex.loadType === 'time' ? 'hold' : 'body'}</span>}
@@ -556,7 +556,7 @@ function SetView({ x, j, lu, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExSt
       {edit ? (
         <div className="set-edit" key={edit}>
           {edit === 'w'
-            ? <Stepper value={r.w == null ? null : loadIn(r.w, lu)} step={added ? ADDED_STEP_OF[lu] : loadStep(ex, lu)} decimals={2} placeholder={lu} onChange={(v) => onW(v == null ? null : loadFrom(v, lu))} />
+            ? <Stepper value={r.w == null ? null : loadIn(r.w, lu)} step={added ? ADDED_STEP_OF[lu] : loadStep(ex, lu)} next={added ? undefined : (v, dir) => bumpLoad(ex, lu, v, dir)} decimals={2} placeholder={lu} onChange={(v) => onW(v == null ? null : loadFrom(v, lu))} />
             : <Stepper value={r.r} step={ex.loadType === 'time' ? 5 : 1} onChange={onR} />}
           <span className="u">{edit === 'w' ? (isPerHand(ex) ? `${lu} each` : lu) : ex.loadType === 'time' ? 'sec' : 'reps'}</span>
         </div>

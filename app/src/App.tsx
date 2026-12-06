@@ -246,7 +246,7 @@ function Shell() {
   return (
     <div className="app pill-nav">
       <div className="screen-wrap" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }} key={tab}>
-        {tab === 'today' && <Today onStart={start} onProfile={() => { haptic.tap(); setMe(true) }} onDashboard={openDash} />}
+        {tab === 'today' && <Today onStart={start} onProfile={() => { haptic.tap(); setMe(true) }} onUnits={() => openProfileAt('Units')} onDashboard={openDash} />}
         {tab === 'program' && <Plan onStart={start} onOpen={openEx} />}
         {tab === 'dashboard' && <Progress onProfile={openBody} />}
       </div>

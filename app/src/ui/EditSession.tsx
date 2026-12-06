@@ -15,7 +15,7 @@ import {
 import type { PlannedExercise, PlannedSession } from '../engine/types'
 import { currentWeek, useStore } from '../store'
 import './edit.css'
-import { fmtLoad, loadFrom, loadIn, loadStep, loadUnitOf, type LoadUnit } from '../engine/units'
+import { bumpLoad, fmtLoad, loadFrom, loadIn, loadStep, loadUnitOf, type LoadUnit } from '../engine/units'
 
 type View =
   | { k: 'list' }
@@ -297,7 +297,7 @@ function Dose({ e, lu, sg, usualSets, usualLoad, onBack, onSave }: {
           <div className="ed-field"><span className="tile-sub">To</span><Stepper label="To" value={hi} step={step} onChange={(v) => setHi(v == null ? null : Math.max(1, Math.round(v)))} /></div>
         </div>
         {ex.loadType === 'weight' && (
-          <div className="ed-field"><span className="tile-sub">Load, {lu}</span><Stepper label="Load" value={load == null ? null : loadIn(load, lu)} step={loadStep(ex, lu)} decimals={1} placeholder="Coach picks" onChange={(v) => setLoad(v == null || v <= 0 ? null : loadFrom(v, lu))} /></div>
+          <div className="ed-field"><span className="tile-sub">Load, {lu}</span><Stepper label="Load" value={load == null ? null : loadIn(load, lu)} step={loadStep(ex, lu)} next={(v, dir) => bumpLoad(ex, lu, v, dir)} decimals={1} placeholder="Coach picks" onChange={(v) => setLoad(v == null || v <= 0 ? null : loadFrom(v, lu))} /></div>
         )}
       </div>
       {e.deload && <p className="small muted">Light week: you do half of these sets at 80%. Full sets come back next week.</p>}

@@ -324,6 +324,7 @@ export interface AppState {
   metrics?: TrackedMetric[] // the member's own progress metrics
   entries?: MetricEntry[] // manual results (race times, PRs, custom)
   dismissed?: Record<string, true> // cards the member closed (weekly recap...)
+  unitsNote?: true // v1.8 beta 10: an old save was given lb loads or miles (engine/units.ts migrateUnits): Today shows one notice until dismissed['units-note']
   reminders?: Reminders
   lastBackup?: string // ISO date of the last saved backup file
   nutrition?: NutritionData // v1.7: the calorie and protein target (engine/fuel.ts). Old saves without it load unchanged

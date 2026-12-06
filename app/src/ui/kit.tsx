@@ -240,10 +240,11 @@ export function useNow(ms = 1000) {
 }
 
 /** label: the field's name for screen readers ("Weight": "Weight", "Less Weight", "More Weight"). */
-export function Stepper({ value, onChange, step, placeholder, decimals = 0, label }: { value: number | null; onChange: (v: number | null) => void; step: number; placeholder?: string; decimals?: number; label?: string }) {
+/** next: an uneven scale instead of the fixed step (lb dumbbells, engine/units.ts bumpLoad): the value after one tap. */
+export function Stepper({ value, onChange, step, placeholder, decimals = 0, label, next }: { value: number | null; onChange: (v: number | null) => void; step: number; placeholder?: string; decimals?: number; label?: string; next?: (v: number | null, dir: 1 | -1) => number }) {
   const [txt, setTxt] = useState(value == null ? '' : String(+value.toFixed(decimals)))
   useEffect(() => { setTxt(value == null ? '' : String(+value.toFixed(decimals))) }, [value, decimals])
-  const bump = (d: number) => { haptic.pick(); onChange(Math.max(0, +(((value ?? 0) + d).toFixed(2)))) }
+  const bump = (d: number) => { haptic.pick(); onChange(next ? next(value, d > 0 ? 1 : -1) : Math.max(0, +(((value ?? 0) + d).toFixed(2)))) }
   return (
     <div className="stepper">
       <button onClick={() => bump(-step)} aria-label={label ? `Less ${label.toLowerCase()}` : 'decrease'}>−</button>

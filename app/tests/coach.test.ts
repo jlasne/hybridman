@@ -1474,7 +1474,7 @@ import { fmtValue as mFmt, fmtDelta as mDelta } from '../src/engine/metrics'
   ok('imperial belt: the next load is +5 lb exactly', a1.tag === 'up' && lbOf(a1.weight) - lbOf(a0.weight) === 5 && a1.why.startsWith('+5 lb'), [a0, a1])
   ok('added text: "+25 lb", "+7.5 kg"', addTxt(loadFrom(25, 'lb'), 'lb') === '+25 lb' && addTxt(7.5) === '+7.5 kg')
   // Units model
-  ok('units model: an old save with units but no load or distance keeps kg and km', JSON.stringify(unitsOf({ units: { height: 'ftin', weight: 'lb' } })) === JSON.stringify({ height: 'ftin', weight: 'lb', load: 'kg', distance: 'km' }))
+  ok('units model (beta 10): an old save with units but no load or distance follows her body weight unit', JSON.stringify(unitsOf({ units: { height: 'ftin', weight: 'lb' } })) === JSON.stringify(IMPERIAL) && JSON.stringify(unitsOf({ units: { height: 'ftin', weight: 'kg' } })) === JSON.stringify({ height: 'ftin', weight: 'kg', load: 'kg', distance: 'km' }) && JSON.stringify(unitsOf({ units: { height: 'cm', weight: 'kg' } })) === JSON.stringify(METRIC))
   ok('units model: an old save with no units and no body keeps kg loads (whatever the region)', unitsOf({}).load === 'kg' && unitsOf({}).distance === 'km')
   ok('units model: systemOf metric, imperial, mixed', systemOf(METRIC) === 'metric' && systemOf(IMPERIAL) === 'imperial' && systemOf({ ...IMPERIAL, load: 'kg' }) === 'mixed')
   // Metrics and volume
@@ -1531,6 +1531,120 @@ import { fmtPace as fPace } from '../src/engine/dates'
   const cd = { id: 'c', kind: 'custom' as const, label: 'Ruck', unit: 'km' as const }
   ok('metrics: zone 2 pace and its delta in /mi', mFmt(z2, 381, 'lb', 'mi') === '10:13 /mi' && mDelta(z2, -12, 'lb', 'mi') === '−0:19 /mi' && mFmt(z2, 381) === '6:21 /km')
   ok('metrics: a custom distance stored in km shows in mi', mFmt(cd, dFrom(6.2, 'mi'), 'lb', 'mi') === '6.2 mi' && mDelta(cd, dFrom(1.5, 'mi'), 'lb', 'mi') === '+1.5 mi' && mFmt(cd, 10) === '10 km')
+}
+
+// ==== v1.8 beta 10: old members' units, race names, lb dumbbells on the US rack ====
+import { migrateUnits, keepUnitsNote, unitsNoteText, inferUnits, dbRack, dbNext, dbPrev, bumpLoad, isDumbbellMove, UNITS_NOTE } from '../src/engine/units'
+import { migrateMetricLabels, raceLabel, raceName } from '../src/engine/metrics'
+import type { TrackedMetric } from '../src/engine/types'
+import { altSuggest as altSg } from '../src/engine/swap'
+{
+  const body = { sex: 'male' as const, age: 30, heightCm: 180, weightKg: 80 }
+  const st = (units: Profile['units']): AppState => ({ version: 1, profile: { ...base, body, units }, logs: [], weeks: {}, skipped: {} })
+  // 1. Old members: the missing units come from her body units, once, and stay
+  const oldLb = migrateUnits(st({ height: 'ftin', weight: 'lb' }))
+  ok('old lb member: lb loads and miles filled in, the one-time notice set', JSON.stringify(oldLb.profile!.units) === JSON.stringify(IMPERIAL) && oldLb.unitsNote === true, oldLb.profile!.units)
+  ok('old lb member: the migration runs once (a second pass returns the same state)', migrateUnits(oldLb) === oldLb)
+  ok('old lb with cm height: lb loads and miles too (body weight decides)', JSON.stringify(migrateUnits(st({ height: 'cm', weight: 'lb' })).profile!.units) === JSON.stringify({ height: 'cm', weight: 'lb', load: 'lb', distance: 'mi' }))
+  const ftKg = migrateUnits(st({ height: 'ftin', weight: 'kg' }))
+  ok('old ft in + kg member (UK habit): kg and km, no notice', ftKg.profile!.units!.load === 'kg' && ftKg.profile!.units!.distance === 'km' && !ftKg.unitsNote)
+  const oldKg = migrateUnits(st({ height: 'cm', weight: 'kg' }))
+  ok('old metric member: kg and km written once, no notice', JSON.stringify(oldKg.profile!.units) === JSON.stringify(METRIC) && !oldKg.unitsNote && migrateUnits(oldKg) === oldKg)
+  const fresh = st({ ...IMPERIAL })
+  ok('new member (all 4 units saved): untouched, no notice', migrateUnits(fresh) === fresh && !migrateUnits(fresh).unitsNote)
+  const v17 = st(undefined)
+  ok('v1.7 save (body, no units): untouched, metric, no notice', migrateUnits(v17) === v17 && JSON.stringify(unitsOf(v17.profile)) === JSON.stringify(METRIC))
+  const noProfile: AppState = { version: 1, profile: null, logs: [], weeks: {}, skipped: {} }
+  ok('no profile: untouched', migrateUnits(noProfile) === noProfile)
+  const half = migrateUnits(st({ height: 'ftin', weight: 'lb', load: 'kg' }))
+  ok('a saved load unit is kept: lb body, kg loads, only miles added', half.profile!.units!.load === 'kg' && half.profile!.units!.distance === 'mi' && half.unitsNote === true && unitsNoteText(unitsOf(half.profile)) === 'Runs in miles')
+  ok('notice text: one short line, no em dash; none for metric', unitsNoteText(IMPERIAL) === 'Loads in lb, runs in miles' && unitsNoteText(METRIC) === null && unitsNoteText({ ...METRIC, load: 'lb' }) === 'Loads in lb' && !unitsNoteText(IMPERIAL)!.includes('—') && UNITS_NOTE === 'units-note')
+  ok('notice text: a strength-only member hears about loads only; miles alone says nothing to her', unitsNoteText(IMPERIAL, 'strength') === 'Loads in lb' && unitsNoteText({ ...METRIC, distance: 'mi' }, 'strength') === null && unitsNoteText(IMPERIAL, 'hybrid') === 'Loads in lb, runs in miles')
+  ok('restore: a units notice she closed stays closed after an older backup', keepUnitsNote({ dismissed: { [UNITS_NOTE]: true as const } }, { dismissed: { recap: true as const } }).dismissed![UNITS_NOTE] === true && keepUnitsNote({ dismissed: { [UNITS_NOTE]: true as const } }, {}).dismissed![UNITS_NOTE] === true && keepUnitsNote({}, { dismissed: {} }).dismissed![UNITS_NOTE] === undefined)
+  ok('inferUnits: lb -> lb and mi, kg -> kg and km', JSON.stringify(inferUnits({ height: 'cm', weight: 'lb' })) === '{"load":"lb","distance":"mi"}' && JSON.stringify(inferUnits({ height: 'ftin', weight: 'kg' })) === '{"load":"kg","distance":"km"}')
+  // Mid-progression: her history is typed kg; the next loads land on lb plates, no odd jumps
+  const oldP = oldLb.profile!
+  const W0 = Array.from({ length: 12 }, (_, i) => 12 + i).filter((k) => !deloadWeek(oldP, k))[0]
+  const x0 = pe(oldP, W0, [])
+  const kgLogs: Log[] = [sq(W0, 0, 100, Array(x0.sets).fill(x0.repMax), 8)]
+  const nx = suggest(oldP, kgLogs, { ...pe(oldP, W0, kgLogs), repMin: x0.repMin, repMax: x0.repMax }, W0)
+  ok('old lb member mid-progression: 100 kg squat (220 lb) goes up +10 lb to 230 lb, copy in lb', nx.tag === 'up' && loadIn(nx.weight!, 'lb') === 230 && nx.why.startsWith('+10 lb') && nx.why.includes('220 lb') && !/kg/.test(nx.why), nx)
+  const holdLogs: Log[] = [sq(W0, 0, 100, Array(x0.sets).fill(x0.repMax), 9.5)]
+  const hd = suggest(oldP, holdLogs, { ...pe(oldP, W0, holdLogs), repMin: x0.repMin, repMax: x0.repMax }, W0)
+  ok('old lb member: a hold on 100 kg reads 220 lb, on the plates', hd.tag === 'hold' && loadIn(hd.weight!, 'lb') === 220, hd)
+  const DBX = { slot: 'x', exId: 'db-bench', sets: 3, repMin: 8, repMax: 12, rest: 90, main: false }
+  const dbLog = (wk: number, w: number, r: number, rpe = 8, exId = 'db-bench'): StrengthLog => ({ type: 'strength', key: `${wk}:upper`, week: wk, sessionId: 'upper', date: dIso(wk, 1), durationSec: 3600, exercises: [{ exId, rpe, sets: [0, 1, 2].map(() => ({ w, r, done: true })) }] })
+  const dn = suggest(oldP, [dbLog(W0, 20, 12)], DBX, W0)
+  ok('old lb member: 20 kg dumbbells (44 lb) go to 50 lb, the next dumbbell after 45', dn.tag === 'up' && loadIn(dn.weight!, 'lb') === 50 && dn.why.startsWith('+5 lb'), dn)
+  const dk = suggest(oldKg.profile!, [dbLog(W0, 20, 12)], DBX, W0)
+  ok('old metric member: same history stays kg (+2 kg to 22 kg)', dk.tag === 'up' && dk.weight === 22, dk)
+  // kg dumbbells read in lb: never rounded up into a bigger jump, and the copy names what she lifted
+  const G = { ...DBX, exId: 'goblet-squat' }
+  const up8 = suggest(oldP, [dbLog(W0, 8, 12)], DBX, W0)
+  ok('old lb member: 8 kg dumbbells (17.6 lb) go to 20 lb, "+2.5 lb ... at 17.5 lb"', up8.tag === 'up' && loadIn(up8.weight!, 'lb') === 20 && up8.why.startsWith('+2.5 lb: you hit 3 × 12 at 17.5 lb'), up8)
+  const hold8 = suggest(oldP, [dbLog(W0, 8, 12, 9.5)], DBX, W0)
+  ok('old lb member: a hold on 8 kg takes the 15 lb dumbbell, never 20', hold8.tag === 'hold' && loadIn(hold8.weight!, 'lb') === 15 && hold8.why.startsWith('15 lb, the closest dumbbell: all reps done at 17.5 lb'), hold8)
+  const up15 = suggest(oldP, [dbLog(W0, 15, 12, 7, 'goblet-squat')], G, W0)
+  ok('old lb member: 15 kg goblet (33.1 lb) goes to 35 lb, not 40; copy "+2 lb ... at 33 lb"', up15.tag === 'up' && loadIn(up15.weight!, 'lb') === 35 && up15.why.startsWith('+2 lb: you hit 3 × 12 at 33 lb'), up15)
+  const hold125 = suggest(oldP, [dbLog(W0, 12.5, 12, 9.5, 'goblet-squat')], G, W0)
+  ok('old lb member: a hold on 12.5 kg (27.6 lb) after RPE 9.5 is 25 lb, never 30', hold125.tag === 'hold' && loadIn(hold125.weight!, 'lb') === 25, hold125)
+  const reps8 = suggest(oldP, [{ ...dbLog(W0, 8, 9), exercises: [{ exId: 'db-bench', rpe: 8, sets: [12, 9, 8].map((r) => ({ w: 8, r, done: true })) }] }], DBX, W0)
+  ok('old lb member: chase reps on 8 kg takes 15 lb, names 17.5 lb', reps8.tag === 'reps' && loadIn(reps8.weight!, 'lb') === 15 && reps8.why.includes('at 17.5 lb'), reps8)
+  const gcu = gridOf(exById('db-curl'), 'lb'), gbe = gridOf(exById('db-bench'), 'lb'), Lb = (lb: number) => loadFrom(lb, 'lb')
+  ok('lb dumbbells: a typed 17.5 or 22.5 is kept on a hold and goes up one dumbbell (+2.5 lb)', loadIn(gcu.snap(Lb(17.5)), 'lb') === 17.5 && loadIn(gcu.add(Lb(17.5)), 'lb') === 20 && loadIn(gbe.add(Lb(17.5)), 'lb') === 20 && loadIn(gbe.add(Lb(22.5)), 'lb') === 25 && gbe.upText(Lb(22.5)) === '+2.5 lb' && gcu.upText(Lb(17.5)) === '+2.5 lb')
+  ok('lb dumbbells: off-rack snap never more than 1 lb over what she lifted', [4, 6, 8, 10, 12, 12.5, 15, 16, 18, 20, 22, 24].every((kg) => loadIn(gbe.snap(kg), 'lb') <= kg * 2.20462 + 1 + 1e-6))
+  const tough = suggest(oldP, [dbLog(W0, Lb(25), 6, 9.5, 'db-curl')], { ...DBX, exId: 'db-curl', repMin: 10, repMax: 12 }, W0)
+  ok('lb dumbbells: the tough-day warning says one dumbbell down', tough.tag === 'hold' && tough.why.endsWith('you go one dumbbell down.'), tough)
+
+  // 2. Race names: "5 km time" -> "5K time", idempotent
+  const ms: TrackedMetric[] = [
+    { id: 'race-5', kind: 'race', label: '5 km time', distanceKm: 5 }, { id: 'r10', kind: 'race', label: '10 km time', distanceKm: 10 },
+    { id: 'r15', kind: 'race', label: '15 km time', distanceKm: 15 }, { id: 'rh', kind: 'race', label: '21.1 km time', distanceKm: 21.1 },
+    { id: 'rm', kind: 'race', label: 'Marathon time', distanceKm: 42.2 }, { id: 'c', kind: 'custom', label: '5 km time', unit: 'time' },
+    { id: 'l', kind: 'lift', label: 'Back Squat', exId: 'back-squat', measure: 'e1rm' },
+  ]
+  const ml = migrateMetricLabels({ metrics: ms })
+  ok('race names: 5 km time -> 5K time, 10 km -> 10K, 21.1 km -> Half marathon; 15 km, custom and lifts stay', JSON.stringify(ml.metrics!.map((m) => m.label)) === JSON.stringify(['5K time', '10K time', '15 km time', 'Half marathon time', 'Marathon time', '5 km time', 'Back Squat']), ml.metrics!.map((m) => m.label))
+  ok('race names: ids, distances and entries untouched', ml.metrics!.every((m, i) => m.id === ms[i].id && m.distanceKm === ms[i].distanceKm))
+  ok('race names: idempotent, and nothing to do returns the same state', migrateMetricLabels(ml) === ml && migrateMetricLabels({}).metrics === undefined)
+  const withFocus = migrateMetricLabels({ metrics: ms, profile: { ...base, focus: [{ metricId: 'race-5', label: '5 km time', kind: 'run', run: 'speed' }, { metricId: 'l', label: 'Back Squat', kind: 'lift', exIds: ['back-squat'] }] } })
+  ok('race names: a starred 5 km time keeps up in profile.focus; lifts stay', withFocus.profile!.focus![0].label === '5K time' && withFocus.profile!.focus![1].label === 'Back Squat' && migrateMetricLabels(withFocus) === withFocus)
+  ok('race names: new custom race labels', raceLabel(5) === '5K time' && raceLabel(10) === '10K time' && raceLabel(15) === '15 km time' && raceLabel(3, 'mi') === '3 mi time' && raceName(21.1) === 'Half marathon' && raceName(8) === null)
+
+  // 3. Dumbbells in lb: 2.5 lb steps up to 15 lb, then 5 lb (US racks)
+  ok('dumbbell rack: 13 -> 12.5, 17 -> 15, 18 -> 20, 22 -> 20, 23 -> 25; floor 19 -> 15', dbRack(13) === 12.5 && dbRack(17) === 15 && dbRack(18) === 20 && dbRack(22) === 20 && dbRack(23) === 25 && dbRack(19, 'floor') === 15 && dbRack(14, 'floor') === 12.5)
+  ok('dumbbell rack: next and previous', dbNext(10) === 12.5 && dbNext(12.5) === 15 && dbNext(15) === 20 && dbNext(17.5) === 20 && dbPrev(20) === 15 && dbPrev(15) === 12.5 && dbPrev(2.5) === 2.5)
+  ok('dumbbell moves: dumbbells and goblet yes; barbell, machine, cable no', isDumbbellMove(exById('db-curl')) && isDumbbellMove(exById('goblet-squat')) && !isDumbbellMove(exById('bench')) && !isDumbbellMove(exById('preacher-curl')))
+  const gc = gridOf(exById('db-curl'), 'lb'), gdb = gridOf(exById('db-bench'), 'lb')
+  const L = (lb: number) => loadFrom(lb, 'lb'), toLb = (kg: number) => loadIn(kg, 'lb')
+  ok('lb curl (small move): +2.5 up to 15, then 15 -> 20 -> 25', toLb(gc.add(L(10))) === 12.5 && toLb(gc.add(L(12.5))) === 15 && toLb(gc.add(L(15))) === 20 && toLb(gc.add(L(20))) === 25 && gc.upText(L(10)) === '+2.5 lb' && gc.upText(L(15)) === '+5 lb')
+  ok('lb dumbbell press (5 lb step): 10 -> 15, 12.5 -> 15 (never 17.5), 45 -> 50', toLb(gdb.add(L(10))) === 15 && toLb(gdb.add(L(12.5))) === 15 && toLb(gdb.add(L(45))) === 50 && gdb.upText(L(12.5)) === '+2.5 lb')
+  ok('lb dumbbells: rounding never lands on 17.5 or 22.5', [16, 17, 17.5, 18, 21, 22.5, 24].every((lb) => { const v = toLb(gc.round(L(lb))); return v > 15 ? v % 5 === 0 : v % 2.5 === 0 }) && toLb(gc.round(L(17.5))) === 20)
+  ok('lb dumbbells: one step down along the rack', toLb(gc.down(L(20))) === 15 && toLb(gc.down(L(15))) === 12.5 && toLb(gdb.down(L(25))) === 20)
+  ok('kg dumbbells unchanged: +1 kg curl, +2 kg press, rounding to the step', gridOf(exById('db-curl'), 'kg').add(10) === 11 && gridOf(exById('db-bench'), 'kg').add(20) === 22 && gridOf(exById('db-curl'), 'kg').round(9.4) === 9)
+  ok('stepper lb dumbbells: + 12.5 -> 15 -> 20, - 20 -> 15 -> 12.5; barbell lb and kg keep the fixed step', bumpLoad(exById('db-curl'), 'lb', 12.5, 1) === 15 && bumpLoad(exById('db-curl'), 'lb', 15, 1) === 20 && bumpLoad(exById('db-curl'), 'lb', 20, -1) === 15 && bumpLoad(exById('db-curl'), 'lb', 15, -1) === 12.5 && bumpLoad(exById('db-curl'), 'lb', null, 1) === 2.5 && bumpLoad(exById('bench'), 'lb', 135, 1) === 140 && bumpLoad(exById('db-curl'), 'kg', 10, 1) === 11 && bumpLoad(exById('db-curl'), 'kg', 0.5, -1) === 0)
+  ok('light start lb on the rack: 10 lb curls, 15 lb dumbbell press, 20 lb goblet', toLb(startW(exById('db-curl'), 'lb')) === 10 && toLb(startW(exById('db-bench'), 'lb')) === 15 && toLb(startW(exById('goblet-squat'), 'lb')) === 20)
+  ok('starting point lb dumbbells: up from 15 lb curls is 20, down is 12.5', toLb(startNext(L(15), 'up', 1, gc)) === 20 && toLb(startNext(L(15), 'down', 1, gc)) === 12.5)
+  // Progression over sessions on the curl: 15 -> 20 -> 25 -> 30, always a real dumbbell
+  const imp: Profile = { ...base, body, units: { ...IMPERIAL } }
+  const CU = { slot: 'x', exId: 'db-curl', sets: 3, repMin: 10, repMax: 12, rest: 60, main: false }
+  const wks = Array.from({ length: 16 }, (_, i) => 12 + i).filter((k) => !deloadWeek(imp, k)).slice(0, 4)
+  let cl: Log[] = [], cw = L(15); const seenC: number[] = []
+  for (const wk of wks.slice(0, 3)) { cl = [...cl, dbLog(wk, cw, 12, 8, 'db-curl')]; const nn = suggest(imp, cl, CU, wks[3]); seenC.push(toLb(nn.weight!)); cw = nn.weight! }
+  ok('lb curl progression: 15 -> 20 -> 25 -> 30, no 17.5 or 22.5', JSON.stringify(seenC) === '[20,25,30]', seenC)
+  // Two missed sessions at 25 lb: one dumbbell down to 20 (5% would round back to 25)
+  const miss = [dbLog(wks[0], L(25), 6, 9.5, 'db-curl'), dbLog(wks[1], L(25), 6, 9.5, 'db-curl')]
+  const dd = suggest(imp, miss, CU, wks[1])
+  ok('lb dumbbell step back: 25 lb -> 20 lb, "One dumbbell down"', dd.tag === 'down' && toLb(dd.weight!) === 20 && dd.why.startsWith('One dumbbell down to 20 lb'), dd)
+  const ddKg = suggest({ ...imp, units: { ...METRIC } }, [dbLog(wks[0], 20, 6, 9.5, 'db-curl'), dbLog(wks[1], 20, 6, 9.5, 'db-curl')], CU, wks[1])
+  ok('kg step back unchanged: -5% to 19 kg', ddKg.tag === 'down' && ddKg.weight === 19 && ddKg.why.startsWith('−5% to 19 kg'), ddKg)
+  // Swap: preacher curl 40 lb to dumbbell curls lands on the rack (17 lb -> 15, not 17.5)
+  const PR = { slot: 'x', exId: 'preacher-curl', sets: 3, repMin: 10, repMax: 12, rest: 60, main: false }
+  const sgPr = { weight: L(40), reps: 10, sets: 3, tag: 'start' as const, why: '' }
+  const sw = altSg(imp, [], PR, sgPr, [{ w: L(40), r: 10 }], CU, wks[0])
+  ok('swap lb: a 40 lb preacher curl gives 15 lb dumbbells (on the rack)', toLb(sw.weight!) === 15, sw)
+  const sw2 = altSg(imp, [], PR, { ...sgPr, weight: L(50) }, [{ w: L(50), r: 10 }], CU, wks[0])
+  ok('swap lb: a 50 lb preacher curl gives 20 lb dumbbells (21.25 -> 20)', toLb(sw2.weight!) === 20, sw2)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)
