@@ -1,6 +1,7 @@
 # Terms of Use
 
 **Hybridman: muscles & miles**
+
 Last updated: December 7, 2026
 
 ## 1. Agreement

@@ -95,6 +95,7 @@ export default function SiteFooter({ base = "" }: { base?: string }) {
         <div className="footer__legal">
           <p>Founded by Diogo, hybrid coach and creator of the PHYSIQUE Hybrid Method®</p>
           <p>© 2026 Hybridman. All Rights Reserved.</p>
+          <p><Link className="link" href="/privacy">Privacy Policy</Link> · <Link className="link" href="/terms">Terms of Use</Link></p>
         </div>
         <div className="sig" aria-hidden="true" data-sig>
           <div className="wordmark" data-wordmark>

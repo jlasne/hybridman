@@ -1,6 +1,7 @@
 # Privacy Policy
 
 **Hybridman: muscles & miles**
+
 Last updated: December 7, 2026
 
 ## 1. Who we are
