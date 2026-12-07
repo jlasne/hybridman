@@ -17,6 +17,8 @@
 
 definitions:
   ios_env: &ios_env
+    groups:
+      - superwall # VITE_SUPERWALL_IOS_KEY, VITE_SUPERWALL_ANDROID_KEY: Superwall's public keys, read by Vite at build time
     ios_signing:
       distribution_type: app_store
       bundle_identifier: app.hybridman.muscles
@@ -131,7 +133,9 @@ workflows:
     environment:
       android_signing:
         - hybridman_upload # sets CM_KEYSTORE_PATH, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS, CM_KEY_PASSWORD (read by build.gradle)
-      # groups: turn on with the publishing block below
+      groups:
+        - superwall # Superwall's public keys, read by Vite at build time
+      # add to groups with the publishing block below:
       #   - google_play # GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
       java: 21
       node: 24
@@ -165,7 +169,7 @@ workflows:
       - $CM_BUILD_DIR/app/android/app/build/outputs/mapping/release/mapping.txt
     # publishing: stays off until the first AAB was uploaded by hand.
     # Why: the Play Developer API cannot create the app's first release. Upload the first AAB from this workflow's
-    # artifacts in Play Console (Testing > Internal testing), then remove the # in front of the 5 lines below and of the 2 groups lines above.
+    # artifacts in Play Console (Testing > Internal testing), then remove the # in front of the 5 lines below and add google_play to the groups above.
     # submit_as_draft: needed while the app has never been published (a new app is a draft in Play, and the API only
     # accepts draft releases then: roll them out by hand in Play Console). Remove that line after the first review.
     # publishing:
