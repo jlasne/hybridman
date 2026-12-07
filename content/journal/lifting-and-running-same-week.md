@@ -45,6 +45,8 @@ Squats on Monday? Your next hard run is Wednesday.
 
 Both on the same day? Run first, while your legs are fresh. Lift at least 6 hours later.
 
+Training twice a day only works with enough sleep. Read [what 12 studies say about sleep and recovery](/letters/training-twice-a-day).
+
 ## 2. Run easy 4 runs out of 5
 
 Easy runs build your engine. They also leave your legs ready for the gym the next day.

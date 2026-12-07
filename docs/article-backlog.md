@@ -48,7 +48,7 @@ Each topic: working title · level · searches it answers.
 32. Strength training makes you a faster runner: what the studies show · Beginner · "strength training for runners", "running economy" · published: /letters/strength-training-for-runners
 33. Protein for hybrid athletes: how much, when, and what the research says · All levels · "protein for hybrid athletes", "how much protein hyrox" · published: /letters/protein-for-hybrid-athletes
 34. Zone 2 or intervals? What the research says for hybrid athletes · Intermediate · "zone 2 vs hiit", "polarized training" · published: /letters/zone-2-vs-intervals
-35. Sleep and recovery: what studies say about training twice a day · Intermediate · "training twice a day", "sleep and muscle recovery"
+35. Sleep and recovery: what studies say about training twice a day · Intermediate · "training twice a day", "sleep and muscle recovery" · published: /letters/training-twice-a-day
 36. Lift or run first? The order effect in 2 meta-analyses · Beginner · "lift or run first", "cardio before or after weights"
 
 ## Also suggested by the data (not articles)
