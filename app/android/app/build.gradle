@@ -79,6 +79,11 @@ android {
             }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Ship native debug symbols (symbol tables) in the bundle so Play can symbolicate native crashes and ANRs.
+            // Needs the NDK on the build machine; without it AGP skips the symbol file and the Play warning stays.
+            ndk {
+                debugSymbolLevel = 'SYMBOL_TABLE'
+            }
         }
     }
 }
