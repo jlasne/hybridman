@@ -1,17 +1,25 @@
 // Billing (v1.8, docs/paywall.md). One interface, one provider at a time. Today the provider is a stub: it lists the 2
 // plans with their US display prices, purchase() answers 'unavailable' and restore() does nothing, because no store
 // product exists yet. Every member passes the paywall with "Continue free for now".
-// Later: a RevenueCat provider (Capacitor plugin, entitlement `pro`, offering `default` with $rc_annual and
-// $rc_monthly) implements the same interface and is set once at startup with setBillingProvider(). The screens never
-// change: they read products(), access(), purchase() and restore() only.
+// Later: a Superwall provider (Capacitor plugin @capawesome/capacitor-superwall; Superwall's native SDK buys with
+// StoreKit 2 on iOS and Google Play Billing on Android, no RevenueCat) implements the same interface and is set once at
+// startup with setBillingProvider(). The screens never change: they read products(), access(), purchase() and
+// restore() only. Open point (docs/paywall.md): Superwall renders its own paywalls, so how this React paywall and
+// Superwall's paywall fit together is decided when the provider is built, not in this file.
+// Prices (founder decision Dec 7, 2026, docs/paywall.md "Price test"): control $199/year and $29.99/month. Superwall
+// A/B test arms: annual higher $249/year (monthly $29.99), monthly higher $34.99/month (yearly $199). The display
+// prices below are the control.
 // Nothing here holds body, food or training data. The access cache lives in its own key, outside AppState, so a
 // restored backup file can never grant access.
+import { Capacitor } from '@capacitor/core'
+import { storefrontFor, type Storefront } from './engine/storefront'
 
 export type PlanId = 'yearly' | 'monthly'
 
 export interface Product {
   plan: PlanId
-  /** Play product: subscription `hybridman_pro`, base plan `yearly` or `monthly` (RevenueCat: hybridman_pro:yearly) */
+  /** Store product. Play: subscription `hybridman_pro`, base plan `yearly` or `monthly` ("hybridman_pro:yearly").
+   *  App Store product ids are set with the Superwall provider (docs/paywall.md). */
   productId: string
   /** The store's own formatted price, local currency: "$199.00" */
   price: string
@@ -26,7 +34,7 @@ export interface Access {
   plan: PlanId | null
   expiresAt: string | null // ISO date from the last successful check
   lastCheckedAt: string
-  source: 'play' | 'restore' | 'founder'
+  source: 'play' | 'restore' | 'founder' // 'play': a store purchase (Google Play or the App Store); the value is kept for old saves
   pending?: boolean // a slow payment method: "Payment pending"
 }
 
@@ -34,7 +42,7 @@ export type PurchaseResult = 'purchased' | 'pending' | 'cancelled' | 'unavailabl
 export type RestoreResult = 'restored' | 'none' | 'unavailable' | 'error'
 
 export interface BillingProvider {
-  /** 'stub' today, 'revenuecat' later */
+  /** 'stub' today, 'superwall' later */
   name: string
   /** true once real purchases work. The screens say so when it is false. */
   live: boolean
@@ -61,11 +69,11 @@ export const stubProvider: BillingProvider = {
 }
 
 let provider: BillingProvider = stubProvider
-/** Called once at startup by a real provider (RevenueCat). */
+/** Called once at startup by a real provider (Superwall). */
 export const setBillingProvider = (p: BillingProvider) => { provider = p }
 export const billing = (): BillingProvider => provider
 
-// ---------- Prices on screen (Google Play rules, docs/paywall.md) ----------
+// ---------- Prices on screen (Google Play and App Store rules, docs/paywall.md) ----------
 /** A price in the product's currency from micros: 19_990_000 USD -> "$19.99". Rounded down to the cent, so 12 months
  *  of it never add up to more than the yearly price. */
 export function money(micros: number, currency: string): string {
@@ -90,8 +98,12 @@ export const renewLine = (p: Product) => `${p.price} today, then every ${p.perio
 
 export const TERMS_URL = 'https://hybridman.app/terms'
 export const PRIVACY_URL = 'https://hybridman.app/privacy'
-/** Google Play's subscription center, for "Manage subscription" once billing is live. */
-export const MANAGE_URL = 'https://play.google.com/store/account/subscriptions?package=app.hybridman.muscles'
+/** The store this build sells through, in words and links (engine/storefront.ts): the App Store on iOS, Google Play on
+ *  Android and the web. */
+export const storefront: Storefront = storefrontFor(Capacitor.getPlatform())
+/** The store's subscription page, for "Manage subscription" once billing is live: Google Play's subscription center on
+ *  Android, apps.apple.com/account/subscriptions on iOS. */
+export const MANAGE_URL = storefront.manageUrl
 
 // ---------- Access ----------
 const ACCESS_KEY = 'hybridman.access'

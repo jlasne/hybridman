@@ -1,7 +1,8 @@
 # Paywall (v1.8)
 
 Status, Dec 6, 2026: v3 built and skippable (v2's frame and flow, outcome-led content). No real billing yet. Every member passes it with "Continue free for now".
-Real billing (RevenueCat on Google Play) plugs in later without touching the screens.
+Real billing plugs in later without touching the screens. Dec 7, 2026: the provider will be **Superwall** (not RevenueCat),
+on Google Play and the App Store. Not in the first store builds: billing stays the stub until then.
 
 ## tl;dr
 
@@ -15,10 +16,27 @@ Real billing (RevenueCat on Google Play) plugs in later without touching the scr
 - The screen: Diogo's photo strip, the dream headline, the goal card, the quiet plan line, what is included, then a
   sticky sheet with the 2 plans side by side, one lime button, the fine print and "Continue free for now".
 - At app open, while the member has no subscription: the same screen in a compact form (cadence below, unchanged).
-- Prices: $199.00/year (big) with "$16.58/mo, billed yearly" (199 / 12, rounded down to the cent) (small, white), or $29.99/month. No trial.
+- Prices (control): $199.00/year (big) with "$16.58/mo, billed yearly" (199 / 12, rounded down to the cent) (small, white), or $29.99/month. No trial.
 - "Continue free for now" always. Android Back does the same. Nobody is blocked.
 - Billing today is a stub: "Start my plan" records the tap as interest and opens the plan.
 - The founder flag hides the paywall entirely.
+- The store's name follows the platform (`src/engine/storefront.ts`): Google Play on Android and the web, the App Store
+  on iOS ("Cancel anytime in your iPhone Settings.", "No subscription found on this Apple Account.").
+
+## Price test (founder decision, Dec 7, 2026)
+
+3 arms, run as a Superwall experiment once real billing is live:
+
+| Arm | Yearly | Monthly |
+|---|---|---|
+| Control | **$199.00** ("$16.58/mo, billed yearly", "Save 44%") | **$29.99** |
+| Annual higher | **$249.00** ("$20.75/mo", "Save 30%") | $29.99 |
+| Monthly higher | $199.00 ("Save 52%" against 12 x $34.99 = $419.88) | **$34.99** |
+
+- `DISPLAY_PRODUCTS` (`src/billing.ts`) holds the control prices; the stub shows them today. Real billing shows the
+  store's localized price of the product the member's arm points at.
+- Store products to create: 4 price points ($199, $249 yearly; $29.99, $34.99 monthly). Play: base plans on
+  `hybridman_pro` (ids are permanent); App Store: 4 products in one subscription group.
 
 ## What is built
 
@@ -143,7 +161,7 @@ Start over clears the log. No new AppState field: old saves load and behave as b
 - Every row says "projected", "on plan", "on plan by <date>" or "about". Body data stays on screen: never in
   notifications, support metadata or the paywall log.
 
-### Prices and fine print (Google Play rules)
+### Prices and fine print (Google Play and App Store rules)
 
 - The billed amount is the big price. The monthly equivalent is smaller and white, never lime.
 - "Save 44%" (12 x $29.99 = $359.88 against $199.00, rounded down) is computed from the 2 store prices, same currency only, on a cyan badge (never lime).
@@ -151,6 +169,7 @@ Start over clears the log. No new AppState field: old saves load and behave as b
   - stub (today): "Subscriptions open later. Your plan is free for now."
   - live and skippable: "$199.00 today, then every year until you cancel. Cancel anytime in Google Play."
   - live and required: "Hybridman needs a subscription. $199.00 today, then every year until you cancel. Cancel anytime in Google Play."
+  - on iOS the last sentence reads "Cancel anytime in your iPhone Settings." and the button while buying "Opening the App Store".
 - Restore purchases, Terms (https://hybridman.app/terms), Privacy (https://hybridman.app/privacy). Placeholder pages.
 - A 400 ms tap guard after the screen lands before "Start my plan" takes a tap.
 
@@ -189,35 +208,43 @@ graph, the one-line footnote "Projected from your own numbers."), "Your plan and
 - The access cache lives in its own key (`hybridman.access`), outside AppState, so a backup file can never grant access.
 - Nothing about the paywall goes to support metadata. `src/support.ts` is untouched.
 
-## What real billing needs later
+## What real billing needs later (Superwall)
 
-From the billing checklist (samples/billing-needs.md), in short:
+Decision, Dec 7, 2026: Superwall, not RevenueCat. Superwall's native SDK buys and restores by itself (StoreKit 2 on iOS,
+Google Play Billing on Android) and validates receipts, so RevenueCat is not needed. Not part of the first TestFlight
+and Play builds: billing stays the stub there.
 
-1. **Accounts:** Google Play Console with a payments profile (bank, tax), a Google Cloud project on the same account,
-   a RevenueCat project (free under $2.5K tracked revenue a month, then 1%).
-2. **Products:** subscription `hybridman_pro`, base plans `yearly` (US $199.00) and `monthly` (US $29.99), auto-renewing,
-   no offer (no trial). Review local prices per country: "Save 44%" hides itself where the math differs.
-   Play usually needs one AAB with the billing permission on internal testing before products can be created.
-3. **Connections:** a service account JSON key (Play Android Developer API) uploaded to RevenueCat and invited in Play
-   Console with financial access (can take up to 36 hours); a Pub/Sub topic for real-time notifications; the RevenueCat
-   app for package `app.hybridman.muscles`; entitlement `pro`; offering `default` with `$rc_annual` and `$rc_monthly`;
-   restore behavior "Transfer to new App User ID" (the app has no login).
-4. **One key in the app:** the RevenueCat public Android SDK key (`goog_...`). Never the secret key or the JSON key.
-5. **Legal:** live Terms and Privacy pages (the privacy notice adds RevenueCat and Google: a random app user ID and
-   purchase records), the Play Data safety form ("Purchase history", service provider), the store listing's first
-   line "Subscription required: $29.99/month or $199.00/year."
-6. **People who keep access:** the founder, Diogo, partners and testers as Play license testers. Existing v1.7 installs
-   meet the paywall the day it stops being skippable, so the list comes before that release.
+1. **Accounts:** Play Console payments profile (bank, tax), Apple Paid Apps agreement (bank, tax), a Superwall account
+   with an iOS app and an Android app (free up to $10K a month of paywall-attributed revenue, then 1%).
+2. **Products:** every price point of the price test above. Play: subscription `hybridman_pro`, base plans for each
+   price, auto-renewing, no trial. App Store: one subscription group with the same plans. All products carry the `pro`
+   entitlement in Superwall. Review local prices per country: "Save 30%" hides itself where the math differs.
+   Play usually needs one AAB with the billing permission on a test track before products can be created.
+3. **Connections:** App Store Connect API key and In-App Purchase key in Superwall, App Store Server Notifications v2
+   (production and sandbox); on Google, a service account invited in Play Console (can take up to 48 hours) and
+   real-time developer notifications over Pub/Sub. The app has no login: restore works on the store account.
+4. **Keys in the app:** Superwall's public API keys only (one per platform). Never a secret key or a JSON key.
+5. **Legal:** live Terms and Privacy pages (the privacy notice adds Superwall, Apple and Google: an app user ID and
+   purchase records), the Play Data safety form and Apple's App Privacy labels ("Purchase history"), the store
+   listing's first line "Subscription required: $29.99/month or $199.00/year."
+6. **People who keep access:** the founder, Diogo, partners and testers as Play license testers and Apple sandbox or
+   TestFlight testers. Existing v1.7 installs meet the paywall the day it stops being skippable, so the list comes
+   before that release.
 
 ### Code steps once the accounts exist
 
-1. A spike: the RevenueCat Capacitor plugin on Capacitor 9 (a version published at least 14 days before), a debug APK,
-   one test purchase with a license tester.
-2. `android:launchMode` from `singleTask` to `singleTop` (RevenueCat needs it for bank-app checks).
-3. A `revenuecatProvider` implementing `BillingProvider` (billing.ts): `products()` from the offering with Play's
-   localized prices and micros, `access()` from the `pro` entitlement (expiry date into the cache), `purchase()`,
-   `restore()`. Set it once at startup with `setBillingProvider()`, then `live: true`.
-4. Then: Profile gets "Manage subscription" (`MANAGE_URL`) and "Restore purchases"; the welcome screen gets
-   "Already a member? Restore"; offline access keeps the paid period plus 7 days (`OFFLINE_GRACE_DAYS`, already in
-   `hasAccess`); a "Payment pending" state is handled (`purchase()` returns `pending`).
+1. A spike: `@capawesome/capacitor-superwall` (community plugin, listed by Superwall) on Capacitor 9 on one platform,
+   one test paywall, one test purchase. Check first that a release for Capacitor 9 exists (the docs say 0.2.x, the npm
+   registry showed only 0.1.5 on Dec 7) and that its iOS side builds with Swift Package Manager on Codemagic. Override
+   Superwall Android to 2.7.4 or later for test mode.
+2. **Open point, the screen:** the plugin has no direct `purchase(product)`: purchases go through paywalls that
+   Superwall presents (built in its editor, or as React code in the "Superwall Framework", public beta). So either this
+   React paywall moves into the Framework, or we write our own native bridge with direct purchase. Decided at the spike.
+3. A `superwallProvider` implementing `BillingProvider` (billing.ts): `access()` from the subscription status (`pro`
+   entitlement, expiry into the cache), `purchase()`, `restore()`. Set it once at startup with `setBillingProvider()`,
+   then `live: true`.
+4. Then: Profile gets "Manage subscription" (`MANAGE_URL`: Google Play's subscription center on Android,
+   apps.apple.com/account/subscriptions on iOS) and "Restore purchases"; the welcome screen gets "Already a member?
+   Restore"; offline access keeps the paid period plus 7 days (`OFFLINE_GRACE_DAYS`, already in `hasAccess`); a
+   "Payment pending" state is handled (`purchase()` returns `pending`).
 5. Decide `PAYWALL_SKIPPABLE`. With `false`, the skip disappears and Back leaves the app.

@@ -26,3 +26,8 @@ dist-ssr
 .test-out-nutrition
 .test-out-nudge
 .test-out-paywall
+
+# Release signing keys (docs/release.md): never in git
+*.jks
+*.keystore
+keystore.properties

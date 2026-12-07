@@ -7,14 +7,54 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Version: override on the command line or in CI with -PversionCode=9 -PversionName=1.9 (docs/release.md).
+// Keep the fallbacks in step with "version" in package.json (1.8.0 -> versionName 1.8).
+def appVersionCode = (project.findProperty('versionCode') ?: '8').toString().toInteger()
+def appVersionName = (project.findProperty('versionName') ?: '1.8').toString()
+
+// Release signing with the Play UPLOAD key (Play App Signing holds the app key). Read in order:
+// 1. Codemagic env vars CM_KEYSTORE_PATH, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS, CM_KEY_PASSWORD
+// 2. android/keystore.properties (gitignored): storeFile, storePassword, keyAlias, keyPassword
+// With neither, release builds are unsigned and debug builds are unaffected. Never commit the key.
+def releaseSigning = null
+def cmEnv = System.getenv()
+if (cmEnv.CM_KEYSTORE_PATH && cmEnv.CM_KEYSTORE_PASSWORD && cmEnv.CM_KEY_ALIAS && cmEnv.CM_KEY_PASSWORD) {
+    releaseSigning = [
+        storeFile    : file(cmEnv.CM_KEYSTORE_PATH),
+        storePassword: cmEnv.CM_KEYSTORE_PASSWORD,
+        keyAlias     : cmEnv.CM_KEY_ALIAS,
+        keyPassword  : cmEnv.CM_KEY_PASSWORD,
+    ]
+} else {
+    def keystorePropsFile = rootProject.file('keystore.properties')
+    if (keystorePropsFile.exists()) {
+        def props = new Properties()
+        keystorePropsFile.withInputStream { props.load(it) }
+        if (props.storeFile && props.storePassword && props.keyAlias && props.keyPassword) {
+            releaseSigning = [
+                storeFile    : rootProject.file(props.storeFile),
+                storePassword: props.storePassword,
+                keyAlias     : props.keyAlias,
+                keyPassword  : props.keyPassword,
+            ]
+        } else {
+            logger.warn("keystore.properties is incomplete: release build will be unsigned")
+        }
+    }
+}
+if (releaseSigning != null && !releaseSigning.storeFile.exists()) {
+    logger.warn("Upload keystore not found at ${releaseSigning.storeFile}: release build will be unsigned")
+    releaseSigning = null
+}
+
 android {
     namespace = "app.hybridman.muscles"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "app.hybridman.muscles"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 8
-        versionName "1.8"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +62,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (releaseSigning != null) {
+            release {
+                storeFile releaseSigning.storeFile
+                storePassword releaseSigning.storePassword
+                keyAlias releaseSigning.keyAlias
+                keyPassword releaseSigning.keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseSigning != null) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

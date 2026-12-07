@@ -5,8 +5,9 @@
 // Sign-up (why 'signup'): the last screen of the first run, after the numbers guide and its first-session screen, right
 // before Today, so the projections start from the maxes she just typed. App open (why 'open'): the same frame, compact,
 // with the safety tools.
-// Google Play: the billed amount is the big price, the monthly equivalent is small and white, the fine print follows the
-// chosen plan. No fake reviews, ratings, member counts, timers, scarcity or trial: every number is the member's own.
+// Store rules (Google Play and the App Store): the billed amount is the big price, the monthly equivalent is small and
+// white, the fine print follows the chosen plan. The store's name follows the platform (billing.ts storefront).
+// No fake reviews, ratings, member counts, timers, scarcity or trial: every number is the member's own.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon, Sheet, haptic } from '../ui/kit'
 import { useStore } from '../store'
@@ -19,7 +20,7 @@ import { saveBackup } from '../native'
 import { openSupport, supportAvailable } from '../support'
 import {
   DISPLAY_PRODUCTS, PAYWALL_SKIPPABLE, PRIVACY_URL, TERMS_URL, billing, money, perMonth, renewLine, saveAccess, savePercent,
-  type PlanId, type Product,
+  storefront, type PlanId, type Product,
 } from '../billing'
 import './paywall.css'
 
@@ -101,7 +102,7 @@ export default function Paywall({ why, onDone }: { why: Why; onDone: (how: Paywa
     const r = await billing().purchase(chosen.plan).catch(() => 'error' as const)
     setBusy(false)
     if (r === 'purchased') { saveAccess({ active: true, plan: chosen.plan, expiresAt: null, lastCheckedAt: today, source: 'play' }); haptic.win(); onDone('purchased'); return }
-    if (r === 'pending') { setNote('Payment pending. Your plan opens as soon as Google Play confirms it.'); return }
+    if (r === 'pending') { setNote(`Payment pending. Your plan opens as soon as ${storefront.the} confirms it.`); return }
     if (r === 'cancelled') return
     // Not on sale yet (the stub): the tap counts as interest, a note says the plan is free for now, and the button turns
     // into "Continue free for now" (never a silent close that could read as a payment, review U2)
@@ -109,21 +110,21 @@ export default function Paywall({ why, onDone }: { why: Why; onDone: (how: Paywa
       d({ t: 'set', patch: { paywall: { ...log, tries: (log.tries ?? 0) + 1 } } })
       setNote('Subscriptions open later. Your plan is free for now.'); setSoon(true); return
     }
-    setNote('Google Play did not answer. Check your connection and try again.')
+    setNote(`${storefront.The} did not answer. Check your connection and try again.`)
   }
   const restore = async () => {
     haptic.tap()
     const r = await billing().restore().catch(() => 'error' as const)
     if (r === 'restored') { haptic.win(); onDone('restored'); return }
-    setNote(r === 'unavailable' ? 'Nothing to restore yet: subscriptions are not on sale.' : r === 'none' ? 'No subscription found on this Google account.' : 'Google Play did not answer. Check your connection and try again.')
+    setNote(r === 'unavailable' ? 'Nothing to restore yet: subscriptions are not on sale.' : r === 'none' ? `No subscription found on this ${storefront.account}.` : `${storefront.The} did not answer. Check your connection and try again.`)
   }
 
   if (!o) return null
   const open = why === 'open'
   const rows3 = !open && dream(s, o, today).rows.length >= 3
-  const cta = busy ? 'Opening Google Play' : live && !loaded ? (slow ? 'Try again' : 'Loading prices') : soon ? 'Continue free for now' : 'Start my plan'
+  const cta = busy ? `Opening ${storefront.the}` : live && !loaded ? (slow ? 'Try again' : 'Loading prices') : soon ? 'Continue free for now' : 'Start my plan'
   const shownNote = note ?? (live && !loaded && slow ? 'Prices did not load. Check your connection.' : null)
-  const fine = live && !loaded ? null : !live && soon ? null : finePrint(live, PAYWALL_SKIPPABLE, renewLine(chosen))
+  const fine = live && !loaded ? null : !live && soon ? null : finePrint(live, PAYWALL_SKIPPABLE, renewLine(chosen), storefront.cancelIn)
 
   return (
     <div className={`pwl ${open ? 'open' : 'signup'}${rows3 ? ' rows3' : ''}`} role="dialog" aria-modal="true" aria-label="Your plan">

@@ -1014,7 +1014,8 @@ import { addedStart, addedMax as addedMaxOf, bodyKg } from '../src/engine/progre
   ok('remove a log: the next load changes (the removed session no longer counts)', sAfter.weight !== sBoth.weight || sAfter.tag !== sBoth.tag || sAfter.reps !== sBoth.reps, [sBoth, sAfter])
   // Fatigue (early deload, coach messages) reads the logs too: a removed hard session leaves the score
   const hard: Log[] = [sq(W, 0, 100, [6, 6, 6], 10, { readiness: 'tired' }), run(W, 1, 'easy', 30, 5, 8), sq(W, 2, 100, [6, 6, 6], 10, { key: `${W}:upper`, sessionId: 'upper' })]
-  const f0 = fatigue(hard).score, f1 = fatigue(removeLog(st(hard), `${W}:upper`).logs).score
+  const tW = hard[2].date // a fixed 'today' after the logs: the default (the real date) made this fail on Mondays and Tuesdays
+  const f0 = fatigue(hard, tW).score, f1 = fatigue(removeLog(st(hard), `${W}:upper`).logs, tW).score
   ok('remove a log: the fatigue score recomputes lower', f1 < f0, [f0, f1])
   // An early deload the removed session tipped goes with it; a deload session already done keeps it
   const tip: Log[] = [sq(W, 0, 100, [6, 6, 6], 10), run(W, 1, 'easy', 30, 5, 8), sq(W, 2, 100, [6, 6, 6], 10, { key: `${W}:upper`, sessionId: 'upper' })]

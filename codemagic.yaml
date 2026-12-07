@@ -1,0 +1,173 @@
+# Codemagic CI for the Hybridman app (Capacitor 9, app in app/). Docs: https://docs.codemagic.io/yaml-basic-configuration/yaml-getting-started/
+# Three workflows, all started by hand in Codemagic (no triggering: section, so a push builds nothing):
+#   ios-testflight   iPhone build for TestFlight INTERNAL testers only (can never go to review: see the flag below)
+#   ios-appstore     the same build without that flag: uploaded to App Store Connect, then sent to review by hand
+#   android-release  signed AAB with the Play upload key (Play App Signing holds the app key), see app/docs/release.md
+# Version: versionName / MARKETING_VERSION come from "version" in app/package.json (1.8.0 -> 1.8), build numbers are
+# computed here. Set up once (identifiers only here, never secrets), full steps in app/docs/release.md:
+#   Apple Developer: turn on Push Notifications for the App ID app.hybridman.muscles BEFORE creating the profile
+#     (Release signs with aps-environment=production; a profile made before that lacks the entitlement and fails).
+#   Codemagic Team settings > Integrations > Developer Portal: App Store Connect API key named "Hybridman ASC"
+#     (key id 5DWHG8JM7P, issuer 6b7fdd4f-be9b-49b5-909e-761d6eb8b8c7, the .p8 uploaded there)
+#   Codemagic Code signing identities > iOS: upload or generate an Apple Distribution certificate, then fetch (or
+#     upload) the App Store profile for app.hybridman.muscles. ios_signing below only uses files already stored there.
+#   Codemagic Code signing identities > Android keystores: the upload keystore, reference name "hybridman_upload"
+#   Codemagic app > Environment variables: group "google_play", variable GCLOUD_SERVICE_ACCOUNT_CREDENTIALS (secure),
+#     the JSON key of the Google Cloud service account invited in Play Console with release permissions
+
+definitions:
+  ios_env: &ios_env
+    ios_signing:
+      distribution_type: app_store
+      bundle_identifier: app.hybridman.muscles
+    vars:
+      APP_STORE_APPLE_ID: 6843950638 # App Store Connect app id
+      XCODE_PROJECT: ios/App/App.xcodeproj # Capacitor 9 SPM project: no Podfile, no .xcworkspace
+      XCODE_SCHEME: App # shared scheme, committed in App.xcodeproj/xcshareddata
+    node: 24 # the Capacitor 9 CLI refuses Node below 24
+    xcode: latest # App Store uploads need Xcode 26+ and the iOS 26 SDK (Reception needs Xcode 26 too)
+  scripts:
+    - &check_node
+      name: Check Node
+      script: |
+        node --version
+        node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 24 ? 0 : 1)' || { echo "Node 24+ needed for the Capacitor 9 CLI"; exit 1; }
+    - &install
+      name: Install
+      script: npm ci # ios/App/CapApp-SPM/Package.swift points at node_modules, so this comes first
+    - &build_web
+      name: Typecheck and build the web app
+      script: npm run build # tsc -b && vite build: a type error stops the build
+    - &ios_sync
+      name: Copy the web app and plugins into the iOS project
+      script: npx cap sync ios
+    - &ios_version
+      name: Version (package.json) and build number (latest uploaded build + 1)
+      # The project has no VERSIONING_SYSTEM, so agvtool is not used: CFBundleVersion reads $(CURRENT_PROJECT_VERSION).
+      # A failed lookup stops the build instead of reusing 1 (a duplicate build number is only rejected after upload).
+      # The very first upload has no build yet: start that one build with the variable FIRST_UPLOAD=1.
+      script: |
+        VERSION_NAME=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+        if LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/tmp/asc_err); then :;
+        elif [ "$FIRST_UPLOAD" = "1" ]; then LATEST=0;
+        else cat /tmp/asc_err; echo "Build number lookup failed. For the very first upload only, set FIRST_UPLOAD=1"; exit 1; fi
+        case "$LATEST" in ''|*[!0-9]*) echo "Unexpected build number: $LATEST"; exit 1 ;; esac
+        NEXT=$((LATEST + 1))
+        echo "Version $VERSION_NAME, latest build $LATEST, this build $NEXT"
+        sed -i '' -E "s/CURRENT_PROJECT_VERSION = [0-9]+;/CURRENT_PROJECT_VERSION = $NEXT;/g" "$XCODE_PROJECT/project.pbxproj"
+        sed -i '' -E "s/MARKETING_VERSION = [0-9.]+;/MARKETING_VERSION = $VERSION_NAME;/g" "$XCODE_PROJECT/project.pbxproj"
+        grep -c "CURRENT_PROJECT_VERSION = $NEXT;" "$XCODE_PROJECT/project.pbxproj"
+    - &build_ipa
+      name: Build the ipa
+      script: xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"
+  ios_artifacts: &ios_artifacts
+    - $CM_BUILD_DIR/app/build/ios/ipa/*.ipa
+    - /tmp/xcodebuild_logs/*.log
+    - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+
+workflows:
+  ios-testflight:
+    name: iOS TestFlight (internal only)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: app
+    integrations:
+      app_store_connect: Hybridman ASC
+    environment: *ios_env
+    scripts:
+      - *check_node
+      - *install
+      - *build_web
+      - *ios_sync
+      - name: Signing profiles, internal testing only
+        # testFlightInternalTestingOnly: internal testers only. Such a build can NEVER be sent to App Store review or
+        # external TestFlight: use ios-appstore for the release build.
+        script: |
+          xcode-project use-profiles --custom-export-options='{"testFlightInternalTestingOnly": true}'
+      - *ios_version
+      - *build_ipa
+    artifacts: *ios_artifacts
+    publishing:
+      app_store_connect:
+        auth: integration
+        # false on purpose. In Codemagic, true means "send this build to TestFlight beta review", which is only for
+        # external testers. Internal testers (App Store Connect users) get every processed build without any review.
+        submit_to_testflight: false
+        submit_to_app_store: false
+        # no beta_groups: external groups need beta review
+
+  ios-appstore:
+    name: iOS App Store build (review sent by hand)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: app
+    integrations:
+      app_store_connect: Hybridman ASC
+    environment: *ios_env
+    scripts:
+      - *check_node
+      - *install
+      - *build_web
+      - *ios_sync
+      - name: Signing profiles
+        script: xcode-project use-profiles
+      - *ios_version
+      - *build_ipa
+    artifacts: *ios_artifacts
+    publishing:
+      app_store_connect:
+        auth: integration
+        # Uploads only. Internal testers get it too. Pick it in App Store Connect and submit for review by hand.
+        submit_to_testflight: false
+        submit_to_app_store: false
+
+  android-release:
+    name: Android release (AAB)
+    instance_type: linux_x2
+    max_build_duration: 60
+    working_directory: app
+    environment:
+      android_signing:
+        - hybridman_upload # sets CM_KEYSTORE_PATH, CM_KEYSTORE_PASSWORD, CM_KEY_ALIAS, CM_KEY_PASSWORD (read by build.gradle)
+      # groups: turn on with the publishing block below
+      #   - google_play # GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+      java: 21
+      node: 24
+    scripts:
+      - *check_node
+      - *install
+      - *build_web
+      - name: Copy the web app and plugins into the Android project
+        script: npx cap sync android
+      - name: Android SDK path
+        script: echo "sdk.dir=$ANDROID_SDK_ROOT" > android/local.properties
+      - name: Build the signed AAB
+        # Gradle builds an UNSIGNED bundle when the keystore variables are missing, and Play only rejects it at upload:
+        # stop here instead. versionCode = Codemagic build number + 100, above the 8 already used by hand.
+        script: |
+          for v in CM_KEYSTORE_PATH CM_KEYSTORE_PASSWORD CM_KEY_ALIAS CM_KEY_PASSWORD; do
+            [ -n "$(printenv $v)" ] || { echo "$v is not set: check the hybridman_upload keystore reference"; exit 1; }
+          done
+          [ -f "$CM_KEYSTORE_PATH" ] || { echo "Upload keystore file not found"; exit 1; }
+          VERSION_NAME=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          VERSION_CODE=$((BUILD_NUMBER + 100))
+          echo "versionCode $VERSION_CODE, versionName $VERSION_NAME"
+          cd android
+          ./gradlew bundleRelease -PversionCode=$VERSION_CODE -PversionName=$VERSION_NAME
+      - name: Check the AAB is signed
+        script: |
+          AAB=$(ls android/app/build/outputs/bundle/release/*.aab)
+          jarsigner -verify "$AAB" | grep -q "jar verified" || { echo "AAB is not signed"; exit 1; }
+    artifacts:
+      - $CM_BUILD_DIR/app/android/app/build/outputs/bundle/release/*.aab
+      - $CM_BUILD_DIR/app/android/app/build/outputs/mapping/release/mapping.txt
+    # publishing: stays off until the first AAB was uploaded by hand.
+    # Why: the Play Developer API cannot create the app's first release. Upload the first AAB from this workflow's
+    # artifacts in Play Console (Testing > Internal testing), then remove the # in front of the 5 lines below and of the 2 groups lines above.
+    # submit_as_draft: needed while the app has never been published (a new app is a draft in Play, and the API only
+    # accepts draft releases then: roll them out by hand in Play Console). Remove that line after the first review.
+    # publishing:
+    #   google_play:
+    #     credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+    #     track: internal
+    #     submit_as_draft: true

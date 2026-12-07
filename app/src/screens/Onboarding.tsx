@@ -6,13 +6,14 @@
 // 7 days from today, and no step scrolls at 390x844 or 360x740 (an open competition card stands alone).
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { Icon, Mark, Qty, haptic, type IconName } from '../ui/kit'
+import { Capacitor } from '@capacitor/core'
 import { useBack } from '../back'
 import { nudge, reducedMotion, useCountUp } from '../ui/fx'
 import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
 import { META, sessionsFor, weekPlan } from '../engine/plan'
 import { RACE_LABEL, RACE_TRAINS } from '../engine/coach'
 import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup } from '../data/exercises'
-import { APP_STORE, SOURCE_ASK, SOURCE_LABEL, inferExperience, loadProjection, sourceSave, weeklyTime, weeksAway, type LoadProjection, type SourcePick } from '../engine/onboarding'
+import { APP_STORE, SOURCE_LABEL, inferExperience, sourceAsk, loadProjection, sourceSave, weeklyTime, weeksAway, type LoadProjection, type SourcePick } from '../engine/onboarding'
 import { anchorOf, makeTarget, targetChoices, targetEffect, targetKinds } from '../engine/target'
 import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, TargetKind, TargetWeeks } from '../engine/types'
 import { LB_PER_KG, cmToIn, defaultUnits, inToCm, kgToLb, lbToKg, presetUnits, systemOf, withUnit, type AllUnits, type UnitDim } from '../engine/units'
@@ -898,10 +899,11 @@ function Dial({ value, set, min, max, step, anchor, unit, label, help, decimals,
 const sourceChip = (s: SourcePick): string => (s === 'appstore' ? APP_STORE : s === 'friend' ? 'A friend' : SOURCE_LABEL[s])
 const sourceIcon = (s: SourcePick): IconName => (s === 'store' ? 'googleplay' : s)
 
-/** Shuffled once per install to avoid position bias, "Other" always last. A saved order from an older list is reshuffled. */
+/** Shuffled once per install to avoid position bias, "Other" always last. A saved order from an older list is reshuffled.
+ *  The list follows the platform (sourceAsk): iOS has no Google Play chip. */
 function sourceOrder(): SourcePick[] {
   const KEY = 'hybridman.sourceOrder'
-  const base = SOURCE_ASK.filter((x) => x !== 'other')
+  const base = sourceAsk(Capacitor.getPlatform()).filter((x) => x !== 'other')
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     if (Array.isArray(s) && s.length === base.length && base.every((b) => s.includes(b))) return [...s, 'other']

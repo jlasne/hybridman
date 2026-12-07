@@ -1,21 +1,31 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# R8 rules for the Hybridman release build (minifyEnabled true in build.gradle).
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Most rules come from the libraries themselves (consumer rules, merged automatically):
+# - @capacitor/android keeps every class that extends com.getcapacitor.Plugin, its @PluginMethod
+#   methods and the Capacitor annotations. PluginManager loads plugin classes by name from
+#   capacitor.plugins.json, so those names must survive. This covers our own ReceptionPlugin.
+# - sh.reception:reception keeps its public API and its kotlinx-serialization models. Reception's
+#   Android docs (reception.sh/docs/android.md) state the SDK needs no host R8 rules.
+# - proguard-android-optimize.txt keeps @JavascriptInterface methods (the Capacitor bridge).
+#
+# The rules below are belt and braces for what this app reaches by name or reflection.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Our own classes referenced from the manifest or by Capacitor's registerPlugin(): keep their names.
+-keep class app.hybridman.muscles.HybridmanApp { *; }
+-keep class app.hybridman.muscles.MainActivity { *; }
+-keep class app.hybridman.muscles.ReceptionPlugin { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Capacitor bridge and plugin plumbing, called from JavaScript through the WebView.
+-keep class com.getcapacitor.** { *; }
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Reception public API, which ReceptionPlugin and HybridmanApp call (also in the SDK's consumer rules).
+-keep public class sh.reception.** { public protected *; }
+
+# Readable stack traces in Play Console crash reports. Upload build/outputs/mapping/release/mapping.txt
+# with each release (Play Console > App bundle explorer) so traces can be deobfuscated.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

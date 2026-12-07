@@ -3,7 +3,8 @@
 import { dream, outcome, laterMonday, projectedRows, weeksDays, weightGoal } from '../src/engine/outcome'
 import { DISPLAY_PRODUCTS, hasAccess, money, perMonth, renewLine, savePercent, stubProvider, type Product } from '../src/billing'
 import { weekPlan } from '../src/engine/plan'
-import { projection } from '../src/engine/onboarding'
+import { projection, sourceAsk, SOURCE_ASK } from '../src/engine/onboarding'
+import { STOREFRONT, storeOf, storefrontFor } from '../src/engine/storefront'
 import { fuelTarget } from '../src/engine/fuel'
 import { parseIso } from '../src/engine/dates'
 import type { AppState, Profile, StrengthLog } from '../src/engine/types'
@@ -285,6 +286,21 @@ const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 
 ok('v2: fine print, stub', finePrint(false, true, renewLine(DISPLAY_PRODUCTS[0])) === 'Subscriptions open later. Your plan is free for now.')
 ok('v2: fine print, live and skippable', finePrint(true, true, renewLine(DISPLAY_PRODUCTS[0])) === '$199.00 today, then every year until you cancel. Cancel anytime in Google Play.')
 ok('v2: fine print, live and required', finePrint(true, false, renewLine(DISPLAY_PRODUCTS[1])) === 'Hybridman needs a subscription. $29.99 today, then every month until you cancel. Cancel anytime in Google Play.')
+
+// ---------- The store in words (engine/storefront.ts): App Store on iOS, Google Play on Android and the web ----------
+{
+  const ios = storefrontFor('ios'), and = storefrontFor('android'), web = storefrontFor('web')
+  ok('store: iOS is Apple, Android and the web are Google Play', storeOf('ios') === 'apple' && storeOf('android') === 'google' && storeOf('web') === 'google')
+  ok('store: iOS words', ios.the === 'the App Store' && ios.The === 'The App Store' && ios.account === 'Apple Account' && ios.cancelIn === 'your iPhone Settings')
+  ok('store: Android words unchanged', and.the === 'Google Play' && and.The === 'Google Play' && and.account === 'Google account' && web === and)
+  ok('store: manage links', ios.manageUrl === 'https://apps.apple.com/account/subscriptions' && and.manageUrl === 'https://play.google.com/store/account/subscriptions?package=app.hybridman.muscles')
+  ok('store: fine print on iOS names Settings, never Google', finePrint(true, true, renewLine(DISPLAY_PRODUCTS[0]), ios.cancelIn) === '$199.00 today, then every year until you cancel. Cancel anytime in your iPhone Settings.')
+  ok('store: fine print on Android unchanged', finePrint(true, false, renewLine(DISPLAY_PRODUCTS[1]), and.cancelIn) === 'Hybridman needs a subscription. $29.99 today, then every month until you cancel. Cancel anytime in Google Play.')
+  ok('store: no Google word in the iOS strings, no Apple word in the Android ones', !/google|play/i.test(Object.values(ios).filter((v) => !v.startsWith('http')).join(' ')) && !/apple|app store|iphone/i.test(Object.values(and).filter((v) => !v.startsWith('http')).join(' ')))
+  ok('store: no em dash', !Object.values(STOREFRONT).some((f) => Object.values(f).some((v) => v.includes('\u2014'))))
+  ok('store: onboarding chips, iOS drops Google Play and keeps App Store', !sourceAsk('ios').includes('store') && sourceAsk('ios').includes('appstore') && sourceAsk('ios')[sourceAsk('ios').length - 1] === 'other' && sourceAsk('ios').length === 9)
+  ok('store: onboarding chips, Android and the web keep the v1.8 list', sourceAsk('android') === SOURCE_ASK && sourceAsk('web') === SOURCE_ASK)
+}
 
 // ---------- Paywall v2: when it shows (the flow) ----------
 ok('flow: after the reveal, the guide comes first when it has questions', afterReveal(true, true) === 'guide' && afterReveal(true, false) === 'guide')

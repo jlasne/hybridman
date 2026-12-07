@@ -1,4 +1,5 @@
-// Reception support chat: the native SDK lives in the Android app (HybridmanApp, ReceptionPlugin).
+// Reception support chat: the native SDK lives in the phone apps (Android: HybridmanApp, ReceptionPlugin.java;
+// iOS: AppDelegate, ReceptionPlugin.swift). Both plugins expose the same methods and `unread` event.
 // Docs for changes: https://reception.sh/llms.txt
 import { useEffect, useState } from 'react'
 import { Capacitor, registerPlugin } from '@capacitor/core'
@@ -20,7 +21,7 @@ interface ReceptionPlugin {
 const Reception = registerPlugin<ReceptionPlugin>('Reception')
 
 /** The chat exists in the phone app only. */
-export const supportAvailable = Capacitor.getPlatform() === 'android'
+export const supportAvailable = Capacitor.getPlatform() === 'android' || Capacitor.getPlatform() === 'ios'
 
 export function openSupport() {
   if (supportAvailable) Reception.openChat().catch(() => {})

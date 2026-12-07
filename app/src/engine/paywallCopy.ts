@@ -3,6 +3,7 @@
 // reviews, member counts or trial.
 import { fmtShort, parseIso } from './dates'
 import type { Outcome } from './outcome'
+import { STOREFRONT } from './storefront'
 import type { PaywallLog, Profile } from './types'
 
 /** A run of text; b: set in white bold (the numbers). */
@@ -54,10 +55,11 @@ export function dayCol(date: string, today: string): string {
 }
 
 // ---------------------------------------------------------------- the fine print
-/** The fine print under the button, for the chosen plan. renew: billing.ts renewLine(chosen). */
-export function finePrint(live: boolean, skippable: boolean, renew: string): string {
+/** The fine print under the button, for the chosen plan. renew: billing.ts renewLine(chosen). cancelIn: where the store
+ *  cancels (storefront.ts): "Google Play" on Android and the web, "your iPhone Settings" on iOS. */
+export function finePrint(live: boolean, skippable: boolean, renew: string, cancelIn = STOREFRONT.google.cancelIn): string {
   if (!live) return 'Subscriptions open later. Your plan is free for now.'
-  return `${skippable ? '' : 'Hybridman needs a subscription. '}${renew} Cancel anytime in Google Play.`
+  return `${skippable ? '' : 'Hybridman needs a subscription. '}${renew} Cancel anytime in ${cancelIn}.`
 }
 
 // ---------------------------------------------------------------- when it shows

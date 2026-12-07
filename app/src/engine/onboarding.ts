@@ -33,6 +33,9 @@ export const SOURCE_LABEL: Record<Source, string> = {
 export type SourcePick = Exclude<Source, 'gym'> | 'appstore'
 export const SOURCE_ASK: SourcePick[] = ['instagram', 'tiktok', 'youtube', 'appstore', 'store', 'newsletter', 'site', 'diogo', 'friend', 'other']
 export const APP_STORE = 'App Store'
+/** The chips on this platform (Capacitor.getPlatform()). iOS: no Google Play chip, an iPhone user finds the app on the App
+ *  Store. Android and the web: the full v1.8 list, App Store included (founder choice, v1.8). */
+export const sourceAsk = (platform: string): SourcePick[] => (platform === 'ios' ? SOURCE_ASK.filter((x) => x !== 'store') : SOURCE_ASK)
 /** What a pick saves into Signup. */
 export const sourceSave = (x: SourcePick | null, text = ''): { source: Source | null; sourceText?: string } =>
   x === 'appstore' ? { source: 'other', sourceText: APP_STORE }
