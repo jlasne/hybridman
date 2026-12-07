@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { Icon, Sheet, haptic, type IconName } from './ui/kit'
 import { READINESS, adapt } from './engine/adapt'
@@ -25,6 +25,9 @@ import RunSession from './screens/RunSession'
 import { maxesToAsk } from './engine/progress'
 import { MaxAsk } from './ui/MaxAsk'
 import Paywall from './screens/Paywall'
+import StoreWall from './screens/StoreWall'
+import { superwall } from './superwall'
+import { track, useScreen } from './analytics'
 import { PAYWALL_SKIPPABLE, hasAccess, paywallHidden, paywallPreview, refreshAccess } from './billing'
 import { afterReveal, freshSignup, launchWall, openDue, signupOwed } from './engine/paywallCopy'
 
@@ -55,6 +58,9 @@ function Shell() {
   // first-session screen, right before Today. At app open while not subscribed. Skippable for now ("Continue free for
   // now"); the founder flag hides it entirely (billing.ts paywallHidden).
   const [wall, setWall] = useState<{ why: 'signup' | 'open'; then?: () => void } | null>(null)
+  // Which paywall draws this showing, decided once when it opens: billing going live mid-showing (main.tsx waits 1.5 s
+  // at most for it) never swaps our paywall for Superwall's on screen
+  const wallSw = useMemo(() => (wall ? superwall() : null), [wall])
   const wallDue = () => !paywallHidden() && !hasAccess(iso(todayLocal()))
   // The sign-up paywall is owed until it has shown once on this profile (AppState.paywall.first; a reset clears it)
   // Only a new sign-up (engine/paywallCopy.ts freshSignup): an older member keeps the app-open paywall. The preview flag
@@ -76,13 +82,18 @@ function Shell() {
     refreshAccess().then(() => { if (hasAccess(iso(todayLocal()))) setWall((w) => (w?.why === 'open' ? null : w)) })
   }, []) // eslint-disable-line
   const unread = useSupportUnread() // support replies: badge on the Today tab, where the Support button is
+  // Screen views (analytics.ts): the tab, then each layer over it while it is open. Onboarding, the guide, the paywall,
+  // a session and the inner screens count their own.
+  useScreen(s.profile ? tab : null)
+  useScreen(s.profile && me && 'profile')
+  useScreen(s.profile && exOpen != null && 'exercise')
   // The hard gate: until the numbers guide is done, starting a session opens the guide (screens/Guide.tsx).
   // A v1.6 member with numbers, maxSkip answers or logs never needs it (engine/guide.ts needsSetup).
   // After the guide, every session starts with a 3-second check-in: the plan adapts to how the member feels.
   const start = (x: PlannedSession, resume?: boolean) => {
     if (s.profile && needsSetup(s.profile, s.logs)) { haptic.tap(); setGuide(true); return }
     // A session left half done, or a done one reopened (engine/draft.ts): straight back in, the check-in was answered
-    if (resume || s.drafts?.[x.key]) { setActive(x); return } // resume: the draft was stored in this same tap
+    if (resume || s.drafts?.[x.key]) { track('session_started', { session_type: x.kind }); setActive(x); return } // resume: the draft was stored in this same tap
     setPending(x)
   }
 
@@ -234,6 +245,7 @@ function Shell() {
 
   if (!s.profile) {
     return <Onboarding onDone={(_now, p) => {
+      track('onboarding_completed', { plan_mode: p.mode })
       // The reveal's button: the guide opens over Today. The sign-up paywall follows its first-session screen (Guide
       // onDone below). Nothing to ask: the paywall opens now, then Today.
       const next = afterReveal(needsSetup(p, []), wallDue() || paywallPreview())
@@ -270,7 +282,7 @@ function Shell() {
       {active && (active.kind === 'run'
         ? <RunSession session={active} onClose={() => setActive(null)} />
         : <Workout session={active} onClose={() => setActive(null)} />)}
-      <Sheet open={!!pending} onClose={() => setPending(null)}>
+      <Sheet open={!!pending} onClose={() => setPending(null)} name={pending && maxesToAsk(s.profile, s.logs, pending).length > 0 ? 'sheet_max_ask' : 'sheet_checkin'}>
         {/* v1.6 members: a main lift with no number gets 1 question first (2 at most), then the readiness check-in.
             v1.7 sign-ups answered it once, in the guide (maxesToAsk returns nothing for them). */}
         {pending && maxesToAsk(s.profile, s.logs, pending).length > 0 ? (
@@ -283,7 +295,7 @@ function Shell() {
             </div>
             <div className="answer-list">
               {READINESS.map((r) => (
-                <button key={r.k} className="answer-card" onClick={() => { haptic.win(); const a = adapt(s.profile!, pending, r.k, s.logs); setPending(null); setActive(a) }}>
+                <button key={r.k} className="answer-card" onClick={() => { haptic.win(); const a = adapt(s.profile!, pending, r.k, s.logs); setPending(null); track('session_started', { session_type: a.kind }); setActive(a) }}>
                   <span className="ico"><Icon n={r.k === 'ready' ? 'bolt' : r.k === 'tired' ? 'moon' : 'warn'} s={22} /></span>
                   <span className="t">{r.label}<span className="s">{r.sub}</span></span>
                   <Icon n="chevron" s={16} />
@@ -311,7 +323,11 @@ function Shell() {
           <div className="player-body" key={exOpen}><ExerciseDetail id={exOpen} onOpen={openEx} /></div>
         </div>
       )}
-      {wall && <Paywall why={wall.why} onDone={() => { const then = wall.then; setWall(null); then?.() }} />}
+      {/* With Superwall live (src/superwall.ts, a key in this build) its own paywall shows at the same moments, so the
+          price test runs there; without a key, our screen as before */}
+      {wall && (wallSw
+        ? <StoreWall why={wall.why} sw={wallSw} onDone={() => { const then = wall.then; setWall(null); then?.() }} />
+        : <Paywall why={wall.why} onDone={() => { const then = wall.then; setWall(null); then?.() }} />)}
     </div>
   )
 }

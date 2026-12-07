@@ -15,6 +15,7 @@ import { iso, todayLocal } from '../engine/dates'
 import { reopenRun, reopenStrength } from '../engine/draft'
 import { EditSession } from '../ui/EditSession'
 import { distNum, distUnitOf, fmtVolume, loadNum, loadUnitOf, paceLabel, paceNum } from '../engine/units'
+import { useScreen } from '../analytics'
 
 /** Tags the why line already says ("Starting at 85 kg", "First time: pick a weight"): no chip for them. */
 const QUIET = new Set<Tag>(['start', 'calibrate'])
@@ -23,6 +24,7 @@ const QUIET = new Set<Tag>(['start', 'calibrate'])
  *  onRemoved: a done session was removed; the plan and the next loads recompute from the logs left. */
 /** onEdited (founder R2): "Edit" shows on a session to come; the sheet hands back the session as edited. */
 export function SessionPreview({ s: sess, onStart, startLabel, onReopen, onRemoved, onEdited }: { s: PlannedSession; onStart?: () => void; startLabel?: string; onReopen?: (x: PlannedSession) => void; onRemoved?: () => void; onEdited?: (x: PlannedSession) => void }) {
+  useScreen('session_preview')
   const { s } = useStore()
   const p = s.profile!
   const lu = loadUnitOf(p)

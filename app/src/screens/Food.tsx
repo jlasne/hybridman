@@ -21,6 +21,7 @@ import {
 import type { NutritionTarget } from '../engine/nutrition'
 import { LB_PER_KG, unitsOf } from '../engine/units'
 import './food.css'
+import { useScreen } from '../analytics'
 
 /** The camera scan ships when a barcode plugin release for Capacitor 9 is at least 14 days old and tested on phones.
  *  On 2026-12-05 the only Capacitor 9 builds of @capacitor/barcode-scanner were published on 2026-11-30, so the Scan button
@@ -46,6 +47,7 @@ function useRows(): { usual: number; recent: number } {
 }
 
 export default function Food({ onClose }: { onClose: () => void }) {
+  useScreen('food')
   const { s, d } = useStore()
   const todayIso = iso(todayLocal())
   const [date, setDate] = useState(todayIso)
@@ -75,7 +77,7 @@ export default function Food({ onClose }: { onClose: () => void }) {
   const step = (k: number) => { haptic.pick(); setDate(iso(addDays(parseIso(date), k))) }
 
   return (
-    <div className="player push fd">
+    <div className="player push fd ph-no-capture">
       <div className="fd-bar">
         <button className="icon-btn" onClick={() => { haptic.tap(); onClose() }} aria-label="Back"><Icon n="back" s={18} /></button>
         <div className="fd-daynav">

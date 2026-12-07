@@ -34,7 +34,7 @@ export function HealthChoices({ sex, value, onChange, fill = false }: { sex: For
     )
   }
   return (
-    <div className={`answer-list nu-health ${fill ? 'fill' : ''}`} role="group" aria-label="Health conditions">
+    <div className={`answer-list nu-health ph-no-capture ${fill ? 'fill' : ''}`} role="group" aria-label="Health conditions">
       {opts.map((f, i) => card(f, HEALTH_LABEL[f], HEALTH_SUB[f], i + 1))}
       {card('none', HEALTH_NONE, undefined, opts.length + 1)}
     </div>

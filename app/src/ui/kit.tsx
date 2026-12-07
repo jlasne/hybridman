@@ -13,6 +13,8 @@ import {
 } from '@phosphor-icons/react'
 import { PencilSimpleIcon, PlantIcon, PushPinIcon } from '@phosphor-icons/react' // v1.8 Programs
 import { useBack } from '../back'
+import { useScreen } from '../analytics'
+import type { ScreenName } from '../engine/analytics'
 
 // Haptics by how often the action happens: the rarer the moment, the stronger the buzz.
 // Each one is a safe no-op where the device or the web has no vibration.
@@ -152,18 +154,20 @@ function TermLink({ t, label }: { t: Term; label: string }) {
   )
 }
 
-export function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
+/** name: the sheet's screen name for analytics (analytics.ts useScreen), for the sheets worth a view. */
+export function Sheet({ open, onClose, children, name }: { open: boolean; onClose: () => void; children: ReactNode; name?: ScreenName }) {
   useBack(open, onClose) // Android Back and Escape close the sheet on top
   if (!open) return null
-  return <SheetBody onClose={onClose}>{children}</SheetBody>
+  return <SheetBody onClose={onClose} name={name}>{children}</SheetBody>
 }
 
 let sheetSeq = 0
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
 /** A modal dialog: it takes focus when it opens (named by its first heading), Tab stays inside it, and focus goes back to
  *  what opened it when it closes. */
-function SheetBody({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+function SheetBody({ onClose, children, name }: { onClose: () => void; children: ReactNode; name?: ScreenName }) {
   const ref = useRef<HTMLDivElement>(null)
+  useScreen(name ?? null)
   useEffect(() => {
     const el = ref.current
     if (!el) return

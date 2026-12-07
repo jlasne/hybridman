@@ -26,6 +26,8 @@ import { DEFAULT_REMINDERS, askReminderPermission, native } from '../native'
 import { devMode, newProfileStart, useStore } from '../store'
 import { needsSetup } from '../engine/guide'
 import './onboarding.css'
+import { track, useScreen } from '../analytics'
+import { stepOf } from '../engine/analytics'
 
 type Scr = 'welcome' | 'goal' | 'coach' | 'setup' | 'days' | 'race' | 'target' | 'graph'
   | 'sex' | 'age' | 'height' | 'weight' | 'goaldir' | 'goalkg' | 'health' | 'checkin' | 'source' | 'name' | 'build' | 'reveal'
@@ -52,6 +54,7 @@ const movesFor = (x: EquipmentSetup) => EXERCISES.filter((e) => available(e, SET
 const liftsAndRuns = (p: Profile) => { const ids = sessionsFor(p); const l = ids.filter((id) => META[id].kind === 'strength').length; return { l, r: ids.length - l } }
 
 export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: Profile) => void }) {
+  useScreen('onboarding')
   const { d } = useStore()
   const today = useMemo(() => todayLocal(), [])
   const startDate = useMemo(() => newProfileStart(), [])
@@ -59,6 +62,9 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [dir, setDir] = useState<1 | -1>(1)
   const [leaving, setLeaving] = useState(false)
   const [picked, setPicked] = useState<string | null>(null)
+  // The step id only, never its answer; the body steps are one 'body' step (engine/analytics.ts stepOf)
+  const step = stepOf(scr)
+  useEffect(() => { track('onboarding_step_viewed', { step }) }, [step])
 
   // Answers. Going back keeps every one.
   const [goal, setGoal] = useState<Goal | null>(null)
@@ -427,7 +433,8 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       <Backdrop k={k} path={path} scr={scr} />
       <VideoLayer name={media} on={scr === 'welcome' || scr === 'build'} dim={scr === 'build'} />
       {head && <Header k={k} fwd={dir > 0} scr={scr} onBack={back} />}
-      {body_}
+      {/* The body steps record as an empty box in session replay (docs/analytics.md) */}
+      {step === 'body' ? <div className="ph-no-capture" style={{ display: 'contents' }}>{body_}</div> : body_}
     </div>
   )
 }

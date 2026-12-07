@@ -97,7 +97,7 @@ export function FuelCard({ lime, onProfile, onFood, onWeight }: { lime: boolean;
 
   return (
     <>
-      <section className="tile fuel" aria-label="Daily fuel">
+      <section className="tile fuel ph-no-capture" aria-label="Daily fuel">
         <div className="fuel-top">
           <span className="fuel-name">Daily fuel</span>
           <span className="fuel-tools">
@@ -135,10 +135,10 @@ export function FuelCard({ lime, onProfile, onFood, onWeight }: { lime: boolean;
 
       {t.helpline && <Helpline />}
 
-      <Sheet open={sheet === 'why'} onClose={close}>
+      <Sheet open={sheet === 'why'} onClose={close} name="sheet_fuel_why">
         {sheet === 'why' && <WhySheet t={t} title={whyTitle} more={more} />}
       </Sheet>
-      <Sheet open={sheet === 'health'} onClose={close}>
+      <Sheet open={sheet === 'health'} onClose={close} name="sheet_fuel_health">
         {/* Opened only when the target asks for the health screen (a first answer, or a new loss goal): nothing is
             pre-selected (docs/nutrition.md section 3). Profile's "Health answers" editor shows the stored answer. */}
         {sheet === 'health' && (
@@ -146,7 +146,7 @@ export function FuelCard({ lime, onProfile, onFood, onWeight }: { lime: boolean;
             onDone={(flags) => { d({ t: 'fuel', patch: healthPatch(s, flags, todayIso) }); haptic.win(); close() }} />
         )}
       </Sheet>
-      <Sheet open={sheet === 'check'} onClose={close}>
+      <Sheet open={sheet === 'check'} onClose={close} name="sheet_fuel_check">
         {sheet === 'check' && (
           <CheckInForm sex={sex} contraception={s.nutrition?.contraception} kg={body?.weightKg ?? null} layout="sheet" lb={unitsOf(s.profile).weight === 'lb'}
             onDone={(r) => { d({ t: 'fuel', patch: checkInPatch(s, r, todayIso) }); haptic.win(); close() }} />
@@ -211,7 +211,7 @@ function WhySheet({ t, title, more }: { t: NutritionTarget; title: string; more:
     )
   }
   return (
-    <div className="stack gap-16 fuel-sheet">
+    <div className="stack gap-16 fuel-sheet ph-no-capture">
       <h3 className="display d-m">{title}</h3>
       {more.length > 0 && <div className="fuel-lines fuel-more">{more.map((l, i) => <p key={i}><Strong text={l} /></p>)}</div>}
       {t.why.length > 0 && (

@@ -108,7 +108,7 @@ export function MaxAsk({ session, ids }: { session: PlannedSession; ids: string[
   const skip = (id: string) => { haptic.tap(); d({ t: 'patch', p: { maxSkip: { ...p.maxSkip, [id]: true } } }) }
 
   return (
-    <div className="stack gap-12">
+    <div className="stack gap-12 ph-no-capture">
       <span className="eyebrow">{session.title} · before you start</span>
       <h3 className="display d-m">{ids.length > 1 ? 'Your start weights' : 'Your start weight'}</h3>
       <p className="small muted">1 hard set from the last 8 weeks sets today’s load. Not sure? Tap I don’t know: the session finds it.</p>

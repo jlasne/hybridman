@@ -74,7 +74,7 @@ export default function Progress({ onProfile }: { onProfile: () => void }) {
   const upcoming = useMemo(() => upcomingSessions(p, s.logs, s.weeks), [p, s.logs, s.weeks])
 
   return (
-    <div className="screen dash">
+    <div className="screen dash ph-no-capture">
       <div className="top"><span className="display dash-title">Dashboard</span></div>
       <div className="dash-body stagger">
         {cd?.anchor.kind === 'race' && <RaceTile p={p} cd={cd} logs={s.logs} />}

@@ -23,6 +23,8 @@ import { fmtDate, parseIso } from '../engine/dates'
 import { SAME } from '../engine/target'
 import { IMPERIAL, METRIC, cmToIn, fmtPaceU, fmtFtIn, inToCm, kgToLb, lbToKg, systemOf, unitsOf } from '../engine/units'
 import { GoalSheet, bodyDir, focusLabel, type GoalKind } from '../ui/GoalSheet'
+import { analytics, track } from '../analytics'
+import { superwall } from '../superwall'
 import './profile.css'
 
 export const COACH_URL = 'https://www.physiquebydiogo.com/?apply=1#coach'
@@ -42,6 +44,8 @@ export default function Profile() {
   const w = currentWeek(p)
   const todayIso = iso(todayLocal())
   const [sheet, setSheet] = useState<null | 'rules' | 'reset' | 'demo' | 'hr' | 'glossary' | 'restore' | 'health' | 'delbody' | 'coach'>(null)
+  const [share, setShare] = useState(() => analytics.sharing())
+  const [buyNote, setBuyNote] = useState<string | null>(null)
   const [remMsg, setRemMsg] = useState<string | null>(null)
   const [restoreErr, setRestoreErr] = useState<string | null>(null)
   const [restore, setRestore] = useState<AppState | null>(null)
@@ -397,7 +401,7 @@ export default function Profile() {
           <span className="pf-line">Your plan and history are saved on this phone only. Save a backup file to keep them if you change or reset your phone.</span>
           <span className="pf-line pf-ink">{s.lastBackup ? `Last backup: ${fmtDate(parseIso(s.lastBackup))}${backupAge && backupAge > 30 ? `, ${backupAge} days ago` : ''}.` : 'No backup yet.'}</span>
         </div>
-        <button className="li" onClick={async () => { haptic.tap(); if (await saveBackup(s)) { haptic.win(); d({ t: 'set', patch: { lastBackup: iso(todayLocal()) } }) } }}><span className="ico-circle sm"><Icon n="download" s={18} /></span><span className="grow t">Save a backup</span><Icon n="chevron" s={16} /></button>
+        <button className="li" onClick={async () => { haptic.tap(); if (await saveBackup(s)) { track('backup_exported', { from: 'profile' }); haptic.win(); d({ t: 'set', patch: { lastBackup: iso(todayLocal()) } }) } }}><span className="ico-circle sm"><Icon n="download" s={18} /></span><span className="grow t">Save a backup</span><Icon n="chevron" s={16} /></button>
         <button className="li" onClick={() => { haptic.tap(); fileRef.current?.click() }}><span className="ico-circle sm"><Icon n="upload" s={18} /></span><span className="grow t">Restore from a backup</span><Icon n="chevron" s={16} /></button>
         <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={async (e) => {
           const f = e.target.files?.[0]; e.target.value = ''
@@ -406,6 +410,31 @@ export default function Profile() {
           if (r.error) { setRestoreErr(r.error); setRestore(null) } else { setRestoreErr(null); setRestore(r.state!) }
           setSheet('restore')
         }} />
+        {/* Restore purchases (docs/paywall.md "Superwall setup"): with Superwall live, our paywall (and its restore link)
+            is never shown, so the store restore lives here too. */}
+        {superwall() && (
+          <>
+            <button className="li" onClick={async () => {
+              haptic.tap(); setBuyNote(null)
+              const r = await superwall()!.restore().catch(() => 'error' as const)
+              if (r === 'restored') { track('purchase_restored', { via: 'superwall' }); haptic.win() }
+              setBuyNote(r === 'restored' ? 'Your subscription is back on this phone.' : r === 'none' ? 'No subscription found on this store account.' : 'The store did not answer. Check your connection and try again.')
+            }}><span className="ico-circle sm"><Icon n="download" s={18} /></span><span className="grow t">Restore purchases</span><Icon n="chevron" s={16} /></button>
+            {buyNote && <p className="pf-line pf-pad">{buyNote}</p>}
+          </>
+        )}
+        {/* Anonymous usage data (docs/analytics.md): shown only when this build carries a PostHog key. Off stops it at
+            once and is kept on this phone. */}
+        {analytics.configured() && (
+          <>
+            <button className="li" role="switch" aria-checked={share} onClick={() => { haptic.tap(); const v = !share; analytics.setSharing(v); setShare(v) }}>
+              <span className="ico-circle sm"><Icon n="info" s={18} /></span>
+              <span className="grow t">Share anonymous usage data</span>
+              <span className={`toggle ${share ? 'on' : ''}`} />
+            </button>
+            <p className="pf-line pf-pad">The screens you open and key steps, like finishing a session, with a random id and no name. Your body, food, weight and training numbers stay on this phone.</p>
+          </>
+        )}
       </Section>
 
       <Section t="Your coach">
@@ -424,21 +453,21 @@ export default function Profile() {
       </Section>
       <p className="center tiny dim"><span style={{ whiteSpace: 'nowrap' }}>Hybridman: Muscles &amp; Miles</span> · <span style={{ whiteSpace: 'nowrap' }}>Method PHYSIQUE by Diogo</span>{APP_VERSION && APP_VERSION !== '0.0.0' ? <><br />v{APP_VERSION}</> : null}</p>
 
-      <Sheet open={!!goalSheet} onClose={() => setGoalSheet(null)}>
+      <Sheet open={!!goalSheet} onClose={() => setGoalSheet(null)} name="sheet_goal">
         {goalSheet && <GoalSheet key={goalSheet} kind={goalSheet} onDone={() => setGoalSheet(null)} />}
       </Sheet>
-      <Sheet open={sheet === 'hr'} onClose={() => setSheet(null)}><HrSetupForm value={p.hr} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
-      <Sheet open={sheet === 'health'} onClose={() => setSheet(null)}>
+      <Sheet open={sheet === 'hr'} onClose={() => setSheet(null)} name="sheet_hr_setup"><HrSetupForm value={p.hr} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
+      <Sheet open={sheet === 'health'} onClose={() => setSheet(null)} name="sheet_health">
         <HealthForm sex={sexF} value={flags ?? null} layout="sheet" onDone={(f) => { d({ t: 'fuel', patch: healthPatch(s, f, todayIso) }); setSheet(null) }} />
       </Sheet>
-      <Sheet open={sheet === 'delbody'} onClose={() => setSheet(null)}>
+      <Sheet open={sheet === 'delbody'} onClose={() => setSheet(null)} name="sheet_delete_body">
         <div className="stack gap-12">
           <h3 className="display d-m">Delete your body data?</h3>
           <p className="small muted">Removes your sex, age, height, weight, goal weight and health answers from this phone. {SAME}</p>
           <button className="btn" style={{ color: 'var(--red)' }} onClick={() => { haptic.tap(); d({ t: 'fuel', patch: deleteBodyPatch(s) }); setBd({}); setSheet(null) }}>Delete my body data</button>
         </div>
       </Sheet>
-      <Sheet open={sheet === 'coach'} onClose={() => setSheet(null)}>
+      <Sheet open={sheet === 'coach'} onClose={() => setSheet(null)} name="sheet_coach">
         {coach && (
           <div className="stack gap-16">
             <div className="stack gap-8">
@@ -464,8 +493,8 @@ export default function Profile() {
           </div>
         )}
       </Sheet>
-      <Sheet open={sheet === 'rules'} onClose={() => setSheet(null)}><HowItWorks /></Sheet>
-      <Sheet open={sheet === 'glossary'} onClose={() => setSheet(null)}>
+      <Sheet open={sheet === 'rules'} onClose={() => setSheet(null)} name="sheet_plan_rules"><HowItWorks /></Sheet>
+      <Sheet open={sheet === 'glossary'} onClose={() => setSheet(null)} name="sheet_glossary">
         <div className="stack gap-12">
           <span className="eyebrow">Glossary</span>
           <h3 className="display d-m">Words in your plan</h3>
@@ -474,7 +503,7 @@ export default function Profile() {
           </div>
         </div>
       </Sheet>
-      <Sheet open={sheet === 'restore'} onClose={() => { setSheet(null); setRestore(null) }}>
+      <Sheet open={sheet === 'restore'} onClose={() => { setSheet(null); setRestore(null) }} name="sheet_restore">
         <div className="stack gap-12">
           <span className="eyebrow">Restore</span>
           {restore ? (
@@ -487,7 +516,7 @@ export default function Profile() {
         </div>
       </Sheet>
       {dev && (
-        <Sheet open={sheet === 'demo'} onClose={() => setSheet(null)}>
+        <Sheet open={sheet === 'demo'} onClose={() => setSheet(null)} name="sheet_demo">
           <div className="stack gap-12">
             <span className="eyebrow">Dev mode</span>
             <h3 className="display d-m">Load demo training?</h3>
@@ -496,7 +525,7 @@ export default function Profile() {
           </div>
         </Sheet>
       )}
-      <Sheet open={sheet === 'reset'} onClose={() => setSheet(null)}>
+      <Sheet open={sheet === 'reset'} onClose={() => setSheet(null)} name="sheet_start_over">
         <div className="stack gap-12">
           <h3 className="display d-m">Start over?</h3>
           <p className="small muted">Deletes your plan and every logged session on this phone.</p>

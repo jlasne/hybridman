@@ -20,6 +20,7 @@ import {
 } from '../engine/programs'
 import type { PlannedSession, Profile, ProgramId, SessionId } from '../engine/types'
 import './programs.css'
+import { useScreen } from '../analytics'
 
 type Detail = { draft: ProgramDraft; build: boolean; start: ProgramDraft }
 
@@ -28,6 +29,7 @@ export default function Programs({ onClose, build = false }: { onClose: () => vo
   const { s } = useStore()
   const p = s.profile!
   const [detail, setDetail] = useState<Detail | null>(() => { if (!build) return null; const d = draftFor(p, currentProgram(p)); return { draft: d, build: true, start: d } })
+  useScreen(detail ? 'program_detail' : 'program_library')
   // Android Back: the detail goes back to the library, the library back to Program
   useBack(true, () => (detail ? setDetail(null) : onClose()))
   const open = (id: ProgramId, build: boolean) => {
@@ -261,7 +263,7 @@ function ProgramDetail({ detail, onBack, onDone }: { detail: Detail; onBack: () 
         {startLine && <p className="prg-fine">{startLine}</p>}
       </div>
 
-      <Sheet open={sheet != null} onClose={() => setSheet(null)}>
+      <Sheet open={sheet != null} onClose={() => setSheet(null)} name="sheet_session_type">
         {sheet === 'add'
           ? <TypePicker title="Add a session" ids={ids} mode={q.mode} budget={budget} days={draft.days.length} onPick={(id) => { haptic.pick(); set({ sessions: [...ids, id] }); setSheet(null) }} />
           : sheet && week.find((x) => x.id === sheet) && (

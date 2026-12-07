@@ -1,0 +1,72 @@
+/* The Hybridman paywall (components/HybridmanPaywall.tsx), ported from app/src/screens/paywall.css. hm- prefix.
+   Lime: the button only. Cyan: the chosen plan, the badge, the eyebrow, the goal line. Motion: transform and opacity. */
+.hm { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--ink); }
+.hm-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding-bottom: 44px; }
+
+.hm-hero { position: relative; height: calc(var(--sw-safe-area-inset-top, 0px) + 178px); overflow: hidden; background: var(--card); }
+.hm-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+.hm-hero::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(12, 13, 14, .5) 0, rgba(12, 13, 14, 0) 40%, rgba(12, 13, 14, .55) 70%, var(--bg) 100%);
+}
+.hm-chip {
+  position: absolute; z-index: 1; left: var(--gut); bottom: 58px; display: inline-flex; align-items: center; height: 26px; padding: 0 11px;
+  border-radius: 13px; font: 700 12px/1 var(--text); color: var(--ink); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-ring);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+
+.hm-body { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 14px; padding: 0 var(--gut); margin-top: -46px; }
+.hm-head { display: flex; flex-direction: column; gap: 8px; }
+.hm-eyebrow { font: 700 11px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
+.hm-h1 { font: 700 40px/.98 var(--display); font-stretch: var(--wdth-title); text-transform: uppercase; color: var(--ink); text-wrap: balance; }
+.hm-h1 em { font: italic 400 1.12em/.8 var(--serif); text-transform: none; }
+
+.hm-card { position: relative; padding: 14px 16px 10px; border-radius: 20px; background: var(--card); box-shadow: inset 0 0 0 1px var(--card-ring), inset 0 1px 0 var(--card-hi); }
+.hm-graph { position: relative; height: 84px; margin-top: 4px; }
+.hm-graph svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.hm-graph .line { fill: none; stroke: var(--cyan); stroke-width: 2.5; stroke-linecap: round; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; animation: hmDraw 1100ms var(--out) 380ms forwards; }
+@keyframes hmDraw { to { stroke-dashoffset: 0; } }
+.hm-graph .start, .hm-graph .end { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; }
+.hm-graph .start { left: 2.7%; top: 82.5%; width: 10px; height: 10px; background: var(--ink); box-shadow: 0 0 0 3px var(--card); }
+.hm-graph .end { left: 95.3%; top: 22.5%; width: 24px; height: 24px; background: var(--cyan); box-shadow: 0 0 0 3px var(--card), 0 0 18px rgba(36, 199, 214, .45); }
+.hm-graph .goal {
+  position: absolute; left: 95.3%; top: 22.5%; transform: translate(calc(-100% - 18px), -50%); padding: 4px 9px; border-radius: 10px; white-space: nowrap;
+  font: 700 13px/1 var(--text); color: var(--ink); background: var(--card-2); box-shadow: inset 0 0 0 1px var(--hair);
+}
+.hm-axis { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 0 2px; font: 600 12px/1.2 var(--display); font-stretch: var(--wdth-num-s); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.hm-axis b { color: var(--ink); }
+.hm-foot { margin-top: 6px; font: 400 12px/1.35 var(--text); color: var(--muted); }
+
+.hm-proof { font: 400 14px/1.45 var(--text); color: var(--muted); }
+.hm-incl { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; font: 400 14px/1.4 var(--text); color: var(--ink-2); }
+.hm-incl li { position: relative; padding-left: 26px; }
+.hm-incl li::before { content: ""; position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--cyan-tint); box-shadow: inset 0 0 0 1px var(--cyan); }
+
+.hm-bfoot { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 0; font: 400 12px/1.4 var(--text); color: var(--muted); }
+.hm-links { display: flex; gap: 18px; }
+.hm-links button { font: 700 12px/1 var(--text); color: var(--ink-2); min-height: 44px; }
+
+.hm-sheet {
+  position: relative; z-index: 2; display: flex; flex-direction: column; gap: 10px; padding: 14px var(--gut) calc(16px + var(--sw-safe-area-inset-bottom, 0px));
+  border-radius: 28px 28px 0 0; background: var(--card); box-shadow: inset 0 1px 0 var(--card-hi), 0 -12px 40px rgba(0, 0, 0, .5);
+}
+.hm-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hm-plan {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 12px 11px; border-radius: var(--r-card);
+  text-align: left; background: var(--card-2); box-shadow: inset 0 0 0 1px var(--hair); transition: transform 120ms var(--out);
+}
+.hm-plan:active { transform: scale(.98); }
+.hm-plan.on { box-shadow: inset 0 0 0 2px var(--cyan); background: var(--cyan-tint); }
+.hm-plan .pn { font: 700 13px/1 var(--text); color: var(--ink-2); }
+.hm-plan .big { font: 700 22px/1 var(--display); font-stretch: var(--wdth-num-s); color: var(--ink); font-variant-numeric: tabular-nums; }
+.hm-plan .big small { font: 700 12px/1 var(--text); color: var(--muted); margin-left: 2px; }
+.hm-plan .eq { font: 400 12px/1.25 var(--text); color: var(--ink); }
+.hm-plan .ph { width: 70%; height: 22px; border-radius: 6px; background: var(--card-3); }
+.hm-save { position: absolute; top: -9px; right: 10px; padding: 3px 8px; border-radius: 999px; font: 700 11px/1 var(--text); color: #000; background: var(--cyan); }
+
+.hm-cta { height: 54px; border-radius: var(--r-btn); font: 700 16px/1 var(--text); color: #000; background: var(--lime); transition: transform 120ms var(--out); }
+.hm-cta:active { transform: scale(.98); }
+.hm-cta:disabled { opacity: .5; }
+.hm-fine, .hm-note { font: 400 12px/1.35 var(--text); color: var(--muted); text-align: center; }
+.hm-note { color: var(--ink-2); }
+.hm-skip { min-height: 40px; font: 700 14px/1 var(--text); color: var(--muted); }

@@ -109,7 +109,7 @@ export function CheckInForm({ sex, contraception, kg, onDone, layout, title = 'Q
   }
 
   return (
-    <div className={`nu nu-${layout} nu-check`}>
+    <div className={`nu nu-${layout} nu-check ph-no-capture`}>
       <div className="nu-head">
         {title != null ? <span className="eyebrow">{title}</span> : <span />}
         <div className="nu-dots" role="progressbar" aria-label="Check-in progress" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={at + 1}>

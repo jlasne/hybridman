@@ -13,6 +13,7 @@ import { useStore } from '../store'
 import { useBack } from '../back'
 import './performance.css'
 import { LB_PER_KG, distNum, distUnitOf, loadUnitOf, paceLabel, paceNum, paceSec, type LoadUnit } from '../engine/units'
+import { useScreen } from '../analytics'
 
 type View = 'lifts' | 'zones' | 'distances'
 type Period = 28 | 91 | 365 | 0
@@ -24,6 +25,7 @@ const chartH = (tiny: number, mid: number, full: number) => { const h = typeof w
 const since = (p: Period) => (p ? iso(addDays(todayLocal(), -p)) : '')
 
 export default function Performance({ onClose }: { onClose: () => void }) {
+  useScreen('performance')
   const { s } = useStore()
   const p = s.profile!
   const [view, setView] = useState<View>('lifts')
@@ -34,7 +36,7 @@ export default function Performance({ onClose }: { onClose: () => void }) {
   useBack(true, back)
   const views: [View, string][] = p.mode === 'hybrid' ? [['lifts', 'Exercises'], ['zones', 'Heart rate'], ['distances', 'Distances']] : [['lifts', 'Exercises']]
   return (
-    <div className="player">
+    <div className="player ph-no-capture">
       <div className="player-top">
         <button className="icon-btn" onClick={() => { haptic.tap(); back() }} aria-label="Back"><Icon n="back" s={18} /></button>
         <span className="display d-s">Your performance</span>

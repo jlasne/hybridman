@@ -21,6 +21,7 @@ import {
 } from '../engine/guide'
 import type { Log, MaxEntry, PlannedSession, Profile, RunAnswer, RunPlan } from '../engine/types'
 import './guide.css'
+import { useScreen } from '../analytics'
 
 // ---------------------------------------------------------------- photos
 /** The photo on top of each lift screen. Diogo's own frame of the lift when there is one, else the closest frame of the
@@ -82,6 +83,7 @@ function undo(p: Profile, st: GuideStep): Partial<Profile> {
 /** The guide always ends on the first-session screen. next (docs/paywall.md): 'wall' when the sign-up paywall follows
  *  it (its button reads "Continue"), 'today' otherwise ("Go to Today"). */
 export default function Guide({ onDone, onExit, next = 'today' }: { onDone: () => void; onExit?: () => void; next?: 'wall' | 'today' }) {
+  useScreen('guide')
   const { s, d } = useStore()
   const p = s.profile
   const [trail, setTrail] = useState<GuideStep[]>([]) // the steps answered in this visit, in order

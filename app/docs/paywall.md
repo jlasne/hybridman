@@ -233,18 +233,167 @@ and Play builds: billing stays the stub there.
 
 ### Code steps once the accounts exist
 
-1. A spike: `@capawesome/capacitor-superwall` (community plugin, listed by Superwall) on Capacitor 9 on one platform,
-   one test paywall, one test purchase. Check first that a release for Capacitor 9 exists (the docs say 0.2.x, the npm
-   registry showed only 0.1.5 on Dec 7) and that its iOS side builds with Swift Package Manager on Codemagic. Override
-   Superwall Android to 2.7.4 or later for test mode.
-2. **Open point, the screen:** the plugin has no direct `purchase(product)`: purchases go through paywalls that
-   Superwall presents (built in its editor, or as React code in the "Superwall Framework", public beta). So either this
-   React paywall moves into the Framework, or we write our own native bridge with direct purchase. Decided at the spike.
-3. A `superwallProvider` implementing `BillingProvider` (billing.ts): `access()` from the subscription status (`pro`
-   entitlement, expiry into the cache), `purchase()`, `restore()`. Set it once at startup with `setBillingProvider()`,
-   then `live: true`.
+1. Done Dec 7, 2026 (see "Superwall setup" below): `@capawesome/capacitor-superwall` 0.1.5 installed, the Android
+   debug build compiles with Superwall Android 2.11.0, the iOS side is an SPM package. Still to prove on Codemagic and a
+   device: the iOS build, one test paywall, one test purchase.
+2. Decided: the screen moves into the Superwall Framework (`superwall/`, a first port, see below). Fallback: a
+   simpler paywall in Superwall's editor. With a key in the build, the app opens Superwall's paywall at the same
+   moments; without one, this React paywall as before.
+3. Done: `superwallProvider` (`src/superwall.ts`), set at startup only when this platform's key is present.
 4. Then: Profile gets "Manage subscription" (`MANAGE_URL`: Google Play's subscription center on Android,
    apps.apple.com/account/subscriptions on iOS) and "Restore purchases"; the welcome screen gets "Already a member?
    Restore"; offline access keeps the paid period plus 7 days (`OFFLINE_GRACE_DAYS`, already in `hasAccess`); a
    "Payment pending" state is handled (`purchase()` returns `pending`).
 5. Decide `PAYWALL_SKIPPABLE`. With `false`, the skip disappears and Back leaves the app.
+
+## Superwall setup
+
+Status, Dec 7, 2026: code in place, switched off. With no Superwall key in the build (today), the app behaves exactly
+as before: the stub, our React paywall, "Continue free for now". Payments are real only once the app is live in the
+stores; until then every purchase is a sandbox or test-mode purchase.
+
+### What is in the repo
+
+| File | What |
+|---|---|
+| `package.json` | `@capawesome/capacitor-superwall` **0.1.5** (exact). Community plugin, MIT, peer `@capacitor/core >=8`. Built for Capacitor 8: `cap sync` warns "built for Capacitor 8". No Capacitor 9 release on npm on Dec 7 (Capawesome's docs mention 0.2.x) |
+| `scripts/patch-superwall-android.mjs` | `postinstall`: removes the plugin's own Kotlin Gradle plugin line (Capacitor 9's AGP 9 has Kotlin built in; without the patch Gradle fails with "Cannot add extension with name 'kotlin'"). Idempotent. Delete it once a Capacitor 9 release of the plugin ships |
+| `android/variables.gradle` | `superwallAndroidVersion = '2.11.0'` (the plugin pins 2.6.6; test mode needs 2.7.4+) |
+| `android/app/src/main/AndroidManifest.xml` | Superwall's 4 activities (`SuperwallPaywallActivity`, `DebugViewActivity`, `SWLocalizationActivity`, `SWConsoleActivity`): the SDK does not merge them |
+| `ios/App/CapApp-SPM/Package.swift` | The plugin as an SPM package (`npx cap sync ios` wrote it; the CLI also repoints the plugin's Capacitor 8 dependency at Capacitor 9's own package). It pulls SuperwallKit from github.com/superwall/Superwall-iOS (4.11.0 or later; 4.18+ needs Xcode 26) |
+| `src/engine/superwall.ts` | Pure logic: which key, status to access, placement names, the params and attributes allowlist |
+| `src/superwall.ts` | The provider (same `BillingProvider` interface: products, access, purchase, restore) plus `present(placement)`; `initBilling()` sets it at startup |
+| `src/screens/StoreWall.tsx` | With Superwall live: logs the view like Paywall.tsx and opens the placement. Draws nothing |
+| `src/App.tsx`, `src/main.tsx` | Superwall's paywall instead of ours when a key is present; billing configured before the first render (1.5 s at most). No key: unchanged |
+| `superwall/` | The Superwall Framework project (its own npm project): 3 paywalls, one per price arm |
+| `tests/paywall.test.ts` | Key selection, status mapping, presentation mapping, the allowlist, the provider against a fake plugin |
+
+### Keys (env vars)
+
+| Variable | Where | What |
+|---|---|---|
+| `VITE_SUPERWALL_ANDROID_KEY` | `app/.env.local` (gitignored by `*.local`) or Codemagic env | Superwall's **public** API key of the Android app (`pk_...`) |
+| `VITE_SUPERWALL_IOS_KEY` | same | Superwall's public API key of the iOS app |
+| `SUPERWALL_API_KEY` | `app/superwall/.env` (gitignored) or CI only | The CLI key to push Framework paywalls. Never in the app build |
+
+The app reads only its own platform's key. Empty or missing: Superwall is never configured, the plugin code never
+loads, and the app behaves exactly as today. On the web it is always off. Vite bakes `VITE_*` values into the bundle,
+so only public keys go there.
+
+### How it runs in the app
+
+- **Startup** (`main.tsx`): with a key, `configure` (Android external data collection off), then the first render.
+  The first render waits 1.5 s at most. The paywall for a showing is chosen once when it opens (`App.tsx wallSw`), so
+  billing going live later never swaps one paywall for the other on screen.
+- **Access** (`refreshAccess` at launch): Superwall's subscription status. `ACTIVE` means the `pro` entitlement (the
+  app has only that one) and is good until today plus the 7-day offline grace; `INACTIVE` is no access; `UNKNOWN`
+  keeps the cache. Once live, every status the store reports (`subscriptionStatusDidChange`) is saved, access is asked
+  again right after configure (the launch check may have run before it finished) and at each return to the app.
+- **Sign-up paywall** (`endFirstRun`, the end of the first run): placement **`onboarding_end`**. The app first asks
+  Superwall whether a paywall would show (`getPresentationResult`); if not (no campaign, holdout, no network), the
+  member goes on to Today as if she skipped. Closed: counted as a skip. Bought or restored: access saved, Today.
+  The paywall log (`AppState.paywall`) is written only once Superwall's paywall really showed (`engine/superwall.ts
+  wallLog`): nothing shown or an error leaves it alone, so the sign-up paywall stays owed and the member stays in the
+  price test.
+- **App-open paywall** (`launchWall`): placement **`app_open`**. Optional: with no campaign for it, nothing shows.
+- **Settings upgrade:** there is no upgrade entry in Profile today, so no `settings_upgrade` placement yet. Add it
+  with the "Manage subscription" row (step 4 above).
+- **Restore:** through the plugin (`restorePurchases`), then the status decides `restored` or `none`. With Superwall
+  live, Profile > Your data shows "Restore purchases" (our own paywall, and its restore link, never shows then).
+- **Identity:** anonymous only. No `identify()`, no user id of ours, no email, no name.
+
+### What leaves the phone (privacy)
+
+Hard rule: body, health, nutrition, food, weight, check-in and lift or run numbers never leave the device. What the
+app sends Superwall, built field by field in `src/engine/superwall.ts` (tested):
+
+| Where | Field | Values |
+|---|---|---|
+| User attribute | `plan_mode` | `hybrid` or `strength` |
+| User attribute | `onboarding_version` | `v3` |
+| Placement param | `plan_mode` | `hybrid` or `strength` |
+| Placement param | `goal_kind` | `race`, `target` or `block`; a physique show is sent as `block` (a body goal) |
+| Placement param | `goal_label` | a race name (`HYROX`, `10 km`, `powerlifting meet`...) or a training target (`Lift heavier`, `Run faster`, `Run longer`, `Stay consistent`); empty for Build muscle, Lose fat and a physique show (body goals stay private) |
+| Placement param | `weeks` | program length, 1 to 52. For a race this is the weeks to race day, so it hints at the race date to the week. Accepted: the paywall's "Week 13" line needs it |
+| Placement param | `sessions_per_week` | 1 to 7 |
+
+Never sent: her name, any date, maxes, 5 km time, weight, goal weight, body stats, check-ins, food. Superwall's SDK
+also records on its own: an anonymous id, device and app data (model, OS, locale, app version, store country),
+paywall views and transactions, and the install referrer on Android (the SDK adds the Play Install Referrer
+permission). On iOS, `isExternalDataCollectionEnabled: false` has no effect (the plugin marks it Android only), so
+SuperwallKit keeps its default external data collection there. Declare these in the Play Data safety form and Apple's App Privacy labels (Identifiers, Purchases,
+Product interaction).
+
+### The Framework paywall (`superwall/`, spike)
+
+Superwall Framework (public beta, npm `superwall` **2.8.0**, license FSL-1.1-ALv2): paywalls written as React in this
+repo, built by Superwall's CLI, shown by the native SDK through the campaign, A/B tested like any paywall.
+
+- `superwall/paywalls/hybridman-control`, `hybridman-annual-higher`, `hybridman-monthly-higher`: one paywall per price
+  arm. Same screen (`components/HybridmanPaywall.tsx`), only `config.ts` products differ (`yearly`, `monthly` slots).
+- The screen is a first port of our sign-up paywall: Diogo's photo, the goal headline, the goal card, the plan line,
+  what is included, the sticky sheet (2 plans, lime "Start my plan", fine print, "Continue free for now" which closes
+  it), Restore, Terms and Privacy. Prices come from the store (`useProducts`); "Save X%" is computed from the 2 store
+  prices, same currency only.
+- Design tokens: copied from `src/styles.css` into `superwall/design/tokens.css` (a Superwall project may not import
+  from outside its folder). Same fonts, colors, lime button, cyan selection.
+- `npx superwall build` builds all 3 offline (checked Dec 7: 3 snapshots, about 1 MB each, mostly the fonts and the
+  photo). `npm run typecheck` in `superwall/` passes.
+- **Trade-off, the goal card.** Ours shows her own numbers: "Sam, cross the HYROX finish line *Mar 6*", squat 120 to
+  127.5 kg, 5 km 25:00 to 24:10, weight 88 to 82 kg. None of that may leave the phone, and a name and a date are
+  personal. So the Superwall version reads only the 5 params above: "Cross the HYROX finish line *in 13 weeks*", a
+  line from Today to the goal's flag with "Week 13", no rows, and the footnote "Your own numbers stay on your phone".
+  We lose the strongest personal hook (her numbers, her name, her date) on the tested screen; we keep the goal, the
+  program length and the coach. The in-app React paywall keeps the full card for builds without a key.
+- Not done (needs the Superwall account): `superwall create` binding (`superwall.lock`), `superwall dev` studio
+  preview with real products, `push` and `promote`.
+
+### Dashboard steps (the founder, once accounts exist)
+
+1. **Apps:** one Superwall project with an iOS app (`app.hybridman.muscles`) and an Android app. Copy each app's
+   public API key into `VITE_SUPERWALL_IOS_KEY` / `VITE_SUPERWALL_ANDROID_KEY` (Codemagic env for store builds).
+2. **Store products** (4 price points, no trial):
+
+   | Price | App Store product id | Play (subscription `hybridman_pro`) base plan |
+   |---|---|---|
+   | $199.00 / year | `hybridman_pro_yearly` | `yearly` |
+   | $249.00 / year | `hybridman_pro_yearly_249` | `yearly-249` |
+   | $29.99 / month | `hybridman_pro_monthly` | `monthly` |
+   | $34.99 / month | `hybridman_pro_monthly_3499` | `monthly-3499` |
+
+   App Store: all 4 in one subscription group. Play ids are permanent. These ids are proposals: if others are used,
+   update `superwall/paywalls/*/config.ts`.
+3. **Superwall products:** add the 4 from each store (Products). Each gets the **`pro`** entitlement (the default
+   one). A product with no entitlement leaves the buyer Inactive.
+4. **Paywalls:** `cd app/superwall && npx superwall create --app <id>` once to bind the folder (it keeps our files),
+   then `npx superwall publish`. That creates the 3 paywalls on each platform. Fallback: 3 editor paywalls with the
+   same products.
+5. **Campaign `onboarding_end`:** placement `onboarding_end`; audience **new installs only** (a rule on days since
+   install, or "first seen" after the release date); 3 variants, **33 / 33 / 34**: control, annual higher, monthly
+   higher; no holdout. Optional second campaign on placement `app_open` (control paywall only).
+6. **App Store Server Notifications:** in App Store Connect, the Superwall URL for this app in both the Production and
+   Sandbox fields, Version 2. Also the App Store Connect API key and the In-App Purchase key in Superwall (Settings,
+   Revenue Tracking).
+7. **Play RTDN:** Google Cloud service account (Pub/Sub Admin, JSON key) invited in Play Console (view app info,
+   financial data, manage orders and subscriptions; up to 48 hours), key uploaded in Superwall, then Play Console
+   Monetization setup, real-time developer notifications on the topic Superwall shows, "Subscriptions, voided
+   purchases, and all one-time products".
+8. **Testing:** Superwall test mode (Users, Test mode) or store sandboxes: Apple sandbox accounts on TestFlight, Play
+   license testers on a test track (one AAB with the billing permission uploaded first).
+
+### Only Codemagic or a device can verify
+
+- iOS: the plugin's Swift code (written for Capacitor 8) compiling against Capacitor 9 under SPM, SuperwallKit
+  resolving from GitHub, Xcode 26. First `ios-testflight` run.
+- Android release build (R8 on): Superwall's own keep rules. Only the debug build was compiled here.
+- On a device: configure, a test paywall on `onboarding_end`, a sandbox purchase, restore, status after relaunch,
+  offline launch, and that Back on Superwall's paywall closes it like "Continue free for now".
+
+### Open points
+
+- A Capacitor 9 release of the plugin (0.2.x) would retire the postinstall patch; check npm before the first real build.
+- The plugin has no `products()` API: `products()` returns our display prices, used only if our React paywall shows.
+- The French in-app language: the plugin's `localeIdentifier` option exists at configure time only. Not set yet.
+- Android product ids in the Framework configs (`hybridman_pro:<base plan>:sw-auto`) follow Superwall's
+  subscription, base plan and offer format; confirm against the ids Superwall lists once the products exist.
+- The Framework is a public beta: APIs may change between CLI releases (pinned to 2.8.0).

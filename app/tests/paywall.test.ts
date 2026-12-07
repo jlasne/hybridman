@@ -8,6 +8,8 @@ import { STOREFRONT, storeOf, storefrontFor } from '../src/engine/storefront'
 import { fuelTarget } from '../src/engine/fuel'
 import { parseIso } from '../src/engine/dates'
 import type { AppState, Profile, StrengthLog } from '../src/engine/types'
+import { PLACEMENT, ONBOARDING_VERSION, accessFromStatus, paywallParams, registerOutcome, superwallKey, userAttributes, wallLog, willPresent } from '../src/engine/superwall'
+import { superwallProvider, type SuperwallApi } from '../src/superwall'
 import { afterReveal, builtLine, finePrint, freshSignup, launchWall, PAYWALL_V2_FROM, numbersGiven, openDue, signupOwed, signupWallDue, subLine, type Seg } from '../src/engine/paywallCopy'
 
 let pass = 0, fail = 0
@@ -358,7 +360,121 @@ async function asyncTests() {
   ok('stub: no access', (await stubProvider.access()) === null)
   ok('stub: lists the 2 plans', (await stubProvider.products()).length === 2)
 }
-asyncTests().then(() => {
+// ---------- Superwall (docs/paywall.md "Superwall setup") ----------
+{
+  ok('superwall: no key, no provider (android)', superwallKey('android', {}) === null)
+  ok('superwall: blank key, no provider', superwallKey('android', { VITE_SUPERWALL_ANDROID_KEY: '  ' }) === null)
+  ok('superwall: android key on android only', superwallKey('android', { VITE_SUPERWALL_ANDROID_KEY: 'pk_a', VITE_SUPERWALL_IOS_KEY: 'pk_i' }) === 'pk_a')
+  ok('superwall: ios key on ios only', superwallKey('ios', { VITE_SUPERWALL_ANDROID_KEY: 'pk_a', VITE_SUPERWALL_IOS_KEY: 'pk_i' }) === 'pk_i')
+  ok('superwall: the android key never configures ios', superwallKey('ios', { VITE_SUPERWALL_ANDROID_KEY: 'pk_a' }) === null)
+  ok('superwall: never on the web', superwallKey('web', { VITE_SUPERWALL_ANDROID_KEY: 'pk_a', VITE_SUPERWALL_IOS_KEY: 'pk_i' }) === null)
+  const on = accessFromStatus('ACTIVE', '2026-12-07')
+  ok('superwall: ACTIVE is pro access, confirmed today', !!on && on.active && on.expiresAt === '2026-12-07' && on.source === 'play', on)
+  ok('superwall: ACTIVE keeps access through the offline grace', hasAccess('2026-12-14', on) && !hasAccess('2026-12-15', on))
+  const off = accessFromStatus('INACTIVE', '2026-12-07')
+  ok('superwall: INACTIVE is no access', !!off && !off.active && !hasAccess('2026-12-07', off), off)
+  ok('superwall: UNKNOWN keeps the cache (null)', accessFromStatus('UNKNOWN', '2026-12-07') === null && accessFromStatus(undefined, '2026-12-07') === null)
+  ok('superwall: only PAYWALL presents', willPresent('PAYWALL') && !['HOLDOUT', 'NO_AUDIENCE_MATCH', 'PLACEMENT_NOT_FOUND', 'PAYWALL_NOT_AVAILABLE', undefined].some((t) => willPresent(t)))
+  ok('superwall: register results', registerOutcome('PURCHASED') === 'purchased' && registerOutcome('RESTORED') === 'restored' && registerOutcome('CANCELLED') === 'declined')
+  ok('superwall: placements', PLACEMENT.signup === 'onboarding_end' && PLACEMENT.open === 'app_open')
+
+  // The allowlist: what the Superwall paywall may know. Sam has maxes, a 5 km time, a body record and a name: none leaves.
+  const rich = sam({ baselines: { squat: 140, bench: 100, deadlift: 180 }, body: { sex: 'male', age: 34, heightCm: 180, weightKg: 88, goalKg: 82 } })
+  const o = outcome(state(rich), '2026-12-07')!
+  const pp = paywallParams(rich, o)
+  ok('superwall params: race, HYROX, 13 weeks, 4 a week', pp.goal_kind === 'race' && pp.goal_label === 'HYROX' && pp.weeks === 13 && pp.sessions_per_week === 4 && pp.plan_mode === 'hybrid', pp)
+  ok('superwall params: exactly 5 keys', Object.keys(pp).sort().join() === 'goal_kind,goal_label,plan_mode,sessions_per_week,weeks', Object.keys(pp))
+  const flat = JSON.stringify(pp)
+  ok('superwall params: no name, date, max, 5 km time or weight', !/Sam|2027|140|100|180|1500|25:00|88|82/.test(flat), flat)
+  const fat = sam({ race: null, target: { kind: 'fat', weeks: 10, date: '2027-03-07' } as Profile['target'] })
+  const pf = paywallParams(fat, outcome(state(fat), '2026-12-07'))
+  ok('superwall params: a body goal stays private', pf.goal_label === '' && !JSON.stringify(pf).includes('fat'), pf)
+  const lift = sam({ race: null, target: { kind: 'heavier', weeks: 10, date: '2027-03-07' } as Profile['target'] })
+  ok('superwall params: a training target is named', paywallParams(lift, outcome(state(lift), '2026-12-07')).goal_label === 'Lift heavier')
+  ok('superwall params: no outcome reads as a block', paywallParams(sam(), null).goal_kind === 'block' && paywallParams(sam(), null).weeks === 1)
+  const show = sam({ race: { kind: 'physique', date: '2027-03-06' } })
+  const ps = paywallParams(show, outcome(state(show), '2026-12-07'))
+  ok('superwall params: a physique show reads as a plain block', ps.goal_kind === 'block' && ps.goal_label === '', ps)
+  // The paywall log after a placement (StoreWall.tsx): only a paywall that really showed counts
+  const prev = { first: '2026-11-30', shown: '2026-11-30', views: 1 }
+  ok('wall log: nothing to show leaves the log alone (the sign-up paywall stays owed)', wallLog('skipped', undefined, '2026-12-07') === null && wallLog('skipped', prev, '2026-12-07') === null)
+  ok('wall log: an error leaves the log alone', wallLog('error', undefined, '2026-12-07') === null)
+  const lp = wallLog('purchased', undefined, '2026-12-07')
+  ok('wall log: a purchase counts a first view, no skip', lp?.first === '2026-12-07' && lp.shown === '2026-12-07' && lp.views === 1 && lp.skips == null, lp)
+  const lr = wallLog('restored', prev, '2026-12-07')
+  ok('wall log: a restore keeps the first day, adds a view', lr?.first === '2026-11-30' && lr.shown === '2026-12-07' && lr.views === 2 && lr.skips == null, lr)
+  const ld = wallLog('declined', { ...prev, skips: 1, lastSkip: '2026-11-30' }, '2026-12-07')
+  ok('wall log: a close counts a view and a skip', ld?.views === 2 && ld.skips === 2 && ld.lastSkip === '2026-12-07' && ld.first === '2026-11-30', ld)
+  ok('wall log: a fresh sign-up seen once is no longer owed', signupWallDue(true, wallLog('declined', undefined, '2026-12-07') ?? undefined) === false && signupWallDue(true, wallLog('skipped', undefined, '2026-12-07') ?? undefined) === true)
+  const ua = userAttributes(rich)
+  ok('superwall attributes: plan mode and onboarding version only', JSON.stringify(ua) === JSON.stringify({ plan_mode: 'hybrid', onboarding_version: ONBOARDING_VERSION }), ua)
+}
+
+/** A fake plugin: records every call, answers what the test sets. */
+function fakeApi(o: { status?: string[]; presentation?: string; result?: string; restoreFails?: boolean; onListen?: (fire: (s: string) => void) => void } = {}) {
+  const calls: { m: string; a?: unknown }[] = []
+  const statuses = [...(o.status ?? ['INACTIVE'])]
+  const api: SuperwallApi = {
+    configure: async (a) => { calls.push({ m: 'configure', a }) },
+    register: async (a) => { calls.push({ m: 'register', a }); return { result: o.result ?? 'CANCELLED' } },
+    getPresentationResult: async (a) => { calls.push({ m: 'getPresentationResult', a }); return { type: o.presentation ?? 'PAYWALL' } },
+    restorePurchases: async () => { calls.push({ m: 'restorePurchases' }); if (o.restoreFails) throw new Error('no store') },
+    getSubscriptionStatus: async () => { calls.push({ m: 'getSubscriptionStatus' }); return { status: statuses.length > 1 ? statuses.shift()! : statuses[0] } },
+    setUserAttributes: async (a) => { calls.push({ m: 'setUserAttributes', a }) },
+    addListener: async (_e, fn) => { o.onListen?.((st) => fn({ status: st })); return { remove: async () => {} } },
+  }
+  return { api, calls }
+}
+
+async function superwallTests() {
+  const now = () => '2026-12-07'
+  {
+    const { api, calls } = fakeApi({ presentation: 'NO_AUDIENCE_MATCH' })
+    const r = await superwallProvider(api, now).present(PLACEMENT.signup)
+    ok('provider: nothing to show is skipped, register never runs', r === 'skipped' && !calls.some((c) => c.m === 'register'), calls)
+  }
+  {
+    const { api, calls } = fakeApi({ result: 'CANCELLED' })
+    const r = await superwallProvider(api, now).present(PLACEMENT.signup, { goal_kind: 'race' })
+    const reg = calls.find((c) => c.m === 'register')?.a as { placement: string; params: Record<string, unknown> }
+    ok('provider: a close is declined, on onboarding_end with its params', r === 'declined' && reg.placement === 'onboarding_end' && reg.params.goal_kind === 'race', calls)
+  }
+  {
+    const { api } = fakeApi({ result: 'PURCHASED', status: ['ACTIVE'] })
+    ok('provider: a purchase is purchased', (await superwallProvider(api, now).present(PLACEMENT.signup)) === 'purchased')
+  }
+  {
+    const { api } = fakeApi({ status: ['ACTIVE'] })
+    const a = await superwallProvider(api, now).access()
+    ok('provider: access from an ACTIVE status', !!a?.active, a)
+  }
+  {
+    const { api } = fakeApi({ status: ['INACTIVE'] })
+    ok('provider: restore with nothing active is none', (await superwallProvider(api, now).restore()) === 'none')
+  }
+  {
+    const { api, calls } = fakeApi({ status: ['ACTIVE'] })
+    ok('provider: restore through the plugin', (await superwallProvider(api, now).restore()) === 'restored' && calls.some((c) => c.m === 'restorePurchases'))
+  }
+  {
+    const { api } = fakeApi({ restoreFails: true })
+    ok('provider: a failed restore is an error', (await superwallProvider(api, now).restore()) === 'error')
+  }
+  {
+    // The store answers between the listener and the first read: the change is not missed (no 4 s wait)
+    const { api } = fakeApi({ status: ['UNKNOWN'], onListen: (fire) => { fire('ACTIVE') } })
+    const t0 = Date.now()
+    const a = await superwallProvider(api, now).access()
+    ok('provider: a status that lands before the first read is kept', !!a?.active && Date.now() - t0 < 1000, a)
+  }
+  {
+    const { api } = fakeApi()
+    const p = superwallProvider(api, now)
+    ok('provider: live, named superwall, lists the 2 display plans', p.live && p.name === 'superwall' && (await p.products()).length === 2)
+  }
+}
+
+asyncTests().then(superwallTests).then(() => {
   console.log(`\n${pass} passed, ${fail} failed`)
   if (fail) process.exitCode = 1
 })

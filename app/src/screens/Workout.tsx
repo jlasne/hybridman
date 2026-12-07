@@ -18,6 +18,7 @@ import { useBack } from '../back'
 import { reducedMotion } from '../ui/fx'
 import { AltSheet, type AltOption } from '../ui/AltSheet'
 import { altSuggest, notInGymIds, notInGymPatch, rankAlternatives, swapPlanned, type SwapReason } from '../engine/swap'
+import { track, useScreen } from '../analytics'
 
 interface Row { w: number | null; r: number; done: boolean }
 interface ExState { pe: PlannedExercise; sg: Suggestion; rows: Row[]; rpe: number | null }
@@ -37,6 +38,7 @@ function initEx(pe: PlannedExercise, sg: Suggestion): ExState {
 }
 
 export default function Workout({ session, onClose }: { session: PlannedSession; onClose: () => void }) {
+  useScreen('workout')
   const { s, d } = useStore()
   const p = s.profile!
   const lu = loadUnitOf(p)
@@ -256,6 +258,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const finish = () => {
     const log: StrengthLog = strengthLogOf(draftNow(), Math.round((Date.now() - started) / 1000), iso(todayLocal()))
     d({ t: 'log', log }) // the draft goes with it (store.tsx)
+    track('session_completed', { session_type: 'strength' }) // the type only: no loads, sets or effort
     if (completesWeek(s.profile!, prior, session)) haptic.big(); else haptic.win()
     setConfirmExit(false)
     setDone(log)
@@ -275,7 +278,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const mi = phase === 'effort' ? effortFor! : ci >= 0 ? ci : items.length - 1 // the exercise behind the screen
   const mx = items[mi]
   return (
-    <div className={`player set-screen ${phase === 'rest' ? 'resting' : ''}`}>
+    <div className={`player set-screen ph-no-capture ${phase === 'rest' ? 'resting' : ''}`}>
       <SetMedia ex={byId(mx.pe.exId)} />
 
       <div className="set-top">

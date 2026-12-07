@@ -17,10 +17,12 @@ import { barsHeader, lastWeight, weekBars, weighedToday, weightSummary, type Wee
 import { kgToLb, LB_PER_KG, unitsOf } from '../engine/units'
 import { UnitChip } from '../ui/UnitChip'
 import './food.css'
+import { useScreen } from '../analytics'
 
 const one = (x: number) => (Math.round(x * 10) / 10).toFixed(1)
 
 export default function Weight({ onClose, focus = false }: { onClose: () => void; focus?: boolean }) {
+  useScreen('weight')
   const short = useShort() // under 780 px tall: the compact trend, so the screen never scrolls
   const { s, d } = useStore()
   const todayIso = iso(todayLocal())
@@ -72,7 +74,7 @@ export default function Weight({ onClose, focus = false }: { onClose: () => void
   }
 
   return (
-    <div className="player push fd">
+    <div className="player push fd ph-no-capture">
       <div className="fd-bar">
         <button className="icon-btn" onClick={() => { haptic.tap(); onClose() }} aria-label="Back"><Icon n="back" s={18} /></button>
         <button className="fd-bar-t fd-link" style={{ color: 'var(--muted)' }} onClick={() => { haptic.tap(); setSheet('day') }}>Weekly on {DAY_LONG[day]}</button>
@@ -128,7 +130,7 @@ export default function Weight({ onClose, focus = false }: { onClose: () => void
         <button className="btn lime" disabled={!valid || !changed} onClick={save}>{done ? 'Update weigh-in' : 'Save weigh-in'}</button>
       </div>
 
-      <Sheet open={sheet === 'day'} onClose={() => setSheet(null)}>
+      <Sheet open={sheet === 'day'} onClose={() => setSheet(null)} name="sheet_weigh_day">
         {sheet === 'day' && (
           <div className="stack gap-16">
             <div className="stack gap-8">
@@ -141,13 +143,13 @@ export default function Weight({ onClose, focus = false }: { onClose: () => void
           </div>
         )}
       </Sheet>
-      <Sheet open={sheet === 'check'} onClose={() => setSheet(null)}>
+      <Sheet open={sheet === 'check'} onClose={() => setSheet(null)} name="sheet_weigh_check">
         {sheet === 'check' && (
           <CheckInForm sex={body.sex} contraception={s.nutrition?.contraception} kg={body.weightKg} layout="sheet" lb={lb}
             onDone={(r) => { d({ t: 'fuel', patch: checkInPatch(s, r, todayIso) }); haptic.win(); setSheet(null) }} />
         )}
       </Sheet>
-      <Sheet open={sheet != null && typeof sheet === 'object'} onClose={() => setSheet(null)}>
+      <Sheet open={sheet != null && typeof sheet === 'object'} onClose={() => setSheet(null)} name="sheet_weigh_tune">
         {sheet != null && typeof sheet === 'object' && <TuneSheet check={sheet.tune} line={recentLogLine(s, todayIso)} logs={recentLogs(s, todayIso)}
           onAnswer={(yes) => { d({ t: 'fuel', patch: tunePatch(sheet.tune, yes, todayIso) }); haptic.win(); setSheet(null); setToast(yes ? 'Target updated' : 'Target kept') }} />}
       </Sheet>

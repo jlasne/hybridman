@@ -11,6 +11,7 @@ import { useStore } from '../store'
 import { better, defaultMetrics, fmtDelta, fmtValue, series } from '../engine/metrics'
 import './summary.css'
 import { LB_PER_KG, distIn, distNum, distUnitOf, loadNum, loadUnitOf, paceLabel, paceNum } from '../engine/units'
+import { useScreen } from '../analytics'
 
 const GYM = '/media/gym.jpg'
 const RUN = '/media/run.jpg'
@@ -44,6 +45,7 @@ function Stat({ icon, v, u, label }: { icon: IconName; v: ReactNode; u?: string;
 // The end of a session is the one checkpoint that congratulates: the photo, the check, the numbers counting up.
 // The photo takes the height the cards leave, so the screen is never half empty. The lime element is Done.
 export function Summary({ log, session, prs, onClose }: { log: Log; session: PlannedSession; prs: string[]; onClose: () => void }) {
+  useScreen('session_summary')
   const { s, d } = useStore()
   const p = s.profile!
   const lu = loadUnitOf(p)
@@ -86,7 +88,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
     : `${doneThisWeek} of ${planned} this week`
 
   return (
-    <div className="player sm-screen">
+    <div className="player sm-screen ph-no-capture">
       <div className="sm-scroll">
         <header className="sm-hero" style={{ ['--img' as string]: `url(${heroOf(log, session)})` } as CSSProperties}>
           <div className="sm-hero-in">

@@ -16,6 +16,7 @@ import { completesWeek } from '../engine/plan'
 import type { RunDraft } from '../engine/draft'
 import { reducedMotion } from '../ui/fx'
 import './session.css'
+import { track, useScreen } from '../analytics'
 
 /** The first sentence of a coaching text: the one tip the screen shows. The whole text sits in the run sheet. */
 const firstSentence = (t: string) => t.split(/(?<=[.!?])\s+/)[0]
@@ -24,6 +25,7 @@ const FEEL: [number, string][] = [[3, 'Very easy'], [5, 'Easy'], [7, 'Steady'], 
 // v1.7 run player: the set screen's frame (Workout.tsx). Diogo's run clip behind, the current step in big numbers,
 // 1 tip, one lime action. The whole run (steps, zones, the coach's goal, why) is one tap away in a sheet.
 export default function RunSession({ session, onClose }: { session: PlannedSession; onClose: () => void }) {
+  useScreen('run_session')
   const { s, d } = useStore()
   const p = s.profile!
   const hasZones = !!zones(p.hr)
@@ -82,7 +84,8 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
   const readiness = session.readiness ?? draft0?.readiness ?? base?.readiness
   const save = () => {
     const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: base?.date ?? iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), ...(startHm ? { start: startHm } : {}), distanceKm: dist ?? run.distanceKm, rpe, ...(hr ? { avgHr: hr } : {}), ...(readiness ? { readiness } : {}), ...(base?.pain ? { pain: base.pain } : {}), ...(run.walk != null ? { stage: run.walk } : {}) }
-    d({ t: 'log', log }); if (completesWeek(s.profile!, s.logs.filter((l) => l.key !== session.key), session)) haptic.big(); else haptic.win(); setSheet(null); setDone(log)
+    d({ t: 'log', log }); track('session_completed', { session_type: 'run' }); track('run_logged') // no distance, time or pace
+    if (completesWeek(s.profile!, s.logs.filter((l) => l.key !== session.key), session)) haptic.big(); else haptic.win(); setSheet(null); setDone(log)
   }
   const draftNow = (): RunDraft => ({
     kind: 'run', key: session.key, week: session.week, sessionId: session.id, saved: iso(todayLocal()), mode: mode === 'log' ? 'log' : 'live',
@@ -117,7 +120,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
   const stepAmount = (st: RunStep) => (st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0))
 
   return (
-    <div className={`player set-screen run-screen rs-${mode} ${paused ? 'paused' : ''}`}>
+    <div className={`player set-screen run-screen ph-no-capture rs-${mode} ${paused ? 'paused' : ''}`}>
       <RunMedia paused={!!paused} />
 
       <div className="set-top">

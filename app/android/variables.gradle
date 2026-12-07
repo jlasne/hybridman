@@ -13,4 +13,6 @@ ext {
     androidxJunitVersion = '1.3.0'
     androidxEspressoCoreVersion = '3.7.0'
     cordovaAndroidVersion = '15.1.0'
+    // Superwall Android SDK for @capawesome/capacitor-superwall (the plugin pins 2.6.6; test mode needs 2.7.4+). docs/paywall.md
+    superwallAndroidVersion = '2.11.0'
 }

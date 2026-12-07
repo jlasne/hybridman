@@ -24,6 +24,7 @@ import { HowItWorks } from './Plan'
 import { askReminderPermission, daysSince, DEFAULT_REMINDERS, native, notifPermission, saveBackup } from '../native'
 import { weekReview } from '../engine/review'
 import { openSupport, supportAvailable, useSupportUnread } from '../support'
+import { track } from '../analytics'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
 import { distNum, distUnitOf, unitsNoteText, unitsOf, UNITS_NOTE } from '../engine/units'
 import { useBack } from '../back'
@@ -199,7 +200,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
         </div>
         <div className="row gap-8">
           {supportAvailable && (
-            <button className="me-btn has-badge" onClick={() => { haptic.tap(); openSupport() }} aria-label={unread > 0 ? `Support, ${unread} unread` : 'Support'}>
+            <button className="me-btn has-badge" onClick={() => { haptic.tap(); track('support_opened', { from: 'today' }); openSupport() }} aria-label={unread > 0 ? `Support, ${unread} unread` : 'Support'}>
               <Icon n="chat" s={20} />
               {unread > 0 && <span className="badge">{unread}</span>}
             </button>
@@ -281,7 +282,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
         )}
         {prompt === 'backup' && (
           <Banner icon="download" t="Save a backup" sub={`${s.logs.length} sessions, on this phone only.`}
-            act={{ label: 'Save', go: async () => { haptic.tap(); if (await saveBackup(s)) d({ t: 'set', patch: { lastBackup: todayIso } }) } }}
+            act={{ label: 'Save', go: async () => { haptic.tap(); if (await saveBackup(s)) { track('backup_exported', { from: 'today' }); d({ t: 'set', patch: { lastBackup: todayIso } }) } } }}
             onClose={() => d({ t: 'dismiss', key: monthKey })} closeLabel="Later" />
         )}
 

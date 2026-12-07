@@ -23,6 +23,7 @@ import {
   storefront, type PlanId, type Product,
 } from '../billing'
 import './paywall.css'
+import { track, useScreen } from '../analytics'
 
 export type PaywallExit = 'skip' | 'purchased' | 'restored'
 type Why = 'signup' | 'open'
@@ -40,6 +41,7 @@ const I = (i: number): CSSProperties => ({ ['--i' as string]: i })
 const Segs = ({ segs }: { segs: Seg[] }) => <>{segs.map((x, i) => (x.b ? <b key={i}>{x.t}</b> : <span key={i}>{x.t}</span>))}</>
 
 export default function Paywall({ why, onDone }: { why: Why; onDone: (how: PaywallExit) => void }) {
+  useScreen('paywall')
   const { s, d } = useStore()
   const today = iso(todayLocal())
   const o = useMemo(() => outcome(s, today), [s.profile, s.logs, s.weeks, today]) // eslint-disable-line
@@ -70,6 +72,7 @@ export default function Paywall({ why, onDone }: { why: Why; onDone: (how: Paywa
     shownAt.current = performance.now()
     const p = s.paywall ?? {}
     d({ t: 'set', patch: { paywall: { ...p, first: p.first ?? today, shown: today, views: (p.views ?? 0) + 1 } } })
+    track('paywall_viewed', { placement: why, arm: 'in_app', via: 'app' })
     const t = loadPrices()
     return () => window.clearTimeout(t)
   }, []) // eslint-disable-line
@@ -77,6 +80,7 @@ export default function Paywall({ why, onDone }: { why: Why; onDone: (how: Paywa
   const skip = (extra: { tries?: number } = {}) => {
     haptic.tap()
     d({ t: 'set', patch: { paywall: { ...log, skips: (log.skips ?? 0) + 1, lastSkip: today, ...(extra.tries ? { tries: (log.tries ?? 0) + extra.tries } : {}) } } })
+    track('paywall_skipped', { placement: why, arm: 'in_app', via: 'app' })
     onDone('skip')
   }
   // Android Back: the same as "Continue free for now" while it can be skipped (nothing is blocked); once it cannot, it
@@ -99,8 +103,10 @@ export default function Paywall({ why, onDone }: { why: Why; onDone: (how: Paywa
     haptic.hit()
     setBusy(true)
     setNote(null)
+    track('purchase_started', { plan: chosen.plan, via: 'app' })
     const r = await billing().purchase(chosen.plan).catch(() => 'error' as const)
     setBusy(false)
+    if (r === 'purchased' || r === 'cancelled') track(r === 'purchased' ? 'purchase_completed' : 'purchase_cancelled', { plan: chosen.plan, via: 'app' })
     if (r === 'purchased') { saveAccess({ active: true, plan: chosen.plan, expiresAt: null, lastCheckedAt: today, source: 'play' }); haptic.win(); onDone('purchased'); return }
     if (r === 'pending') { setNote(`Payment pending. Your plan opens as soon as ${storefront.the} confirms it.`); return }
     if (r === 'cancelled') return
@@ -115,7 +121,7 @@ export default function Paywall({ why, onDone }: { why: Why; onDone: (how: Paywa
   const restore = async () => {
     haptic.tap()
     const r = await billing().restore().catch(() => 'error' as const)
-    if (r === 'restored') { haptic.win(); onDone('restored'); return }
+    if (r === 'restored') { track('purchase_restored', { via: 'app' }); haptic.win(); onDone('restored'); return }
     setNote(r === 'unavailable' ? 'Nothing to restore yet: subscriptions are not on sale.' : r === 'none' ? `No subscription found on this ${storefront.account}.` : `${storefront.The} did not answer. Check your connection and try again.`)
   }
 
@@ -137,9 +143,9 @@ export default function Paywall({ why, onDone }: { why: Why; onDone: (how: Paywa
         <div className="pwl-body">
           {open
             ? <OpenBody o={o} s={s} today={today}
-                onExport={async () => { haptic.tap(); if (await saveBackup(s)) { haptic.win(); d({ t: 'set', patch: { lastBackup: today } }) } }}
+                onExport={async () => { haptic.tap(); if (await saveBackup(s)) { track('backup_exported', { from: 'paywall' }); haptic.win(); d({ t: 'set', patch: { lastBackup: today } }) } }}
                 onDelete={s.profile?.body || s.nutrition ? () => { haptic.tap(); setDelOpen(true) } : null}
-                onHelp={supportAvailable ? () => { haptic.tap(); openSupport() } : null} />
+                onHelp={supportAvailable ? () => { haptic.tap(); track('support_opened', { from: 'paywall' }); openSupport() } : null} />
             : <SignupBody o={o} s={s} today={today} />}
           <footer className="pwl-bfoot pwl-rise" style={I(9)}>
             <p>Your training and body data stay on this phone.</p>
