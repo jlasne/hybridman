@@ -177,3 +177,33 @@ workflows:
     #     credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
     #     track: internal
     #     submit_as_draft: true
+
+  superwall-paywalls:
+    name: Superwall paywalls (publish the 3 price-test paywalls)
+    # Builds app/superwall and publishes the 3 paywalls (control, annual higher, monthly higher) to Superwall.
+    # Needs the group superwall_cli (SUPERWALL_API_KEY, secure: Superwall org key, Hybridman only, Paywalls write,
+    # Products read). superwall.lock binds the iOS app (61800) and the Android app (61801).
+    # SW_PLATFORM: ios until the Play subscriptions exist (a push refuses product ids Superwall does not know),
+    # then ios,android. Change it in "Start new build" > Environment variables.
+    # A first publish creates the paywalls and writes their ids into superwall.lock: download it from the artifacts
+    # and commit it, so the next publish updates the same paywalls instead of creating new ones.
+    instance_type: linux_x2
+    max_build_duration: 30
+    working_directory: app/superwall
+    environment:
+      groups:
+        - superwall_cli
+      vars:
+        SW_PLATFORM: ios
+      node: 24
+    scripts:
+      - name: Install
+        script: npm ci
+      - name: Publish
+        script: |
+          [ -n "$SUPERWALL_API_KEY" ] || { echo "SUPERWALL_API_KEY is not set: check the superwall_cli group"; exit 1; }
+          npx superwall publish --platform "$SW_PLATFORM" --no-interactive -m "Codemagic build $BUILD_NUMBER"
+      - name: Show the bindings
+        script: cat superwall.lock
+    artifacts:
+      - $CM_BUILD_DIR/app/superwall/superwall.lock

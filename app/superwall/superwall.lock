@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "apps": { "ios": "61800", "android": "61801" },
+  "paywalls": {},
+  "funnels": {}
+}
