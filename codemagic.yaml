@@ -51,6 +51,8 @@ definitions:
         if LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/tmp/asc_err); then :;
         elif [ "$FIRST_UPLOAD" = "1" ]; then LATEST=0;
         else cat /tmp/asc_err; echo "Build number lookup failed. For the very first upload only, set FIRST_UPLOAD=1"; exit 1; fi
+        LATEST=$(printf '%s' "$LATEST" | tr -d '[:space:]')
+        if [ -z "$LATEST" ]; then echo "No build uploaded yet: this is build 1"; LATEST=0; fi # the lookup succeeds with an empty answer before the first upload
         case "$LATEST" in ''|*[!0-9]*) echo "Unexpected build number: $LATEST"; exit 1 ;; esac
         NEXT=$((LATEST + 1))
         echo "Version $VERSION_NAME, latest build $LATEST, this build $NEXT"
