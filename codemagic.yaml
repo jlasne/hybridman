@@ -183,8 +183,8 @@ workflows:
     # Builds app/superwall and publishes the 3 paywalls (control, annual higher, monthly higher) to Superwall.
     # Needs the group superwall_cli (SUPERWALL_API_KEY, secure: Superwall org key, Hybridman only, Paywalls write,
     # Products read). superwall.lock binds the iOS app (61800) and the Android app (61801).
-    # SW_PLATFORM: ios until the Play subscriptions exist (a push refuses product ids Superwall does not know),
-    # then ios,android. Change it in "Start new build" > Environment variables.
+    # SW_PLATFORM: both platforms (the Play subscription and its 4 base plans exist since Dec 8, 2026). Unchanged
+    # paywalls are reused, not duplicated. Narrow it in "Start new build" > Environment variables if needed.
     # A first publish creates the paywalls and writes their ids into superwall.lock: download it from the artifacts
     # and commit it, so the next publish updates the same paywalls instead of creating new ones.
     instance_type: mac_mini_m2
@@ -194,7 +194,7 @@ workflows:
       groups:
         - superwall_cli
       vars:
-        SW_PLATFORM: ios
+        SW_PLATFORM: ios,android
       node: 24
     scripts:
       - name: Install
