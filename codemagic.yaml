@@ -127,7 +127,7 @@ workflows:
 
   android-release:
     name: Android release (AAB)
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     max_build_duration: 60
     working_directory: app
     environment:
@@ -187,7 +187,7 @@ workflows:
     # then ios,android. Change it in "Start new build" > Environment variables.
     # A first publish creates the paywalls and writes their ids into superwall.lock: download it from the artifacts
     # and commit it, so the next publish updates the same paywalls instead of creating new ones.
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     max_build_duration: 30
     working_directory: app/superwall
     environment:
