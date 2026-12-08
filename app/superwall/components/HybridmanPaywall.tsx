@@ -102,7 +102,8 @@ export default function HybridmanPaywall() {
             {yearly?.price ? (
               <>
                 <span className="big">{yearly.price}<small>/year</small></span>
-                {yearly.monthlyPrice && <span className="eq">{yearly.monthlyPrice}/mo, billed yearly</span>}
+                {/* Our own yearly / 12: the SDK's monthlyPrice is 30 days of the year (199 -> 16.36, not 16.58) */}
+                {(yRaw != null || yearly.monthlyPrice) && <span className="eq">{yRaw != null ? money(yRaw / 12, yearly.currencyCode) : yearly.monthlyPrice}/mo, billed yearly</span>}
               </>
             ) : <span className="ph" />}
           </button>
