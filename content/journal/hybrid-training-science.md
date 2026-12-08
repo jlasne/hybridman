@@ -100,6 +100,7 @@ A 2016 study split 58 rugby players into groups for 7 weeks. Back-to-back sessio
 
 **2. Same session? Lift first if leg strength is your priority.**
 A 2018 meta-analysis found 6.9% more lower-body strength gains when people lifted before cardio. Another found 4 kg more on the 1-rep max. Order made no difference to muscle size or to aerobic fitness.
+Running goal or a HYROX race? The order by goal is in [lift or run first](/letters/lift-or-run-first).
 
 **3. Keep jumps and sprints on fresh days.**
 Explosive power is the quality cardio hits hardest. Do your box jumps and burpee broad jumps before your legs are tired.

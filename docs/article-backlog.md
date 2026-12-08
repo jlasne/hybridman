@@ -49,7 +49,7 @@ Each topic: working title · level · searches it answers.
 33. Protein for hybrid athletes: how much, when, and what the research says · All levels · "protein for hybrid athletes", "how much protein hyrox" · published: /letters/protein-for-hybrid-athletes
 34. Zone 2 or intervals? What the research says for hybrid athletes · Intermediate · "zone 2 vs hiit", "polarized training" · published: /letters/zone-2-vs-intervals
 35. Sleep and recovery: what studies say about training twice a day · Intermediate · "training twice a day", "sleep and muscle recovery" · published: /letters/training-twice-a-day
-36. Lift or run first? The order effect in 2 meta-analyses · Beginner · "lift or run first", "cardio before or after weights"
+36. Lift or run first? The order effect in 2 meta-analyses · Beginner · "lift or run first", "cardio before or after weights" · published: /letters/lift-or-run-first
 
 ## Also suggested by the data (not articles)
 - Race pages per city: people search "hyrox dallas 2026", "hyrox anaheim", "hyrox nashville", "hyrox tampa", "hyrox portland". Our calendar has 2 US HYROX races: it needs a US refresh.
