@@ -6,7 +6,7 @@
 import * as React from "react";
 import { useActions, useDevice, useHaptics, useProducts, usePurchase, useVariables } from "superwall/hooks";
 import coach from "@/assets/diogo-coach.jpg";
-import { headline, num, planLine, readGoal, savePercent } from "./goal";
+import { headline, trends, num, planLine, readGoal, savePercent } from "./goal";
 import "./paywall.css";
 
 const TERMS_URL = "https://hybridman.app/terms";
@@ -35,6 +35,7 @@ export default function HybridmanPaywall() {
 
   const g = readGoal(params as Record<string, unknown>);
   const h = headline(g);
+  const lines = trends(g);
   // The store comes from the product first: each platform build carries only its own ids, and Google Play ids
   // read "subscription:base-plan:offer" while App Store ids have no colon. A preview can report an iPhone for the
   // Android build, so hostPlatform is only the fallback when no product id is known yet.
@@ -85,22 +86,29 @@ export default function HybridmanPaywall() {
             <h1 className="hm-h1">
               {h.lead} <em>{h.em}</em>
             </h1>
+            <p className="hm-sub">{h.sub}</p>
           </header>
 
-          <section className="hm-card hm-dream" aria-label={`Today to ${g.label || "your goal"}, ${h.em}`}>
+          <section className="hm-card hm-dream" aria-label={`${lines.map((t) => t.label).join(", ")} rising over ${h.em.replace("in ", "")}`}>
             <div className="hm-graph" aria-hidden="true">
-              <svg viewBox="0 0 300 80" preserveAspectRatio="none">
-                <path className="line" d="M8 66 C 80 40, 160 26, 286 18" pathLength={1} />
+              <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+                {lines.map((t, i) => (
+                  <path key={t.key} className={`line ${t.key}`} d={t.d} pathLength={1} style={{ animationDelay: `${380 + i * 140}ms` }} />
+                ))}
               </svg>
               <span className="start" />
-              <span className="end" />
-              {g.label && <span className="goal">{g.label}</span>}
+              {lines.map((t, i) => (
+                <React.Fragment key={t.key}>
+                  <span className={`end ${t.key}`} style={{ top: `${t.endY}%`, animationDelay: `${1300 + i * 140}ms` }} />
+                  <span className={`tag ${t.key}`} style={{ top: `${t.endY}%`, animationDelay: `${1300 + i * 140}ms` }}>{t.label}</span>
+                </React.Fragment>
+              ))}
             </div>
             <div className="hm-axis" aria-hidden="true">
               <span>Today</span>
               <b>Week {g.weeks}</b>
             </div>
-            <p className="hm-foot">Your own numbers stay on your phone. Your plan uses them from session 1.</p>
+            <p className="hm-foot">The shape of a typical plan. Your own numbers stay on your phone.</p>
           </section>
 
           <p className="hm-proof">{planLine(g)}</p>

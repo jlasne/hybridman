@@ -37,13 +37,28 @@ export function readGoal(params: Record<string, unknown> | undefined | null): Go
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-/** The headline: an eyebrow, a lead in caps and its length in the serif. */
-export function headline(g: Goal): { eyebrow: string; lead: string; em: string } {
-  const len = `in ${plural(g.weeks, "week")}`;
-  if (g.kind === "race" && g.label) return { eyebrow: "Your finish line", lead: `Cross the ${g.label} finish line`, em: len };
-  if (g.kind === "target" && g.label) return { eyebrow: "Your goal", lead: g.label, em: len };
-  if (g.kind === "target") return { eyebrow: "Your goal", lead: "Your goal, planned", em: len };
-  return { eyebrow: "Your first block", lead: "Your first block done", em: len };
+/** The headline: the outcome (become a Hybridman), the program length in the serif, and her goal in the eyebrow. */
+export function headline(g: Goal): { eyebrow: string; lead: string; em: string; sub: string } {
+  const em = `in ${plural(g.weeks, "week")}`;
+  const eyebrow =
+    g.kind === "race" && g.label ? `Your plan to ${g.label}` :
+    g.kind === "target" && g.label ? `Your goal: ${g.label}` :
+    g.hybrid ? "Your hybrid plan" : "Your strength plan";
+  if (!g.hybrid) return { eyebrow, lead: "Stronger, more muscle", em, sub: "Strength and size in one plan, balanced every week." };
+  return { eyebrow, lead: "Become a Hybridman", em, sub: "Strength, muscle and cardio in one plan, balanced every week." };
+}
+
+/** The 3 outcome lines on the card (2 for a strength-only plan). Shapes only: no numbers leave the phone. */
+export interface Trend { key: "strength" | "muscle" | "cardio"; label: string; d: string; endY: number }
+export function trends(g: Goal): Trend[] {
+  // viewBox 0 0 300 100. 3 different curves, not ramps: cardio climbs fastest early, strength keeps climbing, muscle
+  // builds slowly then picks up.
+  const all: Trend[] = [
+    { key: "strength", label: "Strength", d: "M8 90 C 70 40, 140 18, 280 12", endY: 12 },
+    { key: "cardio", label: "Cardio", d: "M8 90 C 26 52, 110 40, 280 37", endY: 37 },
+    { key: "muscle", label: "Muscle", d: "M8 90 C 120 90, 150 66, 280 62", endY: 62 },
+  ];
+  return g.hybrid ? all : all.filter((t) => t.key !== "cardio");
 }
 
 /** The quiet plan line under the card. */
