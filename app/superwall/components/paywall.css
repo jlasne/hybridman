@@ -25,9 +25,6 @@
 @keyframes hmIn { from { opacity: 0; } to { opacity: 1; } }
 
 .hm-proof { font: 400 14px/1.45 var(--text); color: var(--muted); }
-.hm-wins { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 12px; font: 500 16px/1.4 var(--text); color: var(--ink); animation: hmIn 500ms var(--out) both; }
-.hm-wins li { position: relative; padding-left: 30px; }
-.hm-wins li::before { content: ""; position: absolute; left: 0; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--cyan-tint); box-shadow: inset 0 0 0 1px var(--cyan); }
 
 .hm-bfoot { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 0; font: 400 12px/1.4 var(--text); color: var(--muted); }
 .hm-links { display: flex; gap: 18px; }

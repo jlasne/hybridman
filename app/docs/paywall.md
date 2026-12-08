@@ -32,8 +32,10 @@ on Google Play and the App Store. Not in the first store builds: billing stays t
   (Reception support), where the team talks to her.
 - A draft or a done session reopened stays open. A subscriber, the stub (no live store) and the founder flag never lock.
 - Superwall: add the placement `session_gate` to the "Price test v1" campaign on both apps, so she sees her own arm.
-- The Superwall paywall sells the outcome: a headline set by her goal (race finish line, lift heavier, run faster, run
-  longer, stay consistent, become a Hybridman), 3 outcome lines, no chart.
+- The Superwall paywall sells the dream (founder copy, Dec 8, 2026): badge "Made for athletes. Built for performance.",
+  eyebrow "Become a Hybridman", subtitle "Smart training that adapts to you, plus a food tracker to fuel it.", no chart,
+  no list. Headline by goal: competitions "Show up to competitions at your best", lift heavier "Lift heavier, week after
+  week", run faster or longer "Run faster and further, stay strong", everyone else "Look like an athlete. Perform like one."
 
 ## Price test (founder decision, Dec 7, 2026)
 

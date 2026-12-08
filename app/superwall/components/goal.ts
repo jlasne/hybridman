@@ -35,42 +35,18 @@ export function readGoal(params: Record<string, unknown> | undefined | null): Go
   };
 }
 
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-/** The headline: her dream, set by her goal, with the program length or the payoff in the serif. Positive lines only. */
+/** The headline (founder copy, Dec 8, 2026): the dream, set by her goal. "Become a Hybridman" in the eyebrow, one
+ *  subtitle for everyone. Positive lines only, no program length. */
 export function headline(g: Goal): { eyebrow: string; lead: string; em: string; sub: string } {
-  const inWeeks = `in ${plural(g.weeks, "week")}`;
-  const eyebrow =
-    g.kind === "race" && g.label ? `Your plan to ${g.label}` :
-    g.kind === "target" && g.label ? `Your goal: ${g.label}` :
-    g.hybrid ? "Your hybrid plan" : "Your strength plan";
-  if (g.kind === "race" && g.label) {
-    return { eyebrow, lead: `Cross the ${g.label} finish line strong`, em: inWeeks, sub: "Race-ready engine, strength intact, fresh legs on race day." };
-  }
-  if (g.kind === "target") {
-    switch (g.label) {
-      case "Lift heavier": return { eyebrow, lead: "Lift heavier,", em: "week after week", sub: "Every set sized from your last session, so the bar keeps going up." };
-      case "Run faster": return { eyebrow, lead: "Run faster", em: "while you build muscle", sub: "Quicker paces and a stronger body, from one plan." };
-      case "Run longer": return { eyebrow, lead: "Run longer,", em: "stay strong", sub: "More distance in your legs, your strength kept every week." };
-      case "Stay consistent": return { eyebrow, lead: "Show up every week,", em: "see it add up", sub: "Sessions that fit your week, so the habit sticks." };
-    }
-  }
-  if (!g.hybrid) return { eyebrow, lead: "Get stronger and bigger", em: inWeeks, sub: "Heavier lifts and more muscle, planned week by week." };
-  return { eyebrow, lead: "Become a Hybridman", em: inWeeks, sub: "Strong, muscular and fit, all from one plan." };
+  const eyebrow = "Become a Hybridman";
+  const sub = "Smart training that adapts to you, plus a food tracker to fuel it.";
+  if (g.kind === "race") return { eyebrow, lead: "Show up to competitions", em: "at your best", sub };
+  if (g.kind === "target" && g.label === "Lift heavier") return { eyebrow, lead: "Lift heavier,", em: "week after week", sub };
+  if (g.kind === "target" && (g.label === "Run faster" || g.label === "Run longer")) return { eyebrow, lead: "Run faster and further,", em: "stay strong", sub };
+  return { eyebrow, lead: "Look like an athlete.", em: "Perform like one.", sub };
 }
 
-/** What she gets, as outcomes (3 lines). */
-export function wins(g: Goal): string[] {
-  return [
-    "Your plan adjusts after every session you log",
-    g.kind === "race" ? "Taper and deloads planned, so you peak on race day" : "Deloads planned, so you keep progressing",
-    "Coach Diogo's programming, in your pocket",
-  ];
-}
-
-/** The quiet plan line under the card. */
-export const planLine = (g: Goal) =>
-  `${plural(g.perWeek, "session")} a week, built from the numbers you entered.`;
 
 /** "Save 44%": from the 2 store prices, same currency only, and only when the yearly plan really costs less. */
 export function savePercent(yearly: number | undefined, monthly: number | undefined): number | null {

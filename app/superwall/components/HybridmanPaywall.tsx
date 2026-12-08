@@ -1,12 +1,12 @@
 // Hybridman's paywall as a Superwall Framework paywall (public beta): a first port of the app's sign-up paywall
-// (app/src/screens/Paywall.tsx, docs/paywall.md v3). Same frame: Diogo's photo, the goal headline, the goal card, the
-// quiet plan line, what is included, then a sticky sheet with the 2 plans, the one lime button, the fine print and
+// (app/src/screens/Paywall.tsx, docs/paywall.md v3). Same frame: Diogo's photo, the dream headline, the
+// then a sticky sheet with the 2 plans, the one lime button, the fine print and
 // "Try 1 session free" (or "Not now" once it is used). Prices come from the store through useProducts(), never from this file.
 // Each price arm is its own paywall directory (paywalls/*/config.ts) pointing at its own products; they all render this.
 import * as React from "react";
 import { useActions, useDevice, useHaptics, useProducts, usePurchase, useVariables } from "superwall/hooks";
 import coach from "@/assets/diogo-coach.jpg";
-import { headline, num, planLine, readGoal, savePercent, wins } from "./goal";
+import { headline, num, readGoal, savePercent } from "./goal";
 import "./paywall.css";
 
 const TERMS_URL = "https://hybridman.app/terms";
@@ -79,7 +79,7 @@ export default function HybridmanPaywall() {
       <div className="hm-scroll">
         <div className="hm-hero" aria-hidden="true">
           <img src={coach} alt="" />
-          <span className="hm-chip">Programmed by Coach Diogo</span>
+          <span className="hm-chip">Made for athletes. Built for performance.</span>
         </div>
         <div className="hm-body">
           <header className="hm-head">
@@ -89,11 +89,6 @@ export default function HybridmanPaywall() {
             </h1>
             <p className="hm-sub">{h.sub}</p>
           </header>
-
-          <ul className="hm-wins" aria-label="What you get">
-            {wins(g).map((w) => <li key={w}>{w}</li>)}
-          </ul>
-          <p className="hm-proof">{planLine(g)}</p>
 
           <footer className="hm-bfoot">
             <p>Your training and body data stay on this phone.</p>
