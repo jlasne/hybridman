@@ -29,3 +29,11 @@
 # with each release (Play Console > App bundle explorer) so traces can be deobfuscated.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# WorkManager and Room (pulled in by the Superwall SDK). Room builds each database class by reflection
+# (Class.forName(...).getDeclaredConstructor().newInstance()), and WorkManager does the same for input mergers.
+# Room 2.6.1 and work-runtime 2.9.0 keep only the class names; R8 full mode (AGP 9) then strips the no-arg
+# constructors. Without these rules WorkManager's startup initializer throws NoSuchMethodException for
+# WorkDatabase_Impl and the release app crashes at launch (Play build 1.8 (9) and (10)).
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.InputMerger { <init>(); }
