@@ -1,6 +1,32 @@
 {
+  "//": "Commit this file: it binds each paywall to its dashboard entry, per app, so every machine and CI push to the same place, and the source commit each app was last synced to. Managed by the Superwall CLI.",
   "version": 1,
-  "apps": { "ios": "61800", "android": "61801" },
-  "paywalls": {},
-  "funnels": {}
+  "apps": {
+    "ios": "61800",
+    "android": "61801"
+  },
+  "paywalls": {
+    "hybridman-annual-higher": {
+      "ios": {
+        "paywallId": "302973",
+        "snapshot": "22956ab458c86d3f18e385d79c2bcbfd5d30880165f3fec9a67c1db5e9472058"
+      }
+    },
+    "hybridman-control": {
+      "ios": {
+        "paywallId": "302974",
+        "snapshot": "3a8b6e2c659646f26017630f487b9980fbbd62cced741e951bcee22ec310db6d"
+      }
+    },
+    "hybridman-monthly-higher": {
+      "ios": {
+        "paywallId": "302975",
+        "snapshot": "e47e1b7a3ddc83109a6ed7526f6905d686a0eecdd4ab3fd9393e250f13c2b9d9"
+      }
+    }
+  },
+  "funnels": {},
+  "sources": {
+    "org28889-app61800": "1fc4b908dda00afda4549a3c812046f66ba814ce"
+  }
 }
