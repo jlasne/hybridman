@@ -1,37 +1,34 @@
 /* The Hybridman paywall (components/HybridmanPaywall.tsx), ported from app/src/screens/paywall.css. hm- prefix.
    Lime: the button only. Cyan: the chosen plan, the badge, the eyebrow, the goal line. Motion: transform and opacity. */
 .hm { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg); color: var(--ink); }
-.hm-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding-bottom: 44px; }
+.hm-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; }
 
-.hm-hero { position: relative; height: calc(var(--sw-safe-area-inset-top, 0px) + 178px); overflow: hidden; background: var(--card); }
-.hm-hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
-.hm-hero::after {
+/* The top: the photo fills it, the words sit at its foot. Sizes follow the screen (width and height), so an iPhone SE,
+   a Pro Max and an iPad all get a full, balanced first screen. */
+.hm-top { position: relative; flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; min-height: 300px; overflow: hidden; background: var(--bg); }
+.hm-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.hm-top::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(180deg, rgba(12, 13, 14, .5) 0, rgba(12, 13, 14, 0) 40%, rgba(12, 13, 14, .55) 70%, var(--bg) 100%);
+  background: linear-gradient(180deg, rgba(12, 13, 14, .45) 0, rgba(12, 13, 14, 0) 22%, rgba(12, 13, 14, .35) 48%, rgba(12, 13, 14, .92) 74%, var(--bg) 100%);
+}
+.hm-body {
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; gap: clamp(10px, 1.8dvh, 18px);
+  width: 100%; max-width: 600px; margin: 0 auto; padding: calc(var(--sw-safe-area-inset-top, 0px) + 24px) var(--gut) clamp(16px, 3dvh, 32px);
 }
 .hm-chip {
-  position: absolute; z-index: 1; left: var(--gut); bottom: 58px; display: inline-flex; align-items: center; height: 26px; padding: 0 11px;
-  border-radius: 13px; font: 700 12px/1 var(--text); color: var(--ink); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-ring);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  display: inline-flex; align-items: center; height: 28px; padding: 0 12px; border-radius: 14px;
+  font: 700 12px/1 var(--text); color: var(--ink); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-ring);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); animation: hmIn 500ms var(--out) both;
 }
-
-.hm-body { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 14px; padding: 0 var(--gut); margin-top: -46px; }
-.hm-head { display: flex; flex-direction: column; gap: 8px; }
-.hm-eyebrow { font: 700 11px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
-.hm-h1 { font: 700 40px/.98 var(--display); font-stretch: var(--wdth-title); text-transform: uppercase; color: var(--ink); text-wrap: balance; }
-.hm-h1 em { font: italic 400 1.12em/.8 var(--serif); text-transform: none; }
-
-.hm-sub { font: 400 15px/1.4 var(--text); color: var(--ink-2); }
+.hm-head { display: flex; flex-direction: column; gap: clamp(6px, 1.2dvh, 12px); }
+.hm-eyebrow { font: 700 clamp(11px, 1.6dvh, 14px)/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--cyan); }
+.hm-h1 { font: 700 clamp(32px, min(11vw, 6.2dvh), 64px)/.96 var(--display); font-stretch: var(--wdth-title); text-transform: uppercase; color: var(--ink); text-wrap: balance; }
+.hm-h1 em { font: italic 400 1.1em/.85 var(--serif); text-transform: none; }
+.hm-sub { max-width: 34ch; font: 400 clamp(15px, 2.1dvh, 19px)/1.4 var(--text); color: var(--ink-2); }
 @keyframes hmIn { from { opacity: 0; } to { opacity: 1; } }
 
-.hm-proof { font: 400 14px/1.45 var(--text); color: var(--muted); }
-
-.hm-bfoot { display: flex; flex-direction: column; gap: 8px; padding: 8px 0 0; font: 400 12px/1.4 var(--text); color: var(--muted); }
-.hm-links { display: flex; gap: 18px; }
-.hm-links button { font: 700 12px/1 var(--text); color: var(--ink-2); min-height: 44px; }
-
 .hm-sheet {
-  position: relative; z-index: 2; display: flex; flex-direction: column; gap: 10px; padding: 14px var(--gut) calc(16px + var(--sw-safe-area-inset-bottom, 0px));
+  position: relative; z-index: 2; display: flex; flex-direction: column; gap: 10px; padding: 16px max(var(--gut), calc((100% - 600px) / 2)) calc(6px + var(--sw-safe-area-inset-bottom, 0px));
   border-radius: 28px 28px 0 0; background: var(--card); box-shadow: inset 0 1px 0 var(--card-hi), 0 -12px 40px rgba(0, 0, 0, .5);
 }
 .hm-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -53,4 +50,7 @@
 .hm-cta:disabled { opacity: .5; }
 .hm-fine, .hm-note { font: 400 12px/1.35 var(--text); color: var(--muted); text-align: center; }
 .hm-note { color: var(--ink-2); }
-.hm-skip { min-height: 40px; font: 700 14px/1 var(--text); color: var(--muted); }
+.hm-skip { min-height: 40px; font: 700 14px/1 var(--text); color: var(--ink-2); }
+.hm-links { display: flex; justify-content: center; align-items: center; gap: 6px; font: 400 12px/1 var(--text); color: var(--muted); }
+.hm-links button { min-height: 32px; padding: 0 4px; font: 400 12px/1 var(--text); color: var(--muted); }
+@media (max-height: 700px) { .hm-sheet { gap: 8px; padding-top: 12px; } .hm-cta { height: 50px; } .hm-plan { padding: 10px 10px 9px; } }

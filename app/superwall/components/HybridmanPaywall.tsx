@@ -76,28 +76,21 @@ export default function HybridmanPaywall() {
 
   return (
     <div className="hm">
+      {/* The top fills whatever height the plans sheet leaves: the photo covers it and the words sit at its foot, so
+          a small phone scrolls a little and a tall phone or a tablet shows more photo, never an empty gap. */}
       <div className="hm-scroll">
-        <div className="hm-hero" aria-hidden="true">
-          <img src={coach} alt="" />
-          <span className="hm-chip">Made for athletes. Built for performance.</span>
-        </div>
-        <div className="hm-body">
-          <header className="hm-head">
-            <span className="hm-eyebrow">{h.eyebrow}</span>
-            <h1 className="hm-h1">
-              {h.lead} <em>{h.em}</em>
-            </h1>
-            <p className="hm-sub">{h.sub}</p>
-          </header>
-
-          <footer className="hm-bfoot">
-            <p>Your training and body data stay on this phone.</p>
-            <div className="hm-links">
-              <button type="button" onClick={doRestore}>Restore purchases</button>
-              <button type="button" onClick={() => { haptics.light(); openUrl(TERMS_URL); }}>Terms</button>
-              <button type="button" onClick={() => { haptics.light(); openUrl(PRIVACY_URL); }}>Privacy</button>
-            </div>
-          </footer>
+        <div className="hm-top">
+          <img className="hm-photo" src={coach} alt="" aria-hidden="true" />
+          <div className="hm-body">
+            <span className="hm-chip">Made for athletes. Built for performance.</span>
+            <header className="hm-head">
+              <span className="hm-eyebrow">{h.eyebrow}</span>
+              <h1 className="hm-h1">
+                {h.lead} <em>{h.em}</em>
+              </h1>
+              <p className="hm-sub">{h.sub}</p>
+            </header>
+          </div>
         </div>
       </div>
 
@@ -130,6 +123,13 @@ export default function HybridmanPaywall() {
         <button type="button" className="hm-skip" onClick={() => { haptics.light(); close(); }}>
           {freeLeft ? "Try 1 session free" : "Not now"}
         </button>
+        <div className="hm-links">
+          <button type="button" onClick={doRestore}>Restore</button>
+          <span aria-hidden="true">·</span>
+          <button type="button" onClick={() => { haptics.light(); openUrl(TERMS_URL); }}>Terms</button>
+          <span aria-hidden="true">·</span>
+          <button type="button" onClick={() => { haptics.light(); openUrl(PRIVACY_URL); }}>Privacy</button>
+        </div>
       </div>
     </div>
   );
