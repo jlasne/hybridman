@@ -9,37 +9,37 @@
     "hybridman-annual-higher": {
       "ios": {
         "paywallId": "302973",
-        "snapshot": "b6e42d33a687667c4c7c1ce83b6375aaf5f5f3d4fde0aacf16601dde155b14fe"
+        "snapshot": "d77e1c515b3ed542f2ca912538719efeb0d21e7675a34221847fa7f58b749597"
       },
       "android": {
         "paywallId": "303095",
-        "snapshot": "29d3983dd193212c1b780144d7f5c7e0efbf3e3c08e145c1bb8931c79bc34abf"
+        "snapshot": "4ae317348586666834751a72f648233813466fba261369cc9fdea03571387eb7"
       }
     },
     "hybridman-control": {
       "ios": {
         "paywallId": "302974",
-        "snapshot": "ca8ac5e6ac69c39385f131369f16e087258de76aff05b63948b2efd4cc135a6a"
+        "snapshot": "21cb4730c3ede72d800f348ad8b9e410b521bb334043a464fbe5d92b0dd698db"
       },
       "android": {
         "paywallId": "303096",
-        "snapshot": "33993e520ef86b7bb73a1f75e6eb3c7d8f6e04e69b4a7f2952dc7103deae136a"
+        "snapshot": "4244bc74ae11d267b3635933441edb4abe4b2e9a5c73ee240cd15d20b2826285"
       }
     },
     "hybridman-monthly-higher": {
       "ios": {
         "paywallId": "302975",
-        "snapshot": "e55476ea6195de86b2235004108c12ea28ca1c60c39b28fa938bef17f653f117"
+        "snapshot": "5bd0c644c3a3803bc0e831e549aad6c6a9edd6ecf7c3c212dbe95712c8335a49"
       },
       "android": {
         "paywallId": "303097",
-        "snapshot": "bd61f6cd979168823cb4ff6a6f449e7b3f46093cfaeea73424f79608ab60663f"
+        "snapshot": "6e71192ae8c8dc6ac835a19f1fae2ce8f9a7b20d2dceaac316c6ab260fddc6dc"
       }
     }
   },
   "funnels": {},
   "sources": {
-    "org28889-app61800": "ab397ce665e20e70b44fa55f84022de405af8c51",
-    "org28889-app61801": "f86f74beb653df7b918e7402ac289c440fbb4e8f"
+    "org28889-app61800": "5f559ebf3d0b9ea8eb623468a0b6ffc3b369d202",
+    "org28889-app61801": "986e0362f11712a41cc8069e3f49965003ef75a7"
   }
 }
