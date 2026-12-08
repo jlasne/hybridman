@@ -111,3 +111,12 @@ export function launchWall(x: { profile: boolean; preview: boolean; wallDue: boo
   if (!x.openDue) return null
   return 'open'
 }
+
+/** Sessions a member without a subscription may do before the app locks (founder decision, Dec 8, 2026). */
+export const FREE_SESSIONS = 1
+/** The session gate (docs/paywall.md "Free session, then locked"): starting a NEW session (a draft or a done session
+ *  reopened stays open) once her free sessions are logged, with no subscription, opens the paywall; closing it leaves
+ *  the session locked. Only with a store that can sell (Superwall live): the stub or the founder flag never locks. */
+export function sessionLocked(x: { live: boolean; hidden: boolean; access: boolean; logged: number; resume: boolean }): boolean {
+  return x.live && !x.hidden && !x.access && !x.resume && x.logged >= FREE_SESSIONS
+}

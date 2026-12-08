@@ -1,12 +1,12 @@
 // Hybridman's paywall as a Superwall Framework paywall (public beta): a first port of the app's sign-up paywall
 // (app/src/screens/Paywall.tsx, docs/paywall.md v3). Same frame: Diogo's photo, the goal headline, the goal card, the
 // quiet plan line, what is included, then a sticky sheet with the 2 plans, the one lime button, the fine print and
-// "Continue free for now". Prices come from the store through useProducts(), never from this file.
+// "Try 1 session free" (or "Not now" once it is used). Prices come from the store through useProducts(), never from this file.
 // Each price arm is its own paywall directory (paywalls/*/config.ts) pointing at its own products; they all render this.
 import * as React from "react";
 import { useActions, useDevice, useHaptics, useProducts, usePurchase, useVariables } from "superwall/hooks";
 import coach from "@/assets/diogo-coach.jpg";
-import { headline, trends, num, planLine, readGoal, savePercent } from "./goal";
+import { headline, num, planLine, readGoal, savePercent, wins } from "./goal";
 import "./paywall.css";
 
 const TERMS_URL = "https://hybridman.app/terms";
@@ -35,7 +35,8 @@ export default function HybridmanPaywall() {
 
   const g = readGoal(params as Record<string, unknown>);
   const h = headline(g);
-  const lines = trends(g);
+  // 1 while her free session is ahead (end of onboarding), 0 once it is used (the session gate)
+  const freeLeft = (params as Record<string, unknown> | undefined)?.free_session !== 0 && (params as Record<string, unknown> | undefined)?.free_session !== "0";
   // The store comes from the product first: each platform build carries only its own ids, and Google Play ids
   // read "subscription:base-plan:offer" while App Store ids have no colon. A preview can report an iPhone for the
   // Android build, so hostPlatform is only the fallback when no product id is known yet.
@@ -89,34 +90,10 @@ export default function HybridmanPaywall() {
             <p className="hm-sub">{h.sub}</p>
           </header>
 
-          <section className="hm-card hm-dream" aria-label={`${lines.map((t) => t.label).join(", ")} rising over ${h.em.replace("in ", "")}`}>
-            <div className="hm-graph" aria-hidden="true">
-              <svg viewBox="0 0 300 100" preserveAspectRatio="none">
-                {lines.map((t, i) => (
-                  <path key={t.key} className={`line ${t.key}`} d={t.d} pathLength={1} style={{ animationDelay: `${380 + i * 140}ms` }} />
-                ))}
-              </svg>
-              <span className="start" />
-              {lines.map((t, i) => (
-                <React.Fragment key={t.key}>
-                  <span className={`end ${t.key}`} style={{ top: `${t.endY}%`, animationDelay: `${1300 + i * 140}ms` }} />
-                  <span className={`tag ${t.key}`} style={{ top: `${t.endY}%`, animationDelay: `${1300 + i * 140}ms` }}>{t.label}</span>
-                </React.Fragment>
-              ))}
-            </div>
-            <div className="hm-axis" aria-hidden="true">
-              <span>Today</span>
-              <b>Week {g.weeks}</b>
-            </div>
-            <p className="hm-foot">The shape of a typical plan. Your own numbers stay on your phone.</p>
-          </section>
-
-          <p className="hm-proof">{planLine(g)}</p>
-          <ul className="hm-incl" aria-label="Included">
-            <li>Loads and paces adjust after every session you log</li>
-            <li>{g.kind === "race" ? "Deloads and the taper, planned for you" : "Deloads, planned for you"}</li>
-            <li>Pain swaps and readiness checks</li>
+          <ul className="hm-wins" aria-label="What you get">
+            {wins(g).map((w) => <li key={w}>{w}</li>)}
           </ul>
+          <p className="hm-proof">{planLine(g)}</p>
 
           <footer className="hm-bfoot">
             <p>Your training and body data stay on this phone.</p>
@@ -156,7 +133,7 @@ export default function HybridmanPaywall() {
         </button>
         {note ? <p className="hm-note" role="status">{note}</p> : fine && <p className="hm-fine">{fine}</p>}
         <button type="button" className="hm-skip" onClick={() => { haptics.light(); close(); }}>
-          Continue free for now
+          {freeLeft ? "Try 1 session free" : "Not now"}
         </button>
       </div>
     </div>

@@ -77,6 +77,7 @@ the one opened last is on top, so closing a layer sends the screen under it agai
 | `sheet_weigh_day`, `sheet_weigh_check`, `sheet_weigh_tune` | Weight sheets |
 | `sheet_fuel_why`, `sheet_fuel_health`, `sheet_fuel_check` | Daily fuel card sheets |
 | `sheet_session_type` | Programs: pick a session type |
+| `sheet_locked` | The lock after the free session: See plans, or chat with us |
 
 Other sheets send no view. A sheet gets one with `<Sheet name="...">` and an entry in `SCREENS`. The test pins the list:
 a rename breaks the PostHog charts, so it changes only on purpose, here too.
@@ -89,7 +90,7 @@ Every value is one of the listed words. Nothing else is accepted.
 |---|---|---|
 | `onboarding_step_viewed` | `step`: the step id (`welcome`, `goal`, ... `reveal`); the body steps (sex to check-in) are one `body` step | Each onboarding screen. The id only, never the answer. Which body steps are asked depends on the answers (age, a lose or gain goal, a planned cut), so they all send `body`, once per entry |
 | `onboarding_completed` | `plan_mode`: `hybrid` or `strength` | The reveal's button |
-| `paywall_viewed` | `placement`: `signup` or `open`; `arm`; `via`: `app` or `superwall` | The paywall shows |
+| `paywall_viewed` | `placement`: `signup`, `open` or `gate`; `arm`; `via`: `app` or `superwall` | The paywall shows |
 | `paywall_skipped` | same | "Continue free for now", Back, or Superwall's close |
 | `purchase_started` | `plan`: `yearly` or `monthly`; `via` | The buy button (our paywall) |
 | `purchase_completed` | `plan` (our paywall only); `via` | The store confirms |
@@ -98,7 +99,7 @@ Every value is one of the listed words. Nothing else is accepted.
 | `session_started` | `session_type`: `strength` or `run` | After the check-in, or a resumed session |
 | `session_completed` | `session_type` | A session is logged |
 | `run_logged` | none | A run is logged. No distance, time or pace |
-| `support_opened` | `from`: `today` or `paywall` | The Support button |
+| `support_opened` | `from`: `today`, `paywall` or `locked` | The Support button |
 | `backup_exported` | `from`: `profile`, `today` or `paywall` | A backup file was saved |
 
 `arm`: `control`, `annual_higher`, `monthly_higher` (the price test, docs/paywall.md), or `in_app` for our own React

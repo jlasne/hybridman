@@ -13,7 +13,7 @@ import type { SuperwallProvider } from '../superwall'
 import type { PaywallExit } from './Paywall'
 import { track, useScreen } from '../analytics'
 
-export default function StoreWall({ why, sw, onDone }: { why: 'signup' | 'open'; sw: SuperwallProvider; onDone: (how: PaywallExit) => void }) {
+export default function StoreWall({ why, sw, onDone }: { why: 'signup' | 'open' | 'gate'; sw: SuperwallProvider; onDone: (how: PaywallExit) => void }) {
   useScreen('paywall')
   const { s, d } = useStore()
   const ran = useRef(false) // StrictMode mounts twice in dev: one placement per showing
@@ -25,7 +25,8 @@ export default function StoreWall({ why, sw, onDone }: { why: 'signup' | 'open';
     if (!s.profile || !o) { onDone('skip'); return }
     void (async () => {
       await sw.setAttributes(userAttributes(s.profile))
-      const r = await sw.present(why === 'signup' ? PLACEMENT.signup : PLACEMENT.open, { ...paywallParams(s.profile!, o) })
+      // The gate (her free session is used): the paywall's skip link reads "Not now" instead of "Try 1 session free"
+      const r = await sw.present(PLACEMENT[why], { ...paywallParams(s.profile!, o, why !== 'gate') })
       // Superwall's paywall is native: it is counted once it has shown (anything but "nothing to show" or an error).
       // The arm is Superwall's (its experiment), not known here: docs/analytics.md "Open points".
       const placement = why

@@ -10,7 +10,7 @@ import { parseIso } from '../src/engine/dates'
 import type { AppState, Profile, StrengthLog } from '../src/engine/types'
 import { PLACEMENT, ONBOARDING_VERSION, accessFromStatus, paywallParams, registerOutcome, superwallKey, userAttributes, wallLog, willPresent } from '../src/engine/superwall'
 import { superwallProvider, type SuperwallApi } from '../src/superwall'
-import { afterReveal, builtLine, finePrint, freshSignup, launchWall, PAYWALL_V2_FROM, numbersGiven, openDue, signupOwed, signupWallDue, subLine, type Seg } from '../src/engine/paywallCopy'
+import { afterReveal, builtLine, finePrint, freshSignup, launchWall, PAYWALL_V2_FROM, numbersGiven, openDue, sessionLocked, FREE_SESSIONS, signupOwed, signupWallDue, subLine, type Seg } from '../src/engine/paywallCopy'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { if (cond) pass++; else fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -383,7 +383,17 @@ async function asyncTests() {
   const o = outcome(state(rich), '2026-12-07')!
   const pp = paywallParams(rich, o)
   ok('superwall params: race, HYROX, 13 weeks, 4 a week', pp.goal_kind === 'race' && pp.goal_label === 'HYROX' && pp.weeks === 13 && pp.sessions_per_week === 4 && pp.plan_mode === 'hybrid', pp)
-  ok('superwall params: exactly 5 keys', Object.keys(pp).sort().join() === 'goal_kind,goal_label,plan_mode,sessions_per_week,weeks', Object.keys(pp))
+  ok('superwall params: exactly 6 keys', Object.keys(pp).sort().join() === 'free_session,goal_kind,goal_label,plan_mode,sessions_per_week,weeks', Object.keys(pp))
+  ok('superwall params: free session ahead by default, used at the gate', pp.free_session === 1 && paywallParams(rich, o, false).free_session === 0)
+  {
+    const base = { live: true, hidden: false, access: false, logged: 1, resume: false }
+    ok('gate: free session used, no subscription -> locked', sessionLocked(base) && FREE_SESSIONS === 1)
+    ok('gate: the first session is free', !sessionLocked({ ...base, logged: 0 }))
+    ok('gate: a subscriber is never locked', !sessionLocked({ ...base, access: true }))
+    ok('gate: a draft or reopened session stays open', !sessionLocked({ ...base, resume: true }))
+    ok('gate: no live store (stub) or the founder flag never locks', !sessionLocked({ ...base, live: false }) && !sessionLocked({ ...base, hidden: true }))
+    ok('gate: its own placement', PLACEMENT.gate === 'session_gate')
+  }
   const flat = JSON.stringify(pp)
   ok('superwall params: no name, date, max, 5 km time or weight', !/Sam|2027|140|100|180|1500|25:00|88|82/.test(flat), flat)
   const fat = sam({ race: null, target: { kind: 'fat', weeks: 10, date: '2027-03-07' } as Profile['target'] })

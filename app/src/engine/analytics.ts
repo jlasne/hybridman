@@ -19,7 +19,7 @@ export const SCREENS = [
   'sheet_health', 'sheet_delete_body', 'sheet_coach', 'sheet_goal',
   'sheet_weigh_day', 'sheet_weigh_check', 'sheet_weigh_tune',
   'sheet_fuel_why', 'sheet_fuel_health', 'sheet_fuel_check',
-  'sheet_session_type',
+  'sheet_session_type', 'sheet_locked',
 ] as const
 export type ScreenName = (typeof SCREENS)[number]
 
@@ -32,14 +32,14 @@ const BODY_STEPS = new Set(['sex', 'age', 'height', 'weight', 'goaldir', 'goalkg
 /** The step id as sent: a body step reads 'body'. */
 export const stepOf = (scr: string): string => (BODY_STEPS.has(scr) ? 'body' : scr)
 
-const PLACEMENTS = ['signup', 'open'] as const
+const PLACEMENTS = ['signup', 'open', 'gate'] as const
 /** The price test arms (docs/paywall.md "Price test"), and in_app: our own React paywall, no test running. */
 export const ARMS = ['control', 'annual_higher', 'monthly_higher', 'in_app'] as const
 const PLANS = ['yearly', 'monthly'] as const
 const VIA = ['superwall', 'app'] as const
 const SESSION_TYPES = ['strength', 'run'] as const
 const MODES = ['hybrid', 'strength'] as const
-const FROM = ['today', 'profile', 'paywall'] as const
+const FROM = ['today', 'profile', 'paywall', 'locked'] as const
 
 type Values = readonly string[]
 /** Event name -> allowed property keys -> allowed values. Keys are optional; a value must be one of the listed words. */

@@ -13,6 +13,9 @@ export const PLACEMENT = {
   signup: 'onboarding_end',
   /** The app-open paywall for a member with no subscription (App.tsx launchWall). Optional campaign. */
   open: 'app_open',
+  /** The session gate: a member without a subscription starts a session after her free one (App.tsx start). Same
+   *  campaign as onboarding_end on the dashboard, so she sees the same price arm. */
+  gate: 'session_gate',
 } as const
 export type Placement = (typeof PLACEMENT)[keyof typeof PLACEMENT]
 
@@ -82,11 +85,13 @@ export interface PaywallParams {
   weeks: number
   /** sessions in a full week, 1 to 7 */
   sessions_per_week: number
+  /** 1 while her free session is still ahead (the skip link reads "Try 1 session free"), 0 once it is used ("Not now") */
+  free_session: 0 | 1
 }
 
 const clampInt = (n: number, lo: number, hi: number) => (Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : lo)
 
-export function paywallParams(p: Pick<Profile, 'mode' | 'race' | 'target'>, o: Pick<Outcome, 'shape' | 'weeks' | 'perWeek'> | null): PaywallParams {
+export function paywallParams(p: Pick<Profile, 'mode' | 'race' | 'target'>, o: Pick<Outcome, 'shape' | 'weeks' | 'perWeek'> | null, freeLeft = true): PaywallParams {
   // A physique show is a body goal: it reads as a plain block, so neither the kind nor the label says it
   const kind = o?.shape === 'race' && p.race?.kind === 'physique' ? 'block' : o?.shape ?? 'block'
   const label = kind === 'race' && p.race ? RACE_LABEL[p.race.kind] ?? ''
@@ -98,6 +103,7 @@ export function paywallParams(p: Pick<Profile, 'mode' | 'race' | 'target'>, o: P
     goal_label: label,
     weeks: clampInt(o?.weeks ?? 0, 1, 52),
     sessions_per_week: clampInt(o?.perWeek ?? 0, 1, 7),
+    free_session: freeLeft ? 1 : 0,
   }
 }
 

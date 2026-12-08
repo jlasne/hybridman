@@ -37,33 +37,40 @@ export function readGoal(params: Record<string, unknown> | undefined | null): Go
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-/** The headline: the outcome (become a Hybridman), the program length in the serif, and her goal in the eyebrow. */
+/** The headline: her dream, set by her goal, with the program length or the payoff in the serif. Positive lines only. */
 export function headline(g: Goal): { eyebrow: string; lead: string; em: string; sub: string } {
-  const em = `in ${plural(g.weeks, "week")}`;
+  const inWeeks = `in ${plural(g.weeks, "week")}`;
   const eyebrow =
     g.kind === "race" && g.label ? `Your plan to ${g.label}` :
     g.kind === "target" && g.label ? `Your goal: ${g.label}` :
     g.hybrid ? "Your hybrid plan" : "Your strength plan";
-  if (!g.hybrid) return { eyebrow, lead: "Stronger, more muscle", em, sub: "Strength and size in one plan, balanced every week." };
-  return { eyebrow, lead: "Become a Hybridman", em, sub: "Strength, muscle and cardio in one plan, balanced every week." };
+  if (g.kind === "race" && g.label) {
+    return { eyebrow, lead: `Cross the ${g.label} finish line strong`, em: inWeeks, sub: "Race-ready engine, strength intact, fresh legs on race day." };
+  }
+  if (g.kind === "target") {
+    switch (g.label) {
+      case "Lift heavier": return { eyebrow, lead: "Lift heavier,", em: "week after week", sub: "Every set sized from your last session, so the bar keeps going up." };
+      case "Run faster": return { eyebrow, lead: "Run faster", em: "while you build muscle", sub: "Quicker paces and a stronger body, from one plan." };
+      case "Run longer": return { eyebrow, lead: "Run longer,", em: "stay strong", sub: "More distance in your legs, your strength kept every week." };
+      case "Stay consistent": return { eyebrow, lead: "Show up every week,", em: "see it add up", sub: "Sessions that fit your week, so the habit sticks." };
+    }
+  }
+  if (!g.hybrid) return { eyebrow, lead: "Get stronger and bigger", em: inWeeks, sub: "Heavier lifts and more muscle, planned week by week." };
+  return { eyebrow, lead: "Become a Hybridman", em: inWeeks, sub: "Strong, muscular and fit, all from one plan." };
 }
 
-/** The 3 outcome lines on the card (2 for a strength-only plan). Shapes only: no numbers leave the phone. */
-export interface Trend { key: "strength" | "muscle" | "cardio"; label: string; d: string; endY: number }
-export function trends(g: Goal): Trend[] {
-  // viewBox 0 0 300 100. 3 different curves, not ramps: cardio climbs fastest early, strength keeps climbing, muscle
-  // builds slowly then picks up.
-  const all: Trend[] = [
-    { key: "strength", label: "Strength", d: "M8 90 C 70 40, 140 18, 280 12", endY: 12 },
-    { key: "cardio", label: "Cardio", d: "M8 90 C 26 52, 110 40, 280 37", endY: 37 },
-    { key: "muscle", label: "Muscle", d: "M8 90 C 120 90, 150 66, 280 62", endY: 62 },
+/** What she gets, as outcomes (3 lines). */
+export function wins(g: Goal): string[] {
+  return [
+    "Your plan adjusts after every session you log",
+    g.kind === "race" ? "Taper and deloads planned, so you peak on race day" : "Deloads planned, so you keep progressing",
+    "Coach Diogo's programming, in your pocket",
   ];
-  return g.hybrid ? all : all.filter((t) => t.key !== "cardio");
 }
 
 /** The quiet plan line under the card. */
 export const planLine = (g: Goal) =>
-  `${plural(g.perWeek, "session")} a week, deloads planned. Built from the numbers you entered.`;
+  `${plural(g.perWeek, "session")} a week, built from the numbers you entered.`;
 
 /** "Save 44%": from the 2 store prices, same currency only, and only when the yearly plan really costs less. */
 export function savePercent(yearly: number | undefined, monthly: number | undefined): number | null {

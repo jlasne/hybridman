@@ -23,6 +23,18 @@ on Google Play and the App Store. Not in the first store builds: billing stays t
 - The store's name follows the platform (`src/engine/storefront.ts`): Google Play on Android and the web, the App Store
   on iOS ("Cancel anytime in your iPhone Settings.", "No subscription found on this Apple Account.").
 
+## Free session, then locked (founder decision, Dec 8, 2026)
+
+- End of onboarding: the Superwall paywall (`onboarding_end`). Its skip link reads "Try 1 session free".
+- She gets 1 free session (`FREE_SESSIONS`, engine/paywallCopy.ts `sessionLocked`).
+- Her next new session opens the paywall again (`session_gate`, param `free_session` = 0, skip link "Not now").
+- A purchase or a restore opens that session at once. A close leaves the lock sheet: "See plans", or "Chat with us"
+  (Reception support), where the team talks to her.
+- A draft or a done session reopened stays open. A subscriber, the stub (no live store) and the founder flag never lock.
+- Superwall: add the placement `session_gate` to the "Price test v1" campaign on both apps, so she sees her own arm.
+- The Superwall paywall sells the outcome: a headline set by her goal (race finish line, lift heavier, run faster, run
+  longer, stay consistent, become a Hybridman), 3 outcome lines, no chart.
+
 ## Price test (founder decision, Dec 7, 2026)
 
 3 arms, run as a Superwall experiment once real billing is live:

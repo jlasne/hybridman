@@ -19,7 +19,7 @@ import { App as CapApp } from '@capacitor/app'
 import { localStamp, tapRoute } from './engine/nudge'
 import { usTimes } from './ui/coachText'
 import { leaveApp, useBack, useBackRoot } from './back'
-import { syncSupport, useSupportUnread } from './support'
+import { openSupport, supportAvailable, syncSupport, useSupportUnread } from './support'
 import Workout from './screens/Workout'
 import RunSession from './screens/RunSession'
 import { maxesToAsk } from './engine/progress'
@@ -29,7 +29,7 @@ import StoreWall from './screens/StoreWall'
 import { superwall } from './superwall'
 import { track, useScreen } from './analytics'
 import { PAYWALL_SKIPPABLE, hasAccess, paywallHidden, paywallPreview, refreshAccess } from './billing'
-import { afterReveal, freshSignup, launchWall, openDue, signupOwed } from './engine/paywallCopy'
+import { afterReveal, freshSignup, launchWall, openDue, sessionLocked, signupOwed } from './engine/paywallCopy'
 
 // v1.7: 3 tabs in a floating pill. Today is today's session, Program holds the week, the plan and the exercises,
 // Dashboard holds progress and the countdown. Profile stays behind the avatar on Today.
@@ -57,7 +57,10 @@ function Shell() {
   // The paywall (docs/paywall.md): for a new member, the last screen of the first run, after the numbers guide and its
   // first-session screen, right before Today. At app open while not subscribed. Skippable for now ("Continue free for
   // now"); the founder flag hides it entirely (billing.ts paywallHidden).
-  const [wall, setWall] = useState<{ why: 'signup' | 'open'; then?: () => void } | null>(null)
+  const [wall, setWall] = useState<{ why: 'signup' | 'open' | 'gate'; then?: () => void } | null>(null)
+  // The lock after the free session (docs/paywall.md "Free session, then locked"): the session she tried to start,
+  // kept so a purchase from the lock sheet opens it at once
+  const [locked, setLocked] = useState<PlannedSession | null>(null)
   // Which paywall draws this showing, decided once when it opens: billing going live mid-showing (main.tsx waits 1.5 s
   // at most for it) never swaps our paywall for Superwall's on screen
   const wallSw = useMemo(() => (wall ? superwall() : null), [wall])
@@ -92,6 +95,12 @@ function Shell() {
   // After the guide, every session starts with a 3-second check-in: the plan adapts to how the member feels.
   const start = (x: PlannedSession, resume?: boolean) => {
     if (s.profile && needsSetup(s.profile, s.logs)) { haptic.tap(); setGuide(true); return }
+    // One free session, then the paywall (Superwall's session_gate placement). A draft or a done session reopened
+    // stays open. Closing the paywall leaves the lock sheet; a purchase opens this session's check-in at once.
+    if (sessionLocked({ live: !!superwall(), hidden: paywallHidden(), access: hasAccess(iso(todayLocal())), logged: s.logs.length,
+      resume: !!resume || !!s.drafts?.[x.key] })) {
+      haptic.tap(); setLocked(x); setWall({ why: 'gate', then: () => setPending(x) }); return
+    }
     // A session left half done, or a done one reopened (engine/draft.ts): straight back in, the check-in was answered
     if (resume || s.drafts?.[x.key]) { track('session_started', { session_type: x.kind }); setActive(x); return } // resume: the draft was stored in this same tap
     setPending(x)
@@ -326,8 +335,27 @@ function Shell() {
       {/* With Superwall live (src/superwall.ts, a key in this build) its own paywall shows at the same moments, so the
           price test runs there; without a key, our screen as before */}
       {wall && (wallSw
-        ? <StoreWall why={wall.why} sw={wallSw} onDone={() => { const then = wall.then; setWall(null); then?.() }} />
-        : <Paywall why={wall.why} onDone={() => { const then = wall.then; setWall(null); then?.() }} />)}
+        ? <StoreWall why={wall.why} sw={wallSw} onDone={(how) => {
+            const w = wall; setWall(null)
+            // The gate: only a purchase or a restore opens the session; a close leaves the lock sheet up
+            if (w.why === 'gate') { if (how === 'purchased' || how === 'restored') { setLocked(null); w.then?.() } return }
+            w.then?.()
+          }} />
+        : wall.why !== 'gate' && <Paywall why={wall.why} onDone={() => { const then = wall.then; setWall(null); then?.() }} />)}
+      {/* The lock: her free session is done and she closed the paywall. Plans again, or a word with the team (Reception). */}
+      <Sheet open={!!locked && !wall} onClose={() => setLocked(null)} name="sheet_locked">
+        <div className="stack gap-16">
+          <div className="stack gap-8">
+            <span className="eyebrow">Your free session is done</span>
+            <h3 className="display d-m">Keep your plan going</h3>
+            <p className="t-body muted">Your loads, paces and deloads keep adjusting after every session you log.</p>
+          </div>
+          <button className="btn btn-primary" onClick={() => { haptic.tap(); const x = locked; setWall({ why: 'gate', then: () => x && setPending(x) }) }}>See plans</button>
+          {supportAvailable && (
+            <button className="btn btn-ghost" onClick={() => { haptic.tap(); track('support_opened', { from: 'locked' }); openSupport() }}>Questions? Chat with us</button>
+          )}
+        </div>
+      </Sheet>
     </div>
   )
 }
