@@ -35,7 +35,12 @@ export default function HybridmanPaywall() {
 
   const g = readGoal(params as Record<string, unknown>);
   const h = headline(g);
-  const ios = hostPlatform === "ios";
+  // The store comes from the product first: each platform build carries only its own ids, and Google Play ids
+  // read "subscription:base-plan:offer" while App Store ids have no colon. A preview can report an iPhone for the
+  // Android build, so hostPlatform is only the fallback when no product id is known yet.
+  const productId = getProduct("yearly")?.productId ?? getProduct("monthly")?.productId ?? "";
+  const ios = productId ? !productId.includes(":") : hostPlatform === "ios";
+
   const store = ios ? "the App Store" : "Google Play";
   const cancelIn = ios ? "Cancel anytime in your iPhone Settings." : "Cancel anytime in Google Play.";
 
