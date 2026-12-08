@@ -202,7 +202,7 @@ workflows:
       - name: Publish
         script: |
           [ -n "$SUPERWALL_API_KEY" ] || { echo "SUPERWALL_API_KEY is not set: check the superwall_cli group"; exit 1; }
-          npx superwall publish --platform "$SW_PLATFORM" --no-interactive -m "Codemagic build $BUILD_NUMBER"
+          npx superwall publish --platform "$SW_PLATFORM" --overwrite-source --no-interactive -m "Codemagic build $BUILD_NUMBER"
       - name: Show the bindings
         script: cat superwall.lock
     artifacts:
