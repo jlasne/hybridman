@@ -5,7 +5,8 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import PageFaq from "@/components/PageFaq";
 import SplitsBand from "@/components/SplitsBand";
-import { upcoming, type Race } from "@/lib/races";
+import { RACES_CHECKED, upcoming, type Race } from "@/lib/races";
+import Link from "next/link";
 import JsonLd from "@/components/JsonLd";
 import { breadcrumbLd } from "@/lib/seo";
 
@@ -39,13 +40,13 @@ export default function RacesPage() {
   const today = now.toISOString().slice(0, 10);
   const horizon = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 6, 1)).toISOString().slice(0, 10);
   const races = upcoming(now).filter((r) => r.start < horizon);
-  const checked = now.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const checked = longDate.format(new Date(RACES_CHECKED + "T00:00:00Z"));
 
   return (
     <>
       <Interactions />
       <JsonLd data={[
-        breadcrumbLd([{ name: "Home", path: "/" }, { name: "Race calendar", path: "/races" }]),
+        breadcrumbLd([{ name: "Home", path: "/letters" }, { name: "Race calendar", path: "/races" }]),
         ...races.map((r) => ({
           "@context": "https://schema.org",
           "@type": "SportsEvent",
@@ -58,10 +59,10 @@ export default function RacesPage() {
           location: { "@type": "Place", name: r.city, address: { "@type": "PostalAddress", addressLocality: r.city, addressCountry: r.country } },
           description: `${r.brand} race in ${r.city} from ${raceDates(r)}. ${FORMATS[r.brand]} Dates from the official ${r.brand} calendar.`,
           image: [RACE_IMAGE],
-          url: `https://www.hybridman.app/races`,
+          url: r.url ?? "https://www.hybridman.app/races",
           organizer: { "@type": "Organization", name: r.brand, url: ORGANIZERS[r.brand] },
-          performer: { "@type": "PerformingGroup", name: `${r.brand} athletes` },
-          offers: { "@type": "Offer", url: ORGANIZERS[r.brand] },
+          // Mass-participation race: no performer. Offers only with the official event page, no invented price.
+          ...(r.url ? { offers: { "@type": "Offer", url: r.url, category: "Race entry" } } : {}),
         })),
       ]} />
       <SiteHeader base="/" />
@@ -85,6 +86,16 @@ export default function RacesPage() {
             </div>
           </div>
         </section>
+
+        <nav className="races__plan" aria-label="Plan your race">
+          <p className="serif accent">Plan your race</p>
+          <ul>
+            <li><Link className="link" href="/resources/tools/race-countdown">Race countdown: weeks left and your training phase</Link></li>
+            <li><Link className="link" href="/letters/hyrox-athx-deka-which-race">HYROX, ATHX or DEKA: pick your first race</Link></li>
+            <li><Link className="link" href="/resources/made-for-you/your-first-hyrox">Your first HYROX: a 12-week plan</Link></li>
+            <li><Link className="link" href="/letters/hybrid-race-calendar-2027">The championships to plan before June 2027</Link></li>
+          </ul>
+        </nav>
 
         <PageFaq items={[
           { q: "How do I sign up for a HYROX race?", a: "Pick your city on the official HYROX site, choose your division and your start wave. Popular cities sell out, so book early." },
