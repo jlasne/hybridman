@@ -178,7 +178,7 @@ export function programChange(s: Pick<AppState, 'profile' | 'nutrition'>, d: Pro
   const { race, plannedRace } = raceOf(p, d, today)
   const keepT = p.target && p.target.date >= iso(today) ? p.target : undefined
   const tKind: TargetKind | null = d.id === 'muscle' || d.id === 'fat' ? d.id : goalsFor(p, d, today).includes(d.goal) ? d.goal : null
-  const target: Target | undefined = tKind ? (keepT?.kind === tKind ? keepT : makeTarget(p.startDate, tKind, keepT?.weeks ?? 15, today))
+  const target: Target | undefined = tKind ? (keepT?.kind === tKind ? keepT : makeTarget(p, tKind, keepT?.weeks ?? 12, today))
     // "Stay consistent" trains nothing and is not a goal on top: it stays. A muscle, fat or other target goes
     : keepT?.kind === 'consistent' ? keepT : undefined
   const change: Partial<Profile> = {
@@ -222,7 +222,7 @@ export function presetLine(p: Profile, d: ProgramDraft, today = todayLocal()): s
       const label = RACE_LABEL[isHybridRace(kind) ? kind : 'hyrox']
       return race?.date ? `Run and strength to ${label} on ${fmtDay(race.date)}. No sled or wall balls yet.` : `Run and strength for ${label}. No sled or wall balls yet.`
     }
-    case 'balanced': return 'Lift and run in 5-week blocks. No race.'
+    case 'balanced': return 'Lift and run in 4-week blocks. No race.'
     case 'strength-first': return 'Lifts lead. Easy runs stay at 35 min or less.'
     case 'run-first': return race?.date && isRunRace(race.kind) ? `Runs lead, to your ${RACE_LABEL[race.kind]} on ${fmtDay(race.date)}. Lifting holds.` : 'Runs lead. Lifting holds at about a third less.'
     case 'pure-strength': return 'Lifting only. A volume block, then a strength block.'

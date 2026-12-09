@@ -27,7 +27,7 @@ export const haptic = {
   hit: () => Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {}),
   /** Session saved, plan built, check-in done, backup saved. */
   win: () => Haptics.notification({ type: NotificationType.Success }).catch(() => {}),
-  /** Rare: a week done, a 5-week block done, a new best. */
+  /** Rare: a week done, a 4-week block done, a new best. */
   big: () => Haptics.impact({ style: ImpactStyle.Heavy }).catch(() => {}),
   /** Something blocked: fewer than 2 days picked, a missing weight, pain reported. */
   warn: () => Haptics.notification({ type: NotificationType.Warning }).catch(() => {}),

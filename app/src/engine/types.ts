@@ -22,6 +22,7 @@ export interface Profile {
   priority?: Priority // hybrid only: which quality the plan grows first
   race?: Race | null // optional target race
   runBase?: boolean // false = cannot run 30 min non-stop yet: run-walk until graduation
+  block4?: number // first plan week of 4-week blocks (plan.ts blockPos); unset: 5-week blocks, as before v1.8 beta 12
   deloads?: { w: number; why: string; at?: string }[] // deload weeks brought forward by the fatigue check (at: the day it fired, v1.8 beta 6)
   focus?: FocusTarget[] // up to 2 starred metrics that shape the sessions
   signup?: Signup // onboarding answers that do not drive the plan (segments, attribution)
@@ -132,8 +133,9 @@ export type RunAnswer = '30+' | '10-30' | 'under10' | 'unknown'
 /** A target with no competition. heavier, faster and longer shape the training through the focus rules (plan.ts targetFocus);
  *  muscle, fat and consistent change no training until Diogo sets their rules. */
 export type TargetKind = 'heavier' | 'faster' | 'longer' | 'muscle' | 'fat' | 'consistent'
-/** Target lengths end on a block deload (BLOCK_LEN = 5): weeks 10, 15 and 20 are deload weeks. */
-export type TargetWeeks = 10 | 15 | 20
+/** Target lengths end on a block deload (4-week blocks): weeks 8, 12 and 16 are deload weeks. 10, 15 and 20: targets
+ *  saved with 5-week blocks, before v1.8 beta 12 (their date is stored, so they still end where they did). */
+export type TargetWeeks = 8 | 12 | 16 | 10 | 15 | 20
 export interface Target { kind: TargetKind; weeks: TargetWeeks; date: string } // date: ISO, the Sunday that ends deload week `weeks` (target.ts targetDate)
 
 /** A recent hard set, as entered (not a tested max). e1rm() turns it into an estimated max. */
@@ -201,7 +203,7 @@ export interface Race { kind: RaceKind; date: string }
 export type BodyZone = 'knee' | 'back' | 'shoulder' | 'ankle' | 'hip' | 'elbow'
 
 /** One coaching adjustment applied to a session, with its reason. */
-export type NoteKind = 'deload' | 'return' | 'pain' | 'taper' | 'race' | 'cap' | 'hold' | 'walk' | 'travel' | 'block' | 'tune' | 'focus'
+export type NoteKind = 'deload' | 'return' | 'pain' | 'taper' | 'race' | 'cap' | 'hold' | 'walk' | 'travel' | 'block' | 'tune' | 'focus' | 'mix'
 export interface CoachNote { k: NoteKind; text: string }
 
 /** Heart-rate inputs. The best available method is picked automatically. */
@@ -302,6 +304,7 @@ export interface RunLog {
   readiness?: Readiness
   pain?: BodyZone[]
   stage?: number // run-walk stage of this run
+  easy?: true // an intervals session run as an easy run (4 runs out of 5 easy, 48 h from legs, comeback, pain): never tunes intervals
 }
 
 export type Log = StrengthLog | RunLog

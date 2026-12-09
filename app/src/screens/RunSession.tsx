@@ -83,7 +83,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
   const startHm = draft0?.start ?? base?.start ?? (startAt ? localStamp(new Date(startAt)).slice(11) : undefined)
   const readiness = session.readiness ?? draft0?.readiness ?? base?.readiness
   const save = () => {
-    const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: base?.date ?? iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), ...(startHm ? { start: startHm } : {}), distanceKm: dist ?? run.distanceKm, rpe, ...(hr ? { avgHr: hr } : {}), ...(readiness ? { readiness } : {}), ...(base?.pain ? { pain: base.pain } : {}), ...(run.walk != null ? { stage: run.walk } : {}) }
+    const log: RunLog = { type: 'run', key: session.key, week: session.week, sessionId: session.id, date: base?.date ?? iso(todayLocal()), durationSec: Math.round((mins ?? run.totalMin) * 60), ...(startHm ? { start: startHm } : {}), distanceKm: dist ?? run.distanceKm, rpe, ...(hr ? { avgHr: hr } : {}), ...(readiness ? { readiness } : {}), ...(base?.pain ? { pain: base.pain } : {}), ...(run.walk != null ? { stage: run.walk } : {}), ...(session.id === 'intervals' && run.type !== 'intervals' ? { easy: true as const } : {}) }
     d({ t: 'log', log }); track('session_completed', { session_type: 'run' }); track('run_logged') // no distance, time or pace
     if (completesWeek(s.profile!, s.logs.filter((l) => l.key !== session.key), session)) haptic.big(); else haptic.win(); setSheet(null); setDone(log)
   }

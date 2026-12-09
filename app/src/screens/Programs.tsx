@@ -118,7 +118,8 @@ function rowSub(x: PlannedSession): string {
 function clashLine(c: Clash): string {
   const t = META[c.id].title, d = DAY_SHORT[c.day]
   if (c.rule === 'legs') return `${t} on ${d} is the day after ${META[c.prev].title}: legs 2 days in a row.`
-  if (c.rule === 'intervals') return `Intervals on ${d} come the day after legs. Start the first rep easy.`
+  if (c.rule === 'intervals') return `Intervals on ${d} come the day after legs: they become an easy run. A hard run needs 48 h from heavy legs.`
+  if (c.rule === 'hardLegs') return `${t} on ${d} is the day after intervals: they become an easy run. A hard run needs 48 h from heavy legs.`
   return `${t} on ${d} is the day after your long run. Keep the first sets light.`
 }
 

@@ -747,7 +747,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
     if (ph === 'race') return 'race week'
     if (ph === 'taper') return 'your taper week'
     if (deloadWeek(p, w)) return 'your deload week'
-    if (blockWeek(w) === 0 && w > 0) return `block ${blockNum(w) + 1}`
+    if (blockWeek(p, w) === 0 && w > 0) return `block ${blockNum(p, w) + 1}`
     return undefined
   }
   const baseCtx = () => { const c = new Set<string>([hasLogs ? 'hasLogs' : 'noLogs']); if (!walking) c.add('notWalk'); if (logs.length >= 10) c.add('logs10'); return c }
@@ -878,7 +878,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
     if (x && sess && firstSessionDayOfWeek(w) === d) {
       const ph = racePhase(p, w)
       const cd = countdown(p, parseIso(d))
-      const sl: Slots = { ...sess.slots, week: String(w + 1), block: String(blockNum(w) + 1), daysText: cd ? plural(cd.days, 'day') : undefined, ...(p.race ? raceSlots(p.race.kind) : {}) }
+      const sl: Slots = { ...sess.slots, week: String(w + 1), block: String(blockNum(p, w) + 1), daysText: cd ? plural(cd.days, 'day') : undefined, ...(p.race ? raceSlots(p.race.kind) : {}) }
       const ctx = new Set(sess.ctx)
       let sit: Situation | null = null
       if (ph === 'race') sit = 'week_race'
@@ -889,9 +889,9 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
         const recent = logs.filter((l) => l.date >= plus(d, -14) && l.date < d).length
         if (recent > 0) { sit = 'week_deload'; if (earlyDeload(p, w)) ctx.add('earlyDeload'); if (recent >= NUDGE.RECENT_WORK) ctx.add('recentWork') }
       }
-      else if (blockWeek(w) === 0 && w > 0) {
+      else if (blockWeek(p, w) === 0 && w > 0) {
         sit = 'week_block'
-        const prevBlock = logs.filter((l) => blockNum(l.week) === blockNum(w) - 1).length
+        const prevBlock = logs.filter((l) => blockNum(p, l.week) === blockNum(p, w) - 1).length
         if (prevBlock >= 4) { ctx.add('lastBlock'); sl.lastBlockText = plural(prevBlock, 'session') }
       }
       if (sit) cs.push(base(sit, 'start', sl, ctx, { key: `wk:${w}`, weekNote: weekNoteFor(w) }))

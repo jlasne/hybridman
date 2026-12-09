@@ -68,10 +68,10 @@ export interface WeeklyTime { weeklyMin: number; roundedMin: number; label: stri
  *  strengthMinutes: warm-up, warm-up sets, sets, rest, changeovers and cool-down; runs at their planned time). */
 export function weeklyTime(p: Profile): WeeklyTime {
   const q = { ...p, firstDay: null } // full weeks, no partial sign-up week
-  const [w0, ...weeks] = [0, 1, 2, 3].map((w) => weekPlan(q, w, undefined, []).filter((s) => s.day != null))
-  const sum = (ss: typeof w0, k?: 'run' | 'strength') => ss.filter((s) => !k || s.kind === k).reduce((a, s) => a + s.durationMin, 0)
-  const avg = weeks.reduce((a, ss) => a + sum(ss), 0) / 3 // build weeks only (week 5 is the deload)
-  const all = [...w0, ...weeks.flat()].map((s) => s.durationMin)
+  const weeks = [0, 1, 2].map((w) => weekPlan(q, w, undefined, []).filter((s) => s.day != null))
+  const sum = (ss: (typeof weeks)[number], k?: 'run' | 'strength') => ss.filter((s) => !k || s.kind === k).reduce((a, s) => a + s.durationMin, 0)
+  const avg = weeks.reduce((a, ss) => a + sum(ss), 0) / 3 // the 3 build weeks of block 1 (week 4 is the deload)
+  const all = weeks.flat().map((s) => s.durationMin)
   return {
     weeklyMin: Math.round(avg), roundedMin: Math.round(avg / 15) * 15, label: hoursLabel(avg), n: weeks[0].length, min: Math.min(...all), max: Math.max(...all),
     liftMin: Math.round(weeks.reduce((a, ss) => a + sum(ss, 'strength'), 0) / 3), runMin: Math.round(weeks.reduce((a, ss) => a + sum(ss, 'run'), 0) / 3),

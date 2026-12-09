@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react'
 import { iso, mondayOf, todayLocal, addDays, dateOf, weekIndexOf } from './engine/dates'
-import { weekPlan } from './engine/plan'
+import { block4From, weekPlan } from './engine/plan'
 import { suggest } from './engine/progress'
 import { zones } from './engine/hr'
 import { applyFuel, migrateFuel, startNutrition, type FuelPatch } from './engine/fuel'
@@ -46,7 +46,7 @@ export type Action =
 function reducer(s: AppState, a: Action): AppState {
   switch (a.t) {
     // the sign-up visit is the first habit sample (coach messages, spec 2.1)
-    case 'profile': return { ...EMPTY, profile: a.p, ...(a.n ? { nutrition: a.n } : {}), nudge: recordOpen(undefined, localStamp(new Date())) }
+    case 'profile': return { ...EMPTY, profile: { ...a.p, block4: a.p.block4 ?? 0 }, ...(a.n ? { nutrition: a.n } : {}), nudge: recordOpen(undefined, localStamp(new Date())) }
     case 'patch': return s.profile ? { ...s, profile: { ...s.profile, ...a.p } } : s
     case 'log': return dropDraft({ ...s, logs: [...s.logs.filter((l) => l.key !== a.log.key), a.log] }, a.log.key) // a logged session leaves no draft
     case 'week': return { ...s, weeks: { ...s.weeks, [a.w]: a.ov } }
@@ -75,9 +75,15 @@ function reducer(s: AppState, a: Action): AppState {
   }
 }
 
+/** 4-week blocks (letters: every 4th week is the easy week): a profile from before them keeps its 5-week block until
+ *  the next one starts (plan.ts blockPos). Idempotent: a profile that has block4 keeps it. */
+export const migrateBlocks = (s: AppState, today = todayLocal()): AppState =>
+  s.profile && s.profile.block4 == null ? { ...s, profile: { ...s.profile, block4: block4From(weekIndexOf(s.profile.startDate, today)) } } : s
+
 /** v1.8 beta 10, on every load and restored backup, idempotent: an old save gets the load and distance units of its body
- *  units (engine/units.ts migrateUnits) and the race names ("5 km time" -> "5K time", engine/metrics.ts). */
-export const upgrade = (s: AppState): AppState => migrateMetricLabels(migrateUnits(s))
+ *  units (engine/units.ts migrateUnits), the race names ("5 km time" -> "5K time", engine/metrics.ts) and its block
+ *  switch week (migrateBlocks). */
+export const upgrade = (s: AppState): AppState => migrateBlocks(migrateMetricLabels(migrateUnits(s)))
 
 function load(): AppState {
   try {
@@ -137,7 +143,7 @@ export function buildDemo(p: Profile): AppState {
   seed = 7
   const today = todayLocal()
   const start = iso(addDays(mondayOf(today), -21))
-  const profile: Profile = { ...p, startDate: start, firstDay: null }
+  const profile: Profile = { ...p, startDate: start, firstDay: null, block4: 0 }
   let logs: Log[] = []
   const zs = zones(profile.hr)
   const todayW = weekIndexOf(start, today)
@@ -150,7 +156,7 @@ export function buildDemo(p: Profile): AppState {
       if (w === 1 && s.id === 'easy') continue // one honest miss
       const dIso = iso(date)
       if (s.kind === 'run' && s.run) {
-        logs = [...logs, { type: 'run', key: s.key, week: w, sessionId: s.id as SessionId, date: dIso, durationSec: Math.round(s.run.totalMin * 60 * (0.97 + rnd() * 0.06)), distanceKm: Math.round(s.run.distanceKm * (0.96 + rnd() * 0.08) * 10) / 10, rpe: s.run.type === 'intervals' ? 8 : 5, ...(zs ? { avgHr: s.run.type === 'intervals' ? zs[3].lo + 2 : Math.round((zs[1].lo + zs[1].hi) / 2 + (rnd() * 6 - 3)) } : {}) }]
+        logs = [...logs, { type: 'run', key: s.key, week: w, sessionId: s.id as SessionId, date: dIso, durationSec: Math.round(s.run.totalMin * 60 * (0.97 + rnd() * 0.06)), distanceKm: Math.round(s.run.distanceKm * (0.96 + rnd() * 0.08) * 10) / 10, rpe: s.run.type === 'intervals' ? 8 : 5, ...(s.id === 'intervals' && s.run.type !== 'intervals' ? { easy: true as const } : {}), ...(zs ? { avgHr: s.run.type === 'intervals' ? zs[3].lo + 2 : Math.round((zs[1].lo + zs[1].hi) / 2 + (rnd() * 6 - 3)) } : {}) }]
       } else {
         const exercises: ExerciseLog[] = s.exercises.map((pe) => {
           const sg = suggest(profile, logs, pe, w)

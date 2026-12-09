@@ -332,7 +332,7 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   }
   // New rep range (block change): convert the load through the estimated max
   const lastAvg = done.reduce((a, s) => a + s.r, 0) / Math.max(1, done.length)
-  if (blockNum(hist[hist.length - 1].week) !== blockNum(week) && (lastAvg > pe.repMax || lastAvg < pe.repMin)) {
+  if (blockNum(p, hist[hist.length - 1].week) !== blockNum(p, week) && (lastAvg > pe.repMax || lastAvg < pe.repMin)) {
     const est = Math.max(...done.map((s) => e1rm(s.w, s.r)))
     const full = g.round((est / (1 + pe.repMax / 30)) * 0.97)
     const w = deload ? deloadLoad(ex, full, u) : full // the why line names the weight on screen

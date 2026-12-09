@@ -1,14 +1,14 @@
 // The paywall's outcome (v1.8, docs/paywall.md): the member's own plan, read from the engine at render time and never
 // stored. The outcome's numbers are plan facts (sessions, weeks, deloads, phases, dates). The dream (end of file) adds her
 // goal and projections, each labeled "projected", "on plan" or "about".
-// Three shapes: a race the plan trains for, a target (10, 15 or 20 weeks), or neither (the current 5-week block).
+// Three shapes: a race the plan trains for, a target (8, 12 or 16 weeks), or neither (the current 4-week block).
 import { byId, isPerHand } from '../data/exercises'
 import { RACE_LABEL, RACE_TRAINS, TARGET_LABEL, weeksToRace } from './coach'
 import { addDays, dateOf, fmtClock, fmtShort, iso, mondayOf, parseIso, weekIndexOf } from './dates'
 import { fuelTarget } from './fuel'
 import { goalPace, projectKg } from './nutrition'
 import { HORIZON, projection, type Panel } from './onboarding'
-import { BLOCK_LEN, blockKind, blockNum, deloadWeek, racePhase, weekPlan } from './plan'
+import { blockKind, blockLen, blockNum, deloadWeek, racePhase, weekPlan } from './plan'
 import { bestE1rm, history, knownMax, suggest } from './progress'
 import { targetWeek } from './plan'
 import { LB_PER_KG, distUnitOf, paceLabel, paceNum, fmtLoad, kgToLb, loadNum, loadUnitOf, unitsOf } from './units'
@@ -178,7 +178,7 @@ export function outcome(s: AppState, today: string): Outcome | null {
   const shape: Outcome['shape'] = a?.shape ?? 'block'
   // No anchor: the current block, to the Sunday of its deload week
   let endWeek = a?.week ?? w0
-  if (!a) { while (!deloadWeek(p, endWeek) && endWeek < w0 + BLOCK_LEN) endWeek++ }
+  if (!a) { while (!deloadWeek(p, endWeek) && endWeek < w0 + blockLen(p, w0)) endWeek++ }
   const end = a?.end ?? iso(addDays(parseIso(p.startDate), endWeek * 7 + 6))
   const logged = new Set(s.logs.map((l) => l.key))
 
@@ -223,9 +223,9 @@ export function outcome(s: AppState, today: string): Outcome | null {
   const nextBlockReps = shape === 'block' && p.experience !== 'beginner' && blockKind(p, nb) !== blockKind(p, w0) ? (blockKind(p, nb) === 'strength' ? 'sets of 4 to 6' : 'sets of 6 to 8') : null
 
   return {
-    name: p.name.trim(), shape, label: a?.label ?? `Block ${blockNum(w0) + 2}`, end, weeks: endWeek - w0 + 1, cells, sessions, pastThisWeek,
+    name: p.name.trim(), shape, label: a?.label ?? `Block ${blockNum(p, w0) + 2}`, end, weeks: endWeek - w0 + 1, cells, sessions, pastThisWeek,
     thisWeekTotal: thisWeek.length, perWeek, deloads, blockFrom, taperFrom, hasTaper: !!taperFrom && taperFrom >= iso(mondayOf(parseIso(today))),
-    next: nextUp ? sessionLine(nextUp) : null, later, daysLeft: daysBetween(today, end), block: blockNum(w0) + 1, nextBlockReps,
+    next: nextUp ? sessionLine(nextUp) : null, later, daysLeft: daysBetween(today, end), block: blockNum(p, w0) + 1, nextBlockReps,
     first: firstRows(p, s, today, w0),
   }
 }

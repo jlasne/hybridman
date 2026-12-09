@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
 import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDate, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
 import { awayOn, isOff } from '../engine/away'
-import { blockWeek, deloadWeek, firstChoices, firstMove, firstPending, firstRoll, program, rampNow, reconcile, weekPlan, BLOCK_LEN } from '../engine/plan'
+import { blockWeek, deloadWeek, firstChoices, firstMove, firstPending, firstRoll, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
 import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import { countdown, pendingRace } from '../engine/target'
 import { fuelTarget, weighDayOf } from '../engine/fuel'
@@ -112,7 +112,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   const nextS = useMemo(() => upcomingSessions(p, s.logs, s.weeks).find((x) => !(x.week === w && x.day === tIdx)) ?? null, [p, s.logs, s.weeks, w, tIdx])
   const first = steps.length ? firstSession(p, s.logs, s.weeks) ?? todo ?? plan.find((x) => x.day != null) ?? null : null
   const ov = s.weeks[w]
-  const bw = blockWeek(w)
+  const bw = blockWeek(p, w), bl = blockLen(p, w)
   const deload = deloadWeek(p, w)
   const hour = new Date().getHours()
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
@@ -124,7 +124,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   const ramp = useMemo(() => rampNow(p, w, s.logs), [p, w, s.logs]) // only when the ramp trims this week
   const progSub = rt && w < rt.from ? `New plan from ${fmtDay(dateOf(p.startDate, rt.from, 0))}`
     : ramp ? `Ramping in · week ${ramp.k + 1} of ${ramp.weeks}`
-    : `Week ${bw + 1} of ${BLOCK_LEN}${deload ? ' · deload' : ''}`
+    : `Week ${bw + 1} of ${bl}${deload ? ' · deload' : ''}`
 
   // The countdown (engine/target.ts): a competition with a date, else the target; a competition with no date asks for it
   const cd = countdown(p)
@@ -400,7 +400,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
       <Sheet open={!!progOpen} onClose={() => setProgOpen(null)}>
         {progOpen === 'rules' ? <HowItWorks /> : (
           <div className="stack gap-12">
-            <span className="eyebrow">Your program · week {bw + 1} of {BLOCK_LEN}</span>
+            <span className="eyebrow">Your program · week {bw + 1} of {bl}</span>
             <h3 className="display d-m">{prog.name}</h3>
             <p className="lead">{prog.line}</p>
             <button className="btn ghost" style={{ alignSelf: 'flex-start', width: 'auto', padding: 0 }} onClick={() => { haptic.tap(); setProgOpen('rules') }}>How your plan works</button>

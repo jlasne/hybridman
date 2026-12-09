@@ -1,54 +1,61 @@
 // Targets and countdowns (v1.7). A target is chosen when there is no competition. Its length ends on a block deload
-// (BLOCK_LEN = 5: weeks 10, 15 and 20), so she tests fresh. The anchor (the competition date, else the target date)
+// (4-week blocks: weeks 8, 12 and 16), so she tests fresh. The anchor (the competition date, else the target date)
 // sets the graph horizon (onboarding.ts loadProjection) and the dashboard countdown.
 // A target adds no new rule: heavier, faster and longer reuse the focus rules (plan.ts targetFocus). Build muscle,
 // Lose fat and Stay consistent change no training until Diogo sets their rules, and the screens say so.
 import { byId } from '../data/exercises'
 import { RACE_LABEL, TARGET_LABEL, TARGET_TRAINS, daysBetween, weeksToRace } from './coach'
 import { addDays, fmtDay, fmtDur, iso, lc, parseIso, todayLocal, weekIndexOf } from './dates'
-import { BLOCK_LEN, META, PHASE_LABEL, deloadWeek, enduranceRun, plannedExercises, racePhase, runPlan, sessionsFor, targetLift, targetWeek, type RacePhase } from './plan'
+import { META, isDeload, PHASE_LABEL, deloadWeek, enduranceRun, plannedExercises, racePhase, runPlan, sessionsFor, targetLift, targetWeek, type RacePhase } from './plan'
 import type { Mode, Profile, RaceKind, Target, TargetKind, TargetWeeks } from './types'
 
-export const TARGET_WEEKS: TargetWeeks[] = [10, 15, 20]
-/** The length a target gets at sign-up: onboarding asks no date (founder, Dec 9, 2026), so a first target runs one
- *  10-week block and ends on its deload. */
-export const TARGET_DEFAULT_WEEKS: TargetWeeks = 10
+export const TARGET_WEEKS: TargetWeeks[] = [8, 12, 16]
+/** The length a target gets at sign-up: onboarding asks no date (founder, Dec 9, 2026), so a first target runs 12 weeks
+ *  (3 blocks, the letters' 8 to 12 weeks per priority) and ends on a deload. */
+export const TARGET_DEFAULT_WEEKS: TargetWeeks = 12
+
+/** A profile, or only its start date: a new member's plan, 4-week blocks from week 0. */
+type Start = string | Pick<Profile, 'startDate' | 'block4'>
+const startOf = (s: Start): Pick<Profile, 'startDate' | 'block4'> => (typeof s === 'string' ? { startDate: s, block4: 0 } : s)
 
 /** The 4 rows of the Target step, by goal. Hybrid: Lift heavier, Run faster (5 km), Run longer, Lose fat.
  *  Strength only: Lift heavier, Build muscle, Lose fat, Stay consistent. */
 export const targetKinds = (mode: Mode): TargetKind[] => (mode === 'hybrid' ? ['heavier', 'faster', 'longer', 'fat'] : ['heavier', 'muscle', 'fat', 'consistent'])
 
-/** 0-based plan week a target of `weeks` ends on: the first block deload week (4, 9, 14, 19...) at least `weeks` weeks
+/** 0-based plan week a target of `weeks` ends on: the first block deload week (3, 7, 11, 15...) at least `weeks` weeks
  *  from the current week, so the last week before the date is lighter. At sign-up (week 0) it is exactly weeks - 1;
- *  later (a target set in Profile) it rounds up to the next deload. startIso: Profile.startDate. */
-export function targetEndWeek(startIso: string, weeks: TargetWeeks, today = todayLocal()): number {
-  const cur = Math.max(0, weekIndexOf(startIso, today))
-  return Math.ceil((cur + weeks) / BLOCK_LEN) * BLOCK_LEN - 1
+ *  later (a target set in Profile) it rounds up to the next deload. */
+export function targetEndWeek(start: Start, weeks: TargetWeeks, today = todayLocal()): number {
+  const p = startOf(start)
+  let w = Math.max(0, weekIndexOf(p.startDate, today)) + weeks - 1
+  while (!isDeload(p, w)) w++
+  return w
 }
 
 /** ISO date a target of `weeks` ends on: the Sunday of its deload week (targetEndWeek). */
-export const targetDate = (startIso: string, weeks: TargetWeeks, today = todayLocal()): string =>
-  iso(addDays(parseIso(startIso), targetEndWeek(startIso, weeks, today) * 7 + 6))
+export const targetDate = (start: Start, weeks: TargetWeeks, today = todayLocal()): string =>
+  iso(addDays(parseIso(startOf(start).startDate), targetEndWeek(start, weeks, today) * 7 + 6))
 
-/** One "By when?" chip. weeks: the chip (10, 15, 20). week: the 0-based plan week it ends on. date: ISO, label:
- *  "Sun, Feb 7". deloads: the 1-based plan weeks of the deloads from now to the date, the last one included (5, 10). */
+/** One "By when?" chip. weeks: the chip (8, 12, 16). week: the 0-based plan week it ends on. date: ISO, label:
+ *  "Sun, Feb 7". deloads: the 1-based plan weeks of the deloads from now to the date, the last one included (4, 8). */
 export interface TargetChoice { weeks: TargetWeeks; week: number; date: string; label: string; deloads: number[] }
 
-/** The 3 chips under "By when?": 10, 15 and 20 weeks, each ending on a deload week. */
-export function targetChoices(startIso: string, today = todayLocal()): TargetChoice[] {
-  const cur = Math.max(0, weekIndexOf(startIso, today))
+/** The 3 chips under "By when?": 8, 12 and 16 weeks, each ending on a deload week. */
+export function targetChoices(start: Start, today = todayLocal()): TargetChoice[] {
+  const p = startOf(start)
+  const cur = Math.max(0, weekIndexOf(p.startDate, today))
   return TARGET_WEEKS.map((weeks) => {
-    const week = targetEndWeek(startIso, weeks, today)
-    const date = iso(addDays(parseIso(startIso), week * 7 + 6))
+    const week = targetEndWeek(p, weeks, today)
+    const date = iso(addDays(parseIso(p.startDate), week * 7 + 6))
     const deloads: number[] = []
-    for (let w = BLOCK_LEN; w <= week + 1; w += BLOCK_LEN) if (w - 1 >= cur) deloads.push(w)
+    for (let w = cur; w <= week; w++) if (isDeload(p, w)) deloads.push(w + 1)
     return { weeks, week, date, label: fmtDay(date), deloads }
   })
 }
 
 /** The Profile.target value for a choice. */
-export const makeTarget = (startIso: string, kind: TargetKind, weeks: TargetWeeks, today = todayLocal()): Target =>
-  ({ kind, weeks, date: targetDate(startIso, weeks, today) })
+export const makeTarget = (start: Start, kind: TargetKind, weeks: TargetWeeks, today = todayLocal()): Target =>
+  ({ kind, weeks, date: targetDate(start, weeks, today) })
 
 /** What a target changes, in 1 line with her own numbers. trains false: "Your training stays the same." */
 export interface TargetEffect { trains: boolean; line: string }
@@ -58,7 +65,7 @@ export const SAME = 'Your training stays the same.'
 export function targetEffect(p: Profile, kind: TargetKind, today = todayLocal()): TargetEffect {
   const same = (lead = ''): TargetEffect => ({ trains: false, line: lead ? `${lead} ${SAME}` : SAME })
   if (!TARGET_TRAINS[kind]) return same()
-  const q: Profile = { ...p, target: makeTarget(p.startDate, kind, 20, today) }
+  const q: Profile = { ...p, target: makeTarget(p, kind, 16, today) }
   const off: Profile = { ...p, target: undefined }
   let w = Math.max(1, weekIndexOf(p.startDate, today))
   while (deloadWeek(q, w) || [0, 1, -1].includes(weeksToRace(q, w) ?? 9)) w++ // a build week: focus pauses on deload and race weeks
@@ -111,7 +118,7 @@ export function countdown(p: Profile, today = todayLocal()): Countdown | null {
   const phase = anchor.kind === 'race' ? racePhase(p, w) : null
   if (days < 0 && phase !== 'after') return null
   // A race: whole weeks to go ("in 12 weeks", as Program and the competition screen say). A target: the weeks left,
-  // this one included, so the day she picks "15 weeks" reads "15 weeks left"
+  // this one included, so the day she picks "12 weeks" reads "12 weeks left"
   const weeks = anchor.kind === 'target' ? Math.max(0, anchor.week - w + 1) : Math.max(0, Math.floor(days / 7))
   return { anchor, days, weeks, weekOf: w + 1, totalWeeks: Math.max(w + 1, anchor.week + 1), phase, phaseLabel: phase ? PHASE_LABEL[phase] : null }
 }

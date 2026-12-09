@@ -76,12 +76,15 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
   ok('ex2 week 1 (6 weeks out): maintenance 2,430 -> about 2,450, range 2,050 to 2,800', near(w1.raw!.m, 2430.3) && w1.kcal === 2450 && JSON.stringify(w1.kcalRange) === '[2050,2800]', [w1.raw!.m, w1.kcal, w1.kcalRange])
   ok('ex2 week 1: 110 g protein (1.8 x 62), maintain line', w1.proteinG === 110 && w1.direction === 'maintain' && w1.lines[1] === 'You eat at maintenance: your weight holds while lifts and run times improve.', w1.lines)
   const w6 = T(b2, ex2, 6, [], [], st)
-  ok('ex2 week 6 (taper): 2,377 -> about 2,400, race line', near(w6.raw!.m, 2376.9) && w6.kcal === 2400 && w6.lines[1] === 'Race in 1 week: you eat at maintenance to arrive fueled.', [w6.raw!.m, w6.lines])
+  // v1.8 beta 12: 48 h between heavy legs and intervals moves her week (intervals Tue, full A Thu, long Fri, full B Sun): 2,377 -> 2,372
+  ok('ex2 week 6 (taper): 2,372 -> about 2,350, race line', near(w6.raw!.m, 2371.7) && w6.kcal === 2350 && w6.lines[1] === 'Race in 1 week: you eat at maintenance to arrive fueled.', [w6.raw!.m, w6.lines])
   const w7 = T(b2, ex2, 7, [], [], st)
   const race = w7.training!.sessions.find((s) => s.id === 'race')!
-  ok('ex2 race week: long run and full B dropped, race added as a session', w7.training!.n === 3 && !w7.training!.sessions.some((s) => s.id === 'long' || s.id === 'full_b') && !!race, w7.training!.sessions)
+  // v1.8 beta 12: the long run sits on Friday now, 2 days before the race: it becomes the 20-min shakeout. Full A (Thu) and full B (race day) drop.
+  const long7 = w7.training!.sessions.find((s) => s.id === 'long')
+  ok('ex2 race week: full A and full B dropped, long run a 20-min shakeout, race added as a session', w7.training!.n === 3 && !w7.training!.sessions.some((s) => s.id === 'full_a' || s.id === 'full_b') && !!long7 && !!race, w7.training!.sessions)
   ok('ex2 race: 62 x 21.1 minus the daily-life rate for 139 min at easy pace = 1,250.6', near(race.addOn, 1250.6, 0.2), race)
-  ok('ex2 race week: 2,430 -> about 2,450, "Race this week"', near(w7.raw!.m, 2429.8) && w7.kcal === 2450 && w7.lines[1] === 'Race this week: you eat at maintenance to arrive fueled.', [w7.raw!.m, w7.lines])
+  ok('ex2 race week: 2,431 -> about 2,450, "Race this week"', near(w7.raw!.m, 2431.3) && w7.kcal === 2450 && w7.lines[1] === 'Race this week: you eat at maintenance to arrive fueled.', [w7.raw!.m, w7.lines])
   ok('ex2 race week: carb-loading and in-race tips, number unchanged', w7.tips.length === 2 && w7.tips[0].includes('600 to 750 g') && w7.kcal === 2450, w7.tips)
   const w8 = T(b2, ex2, 8, [], [], st)
   ok('ex2 week after the race: recovery line', w8.lines[1] === 'Week after your race: you eat at maintenance while your body recovers.', w8.lines)

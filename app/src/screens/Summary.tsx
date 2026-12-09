@@ -3,7 +3,7 @@ import { Icon, Qty, haptic, Gloss, type IconName } from '../ui/kit'
 import { useCountUp } from '../ui/fx'
 import { byId } from '../data/exercises'
 import { suggest, TAG_LABEL } from '../engine/progress'
-import { BLOCK_LEN, blockWeek, deloadWeek, planFor, sessionsFor, weekPlan } from '../engine/plan'
+import { blockLen, blockWeek, deloadWeek, planFor, sessionsFor, weekPlan } from '../engine/plan'
 import { ZONES } from '../engine/coach'
 import { dateOf, fmtClock, fmtDay, fmtDur, lc } from '../engine/dates'
 import type { BodyZone, Log, PlannedSession } from '../engine/types'
@@ -62,7 +62,8 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
   const doneThisWeek = logs.filter((l) => l.week === session.week).length
   const planned = sessionsFor(planFor(p, session.week)).length // a goal change waiting for Monday keeps this week's count
   const weekDone = doneThisWeek >= planned
-  const blockDone = weekDone && blockWeek(session.week) === BLOCK_LEN - 1
+  const bl = blockLen(p, session.week)
+  const blockDone = weekDone && blockWeek(p, session.week) === bl - 1
   const nextW = session.week + 1
   const nextSess = weekPlan(p, nextW, s.weeks[nextW], logs).find((x) => x.id === session.id)
   const nextDate = nextSess && nextSess.day != null ? fmtDay(dateOf(p.startDate, nextW, nextSess.day)) : null
@@ -83,7 +84,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
   const extraPrs = prs.filter((id) => !covered.has(id)).slice(0, 2)
   const shown = moved.slice(0, 3 - extraPrs.length)
 
-  const eyebrow = blockDone ? `Block complete · ${BLOCK_LEN} of ${BLOCK_LEN} weeks`
+  const eyebrow = blockDone ? `Block complete · ${bl} of ${bl} weeks`
     : weekDone ? `Week complete · ${planned} of ${planned}`
     : `${doneThisWeek} of ${planned} this week`
 

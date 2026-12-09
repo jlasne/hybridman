@@ -1,7 +1,7 @@
 // Program (v1.7, spec 7; v1.8 declutter): the week, the plan and the exercises in one tab, switched by a segmented
 // control. Week: day by day from the day she joined, every session with its title and size (the why line lives in the
 // session preview), then "Do another session" and "This week is different?" (beta 6, founder R4 and R5).
-// Plan (founder R6): the program, the current block's 5 weeks (the next block shows in its last week), the programs
+// Plan (founder R6): the program, the current block's 4 weeks (the next block shows in its last week), the programs
 // and the log. The rules live in Profile (HowItWorks, below).
 // Exercises: the library, her program's moves first (Library.tsx).
 // Android Back: Plan or Exercises go back to Week first, then the tab goes back to Today (App.tsx).
@@ -10,7 +10,7 @@ import { Icon, Qty, Sheet, Toast, Why, haptic, type IconName } from '../ui/kit'
 import { DAY_LONG, DAY_SHORT, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekday } from '../engine/dates'
 import { AWAY_LABEL, awayRange, currentAway, isOff } from '../engine/away'
 import { AwaySheet } from '../ui/AwaySheet'
-import { BLOCK_LEN, META, blockNum, blockWeek, deloadWeek, program, weekFocus, weekPlan } from '../engine/plan'
+import { META, blockLen, blockNum, blockWeek, deloadWeek, program, weekFocus, weekPlan } from '../engine/plan'
 import { anchorOf } from '../engine/target'
 import type { Log, PlannedSession, Profile } from '../engine/types'
 import { currentWeek, useStore } from '../store'
@@ -105,7 +105,7 @@ function WeekView({ p, w, cw, setW, onPreview, onLog, onStart }: { p: Profile; w
   const plan = useMemo(() => weekPlan(p, w, s.weeks[w], s.logs), [p, w, s.weeks, s.logs])
   const logOf = new Map(s.logs.map((l) => [l.key, l]))
   const tIdx = weekday(todayLocal())
-  const bw = blockWeek(w)
+  const bw = blockWeek(p, w), bl = blockLen(p, w)
   const deload = deloadWeek(p, w)
   const focus = useMemo(() => weekFocus(p, w, s.logs), [p, w, s.logs])
   const count = planned(plan).length
@@ -122,7 +122,7 @@ function WeekView({ p, w, cw, setW, onPreview, onLog, onStart }: { p: Profile; w
           </div>
           <button className="icon-btn" aria-label="Next week" onClick={() => go(w + 1)}><Icon n="chevron" s={18} /></button>
         </div>
-        <div className="block-bar">{Array.from({ length: BLOCK_LEN }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === BLOCK_LEN - 1 ? 'deload' : ''}`} />)}</div>
+        <div className="block-bar">{Array.from({ length: bl }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === bl - 1 ? 'deload' : ''}`} />)}</div>
         <div className="tile-foot">
           <Qty v={count} u={count === 1 ? 'session' : 'sessions'} size="s" />
           {deload && <span className="chip blue">Deload week</span>}
@@ -238,17 +238,17 @@ function planSub(x: PlannedSession): string {
 function PlanView({ p, cw, onWeek, onHistory, onPrograms }: { p: Profile; cw: number; onWeek: (w: number) => void; onHistory: () => void; onPrograms: (build?: boolean) => void }) {
   const { s } = useStore()
   const prog = useMemo(() => program(p, cw, s.logs), [p, cw, s.logs])
-  const bw = blockWeek(cw)
+  const bw = blockWeek(p, cw), bl = blockLen(p, cw)
   const b0 = cw - bw // the block's first week
-  const last = bw === BLOCK_LEN - 1 // the block's last week: the next block shows, with its intro line
+  const last = bw === bl - 1 // the block's last week: the next block shows, with its intro line
   const anchor = anchorOf(p)
-  const rows = (from: number) => Array.from({ length: BLOCK_LEN }, (_, k) => from + k).map((x) => ({
+  const rows = (from: number) => Array.from({ length: blockLen(p, from) }, (_, k) => from + k).map((x) => ({
     x, deload: deloadWeek(p, x), name: program(p, x, s.logs).name,
     n: planned(weekPlan(p, x, s.weeks[x], s.logs)).length,
     logged: new Set(s.logs.filter((l) => l.week === x).map((l) => l.key)).size,
   }))
   const weeks = useMemo(() => rows(b0), [p, b0, s.weeks, s.logs]) // eslint-disable-line react-hooks/exhaustive-deps
-  const nextWeeks = useMemo(() => (last ? rows(b0 + BLOCK_LEN) : []), [p, b0, last, s.weeks, s.logs]) // eslint-disable-line react-hooks/exhaustive-deps
+  const nextWeeks = useMemo(() => (last ? rows(b0 + bl) : []), [p, b0, last, s.weeks, s.logs]) // eslint-disable-line react-hooks/exhaustive-deps
   const photo = p.mode === 'hybrid' ? '/media/run.jpg' : '/media/gym.jpg'
 
   const list = (xs: typeof weeks) => (
@@ -263,7 +263,7 @@ function PlanView({ p, cw, onWeek, onHistory, onPrograms }: { p: Profile; cw: nu
           <button key={x} className={`li ${deload && !isAnchor && x !== cw ? 'is-deload' : ''} ${isAnchor ? 'is-anchor' : ''} ${past ? 'is-past' : ''}`} onClick={() => onWeek(x)}>
             <span className="ico-circle sm"><Icon n={icon} s={18} /></span>
             <span className="grow stack">
-              <span className="tile-title">{x === cw ? 'This week' : `Week ${blockWeek(x) + 1}`} · {fmtShort(dateOf(p.startDate, x, 0))}</span>
+              <span className="tile-title">{x === cw ? 'This week' : `Week ${blockWeek(p, x) + 1}`} · {fmtShort(dateOf(p.startDate, x, 0))}</span>
               <span className="tile-sub">{sub}</span>
             </span>
             {past ? <Qty v={logged} u="done" size="s" /> : <Qty v={n} u={n === 1 ? 'session' : 'sessions'} size="s" />}
@@ -274,23 +274,23 @@ function PlanView({ p, cw, onWeek, onHistory, onPrograms }: { p: Profile; cw: nu
     </div>
   )
 
-  // Founder R6: the current block only (5 weeks). The next one appears in the block's last week, introduced in one line.
+  // Founder R6: the current block only (4 weeks). The next one appears in the block's last week, introduced in one line.
   return (
     <div className="stack gap-12">
       <div className="tile tile-photo prog-card" style={{ '--img': `url(${photo})` } as CSSProperties}>
-        <span className="eyebrow">Block {blockNum(cw) + 1} · week {bw + 1} of {BLOCK_LEN}</span>
+        <span className="eyebrow">Block {blockNum(p, cw) + 1} · week {bw + 1} of {bl}</span>
         <h2 className="display prog-name">{prog.name}</h2>
         <p className="prog-line">{short(prog.line)}</p>
-        <div className="block-bar">{Array.from({ length: BLOCK_LEN }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === BLOCK_LEN - 1 ? 'deload' : ''}`} />)}</div>
+        <div className="block-bar">{Array.from({ length: bl }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === bl - 1 ? 'deload' : ''}`} />)}</div>
       </div>
 
       {/* The card names the block; a title only when the next block shows under it */}
-      {last && <h3 className="sec-title">Block {blockNum(cw) + 1}</h3>}
+      {last && <h3 className="sec-title">Block {blockNum(p, cw) + 1}</h3>}
       {list(weeks)}
 
       {last && <>
-        <h3 className="sec-title">Block {blockNum(cw) + 2}</h3>
-        <Why icon="calendar">Starts {fmtDay(dateOf(p.startDate, b0 + BLOCK_LEN, 0))}. Full sets again, and your loads pick up from your last build week.</Why>
+        <h3 className="sec-title">Block {blockNum(p, cw) + 2}</h3>
+        <Why icon="calendar">Starts {fmtDay(dateOf(p.startDate, b0 + bl, 0))}. Full sets again, and your loads pick up from your last build week.</Why>
         {list(nextWeeks)}
       </>}
 
@@ -328,7 +328,7 @@ const rulesOf = (lu: LoadUnit): [string, string][] => [
   ['Load holds', 'All reps done but RPE 9 or more: same weight once more. Inside the range: same weight, add reps.'],
   ['Load steps back', 'Missed reps 2 sessions in a row at the same weight: −5%. One bad day is noise, two is a signal.'],
   ['Warm-up', 'Main lifts start with 2 to 3 lighter ramp-up sets, calculated from your work weight. Session times include them, plus 10 min of general warm-up.'],
-  ['Deload', 'Every 5th week: half the sets, loads at 80%, 4 reps left in the tank, runs 35% shorter (25% under 150 min a week). Brought forward if 3 fatigue signals stack up in 10 days: hard lifting sessions, easy runs that felt hard, tired or sore check-ins. Then runs are 40% shorter and easy only. No deload in the taper week, race week or week after.'],
+  ['Deload', 'Every 4th week: half the sets, loads at 80%, 4 reps left in the tank, runs 35% shorter (25% under 150 min a week). Brought forward if 3 fatigue signals stack up in 10 days: hard lifting sessions, easy runs that felt hard, tired or sore check-ins. Then runs are 40% shorter and easy only. No deload in the taper week, race week or week after.'],
   ['Comeback', 'After 12 days off or more, loads restart at 60 to 80% and runs at 40 to 70% of your usual, then climb back about 10% a week.'],
   ['Pain', 'Report pain at the end of a session: moves that load the zone are swapped or lightened, runs shortened, until 2 sessions in a row are pain-free. 3 reports in 3 weeks: see a physical therapist.'],
   ['Lifting and running', 'Never legs two days in a row. No hard run the day after legs. No legs the day after a long run. Easy runs go after leg days to help recovery.'],
@@ -336,7 +336,7 @@ const rulesOf = (lu: LoadUnit): [string, string][] => [
   ['Paces', 'From your 5K time, then from your real runs: the easy pace guide follows your last 3 easy runs, intervals adjust to how hard they felt.'],
   ['Priority', 'Strength first, balanced or running first. One quality grows while the other holds: about a third less lifting volume keeps strength while running leads.'],
   ['Competition', 'Running and hybrid races: 8 weeks out, a race block with longer long runs and lifting at maintenance. Last 2 weeks: a taper, 30% then 50% less running, no heavy legs 3 days before. Strength meets and physique shows: a countdown, your training stays the same.'],
-  ['Target', 'It ends on a deload week, 10, 15 or 20 weeks out, so you test fresh. Lift heavier: your squat goes first with 1 extra set. Run faster: 1 extra interval. Run longer: your long run grows 10% in build weeks. Other targets: your training stays the same.'],
+  ['Target', 'It ends on a deload week, 8, 12 or 16 weeks out, so you test fresh. Lift heavier: your squat goes first with 1 extra set. Run faster: 1 extra interval. Run longer: your long run grows 10% in build weeks. Other targets: your training stays the same.'],
   ['Goal change', 'A new goal starts today if you have not trained this week, else next Monday. Week 1 starts at half the new plan at least, then running or lifting rises about 20% a week over 1 to 3 weeks. Deload and race weeks pause the climb. Less training applies at once.'],
   ['Missed sessions', 'The week reshuffles onto your free days. If it doesn’t fit, the least important session drops. The coach never puts two sessions in one day to catch up. You can, when you choose it.'],
   ['Your edits', 'Edit any session to come: swap, add or remove a move, change sets, reps or load, or move it to another day. Just this session or all next ones. Deloads, the taper and progression still apply on what you chose.'],

@@ -220,7 +220,8 @@ export function editWarning(before: { p: Profile; weeks: Record<number, WeekOver
   if (c) {
     const t = META[c.id].title, d = DAY_SHORT[c.day]
     if (c.rule === 'legs') return `${t} on ${d} comes the day after ${META[c.prev].title}: legs 2 days in a row. Expect heavier legs.`
-    if (c.rule === 'intervals') return `Intervals on ${d} come the day after legs. Start the first rep easy.`
+    if (c.rule === 'intervals') return `Intervals on ${d} come the day after legs: they become an easy run. A hard run needs 48 h from heavy legs.`
+    if (c.rule === 'hardLegs') return `${t} on ${d} comes the day after intervals: they become an easy run. A hard run needs 48 h from heavy legs.`
     return `${t} on ${d} is the day after your long run. Keep the first sets light.`
   }
   const dbl = (xs: PlannedSession[]) => [0, 1, 2, 3, 4, 5, 6].filter((d) => placed(xs).filter((x) => x.day === d).length > 1)

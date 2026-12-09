@@ -270,7 +270,7 @@ function RepBestsTile({ exId }: { exId: string }) {
   const d = d0 && { ...d0, lead: { ...d0.lead, cur: cv(d0.lead.cur), last: cv(d0.lead.last) }, bars: d0.bars.map((b) => ({ ...b, cur: cv(b.cur), last: cv(b.last) })) }
   if (!d) return <div className="tile"><span className="tile-title">Best weight by reps</span><p className="pf-sub mt-4">Log a set with its weight: your best weight at each rep count shows here.</p></div>
   const { lead } = d
-  const now = blockNum(weekIndexOf(s.profile!.startDate, todayLocal()))
+  const now = blockNum(s.profile!, weekIndexOf(s.profile!.startDate, todayLocal()))
   const curLabel = d.cur.block === now ? `This block, from ${short(d.cur.from)}` : `${short(d.cur.from)} to ${short(d.cur.to)}`
   const lastLabel = d.last && (d.last.block === d.cur.block - 1 ? 'Last block' : `${short(d.last.from)} to ${short(d.last.to)}`)
   const head = lead.cur ?? lead.last!
@@ -439,7 +439,7 @@ function RepBlocksTile({ exId, unit }: { exId: string; unit: string }) {
   const { s } = useStore()
   const d = repBlocks(s.profile!, s.logs, exId)
   if (!d) return null
-  const now = blockNum(weekIndexOf(s.profile!.startDate, todayLocal()))
+  const now = blockNum(s.profile!, weekIndexOf(s.profile!.startDate, todayLocal()))
   const curLabel = d.cur.block === now ? `This block, from ${short(d.cur.from)}` : `${short(d.cur.from)} to ${short(d.cur.to)}`
   const groups: [string, number, number | null][] = [['Most in a set', d.cur.set, d.last?.set ?? null], ['Most in a session', d.cur.session, d.last?.session ?? null]]
   return (

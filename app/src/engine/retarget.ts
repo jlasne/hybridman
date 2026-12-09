@@ -148,7 +148,12 @@ export function retarget(s: { profile: Profile; logs: Log[] }, change: Partial<P
     const refRun = oldRun != null ? Math.min(ref.runMin, oldRun) : ref.runMin
     const refSets = oldSets != null ? Math.min(ref.sets, oldSets) : ref.sets
     // a ramp when the change raises the week by more than 20%, or an earlier ramp is not done; then from what she really did
-    const run = after.runMin > before.runMin * RAMP_RATE || oldRun != null ? rampOf(refRun, after.runMin) : null
+    // Intervals run every other week (plan.ts hardWeek) and runs grow inside a block, so build weeks differ: the ramp
+    // aims at the longest build week it can reach (the ramp, then the full plan), so the full plan never jumps more than a step
+    const ws = [w]
+    while (ws.length < RAMP_MAX_WEEKS + 1) ws.push(compareWeek(nowP, next, ws[ws.length - 1] + 1))
+    const afterRun = Math.max(...ws.map((x) => (x === w ? after : weekNumbers(next, x)).runMin))
+    const run = afterRun > before.runMin * RAMP_RATE || oldRun != null ? rampOf(refRun, afterRun) : null
     // 2 sets a move is the least a session keeps (plan.ts setCuts): the ramp never asks for less
     const minSets = 2 * weekPlan({ ...next, firstDay: null, retarget: undefined }, w, undefined, []).filter((x) => x.day != null).reduce((a, x) => a + x.exercises.length, 0)
     const sets = after.sets > before.sets * RAMP_RATE || oldSets != null ? rampOf(Math.max(refSets, minSets), after.sets) : null

@@ -93,12 +93,12 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
   // ---------- the parts ----------
   const tKinds = targetKinds(draft.mode)
   const tList: TargetKind[] = target && !tKinds.includes(target.kind) ? [...tKinds, target.kind] : tKinds
-  const choices = targetChoices(p.startDate)
+  const choices = targetChoices(p)
   const kinds = RACE_KINDS.filter((k) => p.mode === 'hybrid' || !RACE_TRAINS[k] || k === raceKind)
   const trains = !!raceKind && p.mode === 'hybrid' && RACE_TRAINS[raceKind]
   /** What the race date does, in 1 line (dates, not plan week numbers). */
   const raceLine = (() => {
-    if (!raceKind) return 'No competition. Your plan stays on its 5-week blocks.'
+    if (!raceKind) return 'No competition. Your plan stays on its 4-week blocks.'
     if (!raceDate) return trains ? 'Add the date and the 2 weeks before it get lighter.' : `A countdown on Today. ${SAME}`
     if (raceDate < todayIso) return 'Pick a date from today on.'
     const N = weekIndexOf(p.startDate, parseIso(raceDate)) + 1
@@ -184,14 +184,14 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
         <div className="stack gap-12">
           <div className="chip-row gl-chips">
             {tList.map((k) => <button key={k} className={`chip ${target?.kind === k ? 'on' : ''}`} aria-pressed={target?.kind === k}
-              onClick={() => { haptic.pick(); setTarget(makeTarget(p.startDate, k, target?.weeks ?? 15)) }}>{TARGET_LABEL[k]}</button>)}
+              onClick={() => { haptic.pick(); setTarget(makeTarget(p, k, target?.weeks ?? 12)) }}>{TARGET_LABEL[k]}</button>)}
           </div>
           {target && (
             <div className="pf-weeks">
               {choices.map((c) => {
                 const on = target.weeks === c.weeks
                 return (
-                  <button key={c.weeks} className={`pf-wk ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => { haptic.pick(); setTarget(makeTarget(p.startDate, target.kind, c.weeks as TargetWeeks)) }}>
+                  <button key={c.weeks} className={`pf-wk ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => { haptic.pick(); setTarget(makeTarget(p, target.kind, c.weeks as TargetWeeks)) }}>
                     <Qty size="s" v={c.weeks} u="weeks" />
                     <span className="when">{fmtDay(c.date)}</span>
                   </button>

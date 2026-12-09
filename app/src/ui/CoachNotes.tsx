@@ -5,6 +5,7 @@ const LOOK: Record<NoteKind, { icon: 'moon' | 'spark' | 'warn' | 'heart' | 'cale
   deload: { icon: 'moon', tone: 'lime' }, return: { icon: 'spark', tone: 'lime' }, pain: { icon: 'warn', tone: 'warn' },
   taper: { icon: 'trophy', tone: 'lime' }, race: { icon: 'trophy' }, cap: { icon: 'warn' }, hold: { icon: 'heart' },
   walk: { icon: 'run', tone: 'lime' }, travel: { icon: 'calendar' }, block: { icon: 'bolt' }, tune: { icon: 'bolt' }, focus: { icon: 'info' },
+  mix: { icon: 'run' },
 }
 
 /** The engine's adjustments for a session, each with its reason. */

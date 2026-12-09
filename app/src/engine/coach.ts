@@ -141,7 +141,7 @@ export function learnedEasyPace(p: Profile, logs: Log[]): { pace: number; n: num
 
 /** Interval tuning from the last interval sessions. */
 export function intervalTune(logs: Log[]): { paceK: number; reps: number; why: string } | null {
-  const iv = logs.filter((l): l is RunLog => l.type === 'run' && l.sessionId === 'intervals' && l.stage == null).sort((a, b) => a.date.localeCompare(b.date))
+  const iv = logs.filter((l): l is RunLog => l.type === 'run' && l.sessionId === 'intervals' && l.stage == null && !l.easy).sort((a, b) => a.date.localeCompare(b.date))
   const last = iv[iv.length - 1]
   if (!last) return null
   if (last.rpe >= 9.5) return { paceK: 1, reps: -1, why: 'Your last intervals felt maximal: 1 fewer rep, same pace. Finishing every rep at the target builds more speed than failing the last one.' }

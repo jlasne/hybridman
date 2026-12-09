@@ -4,7 +4,7 @@ import { history, knownMax } from './progress'
 import { DIST_BUCKETS, distUnitOf, fmtLoad, type DistUnit, type LoadUnit } from './units'
 import { zoneOf } from './hr'
 import { addDays, iso, mondayOf, parseIso } from './dates'
-import { blockNum, blockWeek, deloadWeek } from './plan'
+import { blockLen, blockNum, blockWeek, deloadWeek } from './plan'
 import type { AppState, HrSetup, Log, Profile, RunLog, StrengthLog } from './types'
 
 export type LiftMeasure = 'e1rm' | 'top' | 'volume' | 'reps'
@@ -92,20 +92,20 @@ interface Sess { date: string; week: number; block: number; deload: boolean; set
 
 function sessionsOf(p: Profile, logs: Log[], exId: string): Sess[] {
   return history(logs, exId).map((h) => ({
-    date: h.date, week: h.week, block: blockNum(h.week), deload: deloadWeek(p, h.week),
+    date: h.date, week: h.week, block: blockNum(p, h.week), deload: deloadWeek(p, h.week),
     sets: h.log.sets.filter((x) => x.done).map((x) => ({ w: x.w, r: x.r })),
   }))
 }
-function spanOf(ss: Sess[], block: number): BlockSpan {
+function spanOf(p: Profile, ss: Sess[], block: number): BlockSpan {
   const s = ss.find((x) => x.block === block)!
-  const from = addDays(mondayOf(parseIso(s.date)), -7 * blockWeek(s.week))
-  return { block, from: iso(from), to: iso(addDays(from, 7 * 5 - 1)) }
+  const from = addDays(mondayOf(parseIso(s.date)), -7 * blockWeek(p, s.week))
+  return { block, from: iso(from), to: iso(addDays(from, 7 * blockLen(p, s.week) - 1)) }
 }
 /** The latest block with this move, and the block before it that had the move (not always the one just before). */
-function twoBlocks(ss: Sess[]): { cur: BlockSpan; last: BlockSpan | null } | null {
+function twoBlocks(p: Profile, ss: Sess[]): { cur: BlockSpan; last: BlockSpan | null } | null {
   if (!ss.length) return null
   const blocks = [...new Set(ss.map((x) => x.block))].sort((a, b) => b - a)
-  return { cur: spanOf(ss, blocks[0]), last: blocks[1] != null ? spanOf(ss, blocks[1]) : null }
+  return { cur: spanOf(p, ss, blocks[0]), last: blocks[1] != null ? spanOf(p, ss, blocks[1]) : null }
 }
 
 export interface RepBest { kg: number; date: string }
@@ -118,7 +118,7 @@ export function repBests(p: Profile, logs: Log[], exId: string): { cur: BlockSpa
 }
 function repBestsIn(p: Profile, logs: Log[], exId: string, cap: number): { cur: BlockSpan; last: BlockSpan | null; bars: RepBar[]; lead: RepBar; high: boolean } | null {
   const ss = sessionsOf(p, logs, exId)
-  const two = twoBlocks(ss)
+  const two = twoBlocks(p, ss)
   if (!two) return null
   const best = (block: number | undefined, reps: number): RepBest | null => {
     let b: RepBest | null = null
@@ -200,7 +200,7 @@ export interface RepBlock extends BlockSpan { set: number; session: number; sets
 /** Bodyweight block vs block: most reps in one set, most reps in one session, and the usual set count of each block. */
 export function repBlocks(p: Profile, logs: Log[], exId: string): { cur: RepBlock; last: RepBlock | null } | null {
   const ss = sessionsOf(p, logs, exId)
-  const two = twoBlocks(ss)
+  const two = twoBlocks(p, ss)
   if (!two) return null
   const of = (b: BlockSpan): RepBlock => {
     const xs = ss.filter((x) => x.block === b.block)

@@ -27,7 +27,8 @@ const state = (p: Profile, o: Partial<AppState> = {}): AppState => ({ version: 1
   const o = outcome(state(sam()), '2026-12-07')!
   ok('race: shape and label', o.shape === 'race' && o.label === 'HYROX', o)
   ok('race: 13 weeks, 51 sessions, 2 deloads', o.weeks === 13 && o.sessions === 51 && o.deloads.length === 2, { w: o.weeks, s: o.sessions, d: o.deloads })
-  ok('race: deloads on Jan 4 and Feb 8', o.deloads.map((x) => x.date).join() === '2027-01-04,2027-02-08', o.deloads)
+  // v1.8 beta 12: 4-week blocks, every 4th week is the deload
+  ok('race: deloads on Dec 28 and Jan 25', o.deloads.map((x) => x.date).join() === '2026-12-28,2027-01-25', o.deloads)
   ok('race: race block from Jan 4, taper from Feb 22', o.blockFrom === '2027-01-04' && o.taperFrom === '2027-02-22' && o.hasTaper, [o.blockFrom, o.taperFrom])
   ok('race: 4 sessions a week', o.perWeek === 4, o.perWeek)
   ok('race: last cell is the race week', o.cells[o.cells.length - 1].kind === 'end' && o.cells.length === 13)
@@ -39,7 +40,7 @@ const state = (p: Profile, o: Partial<AppState> = {}): AppState => ({ version: 1
 // Timeline phases, cell by cell: build x4 (week 5 is a deload in the race block), block, deload, block, taper, race
 {
   const o = outcome(state(sam()), '2026-12-07')!
-  const want = ['build', 'build', 'build', 'build', 'deload', 'block', 'block', 'block', 'block', 'deload', 'block', 'taper', 'end']
+  const want = ['build', 'build', 'build', 'deload', 'block', 'block', 'block', 'deload', 'block', 'block', 'block', 'taper', 'end']
   ok('race: phases match the engine run', o.cells.map((c) => c.kind).join() === want.join(), o.cells.map((c) => c.kind))
 }
 
@@ -80,8 +81,8 @@ ok('laterMonday: other months -> next Monday', laterMonday('2027-03-10').date ==
 {
   const p = sam({ race: null, baselines: { squat: 117, bench: 95, deadlift: 150 } })
   const o = outcome(state(p), '2026-12-07')!
-  ok('block: shape, block 1 to Jan 10', o.shape === 'block' && o.block === 1 && o.end === '2027-01-10', { s: o.shape, e: o.end })
-  ok('block: 20 sessions in block 1, deload Jan 4', o.sessions === 20 && o.deloads[0]?.date === '2027-01-04', { s: o.sessions, d: o.deloads })
+  ok('block: shape, block 1 to Jan 3', o.shape === 'block' && o.block === 1 && o.end === '2027-01-03', { s: o.shape, e: o.end })
+  ok('block: 16 sessions in block 1, deload Dec 28', o.sessions === 16 && o.deloads[0]?.date === '2026-12-28', { s: o.sessions, d: o.deloads })
   ok('block: block 2 is sets of 4 to 6 (strength block)', o.nextBlockReps === 'sets of 4 to 6', o.nextBlockReps)
   ok('block: first week has up to 3 rows', o.first.length > 0 && o.first.length <= 3, o.first)
   const squat = o.first.find((r) => /back squat/i.test(r.title))
@@ -263,7 +264,7 @@ const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 
   }
   // Block fallback: nothing to project
   const bl = D(sam({ race: null, units: KG, fiveK: null }))
-  ok('dream block: "your first 20 sessions done by Jan 10", plan data only', bl.shape === 'block' && bl.lead === 'Sam, your first 20 sessions done by' && bl.em === 'Jan 10' && bl.rows.length === 1 && bl.rows[0].tag === 'on plan' && !bl.projected && bl.curve === 'straight', bl)
+  ok('dream block: "your first 16 sessions done by Jan 3", plan data only', bl.shape === 'block' && bl.lead === 'Sam, your first 16 sessions done by' && bl.em === 'Jan 3' && bl.rows.length === 1 && bl.rows[0].tag === 'on plan' && !bl.projected && bl.curve === 'straight', bl)
   ok('dream block: sub names her days once, no session count', segs(bl.sub) === 'Your first block, built around your 4 days. Your numbers start here.', segs(bl.sub))
   {
     const rw = sam({ race: null, units: KG, fiveK: null, runBase: false })

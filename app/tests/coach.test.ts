@@ -1,6 +1,7 @@
 // Scenario tests for the coaching engine. Run: npm run test:coach
 // Each test is one rule from docs/coaching-engine.md, checked with simulated history.
-import { weekPlan, runPlan, plannedExercises, sessionsFor, baseMins, deloadWeek, reconcile, program, weekFocus, sessionFocus } from '../src/engine/plan'
+import { weekPlan, runPlan, plannedExercises, sessionsFor, baseMins, deloadWeek, reconcile, program, weekFocus, sessionFocus, isDeload, blockNum, blockLen, block4From } from '../src/engine/plan'
+import { migrateBlocks } from '../src/store'
 import { guessExercise } from '../src/engine/focus'
 import { suggest, warmupFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
 import { GLOSSARY } from '../src/data/glossary'
@@ -29,7 +30,10 @@ const ok = (name: string, cond: boolean, info: unknown = '') => { cond ? pass++ 
 const today = todayLocal()
 const start = iso(addDays(mondayOf(today), -7 * 8)) // week 8 is the current week
 const W = weekIndexOf(start, today)
-const base: Profile = { name: 'T', mode: 'hybrid', days: [0, 1, 3, 5], experience: 'intermediate', setup: 'gym', fiveK: 1500, baselines: { squat: 120, bench: 90, deadlift: 150 }, startDate: start, firstDay: null, swaps: {}, hr: { age: 30 } }
+// The scenarios below were written on 5-week blocks: base is a member from before v1.8 beta 12 (block4 far ahead keeps
+// the old blocks), so they check the shared rules on that path. The 4-week path has its own section ("4-week blocks").
+const OLD = 1000
+const base: Profile = { name: 'T', mode: 'hybrid', days: [0, 1, 3, 5], experience: 'intermediate', setup: 'gym', fiveK: 1500, baselines: { squat: 120, bench: 90, deadlift: 150 }, startDate: start, firstDay: null, swaps: {}, hr: { age: 30 }, block4: OLD }
 const dIso = (w: number, d: number) => iso(dateOf(start, w, d))
 const sq = (w: number, d: number, weight: number, reps: number[], rpe = 8, extra: Partial<StrengthLog> = {}): StrengthLog => ({ type: 'strength', key: `${w}:lower`, week: w, sessionId: 'lower', date: dIso(w, d), durationSec: 3600, exercises: [{ exId: 'back-squat', rpe, sets: reps.map((r) => ({ w: weight, r, done: true })) }], ...extra })
 const run = (w: number, d: number, id: 'easy' | 'long' | 'intervals', min: number, km: number, rpe: number, extra: Partial<RunLog> = {}): RunLog => ({ type: 'run', key: `${w}:${id}`, week: w, sessionId: id, date: dIso(w, d), durationSec: min * 60, distanceKm: km, rpe, ...extra })
@@ -381,12 +385,14 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   ok('strong guide lifts: advanced rate for the graph, the plan stays intermediate', rateLevel(strong) === 'advanced' && strong.experience === 'intermediate' && graphLift(strong) === 'squat'
     && JSON.stringify(weekPlan(strong, 1, undefined, []).map((x) => x.exercises.map((e) => e.sets))) === JSON.stringify(weekPlan(fresh(), 1, undefined, []).map((x) => x.exercises.map((e) => e.sets))))
 
-  // Targets: 10, 15 or 20 weeks, each ending on a deload week
+  // Targets: 8, 12 or 16 weeks, each ending on a deload week
   ok('target dates end on the Sunday of a deload week', targetChoices(mon).every((c) => { const w = weekIndexOf(mon, parseIso(c.date)); return w === c.weeks - 1 && deloadWeek(fresh(), w) && weekday(parseIso(c.date)) === 6 }), targetChoices(mon))
-  ok('target 10 weeks holds 2 deloads', targetChoices(mon)[0].deloads.join() === '5,10' && targetDate(mon, 10) === iso(addDays(parseIso(mon), 69)))
-  const later = targetChoices(start, today) // a target set in week 9 (Profile): the next deload at least 10 weeks away
-  ok('a target set mid-plan ends on a later deload week', later[0].week === 19 && deloadWeek(base, later[0].week) && later[0].deloads.join() === '10,15,20' && later.every((c) => c.week - W + 1 >= c.weeks), later)
-  const tg = (kind: TargetKind, o: Partial<Profile> = {}) => fresh({ ...o, target: makeTarget(mon, kind, 20) })
+  ok('target 8 weeks holds 2 deloads', targetChoices(mon)[0].deloads.join() === '4,8' && targetDate(mon, 8) === iso(addDays(parseIso(mon), 55)))
+  const later = targetChoices(start, today) // a target set in week 9 (Profile): the next deload at least 8 weeks away
+  ok('a target set mid-plan ends on a later deload week', later[0].week === 15 && deloadWeek({ ...base, block4: 0 }, later[0].week) && later[0].deloads.join() === '12,16' && later.every((c) => c.week - W + 1 >= c.weeks), later)
+  const oldT = targetChoices(base, today) // a member still on 5-week blocks: her own deload weeks
+  ok('a target on 5-week blocks ends on her own deload week', oldT[0].week === 19 && deloadWeek(base, 19) && oldT[0].deloads.join() === '10,15,20', oldT)
+  const tg = (kind: TargetKind, o: Partial<Profile> = {}) => fresh({ ...o, target: makeTarget(mon, kind, 16) })
   const lower = (p: Profile) => plannedExercises(p, 'lower', 1)
   ok('Lift heavier: the squat goes first with 1 extra set', lower(tg('heavier'))[0].exId === 'back-squat' && lower(tg('heavier'))[0].focus === 'first' && lower(tg('heavier'))[0].sets === lower(fresh())[0].sets + 1, lower(tg('heavier'))[0])
   ok('Run faster: intervals get 1 extra rep', parseInt(runPlan(tg('faster'), 'intervals', 1).summary) === parseInt(runPlan(fresh(), 'intervals', 1).summary) + 1 && !!runPlan(tg('faster'), 'intervals', 1).notes?.some((n) => n.k === 'focus'), [runPlan(fresh(), 'intervals', 1).summary, runPlan(tg('faster'), 'intervals', 1).summary])
@@ -397,13 +403,13 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
     ok(`${k} target: the training stays the same, and the screen says so`, same && !targetEffect(fresh(), k).trains && targetEffect(fresh(), k).line === SAME)
   }
   ok('target effects name the change with her numbers', /\d/.test(targetEffect(fresh(), 'heavier').line) && /\d/.test(targetEffect(fresh(), 'faster').line) && /\d/.test(targetEffect(fresh(), 'longer').line), ['heavier', 'faster', 'longer'].map((k) => targetEffect(fresh(), k as TargetKind).line))
-  ok('a target pauses on deload weeks and stops after its date', lower(tg('heavier')).length > 0 && plannedExercises(tg('heavier'), 'lower', 4)[0].focus === undefined && targetFocus(tg('heavier'), 20) === null && targetFocus(tg('heavier'), 19) !== null)
+  ok('a target pauses on deload weeks and stops after its date', lower(tg('heavier')).length > 0 && plannedExercises(tg('heavier'), 'lower', 3)[0].focus === undefined && targetFocus(tg('heavier'), 16) === null && targetFocus(tg('heavier'), 15) !== null)
 
   // The load graph: horizon from the competition or the target, 8 to 24 weeks, else 12
-  const lp = loadProjection(fresh({ target: makeTarget(mon, 'faster', 15) }), [], today)
-  const sched = Array.from({ length: 15 }, (_, w) => weekPlan(fresh({ target: makeTarget(mon, 'faster', 15) }), w, undefined, []).filter((x) => x.day != null))
-  ok('load graph: a 15-week target draws 15 weeks, its date on the last one, a deload', lp.horizon === 15 && lp.weeks.length === 15 && lp.weeks[14].anchor && lp.weeks[14].deload && lp.weeks[0].week === 1, lp.weeks[14])
-  ok('load graph totals: sessions, hours, deloads', lp.totals.sessions === sched.flat().length && lp.totals.hours === Math.round(sched.flat().reduce((a, x) => a + x.durationMin, 0) / 60) && lp.totals.deloads === 3, lp.totals)
+  const lp = loadProjection(fresh({ target: makeTarget(mon, 'faster', 16) }), [], today)
+  const sched = Array.from({ length: 16 }, (_, w) => weekPlan(fresh({ target: makeTarget(mon, 'faster', 16) }), w, undefined, []).filter((x) => x.day != null))
+  ok('load graph: a 16-week target draws 16 weeks, its date on the last one, a deload', lp.horizon === 16 && lp.weeks.length === 16 && lp.weeks[15].anchor && lp.weeks[15].deload && lp.weeks[0].week === 1, lp.weeks[15])
+  ok('load graph totals: sessions, hours, deloads', lp.totals.sessions === sched.flat().length && lp.totals.hours === Math.round(sched.flat().reduce((a, x) => a + x.durationMin, 0) / 60) && lp.totals.deloads === 4, lp.totals)
   ok('load graph: 12 weeks with no date', loadProjection(fresh(), [], today).horizon === 12)
   ok('load graph: a race in 30 weeks draws 24, a race in 3 weeks draws 8 with its taper', loadProjection(fresh({ race: { kind: 'hyrox', date: iso(addDays(mondayOf(today), 30 * 7 + 5)) } }), [], today).horizon === 24
     && (() => { const n = loadProjection(fresh({ race: { kind: 'hyrox', date: iso(addDays(mondayOf(today), 3 * 7 + 5)) } }), [], today); return n.horizon === 8 && n.weeks[3].anchor && n.weeks[2].taper && n.weeks[3].taper && !n.weeks[1].taper })())
@@ -418,7 +424,6 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
 // Support metadata (support.ts metadataOf) is an allowlist: body and nutrition data never reach the support chat
 // (docs/nutrition.md section 8, Privacy). Same output with or without them, and none of their words or numbers.
 import { metadataOf } from '../src/support'
-import type { AppState } from '../src/engine/types'
 {
   const su: Signup = { v: 3, at: start, coach: 'self', source: 'instagram', experienceFrom: 'default', weeklyMin: 200 }
   const plain: AppState = { version: 1, profile: { ...base, signup: su }, logs: [], weeks: {}, skipped: {} }
@@ -1155,7 +1160,7 @@ import { NUDGE_DECK as DECK6 } from '../src/engine/nudgeCopy'
   ok('deload v2: early deload runs x 0.6', deloadRunFactor(ear, 12) === DELOAD.runEarly && (['easy', 'long'] as const).filter((id) => ids.includes(id)).every((id) => mins(ear, id, 12) === want(ear, id, 12)))
   ok('deload v2: week after an early deload, runs 10% under plan', (['easy', 'long'] as const).filter((id) => ids.includes(id)).every((id) => mins(ear, id, 13) === r5t(baseMins(ear, id, 13) * 0.9)) && runPlan(ear, 'easy', 13).notes!.some((n) => /early deload/.test(n.text)))
   const tuneLogs = [run(11, 5, 'intervals', 45, 8, 6), run(12, 5, 'intervals', 40, 6, 5)]
-  ok('deload v2: deload-week intervals never tune the next ones', !runPlan(ear, 'intervals', 13, tuneLogs).notes!.some((n) => n.k === 'tune') && runPlan(base, 'intervals', 13, tuneLogs).notes!.some((n) => n.k === 'tune'))
+  ok('deload v2: deload-week intervals never tune the next ones', !runPlan(ear, 'intervals', 15, tuneLogs).notes!.some((n) => n.k === 'tune') && runPlan(base, 'intervals', 15, tuneLogs).notes!.some((n) => n.k === 'tune'))
   // Run-walk
   const wk: Profile = { ...base, runBase: false }
   const wr = (w: number) => runPlan(wk, 'easy', w).steps.filter((x) => x.kind === 'run').length
@@ -1524,7 +1529,7 @@ import { fmtPace as fPace } from '../src/engine/dates'
   const ez = runPlan(imp, 'easy', 1, []), ezk = runPlan(base, 'easy', 1, [])
   ok('plan copy: an imperial easy run reads per mile on 5 s steps, never per km', /\d+:\d[05] per mile/.test(ez.paceWhy) && !/per km|\/km/.test(ez.paceWhy) && ez.paceWhy.includes('your 5K pace is 8:05 per mile'), ez.paceWhy)
   ok('plan copy: metric easy run unchanged in km', /per km/.test(ezk.paceWhy) && !/mile/.test(ezk.paceWhy) && ez.distanceKm === ezk.distanceKm, ezk.paceWhy)
-  const ivi = runPlan(imp, 'intervals', 1, [])
+  const ivi = runPlan(imp, 'intervals', 2, []) // a hard week: 4 runs out of 5 stay easy
   ok('plan copy: imperial intervals at 8:05 per mile, reps still in meters', ivi.paceWhy.startsWith('Reps at 8:05 per mile') && /× \d+ m$/.test(ivi.summary) && ivi.steps.filter((x) => x.kind === 'run').every((x) => x.distanceM && x.distanceM >= 400), [ivi.paceWhy, ivi.summary])
   ok('plan copy: no 5K time reads "No 5K time yet" in both units', runPlan({ ...imp, fiveK: null }, 'easy', 1, []).paceWhy.startsWith('No 5K time yet'))
   // Metrics: race pace, z2 pace and a custom distance in her unit
@@ -1712,6 +1717,42 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   ok('run switch: "5:30 per km" reads "8:50 per mile", every pace in the text', mi === 'Reps at 8:50 per mile, your 5K race pace. Easy at 10:45 per mile.', mi)
   ok('run switch: no pace, same unit: the text is untouched', repaceText('Run by feel.', 'km', 'mi') === 'Run by feel.' && repaceText(t, 'km', 'km') === t)
   ok('run switch: a mile text reads in km', repaceText('Reps at 8:50 per mile.', 'mi', 'km') === `Reps at 5:29 ${perDist11('km')}.`, repaceText('Reps at 8:50 per mile.', 'mi', 'km'))
+}
+
+
+// ============ 4-week blocks (letters: every 4th week is the easy week) ============
+{
+  const nw: Profile = { ...base, block4: 0 } // a member from v1.8 beta 12 on
+  const del = (p: Profile, n: number) => Array.from({ length: n }, (_, w) => w).filter((w) => isDeload(p, w)).join()
+  ok('4-week: a new member deloads on weeks 4, 8, 12 (index 3, 7, 11)', del(nw, 12) === '3,7,11', del(nw, 12))
+  ok('4-week: block numbers 0,0,0,0,1,1,1,1', Array.from({ length: 8 }, (_, w) => blockNum(nw, w)).join() === '0,0,0,0,1,1,1,1')
+  ok('4-week: block4From rounds up to the next 5-week block start', [-2, 0, 3, 5, 7].map(block4From).join() === '0,0,5,5,10')
+  const sw: Profile = { ...base, block4: 5 } // in week 3 at the update: the 5-week block ends, then 4-week blocks
+  ok('4-week switch: old deload on week index 4, then 8 and 12', del(sw, 13) === '4,8,12', del(sw, 13))
+  ok('4-week switch: block numbers carry on (block 1 starts at week 5)', blockNum(sw, 4) === 0 && blockNum(sw, 5) === 1 && blockNum(sw, 9) === 2 && blockLen(sw, 4) === 5 && blockLen(sw, 5) === 4)
+  const mig = (startW: number) => migrateBlocks({ profile: { ...base, block4: undefined, startDate: iso(addDays(mondayOf(today), -7 * startW)) } } as AppState).profile!.block4
+  ok('4-week migration: week 0 -> 0, week 3 -> 5, week 5 -> 5, week 8 -> 10', [0, 3, 5, 8].map(mig).join() === '0,5,5,10', [0, 3, 5, 8].map(mig))
+  ok('4-week migration: a profile with block4 keeps it', migrateBlocks({ profile: { ...base, block4: 7 } } as AppState).profile!.block4 === 7)
+  // 4 runs out of 5 easy: intervals only on block weeks 2 and 4 (the deload keeps short, relaxed reps)
+  const iv = Array.from({ length: 8 }, (_, w) => weekPlan(nw, w, undefined, []).find((x) => x.id === 'intervals')!.run!.type)
+  ok('4-week: intervals on weeks 2 and 4 of each block, easy run with strides on 1 and 3', iv.join() === 'easy,intervals,easy,intervals,easy,intervals,easy,intervals', iv)
+  const wk0 = weekPlan(nw, 0, undefined, []).find((x) => x.id === 'intervals')!
+  ok('4-week: a converted week reads "Easy run" with 4 strides and a reason', wk0.title === 'Easy run' && wk0.run!.steps.filter((x) => x.label.startsWith('Stride')).length === 4 && wk0.notes!.some((n) => n.k === 'mix' && n.text.includes('4 runs out of 5')), wk0)
+  // 48 h between heavy legs and a hard run: 3 days in a row leave no room, so the intervals run easy, 30 min at most
+  const tight = weekPlan({ ...nw, days: [0, 1, 2] }, 1, undefined, [])
+  const tiv = tight.find((x) => x.id === 'intervals')!
+  ok('48 h: intervals the day after heavy legs become an easy run of 30 min at most', tiv.run!.type === 'easy' && tiv.durationMin <= 30 && tiv.notes!.some((n) => n.text.includes('48 h')), [tiv.run!.type, tiv.durationMin, tiv.notes])
+  const spread = weekPlan(nw, 1, undefined, [])
+  const legDays = spread.filter((x) => x.id === 'lower' || x.id === 'full_a' || x.id === 'full_b').map((x) => x.day!)
+  const ivDay = spread.find((x) => x.id === 'intervals')!.day!
+  ok('48 h: with room, the coach places intervals 2 days or more from heavy legs', legDays.every((d) => Math.min(Math.abs(d - ivDay), 7 - Math.abs(d - ivDay)) >= 2) && spread.find((x) => x.id === 'intervals')!.run!.type === 'intervals', spread.map((x) => `${x.day}:${x.id}`))
+  // same day: run first unless strength leads; the order note is said once, on the first session
+  const same = weekPlan(nw, 1, { assign: { intervals: 0 }, note: '', seen: true }, [])
+  const d0 = same.filter((x) => x.day === 0)
+  ok('same day: run first, lift at least 6 h later, said once', d0.map((x) => x.kind).join() === 'run,strength' && d0[0].notes!.some((n) => n.text.startsWith('2 sessions today: run first')) && !d0[1].notes!.some((n) => n.text.startsWith('2 sessions today')), d0.map((x) => [x.id, x.notes]))
+  ok('same day: intervals next to heavy legs run easy, 30 min at most', d0[0].run!.type === 'easy' && d0[0].durationMin <= 30)
+  const st = weekPlan({ ...nw, priority: 'strength', mode: 'hybrid' }, 1, { assign: { easy: 0 }, note: '', seen: true }, []).filter((x) => x.day === 0)
+  ok('same day, strength first: lift first, run easy after', st.length === 2 && st[0].kind === 'strength' && st[0].notes!.some((n) => n.text.startsWith('2 sessions today: lift first')), st.map((x) => [x.id, x.notes]))
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

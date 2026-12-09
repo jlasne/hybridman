@@ -3,8 +3,8 @@ export interface Term { k: string; word: string; match: RegExp; def: string }
 
 export const GLOSSARY: Term[] = [
   { k: 'rpe', word: 'RPE', match: /\bRPE\b/, def: 'Effort on a scale of 1 to 10. RPE 8 means you could do 2 more reps. RPE 10 means nothing left.' },
-  { k: 'deload', word: 'Deload', match: /\bdeload\b/i, def: 'A lighter week every 5th week: half the sets, loads at 80%, shorter runs. Fatigue clears and your progress shows.' },
-  { k: 'block', word: 'Block', match: /\bblock\b/i, def: '5 weeks of training: 4 weeks that build, then 1 deload. Each new block changes some moves and rep ranges.' },
+  { k: 'deload', word: 'Deload', match: /\bdeload\b/i, def: 'A lighter week every 4th week: half the sets, loads at 80%, shorter runs. Fatigue clears and your progress shows.' },
+  { k: 'block', word: 'Block', match: /\bblock\b/i, def: '4 weeks of training: 3 weeks that build, then 1 deload. Each new block changes some moves and rep ranges.' },
   { k: 'e1rm', word: 'Estimated max', match: /\bestimated max\b/i, def: 'The heaviest single rep you could lift, worked out from a set of several reps. It shows strength gains without testing a max.' },
   { k: 'z2', word: 'Zone 2', match: /\bzone 2\b/i, def: 'The easy heart-rate zone: you can speak in full sentences. Most of your running happens here and builds your endurance base.' },
   { k: 'zones', word: 'Heart-rate zones', match: /\bheart-rate zones\b/i, def: '5 effort levels set from your heart rate. Zone 1 is very easy, zone 5 is all-out.' },

@@ -76,7 +76,7 @@ Deload v2 (1.8 beta 6). The old week (90% loads, 1 set less) cut about 25% of se
 
 | Rule | Trigger | Action | Why |
 |---|---|---|---|
-| Planned deload | Every 5th week | Lifting and running deload in the same week. Same days, same sessions, same main lifts | Strain counts across all sessions (Foster 1998, Meeusen 2013). Keep frequency and multi-joint lifts (Bell 2023) |
+| Planned deload | Every 4th week (3 build weeks + 1). Members from before 1.8 beta 12 finish their 5-week block first, then switch | Lifting and running deload in the same week. Same days, same sessions, same main lifts | Strain counts across all sessions (Foster 1998, Meeusen 2013). Keep frequency and multi-joint lifts (Bell 2023) |
 | **Deload brought forward** (automatic) | 3 fatigue signals or more in 10 days | The current week becomes a deload, in its stricter running form. The planned one, if 1 or 2 weeks later, is skipped | Deload when fatigued, whatever the week (Bell 2023: 100% agree). Fatigue is a pattern, not one number |
 | **Taper wins** | A calendar deload on the taper week, race week or week after (weeks to race 1, 0, −1) | Skipped: the taper or after-race rules apply, cuts never stack. A deload 2 weeks out is kept: it keeps speed work, so it works as week 1 of a 2-week taper | Tapers of 8 to 14 days that cut volume 41 to 60% work best (Bosquet 2007, Wang 2023) |
 
@@ -94,7 +94,7 @@ Deload v2 (1.8 beta 6). The old week (90% loads, 1 set less) cut about 25% of se
 | Comeback inside a deload | The lower of the comeback factor and 80% | No double cut |
 | Warm-up sets | Kept. They scale from the working weight | The lift stays practised, nothing heavy |
 
-**Resume after the deload.** Progression ignores sets logged in a deload week: "last time", the two-miss rule and the block re-base read build weeks only. Example: 100 kg × 8 in week 4, 80 kg × 6 in the deload, back to 100 kg (or 105 kg if earned) in week 6. A move met only in a deload week resumes from the deload weight / 0.8, rounded down to the plate step. Deload-week intervals never tune the next intervals.
+**Resume after the deload.** Progression ignores sets logged in a deload week: "last time", the two-miss rule and the block re-base read build weeks only. Example: 100 kg × 8 in week 3, 80 kg × 6 in the deload, back to 100 kg (or 105 kg if earned) in week 5. A move met only in a deload week resumes from the deload weight / 0.8, rounded down to the plate step. Deload-week intervals never tune the next intervals.
 
 **Running in a deload week**
 
@@ -103,10 +103,10 @@ Deload v2 (1.8 beta 6). The old week (90% loads, 1 set less) cut about 25% of se
 | Runs | Same number | Same number |
 | Easy and long runs | Build minutes × 0.65 (−35%), or × 0.75 (−25%) when the build week runs under 150 min, rounded down to 5 min so the cut is never smaller than stated (50 min becomes 35, not 40). Floors: easy 20 min, long 30 min, never longer than the build run | × 0.6 (−40%), same floors |
 | Easy pace | Unchanged, zone 2 | Unchanged |
-| Intervals | 400 m reps at 5 km pace, "fast but relaxed", 2 min jog between. Count: half of week 4's interval distance / 400 m, 4 to 8 reps (beginners 4) | Removed: an easy run (× 0.6) ending with 4 strides of 20 s, 60 s walk back |
+| Intervals | 400 m reps at 5 km pace, "fast but relaxed", 2 min jog between. Count: half of the last build week's interval distance / 400 m, 4 to 8 reps (beginners 4) | Removed: an easy run (× 0.6) ending with 4 strides of 20 s, 60 s walk back |
 | Run-walk | Same stage, 25% fewer repeats, 2 at least | Same |
 | Weekly run cap | Off | Off |
-| Week after | Nothing to add: new-block week 1 runs about 15 to 20% under week 4 | Easy and long runs × 0.9 for 1 week, as the cap still reads the week before the deload (Pfitzinger: 10 to 15% under plan) |
+| Week after | Nothing to add: new-block week 1 runs about 15 to 20% under the last build week | Easy and long runs × 0.9 for 1 week, as the cap still reads the week before the deload (Pfitzinger: 10 to 15% under plan) |
 
 Why: keep intensity and frequency, cut volume (Bosquet 2007, Wang 2023); keep a little speed (McConell 1993: 4 weeks of easy running only made 5 km slower); fatigue-driven version easy only (Pfitzinger, Nuuttila 2022). The old fixed 25 and 35 min gave random cuts from −22% to −77%.
 
@@ -167,7 +167,10 @@ Movement-to-zone map (summary): squat → knee, hip, back. Hinge → back, hip. 
 
 | Rule | Trigger | Action | Why |
 |---|---|---|---|
-| Volume steps | Block week | Easy 30, 35, 35, 40 min (+5 per block, max +15). Long 45, 50, 55, 60 min (+5 per block, max +20). Beginners −5 and −10 | Gradual build, then deload |
+| Volume steps | Block week | Easy 30, 35, 35 min (+5 per block, max +15). Long 45, 50, 55 min (+5 per block, max +20). Beginners −5 and −10. An old 5-week block adds a 4th step: easy 40, long 60 | Gradual build, then deload |
+| **4 runs out of 5 easy** (1.8 beta 12) | Intervals in the plan | Intervals on block weeks 2 and 4 (the deload keeps its short, relaxed reps). Weeks 1 and 3: an easy run ending with 4 strides of 20 s. With a single run type, 1 hard week per block. Taper and race weeks keep their intervals. Converted runs never tune the next intervals | Letter 09: 4 runs out of 5 at talking pace. About 80% easy suits endurance (Seiler 2010) and leaves the legs fresh for lifting |
+| **48 h from heavy legs** (1.8 beta 12) | Intervals and a heavy leg session (lower body, full body) less than 2 days apart, either way | The coach places them 2 days apart or more. When the days leave no room, the intervals become an easy run of 30 min at most, with the reason | Letter 09: 48 h between heavy legs and a hard run. Letter 01: a run before legs stays easy and under 30 min |
+| **Same day** (1.8 beta 12) | A run and a lift on one day (the member moved one, or the week is full) | Run first, lift at least 6 h later; strength first: lift first, then an easy run. Said once, on the first session | Letter 09. Interference is smallest with 6 h or more between them (Wilson 2012) |
 | **Weekly run-time cap** (new) | Planned easy + long time | Never more than 10% above the highest weekly run time of the last 2 weeks. Floor: the entry-level week | Sudden jumps in running are the top injury driver. Novices increasing weekly volume by 30%+ get injured more (Nielsen et al., 2014) |
 | **Hold** (new) | Last week, an easy run rated 7/10+ or average heart rate 5+ bpm above zone 2 | Same duration as last week | Volume grows only once easy feels easy |
 | **Learned easy pace** (new) | Last 3 easy or long runs | Pace guide = their average pace, +10 s/km for each run above zone 2 (or rated 6/10+ without heart rate). Kept within −15% / +25% of the 5 km-based pace | The guide follows real fitness, heat and fatigue |
@@ -211,7 +214,7 @@ No calendar deload lands on weeks 1, 0 or −1: the taper wins (section 3).
 
 ### Target, when there is no competition (1.7)
 
-**Input:** onboarding Target step: what, and by when. 10, 15 or 20 weeks, each ending on the Sunday of a deload week (weeks 10, 15, 20), so the last week before the date is lighter. A target set later (Profile) ends on the first deload week at least that many weeks away.
+**Input:** onboarding Target step: what, and by when. 8, 12 or 16 weeks (default 12), each ending on the Sunday of a deload week (weeks 8, 12, 16), so the last week before the date is lighter. A target set later (Profile) ends on the first deload week at least that many weeks away.
 
 | Target | Effect (until its date) | Rule reused |
 |---|---|---|
@@ -347,6 +350,7 @@ The anchor is the competition date, else the target date. The dashboard counts d
 
 ## Changelog
 
+- **1.8 beta 12 (9 Dec 2026)**: plan rules aligned with the letters. 4-week blocks: every 4th week is the deload; a member from before keeps the 5-week block in progress, then switches; targets of 8, 12 or 16 weeks (default 12). 4 runs out of 5 easy: intervals on block weeks 2 and 4, an easy run with 4 strides on weeks 1 and 3. 48 h between heavy legs and intervals, both ways: the coach places them apart, else the intervals become an easy run of 30 min at most. Same day: run first and lift 6 h later, or lift first when strength leads.
 - **1.8 beta 11 (6 Dec 2026)**: each unit on its own: onboarding keeps Metric or Imperial and adds the height, weight, loads and runs units one by one (a UK member keeps ft in, kg and km); a small unit chip next to every typed value switches that unit app-wide; switched mid-workout or mid-run, the coach copy follows the new unit; a typed best lift converts exactly on a switch (100 kg reads 220.5 lb).
 - **1.8 beta 10 (6 Dec 2026)**: old members who picked lb body weight get lb loads and miles once, with one dismissible notice on Today; "5 km time" and "10 km time" metrics renamed "5K time", "10K time"; lb dumbbells on US racks (2.5 lb steps up to 15 lb, then 5 lb).
 - **1.8 imperial pass (6 Dec 2026)**: every number in her units (cm or ft in, kg or lb, kg or lb loads, km or mi), storage stays metric; lb loads on real US plates; estimated maxes in whole lb; paces per mile; race names 5K, 10K, Half marathon, Marathon.

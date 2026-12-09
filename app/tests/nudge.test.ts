@@ -25,9 +25,11 @@ const plus = (dIso: string, n: number) => iso(addDays(parseIso(dIso), n))
 const hm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 const msOf = (stamp: string) => D(stamp.slice(0, 10), stamp.slice(11)).getTime()
 
+// The scenarios and notif/preview.json were written on 5-week blocks: block4 far ahead keeps a member from before
+// v1.8 beta 12 on them. The 4-week path has its own tests (block4: 0).
 const baseProfile = (o: Partial<Profile> = {}): Profile => ({
   name: 'Sam', mode: 'hybrid', days: [0, 1, 3, 5], experience: 'intermediate', setup: 'gym', fiveK: 1440, baselines: {}, startDate: '2026-11-16',
-  firstDay: null, swaps: {}, priority: 'balanced', ...o,
+  firstDay: null, swaps: {}, priority: 'balanced', block4: 1000, ...o,
 })
 const state = (p: Profile | null, o: Partial<NudgeAppState> = {}): NudgeAppState => ({
   version: 1, profile: p, logs: [], weeks: {}, skipped: {}, reminders: { on: true, hour: 8, minute: 0, weekly: true, timing: 'smart' }, ...o,
@@ -873,7 +875,8 @@ function copyProblems(l: { title: string; body: string; day: string }[]): string
 }
 // C9 first session as an easy run: no "load" or "set"
 {
-  const p = baseProfile({ startDate: '2027-01-11', days: [1, 3, 5], firstDay: 1, signup: { v: 3, at: '2027-01-11', coach: 'new', source: null, experienceFrom: 'default', weeklyMin: 180 }, guided: '2027-01-11', run: '30+', fiveKSkip: true, priority: 'run' })
+  // v1.8 beta 12: 48 h between heavy legs and a hard run puts full A first on Tue, Thu, Sat. Tue, Thu, Fri, Sun opens on a run.
+  const p = baseProfile({ startDate: '2027-01-11', days: [1, 3, 4, 6], firstDay: 1, signup: { v: 3, at: '2027-01-11', coach: 'new', source: null, experienceFrom: 'default', weeklyMin: 180 }, guided: '2027-01-11', run: '30+', fiveKSkip: true, priority: 'run' })
   const l = planAt({ ...state(p), nudge: recordOpen(undefined, '2027-01-11T12:00') }, '2027-01-11T12:00')
   const first = l.filter((x) => x.situation === 'first_session')
   // v1.8 beta 5: a first session not done rolls to the next day (plan.ts firstRoll), so each message reads the plan of its day
@@ -980,7 +983,11 @@ const PREVIEW = process.env.NUDGE_PREVIEW ?? '/tmp/claude-0/-home-user-hybridman
   // Justified differences from the hand-worked preview, each checked by spec rule. (Max, Sat Dec 12 used to be one: since
   // review U9 the weekend close of a formed member takes the late slot too, so it is cancelled by his 18:30 open, as the
   // preview has it.)
-  const JUSTIFIED: Record<string, string> = {}
+  const JUSTIFIED: Record<string, string> = {
+    // v1.8 beta 12: 4 runs out of 5 easy (plan.ts hardWeek). Sam's week 3 sits on an easy week of the 5-week block, so the
+    // Saturday intervals run as an easy run with strides.
+    'Sam|2026-12-12': 'intervals become an easy run on an easy week',
+  }
   const timeline = existsSync(PREVIEW) ? (JSON.parse(readFileSync(PREVIEW, 'utf8')).timeline as { persona: string; date: string; time: string; situation: string; title: string; body: string }[]) : []
   if (!timeline.length) console.log(`NOTE  preview.json not found at ${PREVIEW}: persona replays checked for the rules only`)
   for (const P of [sam(), lea(), max()]) {
