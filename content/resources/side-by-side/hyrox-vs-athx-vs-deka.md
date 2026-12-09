@@ -1,13 +1,14 @@
 ---
-title: "HYROX vs ATHX vs DEKA: which hybrid race fits you"
-description: "3 hybrid races, 3 different tests. Running distance, format, divisions and who each race suits, side by side in 1 table."
-updated: "2026-12-03"
+title: "HYROX vs ATHX vs DEKA: which hybrid race should I do? (2026)"
+description: "Runners fit HYROX or DEKA FIT. Lifters pick DEKA STRONG or DEKA MILE, and ATHX fits athletes who train both evenly."
+updated: "2026-12-09"
 order: 1
+format: "answer"
 level: "New to hybrid"
 next: "/resources/made-for-you/your-first-hyrox"
 keywords: ["hyrox vs deka", "hyrox vs athx", "deka fit vs deka strong", "hybrid fitness races", "best hybrid race for beginners"]
 takeaways:
-  - "HYROX: 8 × 1 km of running and 8 stations. Best for runners and all-rounders."
+  - "HYROX: 8 × 1 km of running and 8 stations. Suits runners and all-rounders."
   - "DEKA: 10 zones. FIT has 5 km of running, MILE has 1.6 km and STRONG has none."
   - "ATHX: strength, conditioning and endurance zones, in Lite, ATHX and Pro divisions."
   - "Pick the race that matches your training today, 12 weeks out."
@@ -25,17 +26,19 @@ sources:
     url: "https://www.spartan.com/en/deka"
   - title: "ATHX Games (official site)"
     url: "https://athxgames.com/"
+  - title: "Brandt et al. 2025. Acute physiological responses and performance determinants in HYROX. Frontiers in Physiology"
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/"
 ---
 
-3 races. 3 logos. 3 ways to suffer on a Saturday morning.
+Run more than you lift? Pick HYROX or DEKA FIT.
 
-Here they are side by side, so you pick the one that fits your training.
+Lift more than you run? Pick DEKA STRONG or DEKA MILE. Train both evenly? ATHX fits.
 
 | | HYROX | DEKA FIT | DEKA MILE | DEKA STRONG | ATHX |
 |---|---|---|---|---|---|
 | Running | 8 × 1 km | 10 × 500 m | 10 × 160 m | None | Endurance zone |
 | Workout | 8 stations | 10 zones | 10 zones | 10 zones | Strength and conditioning zones |
-| Best for | Runners and all-rounders | Runners | All-rounders | Lifters | All-rounders |
+| Suits | Runners and all-rounders | Runners | All-rounders | Lifters | All-rounders |
 
 ## HYROX
 
@@ -53,10 +56,26 @@ DEKA STRONG has no running at all. It's the softest landing for a lifter's first
 
 A race day split into strength, conditioning and endurance zones, in 3 divisions: Lite, ATHX and Pro. A pure runner meets a weak zone. So does a pure lifter.
 
-## Which one first?
+## What each race does better
 
-- **You run more than you lift:** HYROX or DEKA FIT.
-- **You lift more than you run:** DEKA STRONG or DEKA MILE.
-- **You train both:** any of the 3. Pick the date that leaves you 12 weeks to prepare. Count them with the [race countdown](/resources/tools/race-countdown).
+- **HYROX:** the same course everywhere. The official HYROX site says the format stays the same across the globe, so your times compare city to city.
+- **DEKA:** you choose your running. STRONG has none, FIT has 10 x 500 m.
+- **ATHX:** the most balanced test. Strength, conditioning and endurance each get their own zone.
+
+HYROX is mostly running. In the first HYROX study (2025, 11 athletes), the runs took 51 of 87 minutes. Faster athletes had a higher VO2max.
+
+## Your decision table
+
+| If you... | Then pick |
+|---|---|
+| Run more than you lift | HYROX or DEKA FIT |
+| Lift more than you run | DEKA STRONG or DEKA MILE |
+| Train both evenly | Any of the 3. ATHX tests both the most evenly. |
+| Want to race with a partner | HYROX Doubles, or a DEKA or ATHX team format |
+| Want a time you can compare worldwide | HYROX |
+
+Pick the date that leaves you 12 weeks to prepare. Count them with the [race countdown](/resources/tools/race-countdown).
 
 The full guide, with the 3 rules to pick: [HYROX, ATHX or DEKA: 3 rules to pick your first race](/letters/hyrox-athx-deka-which-race).
+
+Coming from CrossFit? Read [HYROX vs CrossFit: which one should I do?](/resources/side-by-side/hyrox-vs-crossfit)
