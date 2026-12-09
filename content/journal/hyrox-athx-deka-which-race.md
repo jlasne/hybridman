@@ -5,13 +5,13 @@ date: "2026-12-02"
 category: "Races"
 cover: "/covers/hyrox-athx-deka-which-race.jpg"
 level: "New to hybrid"
-updated: "2026-12-03"
+updated: "2026-12-09"
 keywords: ["hyrox vs deka", "hyrox vs athx", "what is hyrox", "deka fit vs deka mile vs deka strong", "first hybrid race"]
 takeaways:
-  - "HYROX: 8 runs of 1 km, each followed by 1 of 8 stations. It rewards a strong engine."
-  - "DEKA: 10 zones in 3 formats. FIT has 5 km of running, MILE has 1.6 km and STRONG has none."
-  - "ATHX: strength, conditioning and endurance zones in 3 divisions: Lite, ATHX and Pro."
-  - "You run more than you lift? Pick HYROX or DEKA FIT. You lift more than you run? Pick DEKA STRONG or DEKA MILE."
+  - "HYROX is 8 runs of 1 km, each followed by 1 of 8 stations. It rewards a strong engine."
+  - "DEKA has 10 zones. FIT runs 5 km, MILE runs 1.6 km and STRONG has no running."
+  - "ATHX tests strength, conditioning and endurance in 3 divisions."
+  - "This week: pick the race that fits your training, 12 weeks out."
 faq:
   - q: "What is the difference between HYROX and DEKA?"
     a: "HYROX is 8 km of running split by 8 stations. DEKA has 10 zones, and the format you pick sets your running: 5 km (FIT), 1.6 km (MILE) or none (STRONG)."
@@ -33,15 +33,17 @@ sources:
 next: "/resources/made-for-you/your-first-hyrox"
 ---
 
-You've seen the videos. Sleds, wall balls, people collapsing on the finish mat with a grin.
+You've seen the videos. Sleds and wall balls. Grins on the finish mat.
 
-Now you want in. Then you open 3 websites and find 3 different races.
+Now you want in. You open 3 websites and find 3 different races.
 
-HYROX, ATHX and DEKA all mix running with strength work. Each one tests a different mix. Pick the one that matches how you train today, and your first race feels like a reward.
+HYROX, ATHX and DEKA all mix running with strength work. Each one tests a different mix.
 
-## HYROX: 8 km of running, 8 stations
+Here's how each one works, and 3 rules to pick yours.
 
-You run 1 km, then you do 1 station. You repeat that 8 times. Never heard of it before? Start with [what is HYROX, in 5 minutes](/letters/what-is-hyrox).
+## 1. HYROX rewards a big engine
+
+You run 1 km, then you do 1 station. You repeat that 8 times. New to it? Start with [what is HYROX, in 5 minutes](/letters/what-is-hyrox).
 
 The 8 stations, in race order:
 
@@ -54,13 +56,15 @@ The 8 stations, in race order:
 7. Sandbag lunges, 100 m
 8. Wall balls, 100 reps
 
-The course is the same in every city. Your time in London compares with your time in Las Vegas. You can race solo, in Doubles with a partner, or in a Relay of 4. Each division has its own loads: see [HYROX weights by division](/resources/tools/hyrox-weights).
+You run 8 km, and every station hits you with your heart rate already high. Each one is explained in [the 8 HYROX stations](/resources/stations/the-8-hyrox-stations).
 
-**Who it suits:** athletes with a strong engine. Each station is explained in [the 8 HYROX stations](/resources/stations/the-8-hyrox-stations). You run 8 km, and every station hits you with your heart rate already high.
+The course is the same in every city. Your time in London compares with your time in Las Vegas. Race solo, in Doubles with a partner or in a Relay of 4. Each division has its own loads in [HYROX weights by division](/resources/tools/hyrox-weights).
 
-> **Fun fact:** HYROX started in Hamburg, Germany, in 2017. One of its 3 founders, Moritz Fürste, is a 3-time Olympic medalist. Its biggest events now welcome over 50,000 athletes.
+HYROX started in 2017 in Hamburg, Germany. Moritz Fürste is 1 of its 3 founders and a 3-time Olympic medalist. Its biggest events now welcome over 50,000 athletes.
 
-## DEKA: 10 zones, 3 formats
+> **Do this:** Pick HYROX if you run more than you lift.
+
+## 2. DEKA lets you pick your running
 
 DEKA is run by Spartan. Every DEKA event has 10 fitness zones. Your format decides how much you run between them.
 
@@ -68,32 +72,38 @@ DEKA is run by Spartan. Every DEKA event has 10 fitness zones. Your format decid
 - **DEKA MILE:** 160 m runs between zones. 1.6 km in total.
 - **DEKA STRONG:** the 10 zones, with no running.
 
-**Who it suits:** DEKA FIT suits runners. DEKA STRONG suits people who live in the gym. All 3 races side by side: [HYROX vs ATHX vs DEKA](/resources/side-by-side/hyrox-vs-athx-vs-deka). DEKA MILE sits in between.
+DEKA FIT suits runners. DEKA STRONG suits people who live in the gym. DEKA MILE sits in between.
 
-## ATHX: strength, conditioning and endurance
+> **Do this:** Pick DEKA STRONG or DEKA MILE if you lift more than you run.
+
+## 3. ATHX suits all-rounders
 
 ATHX splits race day into zones. Each zone tests 1 thing: strength, conditioning or endurance. You pick 1 of 3 divisions: Lite, ATHX or Pro.
 
-**Who it suits:** all-rounders. A pure runner finds a weak zone. So does a pure lifter.
+A pure runner finds a weak zone there. So does a pure lifter.
 
-## 3 rules to pick your first race
+> **Do this:** Look at ATHX if you train both evenly.
 
-1. **You run more than you lift:** start with HYROX or DEKA FIT.
-2. **You lift more than you run:** start with DEKA STRONG or DEKA MILE.
-3. **You train both:** all 3 work. Pick the date that gives you 12 weeks to prepare.
+## 4. Race 1 is for finishing
 
-Why 12 weeks? It's the time you need to build your running, keep your strength and show up rested. Here's [your first HYROX, week by week](/resources/made-for-you/your-first-hyrox).
+Scared of coming last? HYROX has no time limit and no qualification. You sign up. You train. You race.
 
-> **Fun fact:** At HYROX, a new wave starts every 10 minutes all day. A 3-hour athlete can cross the finish line next to a sub-60 athlete. Over 98% of starters finish.
+A new wave starts every 10 minutes all day. So a 3-hour athlete can cross the line next to a sub-60 athlete. Over 98% of starters finish.
 
-## Scared of coming last?
-
-Look at the numbers first. HYROX has no time limit and no qualification. You sign up, you train, you race.
+Give yourself 12 weeks. That's the time to build your running, keep your strength and show up rested.
 
 Your goal for race 1: cross the line and learn your numbers. Race 2 is where you chase a time.
 
-## Find your race
+> **Do this:** Pick a race date 12 weeks out and write it down.
 
-The [Hybridman race calendar](/races) lists HYROX, ATHX and DEKA races in the US and Europe for the next 6 months. See how many weeks you have left with the [race countdown](/resources/tools/race-countdown).
+## Your cheat sheet
 
-Pick a date 12 weeks out, write it down, and start this week.
+| You... | Start with |
+|---|---|
+| Run more than you lift | HYROX or DEKA FIT |
+| Lift more than you run | DEKA STRONG or DEKA MILE |
+| Train both | Any of the 3. Pick the date that gives you 12 weeks to prepare. |
+
+All 3 races side by side: [HYROX vs ATHX vs DEKA](/resources/side-by-side/hyrox-vs-athx-vs-deka).
+
+Find a date in the [Hybridman race calendar](/races). It lists HYROX, ATHX and DEKA races in the US and Europe for the next 6 months. Then follow [your first HYROX, week by week](/resources/made-for-you/your-first-hyrox). The [race countdown](/resources/tools/race-countdown) shows the weeks you have left.

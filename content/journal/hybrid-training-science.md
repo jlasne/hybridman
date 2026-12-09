@@ -1,20 +1,18 @@
 ---
 title: "Muscle and endurance at the same time: what 10 studies say"
-description: "Does running kill your gains? 45 years of research in plain words: what costs you muscle, what doesn't, and 6 rules to lift and run in the same plan."
+description: "Does running kill your gains? 45 years of research in plain words, and 5 rules to lift and run in the same plan."
 date: "2026-12-03"
 category: "Training"
 cover: "/covers/hybrid-training-science.jpg"
 level: "All levels"
-updated: "2026-12-03"
+updated: "2026-12-09"
 reviewedBy: null
 keywords: ["concurrent training", "interference effect", "does running kill gains", "hybrid training science", "lifting and running same day", "build muscle and endurance"]
 takeaways:
-  - "A 2022 review of 43 studies found that cardio does not cost you muscle size or max strength."
-  - "Explosive power is the exception. It suffers most when you lift and run in the same session."
+  - "A 2022 review of 43 studies found cardio doesn't cost you muscle size or max strength."
   - "Leave 6 hours between lifting and a hard run. 24 hours is better."
-  - "Same session? Lift first if leg strength is your priority."
-  - "Eat about 1.6 g of protein per kg of body weight a day. 130 g for an 80 kg athlete."
-  - "Strength training makes you a more economical runner. Lifting helps your engine."
+  - "Same session? Lift first for leg strength. It gave 6.9% more lower-body gains in 1 review."
+  - "This week: eat about 1.6 g of protein per kg a day. That's 130 g at 80 kg."
 faq:
   - q: "Does running kill your gains?"
     a: "For most people, no. A 2022 meta-analysis found that adding cardio does not reduce muscle growth or max strength. Explosive power can suffer, mostly when both are in the same session."
@@ -24,8 +22,6 @@ faq:
     a: "At least 6 hours. A 2016 study on 58 athletes found that 24 hours between sessions gave the best gains in strength and aerobic fitness. Back-to-back sessions gave the smallest."
   - q: "How much protein do I need to build muscle while doing cardio?"
     a: "About 1.6 g per kg of body weight a day. A meta-analysis of 49 trials found no extra muscle gains above that amount."
-  - q: "Is cycling better than running for keeping muscle?"
-    a: "Slightly. 2 meta-analyses found more interference with running than cycling. The effect is small, and HYROX needs running, so keep your runs and make most of them easy."
 sources:
   - title: "Hickson 1980. Interference of strength development by simultaneously training for strength and endurance. European Journal of Applied Physiology"
     url: "https://pubmed.ncbi.nlm.nih.gov/7193134/"
@@ -50,71 +46,63 @@ sources:
 next: "/letters/lifting-and-running-same-week"
 ---
 
-In 1980, a researcher named Robert Hickson split people into 3 groups for 10 weeks.
+You squat on Monday. You want to run on Tuesday.
 
-One group lifted. One group ran and cycled. One group did both.
+Someone at the gym says cardio kills gains. Are they right?
 
-For 7 weeks, the "both" group gained strength as fast as the lifters. Then their strength stalled. In weeks 9 and 10, it dropped.
+In 1980, 1 study seemed to say yes. 45 years of research since says mostly no. Here it is in 5 rules.
 
-Science gave it a name: the interference effect. For 40 years, gym talk turned it into 1 rule. Cardio kills gains.
+## 1. Cardio won't shrink your muscles
 
-Here's what 45 years of research found since, in plain words. And what to do with it on Monday.
+The 1980 study split people into 3 groups for 10 weeks. 1 lifted. 1 ran and cycled. 1 did both. For 7 weeks, the "both" group gained strength as fast as the lifters. Then it stalled and dropped in weeks 9 and 10. Science named it the interference effect.
 
-> **Fun fact:** Hickson's "both" group trained 11 times a week. 5 strength sessions and 6 endurance sessions of 40 minutes. Few hybrid athletes train anywhere near that load.
+> **Fun fact:** That "both" group trained 11 times a week. 5 strength sessions and 6 endurance sessions of 40 minutes. Few hybrid athletes train anywhere near that load.
 
-## What the latest research says
+In 2022, a review pooled 43 studies on lifting plus cardio. Cardio did not reduce muscle size or max strength. Explosive power was the exception. Jumps and sprints gained less, mostly when you lift and run in the same session.
 
-In 2022, a team led by Moritz Schumann pooled 43 studies on lifting plus cardio. The answer was clear.
+Sessions 3 hours apart or more showed no loss of power at all. Do box jumps and burpee broad jumps before your legs are tired.
 
-- **Muscle size:** cardio did not reduce it.
-- **Max strength:** cardio did not reduce it either.
-- **Explosive power:** this one can suffer. Jumps and sprints gain less, mostly when you lift and run in the same session.
+> **Do this:** Keep jumps and sprints on fresh days.
 
-Running or cycling, under 5 sessions a week or over 5: the results held. Sessions 3 hours apart or more showed no loss of power at all.
+## 2. Make 4 runs out of 5 easy
 
-So the 1980 study wasn't wrong. Its athletes just trained at a volume few of us will ever touch.
+A 2012 meta-analysis found that more cardio meant smaller gains. The more cardio sessions people did and the longer they lasted, the less strength and muscle they built.
 
-## The fine print
+Running costs a bit more than cycling. It has impact and eccentric work. A 2022 review of single muscle fibers found a small loss in growth, clearest with running.
 
-The interference effect is small. It is real, though, and 2 findings tell you where it hides.
+So the dose matters more than the sport. Easy runs build your engine at the lowest cost to your legs. Your hard run gets the rest of your energy. Why this split works: [Zone 2 or intervals](/letters/zone-2-vs-intervals).
 
-1. **More cardio, more interference.** A 2012 meta-analysis found that the more often and the longer people did cardio, the smaller their strength and muscle gains.
-2. **Running costs a bit more than cycling.** Running has impact and eccentric work. A 2022 review measured individual muscle fibers. It found a small loss in fiber growth, clearest when the cardio was running.
+> **Do this:** Make 4 runs out of 5 easy.
 
-So what? The dose matters more than the sport. Most of your runs should be easy, and your hard runs should count.
+## 3. Space your sessions 6 hours apart
 
-## Lifting makes you a better runner
+In 2016, 58 rugby players trained in groups for 7 weeks. Back-to-back sessions gave the smallest gains. 24 hours between them gave the best gains in strength and aerobic fitness.
 
-Here's the part gym talk forgets. Strength training helps your engine.
+Same session? Lift first if leg strength is your priority. A 2018 meta-analysis found 6.9% more lower-body strength gains with that order. Another found 4 kg more on the 1-rep max.
 
-A 2014 review by Rønnestad and Mujika found that heavy or explosive strength training improves running economy. You use less energy at the same pace. The full story, with a plan: [strength training makes you a faster runner](/letters/strength-training-for-runners).
+Order made no difference to muscle size or aerobic fitness. Running goal or HYROX? The order by goal is in [lift or run first](/letters/lift-or-run-first).
 
-For a hybrid race, that matters twice. The first HYROX study, published in 2025, tested 11 athletes. The fastest had a higher VO2max, more endurance training and less body fat. Their heart rate, lactate and effort all peaked on the last station: the wall balls.
+> **Do this:** Leave 6 hours between a lift and a hard run. 24 is better.
 
-Strong legs carry you through that last station. A big engine carries you through the 8 km before it.
+## 4. Eat 1.6 g of protein per kg
 
-## 6 rules from the research
+A 2018 review of 49 trials and 1,863 people looked at protein. Muscle gains plateaued around 1.6 g per kg of body weight a day.
 
-**1. Leave 6 hours between a lift and a hard run. 24 is better.**
-A 2016 study split 58 rugby players into groups for 7 weeks. Back-to-back sessions gave the smallest gains. 24 hours between them gave the best gains in strength and aerobic fitness. The full week plan is in [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week).
+For an 80 kg athlete, that's 130 g a day. 4 meals of 30 to 35 g get you there. Timing and bedtime protein: [protein for hybrid athletes](/letters/protein-for-hybrid-athletes).
 
-**2. Same session? Lift first if leg strength is your priority.**
-A 2018 meta-analysis found 6.9% more lower-body strength gains when people lifted before cardio. Another found 4 kg more on the 1-rep max. Order made no difference to muscle size or to aerobic fitness.
-Running goal or a HYROX race? The order by goal is in [lift or run first](/letters/lift-or-run-first).
+> **Do this:** Eat 4 meals of 30 to 35 g of protein a day.
 
-**3. Keep jumps and sprints on fresh days.**
-Explosive power is the quality cardio hits hardest. Do your box jumps and burpee broad jumps before your legs are tired.
+## 5. Pick 1 goal per block
 
-**4. Make 4 runs out of 5 easy.**
-Interference grows with cardio volume. Easy runs build your engine at the lowest cost to your legs. Your hard run gets the rest of your energy. Why this split works: [Zone 2 or intervals, what 10 studies say](/letters/zone-2-vs-intervals).
+Lifting helps your running too. A 2014 review found that heavy or explosive lifting improves running economy. You use less energy at the same pace. The plan: [strength training for runners](/letters/strength-training-for-runners).
 
-**5. Eat 1.6 g of protein per kg of body weight a day.**
-A 2018 meta-analysis of 49 trials and 1,863 people found that muscle gains plateau around 1.6 g per kg. For an 80 kg athlete, that's 130 g a day. 4 meals of 30 to 35 g get you there. Per meal, timing and bedtime protein: [protein for hybrid athletes](/letters/protein-for-hybrid-athletes).
+The first HYROX study (2025, 11 athletes) found the fastest had a higher VO2max and more endurance training. They also had less body fat. Strong legs carry you through the wall balls at the end. A big engine carries you through the 8 km before them.
 
-**6. Pick 1 goal per block.**
-Push muscle for 8 to 12 weeks and hold your running. Then switch. Over a year, both go up. [Lifters starting to run](/resources/made-for-you/lifters-new-to-running) get the step-by-step version.
+So you can build both. Push muscle for 8 to 12 weeks and hold your running. Then switch. Over a year, both go up.
 
-## What this means for you
+> **Do this:** Pick 1 goal for your next 8 to 12 weeks.
+
+## Your cheat sheet
 
 | Your goal | What the research says to do |
 |---|---|
@@ -122,6 +110,6 @@ Push muscle for 8 to 12 weeks and hold your running. Then switch. Over a year, b
 | A faster HYROX | Build your engine first. Lift 2 times a week to stay strong and run more economically. |
 | Both | 24 hours between hard legs and hard runs. Lift first when sessions share a day. |
 
-The science is on your side. You can be muscular and fit at the same time. The plan just needs the right order and the right dose.
+The full week plan is in [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week). [Lifters starting to run](/resources/made-for-you/lifters-new-to-running) get the step-by-step version.
 
 Ready to put it on a date? Find a race in the [race calendar](/races) and count back 12 weeks.

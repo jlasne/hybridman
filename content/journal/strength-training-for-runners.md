@@ -5,15 +5,14 @@ date: "2026-12-04"
 category: "Training"
 cover: "/covers/strength-training-for-runners.jpg"
 level: "Beginner"
-updated: "2026-12-04"
+updated: "2026-12-09"
 reviewedBy: null
 keywords: ["strength training for runners", "running economy", "does lifting make you a faster runner", "heavy squats for runners", "plyometrics for runners", "hyrox strength training"]
 takeaways:
-  - "Heavy lifting makes running cheaper. A 2018 review found running economy gains of 2 to 8% in most of 20 studies."
-  - "In 1 study, 4 sets of 4 half squats, 3 times a week, raised time to exhaustion at top speed by 21%."
-  - "Your VO2max does not change. Your legs waste less energy at the same pace."
-  - "Heavy lifts and explosive jumps both work. Keep the load heavy or the move fast."
-  - "8 to 12 weeks of 2 to 3 sessions a week is the window most studies used."
+  - "4 x 4 heavy half squats 3 times a week raised time at top speed 21% in 8 weeks."
+  - "Lifting made running 2 to 8% cheaper in most of 20 studies in a 2018 review."
+  - "Heavy lifts and jumps both work. Most studies used 2 to 3 sessions weekly for 8 to 12 weeks."
+  - "This week: do 2 strength sessions on days with no hard run."
 faq:
   - q: "Does strength training make you a faster runner?"
     a: "Yes, for most runners. A 2018 review of 24 studies found better running economy and faster 1.5 to 10 km time trials after strength training, though not in every study."
@@ -47,56 +46,55 @@ next: "/letters/hybrid-training-science"
 
 Their lungs were no bigger. Their weight was the same. Their legs had learned to waste less energy on every stride.
 
-Here's what 7 studies say about lifting for runners. And the plan to copy this week.
+7 studies say the same thing. Here it is in 4 rules, with the plan to copy this week.
 
-## What "running economy" means
+## 1. Lift heavy to run cheaper
 
-Running economy is how much oxygen you burn at a given pace. Think of it as fuel use for your legs.
+Running economy is how much oxygen you burn at a given pace. Better economy means the same pace for less effort.
 
-2 runners can have the same engine. The one with better economy holds the same pace for less effort. In a HYROX, that's 8 km where every step costs you a little less.
-
-## What the studies found
-
-**1. Heavy squats, 8 weeks, 21% longer at top speed.**
-In 2008, a Norwegian team gave 17 well-trained runners a simple plan. One group added 4 sets of 4 heavy half squats, 3 times a week, to their usual running.
-
-After 8 weeks, the squat group was:
+In 2008, 17 well-trained runners kept their usual running. 1 group added 4 sets of 4 heavy half squats, 3 times a week. After 8 weeks, the squat group was:
 
 - 33% stronger on the half squat
 - 5% more economical at the same pace
 - able to run 21% longer at their max aerobic speed
 
-Their VO2max and body weight didn't move. The control group, who only ran, didn't change at all.
+Their VO2max and body weight didn't move. They also produced force 26% faster. So each stride needs a smaller share of their max strength. The group who only ran didn't change at all.
 
-**2. Jumps and sprints, 9 weeks, a faster 5 km.**
-In 1999, a Finnish study swapped 32% of 10 athletes' training for explosive work: jumps, short sprints and fast lifts. Total training time stayed the same.
+> **Do this:** Add 4 sets of 4 heavy half squats to your week.
 
-Their 5 km time got faster. Their running economy improved too. The group that kept its usual training saw no change.
+## 2. Jumps and sprints work too
 
-> **Fun fact:** The Finnish runners didn't train more. They traded about a third of their running for jumps and sprints, and still ran a faster 5 km.
+In 1999, 10 Finnish athletes swapped 32% of their training for explosive work. That meant jumps, short sprints and fast lifts. Total training time stayed the same.
 
-**3. The big picture: 24 studies.**
-A 2018 review pooled 24 studies of strength training in distance runners. Running economy improved by 2 to 8% in most of the 20 studies that measured it. Time trials from 1.5 to 10 km tended to get faster.
+Their 5 km got faster. Their running economy improved too. The group that kept its usual training saw no change.
 
-A 2016 meta-analysis found the effect was large in highly trained runners. Their programs mixed lifting and plyometrics, 2 to 3 times a week, for 8 to 12 weeks.
+> **Do this:** Keep the load heavy or the move fast.
 
-## Why it works
+## 3. Give it 8 to 12 weeks
 
-In the 2008 study, the squat group also produced force 26% faster. Each stride then needs a smaller share of your max strength. You use less energy at the same pace.
+A 2018 review pooled 24 studies in distance runners. Running economy improved 2 to 8% in most of the 20 studies that measured it. Time trials from 1.5 to 10 km tended to get faster.
 
-So what? Strength doesn't replace your runs. It makes each kilometre you run cost less.
+A 2016 meta-analysis found a large effect in highly trained runners. Their programs mixed lifting and plyometrics. They trained 2 to 3 times a week for 8 to 12 weeks.
 
-## What it means for HYROX
+Strength doesn't replace your runs. It makes each kilometre you run cost less.
 
-The first HYROX study, published in 2025, found that faster athletes had a higher VO2max and more endurance training. Running fitness drives your time.
+> **Do this:** Plan 2 to 3 strength sessions a week for the next 8 weeks.
 
-Strength training is the multiplier. A 2022 review of 43 studies found that adding cardio didn't cost lifters muscle or max strength. You can build both. The full research on that: [muscle and endurance at the same time](/letters/hybrid-training-science).
+## 4. Build both for HYROX
 
-Strong legs also carry you through the [8 HYROX stations](/resources/stations/the-8-hyrox-stations), where the sleds weigh up to 202 kg.
+The first HYROX study (2025, 11 athletes) found that faster athletes had a higher VO2max and more endurance training. Running fitness drives your time.
 
-## Try this week
+Strength is the multiplier. A 2022 review of 43 studies found that adding cardio didn't cost lifters muscle or max strength. More on that: [muscle and endurance at the same time](/letters/hybrid-training-science).
 
-2 strength sessions, on days with no hard run. Leave at least 6 hours between a lift and a run. The full week plan is in [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week).
+Strong legs also carry you through the [8 HYROX stations](/resources/stations/the-8-hyrox-stations).
+
+> **Do this:** Leave at least 6 hours between a lift and a run.
+
+> **Fun fact:** The HYROX sleds weigh up to 202 kg.
+
+## Your week to copy
+
+2 strength sessions, on days with no hard run. The full week plan is in [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week).
 
 **Session A: heavy**
 - Half squat: 4 sets of 4 reps, with a weight you could lift 5 times at most. Rest 3 minutes.
@@ -108,4 +106,6 @@ Strong legs also carry you through the [8 HYROX stations](/resources/stations/th
 - Pogo hops: 3 sets of 20 seconds. Stay quick and light on the ground.
 - 4 hill sprints of 10 seconds. Walk back down to recover.
 
-New to heavy squats? Start lighter and add weight each week, keeping 1 or 2 reps in the tank. Do this for 8 weeks, then retest your pace with the [HYROX pace calculator](/resources/tools/hyrox-pace-calculator).
+New to heavy squats? Start lighter and add weight each week. Keep 1 or 2 reps in the tank.
+
+Do this for 8 weeks. Then retest your pace with the [HYROX pace calculator](/resources/tools/hyrox-pace-calculator).

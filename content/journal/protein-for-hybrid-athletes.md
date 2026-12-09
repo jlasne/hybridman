@@ -1,25 +1,21 @@
 ---
 title: "Protein for hybrid athletes: how much, when and what 10 studies say"
-description: "1.6 g per kg a day, split over 4 meals of 0.4 g per kg. What 10 studies say about protein when you lift and run, with a day of eating to copy."
+description: "1.6 g per kg a day, split over 4 meals of 0.4 g per kg. What 10 studies say about protein when you lift and run, in 5 rules and a day to copy."
 date: "2026-12-05"
 category: "Nutrition"
 cover: "/covers/protein-for-hybrid-athletes.jpg"
 level: "All levels"
-updated: "2026-12-05"
+updated: "2026-12-09"
 reviewedBy: null
 keywords: ["protein for hybrid athletes", "how much protein hyrox", "protein per meal", "protein timing", "protein before bed", "protein for endurance athletes"]
 takeaways:
-  - "Aim for 1.6 g of protein per kg a day. A meta-analysis of 49 trials found no extra muscle gain above that."
-  - "On big running days, eat more. A 2016 study put trained runners at 1.83 g per kg on a 20 km day."
-  - "Split it over 4 meals of 0.4 g per kg. That's 28 g at 70 kg and 32 g at 80 kg."
-  - "Space meals 3 to 4 hours apart. In 1 study, 20 g every 3 hours beat 10 g every 90 minutes."
-  - "Your daily total beats timing. A meta-analysis of 23 studies found total protein predicted muscle growth best."
-  - "A 27.5 g protein drink before bed added strength and muscle in a 12-week study of 44 young men."
+  - "Eat 1.6 g of protein per kg a day. 49 trials found no extra muscle above that."
+  - "Go up to 1.8 g per kg on long-run days. Runners needed 1.83 g after 20 km."
+  - "Split it into 4 meals of 0.4 g per kg, 3 to 4 hours apart."
+  - "This week: eat 4 protein meals a day. Add 30 g before bed on your long-run day."
 faq:
   - q: "How much protein do hybrid athletes need?"
-    a: "About 1.6 g per kg of body weight a day as a base. Eat up to 2 g per kg on heavy days. The ISSN puts the range for exercising people at 1.4 to 2.0 g per kg."
-  - q: "How much protein do I need for HYROX?"
-    a: "Start at 1.6 g per kg a day. A study of trained runners found needs of 1.83 g per kg on a 20 km day. So eat more after long runs."
+    a: "About 1.6 g per kg of body weight a day as a base. Eat up to 2 g per kg on heavy days. The ISSN puts the range for exercising people at 1.4 to 2.0 g per kg. A study of trained runners found needs of 1.83 g per kg on a 20 km day."
   - q: "How much protein can your body use in one meal?"
     a: "After leg lifting, 20 g gave the full muscle-building effect in 6 young men. After whole-body lifting, 40 g beat 20 g in 30 trained men. A 2018 review suggests 0.4 to 0.55 g per kg per meal."
   - q: "Do I need protein within 30 minutes after training?"
@@ -50,101 +46,74 @@ sources:
 next: "/letters/lifting-and-running-same-week"
 ---
 
-You squat on Tuesday. You run 10 km on Wednesday. By Thursday, your legs feel like they belong to someone else.
+You squat on Tuesday. You run 10 km on Wednesday.
 
-Then the questions start. How much protein? When? Is the shake after training a must?
+By Thursday, your legs feel like someone else's.
 
-10 studies answer most of it. Here's what they found, in grams you can put on a plate.
+How much protein? When? Is the shake after training a must?
 
-## 1. How much protein a day
+10 studies answer it in grams you can put on a plate. Here it is in 5 rules.
 
-**Start at 1.6 g per kg of body weight.**
-In 2018, a team at McMaster University pooled 49 trials with 1,863 people who lifted weights. Extra protein added muscle and strength. Above about 1.6 g per kg a day, muscle gains stopped growing.
+## 1. Eat 1.6 g per kg a day
 
-For a 70 kg athlete, that's 112 g a day. At 80 kg, it's 128 g.
+A 2018 review pooled 49 trials with 1,863 lifters. Above about 1.6 g per kg a day, muscle gains stopped growing.
 
-The International Society of Sports Nutrition (ISSN) reviewed the field in 2017. Its range for exercising people is 1.4 to 2.0 g per kg a day. 1.6 sits inside it.
+That's 112 g a day at 70 kg and 128 g at 80 kg. [Lifting and running in 1 plan](/letters/hybrid-training-science) doesn't change it.
 
-The same number shows up in our look at [muscle and endurance at the same time](/letters/hybrid-training-science). Lifting and running in 1 plan doesn't change it.
+The sports nutrition society (ISSN) gives a range of 1.4 to 2.0 g per kg. Food can cover it. Think eggs, fish and chicken. Greek yogurt and lean beef work too. So do tofu and lentils. A whey shake fills a gap.
 
-So what? Multiply your body weight by 1.6. That's your daily floor.
+> **Do this:** Multiply your body weight by 1.6 to get your daily floor.
 
-## 2. Running raises the bar
+## 2. Eat more on long-run days
 
-Guidelines for endurance athletes said 1.2 to 1.4 g per kg a day. A 2016 study in Toronto tested that.
+Old guidelines told endurance athletes 1.2 to 1.4 g per kg. In 2016, 6 trained runners did a 20 km run and then tested protein doses. Their need came out at 1.83 g per kg a day.
 
-6 trained male runners did a 20 km treadmill run. Then they ate test diets from 0.2 to 2.8 g of protein per kg. The team tracked how their bodies used each dose.
+That's more than double the 0.8 g advised for the general public. The study was small and funded by a food company. Still, long runs raise your protein needs.
 
-The recommended intake came out at 1.83 g per kg a day. That's more than double the 0.8 g RDA for the general public.
+The ISSN puts carbs first for endurance athletes. Protein on top may help with muscle damage and recovery.
 
-It was a small study of 6 men, funded by a food company. The direction still matters for you. Long runs raise your protein needs.
+> **Do this:** Eat about 1.8 g per kg on a long-run day or a double session. That's 126 g at 70 kg and 144 g at 80 kg.
 
-So what? On a long-run day or a double session, aim for about 1.8 g per kg. That's 126 g at 70 kg and 144 g at 80 kg.
+## 3. Eat 0.4 g per kg per meal
 
-Coming from the gym? The guide for [lifters new to running](/resources/made-for-you/lifters-new-to-running) builds your weekly runs step by step.
+In 2009, 6 young men tested 0 to 40 g of egg protein after leg lifting. Muscle building peaked at 20 g.
 
-## 3. How much per meal
+In 2016, 30 trained men did a whole-body workout. 40 g of whey built about 20% more muscle than 20 g.
 
-Gym talk says your body can only use 20 g at a time. That number comes from real lab work.
+A 2018 review sets the target at 0.4 g per kg per meal, over at least 4 meals. The top end is 0.55 g per kg. That's 28 g a meal at 70 kg and 32 g at 80 kg.
 
-In 2009, 6 young men did a hard leg workout on 5 separate days. After each one, they drank 0, 5, 10, 20 or 40 g of egg protein. Muscle building peaked at 20 g. At 40 g, the body burned more of the protein for energy.
+> **Do this:** Eat 0.4 g per kg at each meal. Go up to 0.55 g after a full-body session.
 
-Then a 2016 study in Scotland changed the picture. 30 trained men did a whole-body workout. 40 g of whey raised muscle building about 20% more than 20 g.
+## 4. Space 4 meals 3 to 4 hours apart
 
-Body size made no difference. Men with more lean mass responded the same as smaller men.
-
-A 2018 review by Schoenfeld and Aragon pulled the data together. Their target is 0.4 g per kg per meal, over at least 4 meals. Their upper end is 0.55 g per kg per meal.
-
-So what? Eat 0.4 g per kg at each meal. That's 28 g at 70 kg and 32 g at 80 kg. After a full-body session, go up to 0.55 g per kg.
-
-> **Fun fact:** The 2009 dose study used whole egg protein. Each of the 6 men came back to the lab 5 times, once for each dose.
-
-## 4. When to eat it
-
-**Spread it out.**
-In 2013, an Australian team gave 24 trained men 80 g of whey over 12 hours after a lifting session. They split it 3 ways:
+In 2013, 24 trained men drank 80 g of whey over 12 hours after lifting. They split it 3 ways:
 
 - 8 doses of 10 g, every 90 minutes
 - 4 doses of 20 g, every 3 hours
 - 2 doses of 40 g, every 6 hours
 
-The 4 doses of 20 g raised muscle building 31 to 48% more than the other 2 patterns. The ISSN says the same thing. Spread your doses evenly, every 3 to 4 hours.
+The 4 doses of 20 g raised muscle building 31 to 48% more. The ISSN agrees: spread doses every 3 to 4 hours.
 
-**Forget the 30-minute window.**
-A 2013 meta-analysis pooled 23 studies on muscle growth and 20 on strength. Once other factors were controlled, protein timing made no difference. Total daily protein was the strongest predictor of growth.
+Forget the 30-minute window. A 2013 review of 23 studies on growth and 20 on strength found timing made no difference. Your daily total predicted growth best. A workout's effect on muscle lasts at least 24 hours.
 
-The ISSN adds that the effect of a workout on muscle lasts at least 24 hours.
+> **Do this:** Eat 4 protein meals a day, 3 to 4 hours apart.
 
-So what? Eat 4 protein meals, 3 to 4 hours apart. Training will fall close to 1 of them. That's enough.
+## 5. Top up before bed
 
-## 5. Protein before bed
+In 2012, 16 young men lifted in the evening. 40 g of casein before sleep raised overnight muscle building about 22%. The result was borderline.
 
-In 2012, a Dutch team had 16 young men lift weights in the evening. 30 minutes before sleep, they drank 40 g of casein protein or a drink with no protein.
+In 2015, 44 young men lifted for 12 weeks. Half drank 27.5 g of protein each night. The others got a drink with no calories.
 
-The body digested the protein during sleep. Muscle building overnight ran about 22% higher with it, a borderline result.
+- 1-rep max scores rose 164 kg with protein and 130 kg without.
+- Front-thigh muscle grew 8.4 cm² with protein and 4.8 cm² without.
 
-Would that add up over months? In 2015, the same Maastricht group ran a 12-week lifting program with 44 young men. One group drank 27.5 g of protein every night before bed. The other got a drink with no calories.
+The protein group may have won by eating more in total. Either way, bedtime is an easy slot to reach your daily total.
 
-- 1-rep max strength scores rose 164 kg with protein and 130 kg without.
-- Front-thigh muscle area grew 8.4 cm² with protein and 4.8 cm² without.
+> **Do this:** Add 30 to 40 g of casein (a milk protein) before bed, as the ISSN suggests.
 
-The placebo held no protein. So the protein group may have won by eating more in total.
+> **Fun fact:** In the 2012 study, the men drank their protein at 23:30. Their amino acids rose fast and stayed high all night.
 
-So what? A bedtime serving is an easy way to reach your daily total. The ISSN suggests 30 to 40 g of casein, a milk protein.
-
-> **Fun fact:** In the 2012 study, the men drank their protein at 23:30. Their amino acid levels rose fast and stayed high for the rest of the night.
-
-## 6. Food first, shake second
-
-The ISSN says whole foods can cover your daily needs. A shake is a practical way to fill a gap.
-
-Good sources: eggs, Greek yogurt, chicken, fish, lean beef, tofu, lentils and whey. Read the label for grams per serving.
-
-For endurance athletes, the ISSN puts carbs first. Protein on top may help with muscle damage and recovery. Your runs need both.
-
-[Strength training makes you a faster runner](/letters/strength-training-for-runners), and protein helps those strength sessions pay off.
-
-## Your numbers
+## Your cheat sheet
 
 | Body weight | Daily base (1.6 g/kg) | Long-run day (1.8 g/kg) | Per meal (0.4 g/kg) |
 |---|---|---|---|
@@ -153,9 +122,9 @@ For endurance athletes, the ISSN puts carbs first. Protein on top may help with 
 | 80 kg | 128 g | 144 g | 32 g |
 | 90 kg | 144 g | 162 g | 36 g |
 
-## Try this week
+## Your week to copy
 
-1 day of eating to copy for 7 days. 4 protein meals at 0.4 g per kg each, 4 hours apart.
+Copy this day for 7 days. 4 meals of 0.4 g per kg, 4 hours apart.
 
 | Time | Meal | 70 kg athlete | 80 kg athlete |
 |---|---|---|---|
@@ -169,9 +138,8 @@ On your long-run day, add 30 g of protein before bed. That gives 142 g at 70 kg 
 
 1. Weigh yourself on Monday morning. Multiply by 0.4 for your per-meal target.
 2. Eat 4 protein meals a day, 3 to 4 hours apart.
-3. Add 30 g before bed on your long-run day.
-4. Log your daily total for 7 days. Compare it to 1.6 times your body weight.
+3. Log your daily total for 7 days. Compare it to 1.6 times your body weight.
 
-Racing [your first HYROX](/resources/made-for-you/your-first-hyrox) soon? Pick a date in the [race calendar](/races) and start eating for it now.
+What the science doesn't settle: the long-run number comes from 1 study of 6 men.
 
-Then plan the training this protein feeds with [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week).
+Racing [your first HYROX](/resources/made-for-you/your-first-hyrox) soon? Then plan the training this protein feeds with [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week).
