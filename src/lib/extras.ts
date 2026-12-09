@@ -43,5 +43,6 @@ export function enhanceHtml(html: string): string {
   return html
     .replace(/<blockquote>\s*<p><strong>Fun fact:?<\/strong>:?\s*/g, '<aside class="xfact"><p class="xfact__h">Fun fact</p><p>')
     .replace(/<blockquote>\s*<p><strong>From Diogo:?<\/strong>:?\s*/g, '<aside class="xfact xfact--coach"><p class="xfact__h">From Diogo</p><p>')
+    .replace(/<blockquote>\s*<p><strong>Do this:?<\/strong>:?\s*/g, '<aside class="xfact xfact--do"><p class="xfact__h">Do this</p><p>')
     .replace(/(<aside class="xfact[^"]*">[\s\S]*?)<\/blockquote>/g, "$1</aside>");
 }

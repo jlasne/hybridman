@@ -43,15 +43,22 @@ Example:
 
 very, really, just, actually, basically, many, some, often, quite, unlock, elevate, level up, game changer, journey, ultimate, crucial, essential, moreover, furthermore, in conclusion, let's dive in, here's the thing, did you know, it's not X it's Y, "The secret? Consistency."
 
-## 6. Article shape
+## 6. Article shape (short format, validated Dec 9, 2026)
+
+Goal: a 3 to 4 minute read. 500 to 800 words in the body. Reference letter: content/journal/zone-2-vs-intervals.md.
 
 1. Title with a number or a result.
-2. Opening scene in 2 to 4 short lines, in the reader's week.
-3. "In short" box: 3 to 4 answers someone can quote.
-4. Numbered sections, 1 idea each, with 1 thing to do.
-5. 1 to 2 fun facts.
-6. FAQ: 3 questions people type into Google.
-7. Last line: 1 full sentence that leads to the newsletter.
+2. Opening scene in 3 to 5 short lines, in the reader's week. Say what the reader gets: "Here it is in 4 rules."
+3. "In short" box (frontmatter takeaways): exactly 4 bullets, 1 number each, under 20 words each. The last bullet is the action for this week.
+4. 3 to 5 numbered sections. The H2 is the rule itself, 2 to 6 words ("Make most runs easy").
+5. Each section: 2 to 4 short paragraphs. A study fits in 2 lines: the year, who was tested, the key number. Researcher names stay in Sources.
+6. Each section ends with 1 "Do this" box: `> **Do this:** Capital first letter, 1 action.`
+7. 0 to 1 fun fact.
+8. The end is the payoff, and readers love it. 1 or 2 tables with H2 titles like "Your cheat sheet" (what to do by profile) and "Your week to copy" (a plan or step list).
+9. 1 line on what the science doesn't settle. Then 1 to 2 links to related pages.
+10. FAQ: 3 to 4 questions people type into Google (frontmatter).
+
+Cut: definitions the reader doesn't need, lab details, repeated "So what?" lines, a section that repeats another. Keep every coaching rule and number the letter gives: the letters are the reference for the app's coaching.
 
 ## 6b. Science, in plain words
 
@@ -59,10 +66,10 @@ Training advice leans on peer-reviewed research. Start from docs/science-library
 
 - Every training claim cites a study: author, year, what was tested, what they found.
 - Prefer meta-analyses and reviews over single studies. Name the sample when it is small: "11 athletes".
-- Translate every finding into 1 action: "So what? Leave 6 hours between a lift and a hard run."
+- Translate every finding into 1 action in the section's "Do this" box: "Leave 6 hours between a lift and a hard run."
 - Give the human detail that makes it stick: the year, who was tested, how long.
 - Say what the science does not settle in 1 line, without hedging the rest.
-- The "In short" box holds 4 to 6 takeaways a reader can apply this week, each with a number.
+- The "In short" box holds exactly 4 takeaways a reader can apply this week, each with a number.
 - Sources list: PubMed, PMC or the journal page. The study title and journal, never a blog about it.
 
 ## 7. Self-check before publishing

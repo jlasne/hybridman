@@ -1389,6 +1389,8 @@ html.lenis, html.lenis body { height: auto; }
 .prose .xfact p + p { margin-top: .5em; }
 .prose .xfact--coach { border-color: rgba(36,199,214,.35); background: rgba(36,199,214,.06); }
 .prose .xfact--coach .xfact__h { color: var(--cyan); }
+.prose .xfact--do { margin: 1.4em 0 0; padding: 14px 18px; border: 0; border-left: 3px solid var(--lime); border-radius: 0 12px 12px 0; background: rgba(224,251,172,.06); font-weight: 700; color: var(--white); }
+.prose .xfact--do .xfact__h { font-size: 12px; margin-bottom: 4px; }
 
 /* Internal links: in-text, "Next:" line and related pages */
 .prose a.ilink { color: var(--white); }
