@@ -10,6 +10,5 @@ export default function robots(): MetadataRoute.Robots {
       ...AI_BOTS.map((userAgent) => ({ userAgent, allow: "/", disallow: "/api/" })),
     ],
     sitemap: "https://www.hybridman.app/sitemap.xml",
-    host: "https://www.hybridman.app",
   };
 }

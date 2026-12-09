@@ -15,8 +15,9 @@ export function GET() {
     "",
     "## Key pages",
     `- [Race calendar](${SITE}/races): upcoming HYROX, ATHX and DEKA races in the US and Europe`,
-    `- [Letters and newsletter](${SITE}/letters): 2 free emails a week`,
-    `- [About Diogo](${SITE}/diogo): the coach behind Hybridman`,
+    `- [Letters](${SITE}/letters): every training letter, plus the free newsletter (2 emails a week)`,
+    `- [Guides and tools](${SITE}/resources): free calculators, race comparisons and beginner guides`,
+    "- [About Diogo](https://www.physiquebydiogo.com/#coach): the coach behind Hybridman",
     "",
   ];
   for (const c of CATEGORIES) {
