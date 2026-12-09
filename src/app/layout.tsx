@@ -1,13 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Hanken_Grotesk, Instrument_Serif } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import JsonLd from "@/components/JsonLd";
 import { organizationLd, personLd, websiteLd } from "@/lib/seo";
 
 // Same three families and weights as physiquebydiogo.com
-const display = Archivo({ variable: "--font-archivo", subsets: ["latin"], weight: ["600", "900"] });
-const text = Hanken_Grotesk({ variable: "--font-hanken", subsets: ["latin"], weight: ["400", "700"] });
-const serif = Instrument_Serif({ variable: "--font-instrument", subsets: ["latin"], weight: "400" });
+// Font files live in ./fonts (latin subset from Google Fonts), so builds never depend on a download
+const display = localFont({
+  variable: "--font-archivo",
+  src: [{ path: "./fonts/archivo-600.woff2", weight: "600" }, { path: "./fonts/archivo-900.woff2", weight: "900" }],
+});
+const text = localFont({
+  variable: "--font-hanken",
+  src: [{ path: "./fonts/hanken-400.woff2", weight: "400" }, { path: "./fonts/hanken-700.woff2", weight: "700" }],
+});
+const serif = localFont({ variable: "--font-instrument", src: [{ path: "./fonts/instrument-serif-400.woff2", weight: "400" }] });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.hybridman.app"),
