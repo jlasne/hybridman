@@ -7,11 +7,12 @@ Goal: 1 new article a day on www.hybridman.app, as good as /letters/hybrid-train
 
 1. Run `date` and use today's date for everything below.
 2. Repository: jlasne/hybridman, branch `claude/tender-brown-xjmcek`. Fetch it, check it out and pull. If the repository is missing, attach it and clone it.
-3. Read docs/voice.md, docs/science-library.md and content/journal/hybrid-training-science.md (the reference article).
+3. Read content/PLAN.md (SEO and AEO plan, hard rules, daily routine), docs/voice.md, docs/science-library.md and content/journal/zone-2-vs-intervals.md (the reference letter).
 
 ## 1. Pick the topic
 
-- Open docs/article-backlog.md. Take the first line without "· published:".
+- First: the priority pages in content/PLAN.md section 4 (skip blocked ones). They count as the 1 page of the day.
+- Then: open docs/article-backlog.md. Take the first line without "· published:".
 - Order: the Science section (31 to 36) first, then 1 to 30.
 - If every topic is published: find 10 new topics from Google search suggestions (US), append them under "## Autopilot suggestions" with level and searches, then take the first one.
 - If an article on the same subject already exists in content/journal, take the next topic.
@@ -46,6 +47,8 @@ Goal: 1 new article a day on www.hybridman.app, as good as /letters/hybrid-train
 - `grep -nP '—|–|;'` on the new file finds nothing.
 - None of the words in docs/voice.md section 5.
 - Every sentence 25 words max.
+- `node scripts/check-content.mjs` passes.
+- `npx tsc --noEmit` passes.
 - `npx next build` passes.
 - In the built page: FAQ data present, sources listed, at least 4 internal links.
 If a check fails and you cannot fix it, publish nothing and stop with a short note of what failed.
@@ -57,12 +60,14 @@ If a check fails and you cannot fix it, publish nothing and stop with a short no
 3. Push to `claude/tender-brown-xjmcek`.
 4. Deploy to production with the Vercel tool create_deployment: slug `jeremys-projects-10271e92`, skipAutoDetectionConfirmation `1`, requestBody `{name: "hybridman", project: "hybridman", target: "production", gitSource: {type: "github", org: "jlasne", repo: "hybridman", ref: "claude/tender-brown-xjmcek", sha: <the new commit>}}`.
    If the Vercel tool is not available in your session, skip the deploy and say so in your final 2 lines: "pushed, deploy pending". The next deploy ships every pushed article.
-5. Poll https://www.hybridman.app/letters/<slug> every 10 seconds, up to 5 minutes, until it answers 200 with the title.
-6. End with 2 lines: the title and the live link.
+5. Poll https://www.hybridman.app/letters/<slug> every 10 seconds, up to 5 minutes, until it answers 200 with the title. The site shows a bot check to curl: use Playwright.
+6. Tell IndexNow: `node scripts/indexnow.mjs --days 1`.
+7. End with the short founders' report from content/PLAN.md section 5.
 
 ## Never
 
 - Send a newsletter or any email.
-- Change files outside content/journal, public/covers, docs/article-backlog.md, docs/science-library.md and src/lib/linker.ts (plus the 1 linking line in an older page).
+- Change files outside content/journal, content/resources, content/PLAN.md, public/covers, docs/article-backlog.md, docs/science-library.md, src/lib/races.ts (dates and RACES_CHECKED only) and src/lib/linker.ts (plus the 1 linking line in an older page).
+- Break a hard rule in content/PLAN.md section 1.
 - Force-push or rewrite history.
 - Publish a page that failed a check.

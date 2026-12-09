@@ -6,6 +6,7 @@
 //   - no em dash or en dash in the text
 //   - "best" only inside a question, or in a sentence that reports a study result (has a year or a study word)
 //   - a title with " vs " is a comparison: it carries the year, like "(2026)"
+// Also lists pages not checked in the last 90 days (a warning, not an error).
 // Extra rules for answer pages (frontmatter `format: "answer"`, see content/PLAN.md):
 //   - 3 to 8 sources
 //   - the answer comes first: the body opens with 1 or 2 short paragraphs before any heading or table
@@ -31,6 +32,8 @@ const STUDY = /\b(19|20)\d\d\b|study|studies|review|trial|meta-analysis|athletes
 const sentences = (text) => text.split(/\n+/).flatMap((line) => line.split(/(?<=[.!?])\s+/));
 
 let errors = 0;
+const stale = [];
+const cutoff = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
 for (const file of files) {
   const rel = path.relative(ROOT, file);
   const { data, content } = matter(fs.readFileSync(file, "utf8"));
@@ -40,6 +43,8 @@ for (const file of files) {
   const takeaways = (data.takeaways ?? []).join(" ");
   const prose = [data.title, data.description, takeaways, answers, content].join("\n");
 
+  const checked = String(data.updated ?? data.date ?? "");
+  if (checked < cutoff) stale.push(`${checked}  ${rel}`);
   if (!sources.length) fail("no sources");
   for (const s of sources) if (!/^https:\/\//.test(s.url ?? "")) fail(`source without https URL: ${s.title}`);
   if (/[—–]/.test(prose)) fail("em dash or en dash");
@@ -62,5 +67,6 @@ for (const file of files) {
   }
 }
 
+if (stale.length) console.log(`\nOlder than 90 days, recheck sources, numbers and links (oldest first):\n${stale.sort().join("\n")}`);
 console.log(errors ? `\n${errors} problem(s) in ${files.length} pages.` : `✓ ${files.length} pages pass the content check.`);
 process.exit(errors ? 1 : 0);
