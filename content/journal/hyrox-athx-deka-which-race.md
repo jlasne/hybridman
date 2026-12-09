@@ -41,7 +41,7 @@ HYROX, ATHX and DEKA all mix running with strength work. Each one tests a differ
 
 ## HYROX: 8 km of running, 8 stations
 
-You run 1 km, then you do 1 station. You repeat that 8 times.
+You run 1 km, then you do 1 station. You repeat that 8 times. Never heard of it before? Start with [what is HYROX, in 5 minutes](/letters/what-is-hyrox).
 
 The 8 stations, in race order:
 

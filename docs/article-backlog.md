@@ -8,7 +8,7 @@ Built from Google search suggestions (US, 2026-12-03). Keyword tools with volume
 Each topic: working title · level · searches it answers.
 
 ## New to hybrid
-1. What is HYROX? The race explained in 5 minutes · New to hybrid · "hyrox what is the workout", "hyrox what is the course"
+1. What is HYROX? The race explained in 5 minutes · New to hybrid · "hyrox what is the workout", "hyrox what is the course" · published: /letters/what-is-hyrox
 2. What is hybrid training, and who is it for? · New to hybrid · "hybrid training meaning", "hybrid athlete meaning"
 3. What is a good HYROX time? Averages by age and gender · All levels · "hyrox average time by age", "hyrox what is a good time"
 4. HYROX vs CrossFit: which one fits you · New to hybrid · "hyrox vs crossfit"
