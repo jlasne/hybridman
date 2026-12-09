@@ -10,6 +10,9 @@ import { BLOCK_LEN, META, PHASE_LABEL, deloadWeek, enduranceRun, plannedExercise
 import type { Mode, Profile, RaceKind, Target, TargetKind, TargetWeeks } from './types'
 
 export const TARGET_WEEKS: TargetWeeks[] = [10, 15, 20]
+/** The length a target gets at sign-up: onboarding asks no date (founder, Dec 9, 2026), so a first target runs one
+ *  10-week block and ends on its deload. */
+export const TARGET_DEFAULT_WEEKS: TargetWeeks = 10
 
 /** The 4 rows of the Target step, by goal. Hybrid: Lift heavier, Run faster (5 km), Run longer, Lose fat.
  *  Strength only: Lift heavier, Build muscle, Lose fat, Stay consistent. */

@@ -14,7 +14,7 @@ import { META, sessionsFor, weekPlan } from '../engine/plan'
 import { RACE_LABEL, RACE_TRAINS } from '../engine/coach'
 import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup } from '../data/exercises'
 import { APP_STORE, SOURCE_LABEL, inferExperience, sourceAsk, loadProjection, sourceSave, weeklyTime, weeksAway, type LoadProjection, type SourcePick } from '../engine/onboarding'
-import { anchorOf, makeTarget, targetChoices, targetEffect, targetKinds } from '../engine/target'
+import { anchorOf, TARGET_DEFAULT_WEEKS, makeTarget, targetEffect, targetKinds } from '../engine/target'
 import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, TargetKind, TargetWeeks } from '../engine/types'
 import { LB_PER_KG, cmToIn, defaultUnits, inToCm, kgToLb, lbToKg, presetUnits, systemOf, withUnit, type AllUnits, type UnitDim } from '../engine/units'
 import { UnitChip } from '../ui/UnitChip'
@@ -274,7 +274,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       onClose={() => { if (locked()) return; haptic.tap(); setRaceFam(null); setRaceKind(null); setRaceDate(''); setNoDate(false) }}
       onNext={cta(next)} />; break
     case 'target': body_ = <TargetStep {...common} p={draft} kind={tKind} weeks={tWeeks} today={today} startDate={startDate}
-      onKind={(x) => { if (locked()) return; haptic.pick(); setTKind(x); setDropT(null) }} onWeeks={(w) => { haptic.pick(); setTWeeks(w) }} onNext={cta(next)} />; break
+      onKind={(x) => { if (locked()) return; haptic.pick(); setTKind(x); setTWeeks(TARGET_DEFAULT_WEEKS); setDropT(null) }} onWeeks={(w) => { haptic.pick(); setTWeeks(w) }} onNext={cta(next)} />; break
     case 'graph': body_ = <GraphStep {...common} p={draft} today={today} onNext={cta(next)} />; break
     case 'sex': body_ = (
       <Frame {...common} title={<>Your <em>sex</em>?</>}>
@@ -686,19 +686,16 @@ function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picke
 const TARGET_ICON: Record<TargetKind, IconName> = { heavier: 'lift', faster: 'bolt', longer: 'run', muscle: 'fist', fat: 'flame', consistent: 'calendar' }
 const TARGET_ROW: Record<TargetKind, string> = { heavier: 'Lift heavier', faster: 'Run faster (5K)', longer: 'Run longer', muscle: 'Build muscle', fat: 'Lose fat', consistent: 'Stay consistent' }
 
-function TargetStep({ leaving, dir, p, kind, weeks, today, startDate, onKind, onWeeks, onNext }: Common & {
+function TargetStep({ leaving, dir, p, kind, weeks, today, onKind, onNext }: Common & {
   p: Profile; kind: TargetKind | null; weeks: TargetWeeks | null; today: Date; startDate: string
   onKind: (k: TargetKind) => void; onWeeks: (w: TargetWeeks) => void; onNext: () => void
 }) {
   const kinds = targetKinds(p.mode)
-  const choices = useMemo(() => targetChoices(startDate, today), [startDate, today])
   const eff = useMemo(() => (kind ? targetEffect(p, kind, today) : null), [p, kind, today])
   const valid = !!kind && !!weeks
-  const chips = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLDivElement>(null)
   useEffect(() => { if (kind) moreRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' }) }, [kind])
-  const end = choices.find((c) => c.weeks === weeks)
-  const cont = () => { if (valid) { onNext(); return } haptic.warn(); nudge(chips.current) }
+  const cont = () => { if (valid) onNext() }
   return (
     <Frame leaving={leaving} dir={dir} title={<>What’s your <em>target</em>?</>}
       foot={kind ? <button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={cont}>Continue</button> : null}>
@@ -714,15 +711,7 @@ function TargetStep({ leaving, dir, p, kind, weeks, today, startDate, onKind, on
               </button>
               {on && (
                 <div ref={moreRef} className="more">
-                  <span className="lbl">By when?</span>
-                  <div ref={chips} className="obx-weeks" role="radiogroup" aria-label="By when?">
-                    {choices.map((c) => (
-                      <button key={c.weeks} role="radio" aria-checked={weeks === c.weeks} className={`wk ${weeks === c.weeks ? 'on' : ''}`} onClick={() => onWeeks(c.weeks)}>
-                        <span className="n">{c.weeks} weeks</span><span className="dt">{c.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {eff && <p className="obx-note">{eff.line}{end ? <> Week <b>{end.week + 1}</b> is a deload, so you test fresh.</> : null}</p>}
+                  {eff && <p className="obx-note">{eff.line}</p>}
                 </div>
               )}
             </div>
@@ -737,7 +726,7 @@ function TargetStep({ leaving, dir, p, kind, weeks, today, startDate, onKind, on
 function GraphStep({ leaving, dir, p, today, onNext }: Common & { p: Profile; today: Date; onNext: () => void }) {
   const lp = useMemo(() => loadProjection(p, [], today), [p, today])
   const a = lp.anchor
-  const head = a ? `${a.label} · ${a.kind === 'target' ? 'by ' : ''}${fmtDay(a.date)}` : p.plannedRace ? `${RACE_LABEL[p.plannedRace]} · No date yet` : null
+  const head = a ? (a.kind === 'target' ? a.label : `${a.label} · ${fmtDay(a.date)}`) : p.plannedRace ? `${RACE_LABEL[p.plannedRace]} · No date yet` : null
   return (
     <Frame leaving={leaving} dir={dir} className="obx-graph" title={<>Your <em>next</em> {lp.horizon} weeks</>}
       foot={<button className="obx-btn" onClick={onNext}>Continue</button>}>
