@@ -52,7 +52,7 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
       <Interactions />
       <JsonLd data={[
         articleLd({ path, title: post.title, description: post.description, date: post.date, image: post.cover, section: post.category, extras: x }),
-        breadcrumbLd([{ name: "Home", path: "/" }, { name: "Letters", path: "/letters" }, { name: post.title, path }]),
+        breadcrumbLd([{ name: "Letters", path: "/letters" }, { name: post.title, path }]),
         faqLd(x.faq),
       ]} />
       <SiteHeader base="/" />

@@ -9,9 +9,11 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import { getPosts } from "@/lib/journal";
 import { getResource, type ResourceMeta } from "@/lib/resources";
+import JsonLd from "@/components/JsonLd";
+import { breadcrumbLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: { absolute: "Hybridman letters: HYROX and hybrid training, backed by science" },
+  title: "HYROX and hybrid training letters, backed by science",
   description:
     "1 letter a day on HYROX and hybrid training, built on official race data and peer-reviewed studies. Get the best 2 in your inbox each week. Free.",
   alternates: { canonical: "/letters" },
@@ -38,6 +40,7 @@ export default function LettersIndex() {
   return (
     <>
       <Interactions />
+      <JsonLd data={breadcrumbLd([{ name: "Letters", path: "/letters" }])} />
       <SiteHeader base="/" />
       <main id="main" className="jpage">
         <section className="lhero" id="newsletter" aria-labelledby="lhero-title">

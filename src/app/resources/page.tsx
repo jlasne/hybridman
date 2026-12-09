@@ -7,6 +7,8 @@ import SiteHeader from "@/components/SiteHeader";
 import PageFaq from "@/components/PageFaq";
 import SplitsBand from "@/components/SplitsBand";
 import { CATEGORIES, getResources } from "@/lib/resources";
+import JsonLd from "@/components/JsonLd";
+import { breadcrumbLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Guides and free tools for HYROX and hybrid racing",
@@ -30,6 +32,7 @@ export default function ResourcesHub() {
   return (
     <>
       <Interactions />
+      <JsonLd data={breadcrumbLd([{ name: "Home", path: "/letters" }, { name: "Guides & tools", path: "/resources" }])} />
       <SiteHeader base="/" />
       <main id="main">
         <section className="phead">

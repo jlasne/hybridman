@@ -55,7 +55,7 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
       <Interactions />
       <JsonLd data={[
         articleLd({ path, title: r.title, description: r.description, date: r.updated, section: cat.name, extras: x }),
-        breadcrumbLd([{ name: "Home", path: "/" }, { name: "Guides & tools", path: "/resources" }, { name: cat.name, path: `/resources/${cat.slug}` }, { name: r.title, path }]),
+        breadcrumbLd([{ name: "Home", path: "/letters" }, { name: "Guides & tools", path: "/resources" }, { name: cat.name, path: `/resources/${cat.slug}` }, { name: r.title, path }]),
         faqLd(x.faq),
         toolLd,
       ]} />

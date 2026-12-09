@@ -7,6 +7,8 @@ import SiteFooter from "@/components/SiteFooter";
 import SiteHeader from "@/components/SiteHeader";
 import SplitsBand from "@/components/SplitsBand";
 import { CATEGORIES, categoryBySlug, getResources } from "@/lib/resources";
+import JsonLd from "@/components/JsonLd";
+import { breadcrumbLd } from "@/lib/seo";
 
 type Params = { category: string };
 
@@ -31,6 +33,7 @@ export default async function CategoryPage({ params }: { params: Promise<Params>
   return (
     <>
       <Interactions />
+      <JsonLd data={breadcrumbLd([{ name: "Home", path: "/letters" }, { name: "Guides & tools", path: "/resources" }, { name: cat.name, path: `/resources/${cat.slug}` }])} />
       <SiteHeader base="/" />
       <main id="main">
         <section className="phead phead--sm">
