@@ -94,7 +94,7 @@ In 2013, 24 trained men drank 80 g of whey over 12 hours after lifting. They spl
 
 The 4 doses of 20 g raised muscle building 31 to 48% more. The ISSN agrees: spread doses every 3 to 4 hours.
 
-Forget the 30-minute window. A 2013 review of 23 studies on growth and 20 on strength found timing made no difference. Your daily total predicted growth best. A workout's effect on muscle lasts at least 24 hours.
+Forget the 30-minute window. A 2013 review of 23 studies on growth and 20 on strength found timing made no difference. Your daily total was the strongest predictor of growth. A workout's effect on muscle lasts at least 24 hours.
 
 > **Do this:** Eat 4 protein meals a day, 3 to 4 hours apart.
 

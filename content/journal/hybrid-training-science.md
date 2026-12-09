@@ -76,7 +76,7 @@ So the dose matters more than the sport. Easy runs build your engine at the lowe
 
 ## 3. Space your sessions 6 hours apart
 
-In 2016, 58 rugby players trained in groups for 7 weeks. Back-to-back sessions gave the smallest gains. 24 hours between them gave the best gains in strength and aerobic fitness.
+In 2016, 58 rugby players trained in groups for 7 weeks. Back-to-back sessions gave the smallest gains. 24 hours between them gave the biggest gains in strength and aerobic fitness.
 
 Same session? Lift first if leg strength is your priority. A 2018 meta-analysis found 6.9% more lower-body strength gains with that order. Another found 4 kg more on the 1-rep max.
 

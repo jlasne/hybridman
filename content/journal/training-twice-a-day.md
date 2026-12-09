@@ -10,12 +10,12 @@ reviewedBy: null
 keywords: ["training twice a day", "sleep and muscle recovery", "two a day workouts", "sleep and recovery", "how much sleep for muscle recovery", "napping for athletes"]
 takeaways:
   - "1 night without sleep cut muscle building by 18% in 13 healthy young adults."
-  - "Sleep loss cut performance by 7.56% across 69 studies. Morning sessions held up best."
-  - "Leave at least 6 hours between 2 sessions on the same day. 24 hours gave the best gains."
+  - "Sleep loss cut performance by 7.56% across 69 studies. Morning sessions dropped the least."
+  - "Leave at least 6 hours between 2 sessions on the same day. 24 hours gave the biggest gains."
   - "This week: 8 hours in bed every night and 11 hours between your 2 sessions."
 faq:
   - q: "Is it OK to train twice a day?"
-    a: "Yes, if you space the sessions and sleep enough. Leave at least 6 hours between them. A 2016 study of 58 rugby players found 6 hours beat 0 hours, and 24 hours did best."
+    a: "Yes, if you space the sessions and sleep enough. Leave at least 6 hours between them. A 2016 study of 58 rugby players found 6 hours beat 0 hours, and 24 hours gave the biggest gains."
   - q: "How much sleep do you need for muscle recovery?"
     a: "There is no single number for everyone. A 2021 expert consensus calls less than 7 hours a night short sleep. It suggests you match sleep to your own needs. 1 night without sleep cut muscle building by 18% in a 2021 study."
   - q: "Does lack of sleep kill gains?"
@@ -84,7 +84,7 @@ Short nights in a row hit big lifts first. A 2018 review of 17 studies found the
 
 ## 3. Space sessions 6 hours apart
 
-A 2016 study split 58 rugby players into 3 groups. Each did strength and endurance work 0 hours, 6 hours or 24 hours apart. 0 hours gave the smallest gains. 24 hours did best.
+A 2016 study split 58 rugby players into 3 groups. Each did strength and endurance work 0 hours, 6 hours or 24 hours apart. 0 hours gave the smallest gains. 24 hours gave the biggest gains.
 
 A 2022 review of 43 studies agrees. Sessions 3 hours or more apart showed no significant loss of explosive strength.
 
