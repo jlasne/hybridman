@@ -1,8 +1,9 @@
 ---
-title: "HYROX Open vs Pro: weights, differences and when to move up"
-description: "Same runs, same stations, heavier loads. The Open and Pro weights side by side, what Pro tests, and 3 signs you're ready to move up."
-updated: "2026-12-03"
-order: 2
+title: "HYROX Open vs Pro: which division should I race? (2026)"
+description: "Race Open first to get a baseline time. Move to Pro when your sleds are a steady walk and your wall balls go in sets of 15 or more."
+updated: "2026-12-09"
+order: 3
+format: "answer"
 level: "Intermediate"
 next: "/resources/tools/hyrox-pace-calculator"
 keywords: ["hyrox pro vs open", "hyrox pro weights", "hyrox pro women weights", "hyrox pro men weights", "hyrox open weights"]
@@ -23,11 +24,13 @@ sources:
     url: "https://hyrox.com/the-fitness-race/"
   - title: "HYROX rulebook"
     url: "https://hyrox.com/rulebook/"
+  - title: "Brandt et al. 2025. Acute physiological responses and performance determinants in HYROX. Frontiers in Physiology"
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/"
 ---
 
-Same 8 km. Same 8 stations. 50 kg more on the sled.
+Race Open first. It gives you a baseline time.
 
-That's Pro. Here are the loads side by side, and how to know you're ready.
+Move to Pro when your sleds are a steady walk and your wall balls go in sets of 15 or more.
 
 | Station | Women Open | Men Open | Women Pro | Men Pro |
 |---|---|---|---|---|
@@ -39,11 +42,23 @@ That's Pro. Here are the loads side by side, and how to know you're ready.
 
 The 8 km of running, the SkiErg, the row and the burpee broad jumps stay the same. Every station is explained in [the 8 HYROX stations](/resources/stations/the-8-hyrox-stations). All loads in lb: [HYROX weights by division](/resources/tools/hyrox-weights).
 
-## What Pro tests
+## What each division does better
 
-Heavier sleds slow your push and pull. The extra load then follows you into the next 1 km run.
+The official HYROX site calls Pro the division for the experienced racer, with heavier weights for a harder test.
 
-Pro rewards strength you can keep using while tired.
+- **Open does better:** a first race, a baseline time and a clear view of the stations that cost you most.
+- **Pro does better:** a harder strength test. Heavier sleds slow your push and pull, and the load follows you into the next 1 km run.
+
+Running still decides most of your time in both. In the first HYROX study (2025, 11 Open athletes), the runs took 51 of 87 minutes. The sled push took about 2 minutes.
+
+## Your decision table
+
+| If you... | Then race |
+|---|---|
+| Have never raced HYROX | Open |
+| Stop on the sled push or pull | Open, and train the sleds |
+| Walk the sleds steadily and do wall balls in sets of 15 or more | Pro |
+| Want a harder test more than a faster time | Pro |
 
 > **Fun fact:** Women Pro and Men Open race with the same loads on every weighted station. Only the wall ball target changes: 2.70 m for women, 3.00 m for men.
 
