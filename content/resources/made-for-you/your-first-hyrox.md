@@ -1,8 +1,9 @@
 ---
-title: "Your first HYROX: a 12-week plan and 5 race-day mistakes"
-description: "What to expect on race day, what to train in the 12 weeks before, and the 5 mistakes first-timers make. Written for beginners."
-updated: "2026-12-03"
+title: "How should a beginner train for HYROX? A 12-week plan"
+description: "Train for 12 weeks: 4 weeks of easy running and full-body lifting, 6 weeks of race prep, then 2 weeks of taper. Over 98% of HYROX starters finish."
+updated: "2026-12-09"
 order: 1
+format: "answer"
 level: "New to hybrid"
 next: "/resources/stations/the-8-hyrox-stations"
 keywords: ["hyrox for beginners", "how to train for hyrox as a beginner", "first hyrox", "hyrox training plan", "hyrox time limit"]
@@ -25,13 +26,24 @@ sources:
     url: "https://hyrox.com/the-history/"
   - title: "HYROX: The fitness race (format and tips)"
     url: "https://hyrox.com/the-fitness-race/"
+  - title: "Brandt et al. 2025. Acute physiological responses and performance determinants in HYROX. Frontiers in Physiology"
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/"
 ---
 
-You clicked "register". Now a little voice asks: can I finish this?
+Train for 12 weeks: 4 weeks of easy running and full-body lifting, 6 weeks of race prep, then 2 weeks of taper.
 
-Here's the answer in numbers. Over 98% of HYROX starters finish, per HYROX. There's no time limit and no qualification. With 12 weeks of steady training, you'll be one of them.
+HYROX says over 98% of starters finish. There's no time limit and no qualification.
 
-Your first HYROX is 8 km of running and [8 stations](/resources/stations/the-8-hyrox-stations), back to back. This page gives you the plan.
+| If you... | Start here |
+|---|---|
+| Lift more than you run | [Running for lifters](/resources/made-for-you/lifters-new-to-running), then this plan |
+| Run more than you lift | This plan. Start the sleds light and add weight every 2 weeks. |
+| Have less than 12 weeks | Skip to race prep. Keep the 2-week taper. |
+| Train both already | This plan as written |
+
+Your first HYROX is 8 km of running and [8 stations](/resources/stations/the-8-hyrox-stations), back to back.
+
+Running is the biggest part. In the first HYROX study (2025, 11 recreational athletes), the runs took 51 of 87 minutes. Faster athletes did more endurance training.
 
 ## Your 12 weeks
 
