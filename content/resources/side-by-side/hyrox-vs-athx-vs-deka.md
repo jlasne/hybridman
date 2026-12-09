@@ -30,10 +30,6 @@ sources:
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/"
 ---
 
-Run more than you lift? Pick HYROX or DEKA FIT.
-
-Lift more than you run? Pick DEKA STRONG or DEKA MILE. Train both evenly? ATHX fits.
-
 | | HYROX | DEKA FIT | DEKA MILE | DEKA STRONG | ATHX |
 |---|---|---|---|---|---|
 | Running | 8 × 1 km | 10 × 500 m | 10 × 160 m | None | Endurance zone |

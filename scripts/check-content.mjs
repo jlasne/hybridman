@@ -9,7 +9,7 @@
 // Also lists pages not checked in the last 90 days (a warning, not an error).
 // Extra rules for answer pages (frontmatter `format: "answer"`, see content/PLAN.md):
 //   - 3 to 8 sources
-//   - the answer comes first: the body opens with 1 or 2 short paragraphs before any heading or table
+//   - the answer comes first: the description (shown right under the H1) is the answer, 2 sentences max
 //   - a table (comparison or decision) in the body
 //   - a description of 2 sentences max
 import fs from "node:fs";
@@ -59,11 +59,9 @@ for (const file of files) {
 
   if (data.format === "answer") {
     if (sources.length < 3 || sources.length > 8) fail(`answer page needs 3 to 8 sources, has ${sources.length}`);
-    const lead = content.trim().split(/\n(?=#|\|)/)[0].trim();
-    const leadParas = lead.split(/\n\s*\n/).filter(Boolean);
-    if (!lead || leadParas.length > 2 || lead.split(/\s+/).length > 70) fail("answer missing: open with the answer in 2 short paragraphs, before any heading or table");
+    if (!String(data.description ?? "").trim()) fail("answer missing: the description is the answer, shown under the H1");
     if (!/^\|.*\|\s*$/m.test(content)) fail("answer page needs a comparison or decision table");
-    if (sentences(String(data.description ?? "")).length > 2) fail("description over 2 sentences");
+    if (sentences(String(data.description ?? "")).length > 2) fail("answer (description) over 2 sentences");
   }
 }
 

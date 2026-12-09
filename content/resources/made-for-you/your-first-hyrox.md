@@ -30,16 +30,14 @@ sources:
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/"
 ---
 
-Train for 12 weeks: 4 weeks of easy running and full-body lifting, 6 weeks of race prep, then 2 weeks of taper.
-
-HYROX says over 98% of starters finish. There's no time limit and no qualification.
-
 | If you... | Start here |
 |---|---|
 | Lift more than you run | [Running for lifters](/resources/made-for-you/lifters-new-to-running), then this plan |
 | Run more than you lift | This plan. Start the sleds light and add weight every 2 weeks. |
 | Have less than 12 weeks | Skip to race prep. Keep the 2-week taper. |
 | Train both already | This plan as written |
+
+HYROX says over 98% of starters finish. There's no time limit and no qualification.
 
 Your first HYROX is 8 km of running and [8 stations](/resources/stations/the-8-hyrox-stations), back to back.
 

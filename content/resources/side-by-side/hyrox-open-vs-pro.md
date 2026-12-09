@@ -28,10 +28,6 @@ sources:
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/"
 ---
 
-Race Open first. It gives you a baseline time.
-
-Move to Pro when your sleds are a steady walk and your wall balls go in sets of 15 or more.
-
 | Station | Women Open | Men Open | Women Pro | Men Pro |
 |---|---|---|---|---|
 | Sled push, 50 m | 102 kg | 152 kg | 152 kg | 202 kg |

@@ -34,10 +34,6 @@ sources:
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC7277742/"
 ---
 
-Pick HYROX if you run and want a fixed course you can train for.
-
-Pick the CrossFit Open if you love gym skills and want to compete from your own gym.
-
 ## Side by side
 
 | | HYROX | CrossFit Open |

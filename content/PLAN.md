@@ -20,7 +20,7 @@ Every new page uses it. An older page moves to it each time it is touched. Mark 
 
 1. **Check first.** Search content/ for a page that already answers the question. If one does, improve it.
 2. **Title = the exact question** people type, when the search is a question. Comparisons carry the year: "(2026)".
-3. **The answer in 2 lines at the top.** The description holds the same answer, 2 sentences max.
+3. **The answer in 2 lines at the top.** The description is the answer: 2 sentences max, shown right under the H1. The text does not repeat it.
 4. **Then a table.** A comparison table when the page compares. Otherwise a decision table ("If you... / Then...").
 5. **Say what the other option does better**, honestly, in its own section.
 6. **3 to 5 sources** (up to 8 on a long page):
