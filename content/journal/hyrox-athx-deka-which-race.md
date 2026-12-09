@@ -104,6 +104,6 @@ Your goal for race 1: cross the line and learn your numbers. Race 2 is where you
 | Lift more than you run | DEKA STRONG or DEKA MILE |
 | Train both | Any of the 3. Pick the date that gives you 12 weeks to prepare. |
 
-All 3 races side by side: [HYROX vs ATHX vs DEKA](/resources/side-by-side/hyrox-vs-athx-vs-deka).
+All 3 races side by side: [HYROX vs ATHX vs DEKA](/resources/side-by-side/hyrox-vs-athx-vs-deka). Coming from CrossFit? Read [HYROX vs CrossFit](/resources/side-by-side/hyrox-vs-crossfit).
 
 Find a date in the [Hybridman race calendar](/races). It lists HYROX, ATHX and DEKA races in the US and Europe for the next 6 months. Then follow [your first HYROX, week by week](/resources/made-for-you/your-first-hyrox). The [race countdown](/resources/tools/race-countdown) shows the weeks you have left.
