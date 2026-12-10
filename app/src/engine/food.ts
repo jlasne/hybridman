@@ -26,6 +26,7 @@ export interface FoodEntry {
   proteinG: number
   carbsG?: number
   fatG?: number
+  fiberG?: number // v1.9: from the food list's fiber per 100 g
 }
 /** What one tap re-adds: the entry without its id and time. */
 export type FoodTemplate = Omit<FoodEntry, 'id' | 'at'>
@@ -40,7 +41,7 @@ export interface StoredWeighIn extends WeighIn { plan?: number; maint?: number }
 export interface OffProduct { code: string; name: string; brand?: string; kcal: number; protein: number; carbs?: number; fat?: number; serving?: [string, number] }
 
 /** One food of the offline list (public/data/foods.json). Per 100 g. rank: position in the file, most reported first. */
-export interface FoodItem { code: number; name: string; words: string; kcal: number; protein: number; carbs: number; fat: number; portions: [string, number][]; rank: number }
+export interface FoodItem { code: number; name: string; words: string; kcal: number; protein: number; carbs: number; fat: number; portions: [string, number][]; rank: number; fiber?: number }
 
 // ---------- Small helpers ----------
 const r1 = (x: number) => Math.round(x * 10) / 10
@@ -212,7 +213,7 @@ export const favoriteFoods = (n: NutritionData | undefined): UsualRow[] =>
 export const isFavorite = (n: NutritionData | undefined, key: string) => !!n?.foodMem?.[key]?.fav
 
 // ---------- The offline food list ----------
-type RawFood = [number, string, string, number, number, number, number, [string, number][]]
+type RawFood = [number, string, string, number, number, number, number, [string, number][], number?]
 let foodsPromise: Promise<FoodItem[]> | null = null
 /** The food list, fetched once on the first search (never at launch). Offline: it ships inside the app. */
 export function loadFoods(base = '/'): Promise<FoodItem[]> {
@@ -224,7 +225,7 @@ export function loadFoods(base = '/'): Promise<FoodItem[]> {
   }
   return foodsPromise
 }
-export const parseFoods = (rows: RawFood[]): FoodItem[] => rows.map((r, i) => ({ code: r[0], name: r[1], words: r[2], kcal: r[3], protein: r[4], carbs: r[5], fat: r[6], portions: r[7], rank: i }))
+export const parseFoods = (rows: RawFood[]): FoodItem[] => rows.map((r, i) => ({ code: r[0], name: r[1], words: r[2], kcal: r[3], protein: r[4], carbs: r[5], fat: r[6], portions: r[7], rank: i, fiber: r[8] ?? 0 }))
 
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9%]+/g, ' ').trim()
 /** "eggs" finds "egg", "berries" finds "berry": a light plural fold, on both sides. */
@@ -265,17 +266,17 @@ export function portionsOf(f: Pick<FoodItem, 'portions'>): Portion[] {
 /** A portion chip: "1 large breast, 135 g"; a portion already in grams stays as it is. */
 export const portionChip = (x: Portion) => (/\d\s?g\b/.test(x.label) ? x.label : `${x.label}, ${Math.round(x.grams) || 'under 1'} g`)
 /** One entry's numbers: per 100 g x grams x qty. kcal whole, grams to 0.1. */
-export function entryFrom(f: Pick<FoodItem, 'name' | 'kcal' | 'protein' | 'carbs' | 'fat'> & { code?: number | string }, source: FoodSource, portion: Portion, qty: number): FoodTemplate {
+export function entryFrom(f: Pick<FoodItem, 'name' | 'kcal' | 'protein' | 'carbs' | 'fat'> & { code?: number | string; fiber?: number }, source: FoodSource, portion: Portion, qty: number): FoodTemplate {
   const k = (portion.grams / 100) * qty
   return {
     source, ...(f.code != null ? { ref: String(f.code) } : {}), name: f.name, portion: portion.label, grams: r1(portion.grams), qty,
-    kcal: Math.round(f.kcal * k), proteinG: r1(f.protein * k), carbsG: r1(f.carbs * k), fatG: r1(f.fat * k),
+    kcal: Math.round(f.kcal * k), proteinG: r1(f.protein * k), carbsG: r1(f.carbs * k), fatG: r1(f.fat * k), ...(f.fiber != null ? { fiberG: r1(f.fiber * k) } : {}),
   }
 }
 /** The same food at another quantity: numbers scale from the remembered portion. */
 export function withQty(t: FoodTemplate, qty: number): FoodTemplate {
   const k = qty / (t.qty || 1)
-  return { ...t, qty, kcal: Math.round(t.kcal * k), proteinG: r1(t.proteinG * k), ...(t.carbsG != null ? { carbsG: r1(t.carbsG * k) } : {}), ...(t.fatG != null ? { fatG: r1(t.fatG * k) } : {}) }
+  return { ...t, qty, kcal: Math.round(t.kcal * k), proteinG: r1(t.proteinG * k), ...(t.carbsG != null ? { carbsG: r1(t.carbsG * k) } : {}), ...(t.fatG != null ? { fatG: r1(t.fatG * k) } : {}), ...(t.fiberG != null ? { fiberG: r1(t.fiberG * k) } : {}) }
 }
 /** "1 fillet", "2 cups", "1.5 x 100 g": the portion with its quantity, for a row. */
 export function qtyLabel(t: Pick<FoodTemplate, 'portion' | 'qty'>): string {

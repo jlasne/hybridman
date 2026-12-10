@@ -457,4 +457,16 @@
 .fz .full2{width:100%;height:46px;border-radius:13px;background:var(--lime);color:#000;font-weight:800}
 .fz .full2:disabled{opacity:.35}
 .fz .vd .pg:not(.warn) .g-fill{background:linear-gradient(90deg,rgba(224,251,172,.15),var(--lime))}
-.fz .vd .pg:not(.warn) .g-dot{background:var(--lime)}
+.fz .vd .pg:not(.warn) .g-dot{background:var(--lime)}/* Web preview only: the prototype's state chips */
+.fz .demo{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:7px 9px;margin-bottom:14px;border-radius:12px;border:1px dashed rgba(255,255,255,.16);font-size:12px;color:var(--muted)}
+.fz .demo b{color:var(--ink2);margin-right:2px}
+.fz .demo button{padding:5px 9px;border-radius:999px;background:var(--card2);font-size:12px;font-weight:700;color:var(--ink2)}
+.fz .demo button.on{background:var(--lime);color:#000}
+.fz .dlab{margin-left:4px}
+/* App-wide .li, .seg, .link and .tile rules mean other things: undo what they add here */
+.fz .li{position:static;gap:0;min-height:0;padding:0;width:auto;align-items:stretch}
+.fz .seg{box-shadow:none;border:0}
+.fz .seg button{height:auto;line-height:1.2;white-space:nowrap}
+.fz .seg button.on{box-shadow:none}
+.fz .link{text-decoration:none;background:none;border:0}
+.fz .tile{display:block;box-shadow:none;min-width:0}

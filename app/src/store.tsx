@@ -222,7 +222,7 @@ function demoFuel(s0: AppState, start: string, today: Date): Pick<AppState, 'pro
   const foodLog: FoodEntry[] = []
   const meal = (date: string, [hm, name, share]: [string, string, number], dayK: number, dayP: number) => {
     const k = Math.round((dayK * share) / 10) * 10, p = Math.round(dayP * share), f = Math.round((k * (0.25 + rnd() * 0.1)) / 9)
-    foodLog.push({ id: `demo-${date}-${hm}`, at: `${date}T${hm}`, source: 'quick', ref: name, name, portion: '1 meal', qty: 1, kcal: k, proteinG: p, fatG: f, carbsG: Math.max(0, Math.round((k - p * 4 - f * 9) / 4)) })
+    foodLog.push({ id: `demo-${date}-${hm}`, at: `${date}T${hm}`, source: 'quick', ref: name, name, portion: '1 meal', qty: 1, kcal: k, proteinG: p, fatG: f, carbsG: Math.max(0, Math.round((k - p * 4 - f * 9) / 4)), fiberG: Math.round(k / 90) })
   }
   for (let i = 13; i >= 1; i--) {
     const date = iso(addDays(today, -i))
@@ -231,10 +231,10 @@ function demoFuel(s0: AppState, start: string, today: Date): Pick<AppState, 'pro
     for (const m of DEMO_MEALS[i % DEMO_MEALS.length]) meal(date, m, dayK, dayP)
   }
   // Today: weighed foods (per 100 g, USDA), so Edit's - and + work on them
-  const gram = (hm: string, xs: [string, number, number, number, number, number][]) => xs.forEach(([name, g, k, p, c, f], j) =>
-    foodLog.push({ id: `demo-${t}-${hm}-${j}`, at: `${t}T${hm}`, ...entryFrom({ name, kcal: k, protein: p, carbs: c, fat: f }, 'fndds', { label: `${g} g`, grams: g }, 1) }))
+  const gram = (hm: string, xs: [string, number, number, number, number, number, number][]) => xs.forEach(([name, g, k, p, c, f, fiber], j) =>
+    foodLog.push({ id: `demo-${t}-${hm}-${j}`, at: `${t}T${hm}`, ...entryFrom({ name, kcal: k, protein: p, carbs: c, fat: f, fiber }, 'fndds', { label: `${g} g`, grams: g }, 1) }))
   const h = new Date().getHours()
-  if (h >= 8) gram('07:40', [['Oats, dry', 60, 379, 13, 68, 6.5], ['Milk, semi-skimmed', 250, 50, 3.4, 4.8, 1.8], ['Banana', 120, 89, 1.1, 22.8, 0.3], ['Peanut butter', 16, 588, 25, 20, 50]])
-  if (h >= 13) gram('12:30', [['Chicken breast, grilled', 180, 165, 31, 0, 3.6], ['Rice, white, cooked', 150, 130, 2.7, 28, 0.3], ['Broccoli, steamed', 100, 35, 2.4, 7.2, 0.4]])
+  if (h >= 8) gram('07:40', [['Oats, dry', 60, 379, 13, 68, 6.5, 10], ['Milk, semi-skimmed', 250, 50, 3.4, 4.8, 1.8, 0], ['Banana', 120, 89, 1.1, 22.8, 0.3, 2.6], ['Peanut butter', 16, 588, 25, 20, 50, 6]])
+  if (h >= 13) gram('12:30', [['Chicken breast, grilled', 180, 165, 31, 0, 3.6, 0], ['Rice, white, cooked', 150, 130, 2.7, 28, 0.3, 0.4], ['Broccoli, steamed', 100, 35, 2.4, 7.2, 0.4, 3.3]])
   return { profile: st.profile, logs: s0.logs, entries: s0.entries, nutrition: { ...nutrition, foodLog } }
 }

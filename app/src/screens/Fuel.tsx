@@ -24,6 +24,7 @@ import { LB_PER_KG, unitsOf } from '../engine/units'
 import { weekPlan } from '../engine/plan'
 import { TuneSheet } from './Weight'
 import { GUIDE, INFO } from './fuelGuide'
+import { SCENARIOS, scenarioPatch } from './fuelDemo'
 import { useScreen } from '../analytics'
 import './fuelz.css'
 
@@ -37,12 +38,14 @@ const hh = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '
 const mealName = (h: number) => (h < 10 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 18 ? 'Snack' : 'Dinner')
 const ls = { get: (k: string) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private mode */ } } }
 const SKIP_KEY = 'hm.fuel.skipWeigh', IDEAS_KEY = 'hm.fuel.ideas'
-const tot = (xs: Pick<FoodTemplate, 'kcal' | 'proteinG' | 'carbsG' | 'fatG'>[]): Macros => xs.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.proteinG, c: a.c + (x.carbsG ?? 0), f: a.f + (x.fatG ?? 0) }), { k: 0, p: 0, c: 0, f: 0 })
+const tot = (xs: Pick<FoodTemplate, 'kcal' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG'>[]): Macros => xs.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.proteinG, c: a.c + (x.carbsG ?? 0), f: a.f + (x.fatG ?? 0), fib: a.fib + (x.fiberG ?? 0) }), { k: 0, p: 0, c: 0, f: 0, fib: 0 })
+const plus = (a: Macros, b: Macros): Macros => ({ k: a.k + b.k, p: a.p + b.p, c: a.c + b.c, f: a.f + b.f, fib: a.fib + b.fib })
+const DEMO = import.meta.env.VITE_DEMO === '1'
 /** One logged entry at a new weight: its numbers scale with the grams. */
 function scaleEntry(e: FoodEntry, g: number): FoodEntry {
   const k = g / Math.max(1, gramsOf(e))
   const r1 = (x: number) => Math.round(x * 10) / 10
-  return { ...e, portion: `${g} g`, grams: g, qty: 1, kcal: Math.round(e.kcal * k), proteinG: r1(e.proteinG * k), ...(e.carbsG != null ? { carbsG: r1(e.carbsG * k) } : {}), ...(e.fatG != null ? { fatG: r1(e.fatG * k) } : {}) }
+  return { ...e, portion: `${g} g`, grams: g, qty: 1, kcal: Math.round(e.kcal * k), proteinG: r1(e.proteinG * k), ...(e.carbsG != null ? { carbsG: r1(e.carbsG * k) } : {}), ...(e.fatG != null ? { fatG: r1(e.fatG * k) } : {}), ...(e.fiberG != null ? { fiberG: r1(e.fiberG * k) } : {}) }
 }
 const shortName = (t: Pick<FoodTemplate, 'name' | 'source'>) => (t.source === 'quick' ? t.name : t.name.split(',')[0])
 
@@ -50,7 +53,8 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
   useScreen('fuel')
   const { s, d } = useStore()
   const today = iso(todayLocal())
-  const [hour] = useState(() => new Date().getHours() + new Date().getMinutes() / 60)
+  const [hour, setHour] = useState(() => new Date().getHours() + new Date().getMinutes() / 60)
+  const [draft, setDraft] = useState<Macros | null>(null) // the meal being typed: the bars show it as a ghost
   const fuel = useMemo(() => fuelTarget(s, today), [s.profile, s.logs, s.nutrition, today]) // eslint-disable-line
   const gate = foodGate(s, today)
   const wGate = weighGate(s, today)
@@ -96,6 +100,7 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
   return (
     <>
       <div className="screen fz fz-pad ph-no-capture">
+        {DEMO && <DemoBar hour={hour} setHour={setHour} />}
         <div className="top">
           <h1 className="ttl">Fuel <em>today</em></h1>
           <button className="guideB" onClick={() => { haptic.tap(); setSheet('guide') }} aria-label="Fuel guide"><i>i</i>Guide</button>
@@ -106,11 +111,11 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
             onGoal={() => { haptic.tap(); setSheet('goal') }} onCheck={() => setSheet('check')}
             onTrackOn={() => { haptic.tap(); d({ t: 'fuel', patch: logPatch(true) }) }} />
         )}
-        <TodayCard mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} todo={todo?.title ?? null} did={did?.title ?? null} kind={(todo ?? did)?.kind ?? null} grow={grow} />
+        <TodayCard mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} todo={todo?.title ?? null} did={did?.title ?? null} kind={(todo ?? did)?.kind ?? null} grow={grow} draft={draft} />
         <MealsCard entries={eatenEntries} mode={mode} onToast={setToast} />
         <NutritionNote />
       </div>
-      <Composer mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} onAdd={addMeal} />
+      <Composer mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} onAdd={addMeal} onDraft={setDraft} />
       <Sheet open={sheet === 'weigh'} onClose={() => setSheet(null)}>{sheet === 'weigh' && <WeighSheet lb={lb} onSave={saveWeigh} />}</Sheet>
       <Sheet open={sheet === 'goal'} onClose={() => setSheet(null)} name="sheet_goal">
         {sheet === 'goal' && <GoalSheet lb={lb} onSave={(goalKg) => {
@@ -259,18 +264,19 @@ function TrendSvg({ pts }: { pts: { kg: number; trend: number }[] }) {
 
 // ---------- Today ----------
 type Zs = ReturnType<typeof zonesOf>
-function Bar({ v, z, max, color, big = false }: { v: number; z: [number, number]; max: number; color: string; big?: boolean }) {
+function Bar({ v, v1 = v, z, max, color, big = false }: { v: number; v1?: number; z: [number, number]; max: number; color: string; big?: boolean }) {
   const pct = (x: number) => Math.max(0, Math.min(100, (x / max) * 100))
   return (
     <span className={`bar${big ? ' big' : ''}`}>
       <span className="zone" style={{ left: `${pct(z[0])}%`, width: `${pct(z[1]) - pct(z[0])}%` }} />
       <span className="fill" style={{ background: color, width: `${pct(v)}%` }} />
+      <span className="ghost" style={{ ['--c' as string]: color, left: `${pct(v)}%`, width: `${Math.max(0, pct(v1) - pct(v))}%` }} />
     </span>
   )
 }
 /** Today's sentence (prototype todaySay). drafting: what this meal changes. */
 function todaySay(o: { t: Macros; base: Macros; Z: Zs; kcal: number | null; drafting: boolean; todo: string | null; did: string | null; kind: string | null; hour: number }): ReactNode {
-  const keys = (['p', 'c', 'f'] as ZoneKey[]).filter((x) => o.Z[x])
+  const keys = (['p', 'c', 'f', 'fib'] as ZoneKey[]).filter((x) => o.Z[x])
   if (o.drafting) {
     const ch = keys.filter((x) => zoneStatus(o.t[x], o.Z[x]!.z)[0] !== zoneStatus(o.base[x], o.Z[x]!.z)[0])
     return ch.length ? <>After this: {ch.map((x, i) => <span key={x}>{i ? ', ' : ''}{o.Z[x]!.name.toLowerCase()} <b>{zoneStatus(o.t[x], o.Z[x]!.z)[0].toLowerCase()}</b></span>)}.</> : <>After this: <b>still on track</b>.</>
@@ -281,7 +287,7 @@ function todaySay(o: { t: Macros; base: Macros; Z: Zs; kcal: number | null; draf
   if (o.Z.p && o.t.p < o.Z.p.z[0] * 0.5 && o.hour >= 14) return <>Protein first: <b>25 to 40 g</b> at your next meal.</>
   return <>All good today. <b>Keep it like this.</b></>
 }
-function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow }: { mode: string; Z: Zs; kcal: number | null; eaten: Macros; hour: number; todo: string | null; did: string | null; kind: string | null; grow: { k: number; n: number } | null }) {
+function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow, draft }: { mode: string; Z: Zs; kcal: number | null; eaten: Macros; hour: number; todo: string | null; did: string | null; kind: string | null; grow: { k: number; n: number } | null; draft: Macros | null }) {
   const [openMac, setOpenMac] = useState<ZoneKey | null>(null)
   const [size, setSize] = useState<'snack' | 'meal' | null>(null)
   const [ideas, setIdeas] = useState(() => ls.get(IDEAS_KEY) !== 'off')
@@ -291,19 +297,20 @@ function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow }: { mode
     const a = setTimeout(() => setGrowing(grow.n), 0), b = setTimeout(() => setGrowing(null), 1600)
     return () => { clearTimeout(a); clearTimeout(b) }
   }, [grow])
-  const kLeft = kcal != null ? kcal - eaten.k : null
-  const idea = kcal != null && ideas ? mealIdea({ eaten, zones: Z, kcal, hour, size, trainToday: !!todo }) : null
+  const proj = draft ? plus(eaten, draft) : eaten
+  const kLeft = kcal != null ? kcal - proj.k : null
+  const idea = kcal != null && ideas && !draft ? mealIdea({ eaten, zones: Z, kcal, hour, size, trainToday: !!todo }) : null
   const ew = kLeft != null ? energyStatus(kLeft) : null
-  const rows = (['p', 'c', 'f'] as ZoneKey[]).filter((x) => Z[x])
-  const pLeft = Z.p ? [r5(Z.p.z[0] - eaten.p), r5(Z.p.z[1] - eaten.p)] : null
+  const rows = (['p', 'c', 'f', 'fib'] as ZoneKey[]).filter((x) => Z[x])
+  const pLeft = Z.p ? [r5(Z.p.z[0] - proj.p), r5(Z.p.z[1] - proj.p)] : null
   const fillIdea = () => window.dispatchEvent(new CustomEvent('fz-type', { detail: idea?.list.join(', ') }))
   return (
-    <section className={`card hero${growing ? ' grow' : ''}`} aria-label="Today">
+    <section className={`card hero${growing ? ' grow' : ''}${draft ? ' drafting' : ''}`} aria-label="Today">
       <div className="row"><span className="eyebrow">Today</span><span className="muted">{todo ? `Training: ${todo}` : did ? `Done: ${did} ✓` : 'Rest day'}</span></div>
-      <p className="say">{todaySay({ t: eaten, base: eaten, Z, kcal, drafting: false, todo, did, kind, hour })}</p>
+      <p className="say">{todaySay({ t: proj, base: eaten, Z, kcal, drafting: !!draft, todo, did, kind, hour })}</p>
       <div className="left">
         <div className="left-h">
-          <span className="eyebrow">Still to eat today</span>
+          <span className="eyebrow">{draft ? 'Still to eat after this meal' : 'Still to eat today'}</span>
           <b className="num">{mode === 'protein' ? (pLeft && pLeft[1] > 0 ? `${pLeft[0]}–${pLeft[1]} g protein` : 'Done for today') : kLeft != null && kLeft > 0 ? `≈ ${fmtN(r10(kLeft))} kcal` : 'Done for today'}</b>
         </div>
         {idea && (
@@ -313,26 +320,25 @@ function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow }: { mode
                 <button className="ihide" aria-label="No meal ideas" onClick={() => { ls.set(IDEAS_KEY, 'off'); setIdeas(false) }}>×</button></span>
             </div>
             <b>{idea.list.join(' · ')}</b>
-            <div className="idea-f"><span>≈ {fmtN(idea.t.k)} kcal · {r0(idea.t.p)} g protein{idea.why && <em>{idea.why}</em>}</span><button className="btn2" onClick={fillIdea}>Log it</button></div>
+            <div className="idea-f"><span>≈ {fmtN(idea.t.k)} kcal · {r0(idea.t.p)} g protein</span><button className="btn2" onClick={fillIdea}>Log it</button></div>
           </div>
         )}
       </div>
       {Z.k && kLeft != null && ew && (
         <div className="en">
           <div className="row"><span className="mac-n">Energy{growing && grow && <em className="kplus" style={{ opacity: 1 }}>+{fmtN(grow.k)} kcal</em>}</span><span className={`pill p-${ew[1]}`}>{ew[0]}</span></div>
-          <Bar v={eaten.k} z={Z.k.z} max={Z.k.max} color="var(--lime)" big />
-          <p className="en-s">≈ {fmtN(eaten.k)} of {fmtN(kcal!)} kcal</p>
+          <Bar v={eaten.k} v1={proj.k} z={Z.k.z} max={Z.k.max} color="var(--lime)" big />
         </div>
       )}
       <div>
         {rows.map((x, i) => {
-          const z = Z[x] as Zone, [wd, c] = zoneStatus(eaten[x], z.z), lo = r5(z.z[0] - eaten[x]), hi = r5(z.z[1] - eaten[x])
+          const z = Z[x] as Zone, [wd, c] = zoneStatus(proj[x], z.z), lo = r5(z.z[0] - proj[x]), hi = r5(z.z[1] - proj[x])
           return (
             <button key={x} className={`mac-r${openMac === x ? ' open' : ''}`} style={{ ['--d' as string]: `${140 + i * 110}ms` }} onClick={() => setOpenMac(openMac === x ? null : x)}>
               <span className="mac-n">{z.name}</span>
-              <Bar v={eaten[x]} z={z.z} max={z.max} color={z.color} />
+              <Bar v={eaten[x]} v1={proj[x]} z={z.z} max={z.max} color={z.color} />
               <span className={`pill p-${c}`}>{wd}</span>
-              <span className="mac-d">{r0(eaten[x])} g eaten · {hi <= 0 ? 'zone reached' : lo <= 0 ? `up to ${hi} g more` : `${lo}–${hi} g still to eat`}</span>
+              <span className="mac-d">{r0(proj[x])} g {draft ? 'with this meal' : 'eaten'} · {hi <= 0 ? 'zone reached' : lo <= 0 ? `up to ${hi} g more` : `${lo}–${hi} g still to eat`}</span>
             </button>
           )
         })}
@@ -394,7 +400,7 @@ type SpeechCtor = new () => { lang: string; interimResults: boolean; onresult: (
 const speech = (): SpeechCtor | null => { const w = window as unknown as { SpeechRecognition?: SpeechCtor; webkitSpeechRecognition?: SpeechCtor }; return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null }
 const TRY = ['200 g skyr with a scoop of whey and 30 g blueberries', '2 eggs, 2 slices of toast with butter and a black coffee', 'chicken breast 180g with 150g of rice and broccoli']
 
-function Composer({ mode, Z, kcal, eaten, hour, onAdd }: { mode: string; Z: Zs; kcal: number | null; eaten: Macros; hour: number; onAdd: (items: FoodTemplate[]) => void }) {
+function Composer({ mode, Z, kcal, eaten, hour, onAdd, onDraft }: { mode: string; Z: Zs; kcal: number | null; eaten: Macros; hour: number; onAdd: (items: FoodTemplate[]) => void; onDraft: (m: Macros | null) => void }) {
   const [foods, setFoods] = useState<FoodItem[] | null>(null)
   const [text, setText] = useState('')
   const [atEnd, setAtEnd] = useState(true)
@@ -419,7 +425,9 @@ function Composer({ mode, Z, kcal, eaten, hour, onAdd }: { mode: string; Z: Zs; 
   const shown = parts.filter((x) => !x.pending)
   const known = shown.filter((x) => x.t).map((x) => x.t!)
   const t = tot(known)
-  const proj = { k: eaten.k + t.k, p: eaten.p + t.p, c: eaten.c + t.c, f: eaten.f + t.f }
+  const proj = plus(eaten, t)
+  const draftKey = known.length ? `${t.k}|${t.p}|${t.c}|${t.f}|${t.fib}` : ''
+  useEffect(() => { onDraft(draftKey ? t : null) }, [draftKey]) // eslint-disable-line
   useEffect(() => { const m = mirror.current; if (m) setH(Math.min(Math.max(44, m.offsetHeight), 140)) }, [text])
   // Character classes for the mirror: food words lime, amounts cyan, unknown parts wavy amber
   const cls: string[] = new Array(text.length).fill('')
@@ -459,13 +467,13 @@ function Composer({ mode, Z, kcal, eaten, hour, onAdd }: { mode: string; Z: Zs; 
                   <span className="li-k">{x.t ? <><b className="num">{mode === 'protein' ? `${r0(x.t.proteinG)} g` : fmtN(x.t.kcal)}</b>{mode === 'protein' ? '' : ' kcal'}<span className="chk">✓</span></> : '?'}</span></div>
                 {x.t ? (
                   <div className="li-m"><span className="qty"><button aria-label="Less" onClick={() => step(x, -1)}>−</button><span className="gv num">{gramsOf(x.t)} g</span><button aria-label="More" onClick={() => step(x, 1)}>+</button></span>
-                    <span className="mm num">P {r0(x.t.proteinG)} · C {r0(x.t.carbsG ?? 0)} · F {r0(x.t.fatG ?? 0)}</span></div>
+                    <span className="mm num">P {r0(x.t.proteinG)} · C {r0(x.t.carbsG ?? 0)} · F {r0(x.t.fatG ?? 0)} · Fiber {(x.t.fiberG ?? 0).toFixed(1)}</span></div>
                 ) : <div className="li-m">Not found. Try a simpler word, like “rice” or “2 eggs”.</div>}
               </div></div></div>
             ))}
           </div>
           <div className="tot">
-            <span className="tot-m"><i>P {r0(t.p)}</i> · C {r0(t.c)} · F {r0(t.f)}</span>
+            <span className="tot-m"><i>P {r0(t.p)}</i> · C {r0(t.c)} · F {r0(t.f)} · <i>Fiber {t.fib.toFixed(1)}</i></span>
             {known.length > 0 && <span className="after">{todaySay({ t: proj, base: eaten, Z, kcal, drafting: true, todo: null, did: null, kind: null, hour })}</span>}
             <button className="add" disabled={!known.length} onClick={add}>{known.length ? `Add to ${mealName(hour).toLowerCase()} · ${mode === 'protein' ? `${r0(meal.protein)} g protein` : `${fmtN(meal.kcal)} kcal`}` : 'Add'}</button>
           </div>
@@ -566,6 +574,20 @@ function Guide({ prog }: { prog: 'hybrid' | 'strength' }) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+// ---------- Web preview only: the prototype's state chips ----------
+function DemoBar({ hour, setHour }: { hour: number; setHour: (h: number) => void }) {
+  const { s, d } = useStore()
+  const [sc, setSc] = useState('cut')
+  return (
+    <div className="demo" aria-label="Preview states">
+      <b>Preview</b>
+      {SCENARIOS.map(([k, label]) => <button key={k} className={sc === k ? 'on' : ''} onClick={() => { setSc(k); d({ t: 'fuel', patch: scenarioPatch(s, k, todayLocal()) }) }}>{label}</button>)}
+      <span className="dlab">Time</span>
+      {([[7.5, '07:30'], [13, '13:00'], [16, '16:00'], [20, '20:00']] as const).map(([h, l]) => <button key={l} className={Math.floor(hour) === Math.floor(h) ? 'on' : ''} onClick={() => setHour(h)}>{l}</button>)}
     </div>
   )
 }

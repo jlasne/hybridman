@@ -1040,3 +1040,9 @@ button.tile:active { scale: .98; background-color: var(--card-2); transition: sc
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
   .bg-video video { display: none; } /* the .bg-video markup carries an <img> poster under its video */
 }
+
+/* The web preview (VITE_DEMO=1, main.tsx): a phone-width column on wide screens, as in the prototypes */
+@media (min-width: 560px) {
+  html.demo-phone, html.demo-phone body { background: #050506; }
+  html.demo-phone .app { left: 50%; right: auto; width: 430px; transform: translateX(-50%); box-shadow: 0 0 0 1px rgba(255, 255, 255, .06); }
+}

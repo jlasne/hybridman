@@ -12,6 +12,8 @@ import { initAnalytics, trackAppOpens } from './analytics'
 
 // Android Back closes the top layer, then goes to Today, then leaves. Web: Escape closes the top layer.
 initBackButton()
+// The web preview (VITE_DEMO=1) shows the app as a phone: a 430 px column, centered on wide screens
+if (import.meta.env.VITE_DEMO === '1') document.documentElement.classList.add('demo-phone')
 // Analytics (docs/analytics.md): with VITE_POSTHOG_KEY in the build and sharing on, PostHog loads in the background;
 // screen views sent before it is ready wait in a short queue. No key: nothing loads.
 void initAnalytics()

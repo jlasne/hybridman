@@ -15,6 +15,7 @@ const SIZE: Record<string, number> = { small: 0.75, big: 1.35, large: 1.35 }
 const FILL = new Set(['of', 'the', 'my', 'some', 'little', 'bit', 'piece', 'pieces', 'plate', 'bowl', 'glass', 'side', 'in', 'for', 'at', 'had', 'ate', 'i', 'just', 'x'])
 const UNIT: Record<string, number> = { g: 1, gr: 1, gram: 1, grams: 1, ml: 1, cl: 10, l: 1000, kg: 1000, oz: 28.35 }
 /** Household words: a portion of the food whose label holds the word ("2 slices of toast" = 2 x its slice). */
+const HOUSE_LABEL: Record<string, string> = { tbsp: 'tablespoon', tsp: 'teaspoon' }
 const HOUSE = new Set(['slice', 'scoop', 'cup', 'tbsp', 'tablespoon', 'tsp', 'teaspoon', 'fillet', 'breast', 'can', 'bar', 'serving', 'handful'])
 const SEP = /[,;+\n&]|\b(?:and|with|plus|on|then)\b/g
 
@@ -50,8 +51,11 @@ function bestFood(items: FoodItem[], words: string[]): { f: FoodItem; i: number;
 // The portion a plain count means: a regular one, never a crumb ("1 nugget", "1 cubic inch") nor a spoon
 const GOOD = /\b(regular|medium|cup|item|egg|banana|scoop|fillet|container|potato, any size|breast|bottle|packet)\b/
 const BAD = /\b(miniature|nugget|bite|cubic|chip|fry|shoestring|straight cut|tablespoon|teaspoon|thin|small|fl oz|kids|value|dollar|crust|slice, crust)\b/
-export function usualPortion(f: Pick<FoodItem, 'portions'>) {
+// Spread and drizzle foods: a plain mention means a spoon, never a cup ("toast with butter")
+const SPOON = /^(butter|margarine|oil|olive oil|.* oil|honey|jam|jelly|mayonnaise|peanut butter|almond butter|sugar|syrup|maple syrup|cream cheese|ketchup|mustard|pesto|nutella|hazelnut spread)\b/i
+export function usualPortion(f: Pick<FoodItem, 'portions'> & { name?: string }) {
   const ps = portionsOf(f)
+  if (f.name && SPOON.test(f.name)) { const sp = ps.find((p) => /tablespoon|\bpat\b/.test(p.label)); if (sp) return sp }
   return ps.find((p) => GOOD.test(p.label) && !/miniature|kids|small (?!\/)/.test(p.label)) ?? ps.find((p) => !BAD.test(p.label)) ?? ps[0]
 }
 /** A food at a weight in grams (a typed weight, or the composer's - and + steps). */
@@ -77,8 +81,8 @@ function readPart(items: FoodItem[], low: string, text: string, a: number, b: nu
     }
     if (NUM[w] != null) { n = NUM[w]; qty.push([s, e]); continue }
     if (SIZE[w] != null) { size *= SIZE[w]; qty.push([s, e]); continue }
-    const one = w.replace(/e?s$/, '')
-    if (HOUSE.has(one) || HOUSE.has(w)) { house = HOUSE.has(one) ? one : w; qty.push([s, e]); continue }
+    const one = [w, w.replace(/s$/, ''), w.replace(/es$/, '')].find((x) => HOUSE.has(x))
+    if (one) { house = HOUSE_LABEL[one] ?? one; qty.push([s, e]); continue }
     if (FILL.has(w)) continue
     break
   }
@@ -254,7 +258,7 @@ export function actionOf(v: Verdict): string | null {
 export const weeksTxt = (w: number) => (w > 52 ? 'over a year' : w < 1.5 ? '1 week' : `${Math.round(w)} weeks`)
 
 // Today's zones: protein around the target, fat 0.8 to 1.2 g per kg, carbs fill the rest of the calories (prototype zones)
-export type ZoneKey = 'p' | 'c' | 'f'
+export type ZoneKey = 'p' | 'c' | 'f' | 'fib'
 export interface Zone { name: string; color: string; z: [number, number]; max: number }
 export function zonesOf(t: MacroGoals, kg: number): Partial<Record<ZoneKey, Zone>> & { k: Zone | null } {
   const out: Partial<Record<ZoneKey, Zone>> & { k: Zone | null } = { k: null }
@@ -266,6 +270,8 @@ export function zonesOf(t: MacroGoals, kg: number): Partial<Record<ZoneKey, Zone
     out.c = { name: 'Carbs', color: 'var(--amber)', z: [Math.round(cMid * 0.85), Math.round(cMid * 1.15)], max: cMid * 1.5 }
     out.f = { name: 'Fat', color: '#C9A7FF', z: [f0, f1], max: f1 * 1.4 }
   }
+  // Fiber 30 to 40 g a day (Reynolds, Lancet 2019; ACSM 2016)
+  out.fib = { name: 'Fiber', color: 'var(--blue)', z: [30, 40], max: 50 }
   return out
 }
 export type ZoneWord = [string, 'go' | 'ok' | 'hi']
@@ -274,13 +280,13 @@ export const energyStatus = (left: number): ZoneWord => (left > 300 ? ['Room lef
 
 // One meal that fits what is left (prototype mealIdea). Values per 100 g (USDA), so the idea needs no food list.
 const IDEA_FOOD = {
-  chicken: { k: 165, p: 31, c: 0, f: 3.6 }, rice: { k: 130, p: 2.7, c: 28, f: 0.3 }, broccoli: { k: 35, p: 2.4, c: 7.2, f: 0.4 },
-  oil: { k: 884, p: 0, c: 0, f: 100 }, skyr: { k: 63, p: 11, c: 4, f: 0.2 }, banana: { k: 89, p: 1.1, c: 22.8, f: 0.3 },
-  ricecake: { k: 387, p: 8, c: 82, f: 3 }, honey: { k: 304, p: 0.3, c: 82, f: 0 },
+  chicken: { k: 165, p: 31, c: 0, f: 3.6, b: 0 }, rice: { k: 130, p: 2.7, c: 28, f: 0.3, b: 0.4 }, broccoli: { k: 35, p: 2.4, c: 7.2, f: 0.4, b: 3.3 },
+  oil: { k: 884, p: 0, c: 0, f: 100, b: 0 }, skyr: { k: 63, p: 11, c: 4, f: 0.2, b: 0 }, banana: { k: 89, p: 1.1, c: 22.8, f: 0.3, b: 2.6 },
+  ricecake: { k: 387, p: 8, c: 82, f: 3, b: 4.2 }, honey: { k: 304, p: 0.3, c: 82, f: 0, b: 0.2 },
 }
 type IdeaKey = keyof typeof IDEA_FOOD
 export const SLOTS: [string, number, number][] = [['Breakfast', 7.5, 0.25], ['Lunch', 12.5, 0.35], ['Snack', 16.5, 0.1], ['Dinner', 20, 0.3]]
-export interface Macros { k: number; p: number; c: number; f: number }
+export interface Macros { k: number; p: number; c: number; f: number; fib: number }
 export interface MealIdea { name: string; h: number; kind: 'snack' | 'meal'; list: string[]; t: Macros; why: string }
 const r10 = (x: number) => Math.max(0, Math.round(x / 10) * 10)
 export function mealIdea(o: { eaten: Macros; zones: ReturnType<typeof zonesOf>; kcal: number; hour: number; size: 'snack' | 'meal' | null; trainToday: boolean }): MealIdea | null {
@@ -295,13 +301,13 @@ export function mealIdea(o: { eaten: Macros; zones: ReturnType<typeof zonesOf>; 
   const last = i === SLOTS.length - 1
   const frac = kind === 'snack' ? Math.min(0.3, Math.max(0.12, share / rest)) : last ? 1 : Math.min(1, (share / rest) * 1.1)
   const budget = kLeft * frac
-  const sum = (ps: [IdeaKey, number, string][]): Macros => ps.reduce((a, [k, g]) => { const d = IDEA_FOOD[k]; return { k: a.k + (d.k * g) / 100, p: a.p + (d.p * g) / 100, c: a.c + (d.c * g) / 100, f: a.f + (d.f * g) / 100 } }, { k: 0, p: 0, c: 0, f: 0 })
+  const sum = (ps: [IdeaKey, number, string][]): Macros => ps.reduce((a, [k, g]) => { const d = IDEA_FOOD[k]; return { k: a.k + (d.k * g) / 100, p: a.p + (d.p * g) / 100, c: a.c + (d.c * g) / 100, f: a.f + (d.f * g) / 100, fib: a.fib + (d.b * g) / 100 } }, { k: 0, p: 0, c: 0, f: 0, fib: 0 })
   let parts: [IdeaKey, number, string][]
   let why = ''
   if (kind === 'snack') {
     if (o.trainToday && hour < 17) {
       const n = Math.max(1, Math.min(4, Math.round((budget - 107 - 64) / 35)))
-      parts = [['banana', 120, '1 banana'], ['ricecake', 9 * n, `${n} rice cake${n > 1 ? 's' : ''}`], ['honey', 21, '21 g honey']]
+      parts = [['banana', 120, '1 banana'], ['ricecake', 9 * n, `${n} rice cake${n > 1 ? 's' : ''}`], ['honey', 21, '1 tbsp honey']]
       why = 'You train today: easy carbs, little fat and fiber.'
     } else {
       parts = [['skyr', 200, '200 g skyr'], ['banana', 120, '1 banana']]
@@ -311,12 +317,12 @@ export function mealIdea(o: { eaten: Macros; zones: ReturnType<typeof zonesOf>; 
     const need = (z: Zone, v: number) => [Math.max(0, z.z[0] - v), Math.max(0, z.z[1] - v)]
     const [p0, p1] = need(Z.p, eaten.p), [c0, c1] = need(Z.c, eaten.c), [f0] = need(Z.f, eaten.f)
     const C = IDEA_FOOD.rice, P = IDEA_FOOD.chicken, V = IDEA_FOOD.broccoli
-    const vg = 150
+    const vg = Z.fib && eaten.fib < Z.fib.z[0] - 3 ? 150 : 100
     let cg = Math.min(400, r10(((((c0 + c1) / 2) * frac - (vg * V.c) / 100) / C.c) * 100))
     const pT = last ? (p0 + p1) / 2 : Math.min(p1, Math.max(31, Math.min(40, ((p0 + p1) / 2) * frac)))
     const pg = p1 > 0 ? Math.min(250, r10((Math.max(0, pT - (cg * C.p) / 100 - (vg * V.p) / 100) / P.p) * 100)) : 0
     const fLeft = f0 * frac - (pg * P.f) / 100, og = fLeft > 18 ? 26 : fLeft > 6 ? 13 : 0
-    const build = (): [IdeaKey, number, string][] => ([['chicken', pg, `${pg} g chicken breast`], ['rice', cg, `${cg} g cooked rice`], ['broccoli', vg, `${vg} g broccoli`], ['oil', og, `${og} g olive oil`]] as [IdeaKey, number, string][]).filter(([, g]) => g > 0)
+    const build = (): [IdeaKey, number, string][] => ([['chicken', pg, `${pg} g chicken breast`], ['rice', cg, `${cg} g cooked rice`], ['broccoli', vg, `${vg} g broccoli`], ['oil', og, `${og / 13} tbsp olive oil`]] as [IdeaKey, number, string][]).filter(([, g]) => g > 0)
     parts = build()
     const k0 = sum(parts).k
     if (k0 > budget * 1.08) { cg = r10(Math.max(0, cg - ((k0 - budget) / C.k) * 100)); parts = build() }
