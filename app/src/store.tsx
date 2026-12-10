@@ -88,8 +88,11 @@ export const upgrade = (s: AppState): AppState => migrateBlocks(migrateMetricLab
 function load(): AppState {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return upgrade(migrateFuel({ ...EMPTY, ...JSON.parse(raw) }, iso(todayLocal()))) // dates a v1.7 preview goal (engine/fuel.ts)
+    // the preview's demo replaces a save with no member yet (a browser that opened onboarding before)
+    if (raw && !(import.meta.env.VITE_DEMO === '1' && !JSON.parse(raw).profile)) return upgrade(migrateFuel({ ...EMPTY, ...JSON.parse(raw) }, iso(todayLocal()))) // dates a v1.7 preview goal (engine/fuel.ts)
   } catch { /* first launch */ }
+  // The web preview (built with VITE_DEMO=1): no onboarding, a demo member with 3 weeks of training, dated from today
+  if (import.meta.env.VITE_DEMO === '1') return buildDemo(DEMO_PROFILE())
   return EMPTY
 }
 
@@ -138,6 +141,13 @@ const DEFAULT_W: Record<string, number> = {
   'pec-deck': 45, 'cable-fly': 12.5, 'lateral-raise': 8, 'cable-lateral-raise': 7.5, 'machine-lateral-raise': 30, 'rear-delt-fly': 30,
   'db-curl': 12, 'incline-db-curl': 10, 'hammer-curl': 14, 'preacher-curl': 30, 'triceps-pushdown': 25, 'skull-crusher': 25, 'db-kickback': 8, 'overhead-extension': 18,
 }
+
+/** The demo member of the web preview (VITE_DEMO=1): hybrid, 4 days, full gym, numbers guide done. */
+const DEMO_PROFILE = (): Profile => ({
+  name: 'Alex', mode: 'hybrid', days: [0, 1, 3, 5], experience: 'intermediate', setup: 'gym', fiveK: 1500,
+  baselines: { squat: 120, bench: 90, deadlift: 150 }, startDate: newProfileStart(), firstDay: null, swaps: {},
+  hr: { age: 30 }, runBase: true, units: { height: 'cm', weight: 'kg', load: 'kg', distance: 'km' }, guided: iso(todayLocal()),
+})
 
 export function buildDemo(p: Profile): AppState {
   seed = 7
