@@ -251,9 +251,10 @@ export function bodyTiles(v: Verdict): { fat: [string, 'ok' | 'hi']; muscle: [st
 /** This week's one line. The target itself moves only through the engine (weigh-in checks), never from here. */
 export function actionOf(v: Verdict): string | null {
   if (v.word === 'ok' || v.word === 'reached') return v.word === 'reached' ? 'Goal reached. Set a new one, or hold it.' : 'Keep going. Nothing to change this week.'
-  if (v.dir === 'lose') return v.word === 'fast' ? 'Eat a bit more: about 250 kcal a day, mostly carbs before training.' : 'Stay close to your target: your plan adjusts after 2 weeks.'
-  if (v.dir === 'gain') return v.word === 'fast' ? 'Eat a bit less: trim the fat, keep the carbs.' : 'Add a snack on training days: your plan adjusts after 2 weeks.'
-  return 'Stay close to your target: your plan adjusts at your next weigh-ins.'
+  // Dec 10: the target adjusts itself at the weigh-ins (fuel.ts weighInPatch), nothing to apply
+  if (v.dir === 'lose') return v.word === 'fast' ? 'Your target goes up at your next weigh-in. Nothing to do.' : 'Your target adjusts itself at your next weigh-ins. Nothing to do.'
+  if (v.dir === 'gain') return v.word === 'fast' ? 'Your target goes down at your next weigh-in. Nothing to do.' : 'Your target adjusts itself at your next weigh-ins. Nothing to do.'
+  return 'Your target adjusts itself at your next weigh-ins. Nothing to do.'
 }
 export const weeksTxt = (w: number) => (w > 52 ? 'over a year' : w < 1.5 ? '1 week' : `${Math.round(w)} weeks`)
 

@@ -37,7 +37,7 @@ const dayIn = (w: number) => new Date(Date.now() + w * 7 * DAY).toLocaleDateStri
 const hh = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`
 const mealName = (h: number) => (h < 10 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 18 ? 'Snack' : 'Dinner')
 const ls = { get: (k: string) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private mode */ } } }
-const SKIP_KEY = 'hm.fuel.skipWeigh', IDEAS_KEY = 'hm.fuel.ideas'
+const SKIP_KEY = 'hm.fuel.skipWeigh', IDEAS_KEY = 'hm.fuel.ideas', OK_KEY = 'hm.fuel.okSeen'
 const tot = (xs: Pick<FoodTemplate, 'kcal' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG'>[]): Macros => xs.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.proteinG, c: a.c + (x.carbsG ?? 0), f: a.f + (x.fatG ?? 0), fib: a.fib + (x.fiberG ?? 0) }), { k: 0, p: 0, c: 0, f: 0, fib: 0 })
 const plus = (a: Macros, b: Macros): Macros => ({ k: a.k + b.k, p: a.p + b.p, c: a.c + b.c, f: a.f + b.f, fib: a.fib + b.fib })
 const DEMO = import.meta.env.VITE_DEMO === '1'
@@ -89,8 +89,7 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
   const saveWeigh = (kgIn: number) => {
     const r = weighInPatch(s, kgIn, today)
     d({ t: 'fuel', patch: r.patch }); haptic.win()
-    if (r.check?.needsYes) setSheet({ tune: r.check })
-    else { setSheet(null); setToast(r.check?.pause ? 'Saved. Your cut is paused.' : r.check?.card === 'fast-loss' ? 'Saved. Your target rises by 150 kcal.' : '✓ Weigh-in saved') }
+    setSheet(null); setToast(r.check?.pause ? 'Saved. Your cut is paused.' : r.check?.card === 'fast-loss' ? 'Saved. Your target rises by 150 kcal.' : r.check?.tuned ? `Saved. Your target ${r.check.tuned > 0 ? 'rises' : 'drops'} by ${Math.abs(r.check.tuned)} kcal.` : '✓ Weigh-in saved')
   }
   const addMeal = (items: FoodTemplate[]) => {
     const pt = addFoodPatch(s, items, stamp(new Date()))
@@ -154,6 +153,15 @@ function VerdictCard({ lb, check, skip, hour, onWeigh, onSkip, onGoal, onCheck, 
   const k = lb ? LB_PER_KG : 1, U = lb ? 'lb' : 'kg'
   const wt = (x: number) => (x * k).toFixed(1)
   const weighed = weighedToday(s, today)
+  // "Keep going, nothing to change" is good news, not a task: it pops on the first visit of the day, then leaves.
+  const goodNews = v.stage === 'full' && v.kind === 'good' && !!actionOf(v)
+  const [okPop, setOkPop] = useState(() => ls.get(OK_KEY) !== today)
+  useEffect(() => {
+    if (!goodNews || !okPop) return
+    ls.set(OK_KEY, today)
+    const t = setTimeout(() => setOkPop(false), 4000)
+    return () => clearTimeout(t)
+  }, [goodNews, okPop, today])
   if (v.stage === 'off') {
     return (
       <section className="card vd vd-wait" aria-label="Your trend">
@@ -163,7 +171,10 @@ function VerdictCard({ lb, check, skip, hour, onWeigh, onSkip, onGoal, onCheck, 
       </section>
     )
   }
-  const tiles = bodyTiles(v), act = actionOf(v)
+  // A target the weigh-ins just moved (fuel.ts weighInPatch): say what was done, not what to do
+  const corr = s.nutrition?.correction
+  const moved = corr && (Date.parse(today) - Date.parse(corr.date)) / DAY <= 7 ? Math.round(corr.kcal - (corr.prev?.kcal ?? 0)) : 0
+  const tiles = bodyTiles(v), act = moved && v.kind !== 'good' ? `Done for you: ${moved > 0 ? '+' : '−'}${Math.abs(moved)} kcal a day since ${new Date(corr!.date + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}.` : actionOf(v)
   const tile = (label: string, [word, kk]: [string, string]) => <div className={`tile t-${kk}`}><span className="eyebrow">{label}</span><b>{kk === 'ok' ? '✓ ' : '! '}{word}</b></div>
   const pace = v.zone && v.rate != null && (
     <div className="pace">
@@ -198,7 +209,7 @@ function VerdictCard({ lb, check, skip, hour, onWeigh, onSkip, onGoal, onCheck, 
           {v.stage === 'early' ? <p className="vd-l">Fat and muscle show from week 3.</p> : (
             <>
               <div className="bc">{tile('Fat', tiles.fat)}{tile('Muscle', tiles.muscle)}</div>
-              {act && <div className={`do do-${v.kind}`}><span className="do-i">{v.kind === 'good' ? '✓' : '→'}</span><div><b>{act}</b></div></div>}
+              {act && (!goodNews || okPop) && <div className={`do do-${v.kind}${goodNews ? ' pop' : ''}`}><span className="do-i">{v.kind === 'good' ? '✓' : '→'}</span><div><b>{act}</b></div></div>}
             </>
           )}
         </>
@@ -217,22 +228,19 @@ function VerdictCard({ lb, check, skip, hour, onWeigh, onSkip, onGoal, onCheck, 
 }
 
 function GoalRow({ v, k, U, early, onGoal }: { v: Verdict; k: number; U: string; early: boolean; onGoal: () => void }) {
-  const now = v.trend!, cl = (x: number) => Math.max(3, Math.min(97, x))
+  const now = v.trend!
   if (v.dir === 'maintain' || v.goalKg == null) {
-    const c = v.startKg ?? now, lo = c - 1, hi = c + 1, x = (y: number) => cl(((y - c + 1.6) / 3.2) * 100)
+    const c = v.startKg ?? now, lo = c - 1, hi = c + 1
     const r = v.rate ?? 0
     const out = r > 0.1 ? (hi - now) / r : r < -0.1 ? (now - lo) / -r : null
     return (
-      <button className="goal" onClick={onGoal}>
-        <div className="g-tr"><span className="g-band" style={{ left: `${x(lo)}%`, width: `${x(hi) - x(lo)}%` }} /><span className={`g-dot${out == null ? '' : r > 0 ? ' up' : ' down'}`} style={{ left: `${x(now)}%` }} /></div>
-        <div className="g-l"><span>{(lo * k).toFixed(1)}</span><b>{(c * k).toFixed(1)} {U}</b><span>{(hi * k).toFixed(1)}</span></div>
-        <div className="g-e"><span>{out == null || out < 0 ? <b>In your range</b> : <><b>Out of range in {weeksTxt(out)}</b> at this pace</>}</span><i>›</i></div>
+      <button className="gline" onClick={onGoal}>
+        <span>{out == null || out < 0 ? <><b>In your range</b> {(lo * k).toFixed(0)} to {(hi * k).toFixed(0)} {U}</> : <><b>Out of range in {weeksTxt(out)}</b> at this pace</>}</span><i>›</i>
       </button>
     )
   }
-  const dir = v.dir === 'lose' ? -1 : 1, g = v.goalKg, start = v.startKg ?? now
+  const dir = v.dir === 'lose' ? -1 : 1, g = v.goalKg
   const left = (g - now) * dir
-  const prog = Math.max(0, Math.min(1, (now - start) / (g - start || 1))) * 100
   const r = (v.rate ?? 0) * dir
   const right = (v.dir === 'lose' ? 0.005 : 0.0025) * now
   let txt: ReactNode
@@ -241,10 +249,8 @@ function GoalRow({ v, k, U, early, onGoal }: { v: Verdict; k: number; U: string;
   else if (v.word === 'fast' || v.word === 'slow') txt = <><b>{weeksTxt(left / r)}</b> at this pace · <b>{weeksTxt(left / right)}</b> at the right one</>
   else txt = <><b>{early ? 'About ' : ''}{weeksTxt(left / r)}</b> to go · around {dayIn(left / r)}</>
   return (
-    <button className="goal" onClick={onGoal}>
-      <div className="g-tr"><span className="g-fill" style={{ width: `${prog}%` }} /><span className="g-dot" style={{ left: `${cl(prog)}%` }} /></div>
-      <div className="g-l"><span>{(start * k).toFixed(1)}</span><b>🏁 {(g * k).toFixed(1)} {U}</b></div>
-      <div className="g-e"><span>{txt}</span><i>›</i></div>
+    <button className="gline" onClick={onGoal}>
+      <span><b>🏁 {(g * k).toFixed(1)} {U}</b> · {txt}</span><i>›</i>
     </button>
   )
 }
@@ -290,7 +296,8 @@ function todaySay(o: { t: Macros; base: Macros; Z: Zs; kcal: number | null; draf
 function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow, draft }: { mode: string; Z: Zs; kcal: number | null; eaten: Macros; hour: number; todo: string | null; did: string | null; kind: string | null; grow: { k: number; n: number } | null; draft: Macros | null }) {
   const [openMac, setOpenMac] = useState<ZoneKey | null>(null)
   const [size, setSize] = useState<'snack' | 'meal' | null>(null)
-  const [ideas, setIdeas] = useState(() => ls.get(IDEAS_KEY) !== 'off')
+  const ideas = ls.get(IDEAS_KEY) !== 'off'
+  const [ideaOpen, setIdeaOpen] = useState(false) // the meal idea is a helper on demand, closed by default
   const [growing, setGrowing] = useState<number | null>(null)
   useEffect(() => {
     if (!grow) return
@@ -313,11 +320,12 @@ function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow, draft }:
           <span className="eyebrow">{draft ? 'Still to eat after this meal' : 'Still to eat today'}</span>
           <b className="num">{mode === 'protein' ? (pLeft && pLeft[1] > 0 ? `${pLeft[0]}–${pLeft[1]} g protein` : 'Done for today') : kLeft != null && kLeft > 0 ? `≈ ${fmtN(r10(kLeft))} kcal` : 'Done for today'}</b>
         </div>
-        {idea && (
+        {idea && !ideaOpen && <button className="ideaB" onClick={() => setIdeaOpen(true)}>💡 Suggest a meal</button>}
+        {idea && ideaOpen && (
           <div className="idea">
             <div className="idea-h"><span>{idea.name} · {hh(idea.h)}, like most days</span>
               <span><span className="seg"><button className={idea.kind === 'snack' ? 'on' : ''} onClick={() => setSize('snack')}>Snack</button><button className={idea.kind === 'meal' ? 'on' : ''} onClick={() => setSize('meal')}>Meal</button></span>
-                <button className="ihide" aria-label="No meal ideas" onClick={() => { ls.set(IDEAS_KEY, 'off'); setIdeas(false) }}>×</button></span>
+                <button className="ihide" aria-label="Close the idea" onClick={() => setIdeaOpen(false)}>×</button></span>
             </div>
             <b>{idea.list.join(' · ')}</b>
             <div className="idea-f"><span>≈ {fmtN(idea.t.k)} kcal · {r0(idea.t.p)} g protein</span><button className="btn2" onClick={fillIdea}>Log it</button></div>

@@ -69,8 +69,7 @@ export default function Weight({ onClose, focus = false }: { onClose: () => void
     const r = weighInPatch(s, kg, todayIso)
     d({ t: 'fuel', patch: r.patch })
     haptic.win()
-    if (r.check?.needsYes) setSheet({ tune: r.check })
-    else setToast(r.check?.pause ? 'Saved. Your cut is paused.' : r.check?.card === 'fast-loss' ? 'Saved. Your target rises by 150 kcal.' : 'Weigh-in saved')
+    setToast(r.check?.pause ? 'Saved. Your cut is paused.' : r.check?.card === 'fast-loss' ? 'Saved. Your target rises by 150 kcal.' : r.check?.tuned ? `Saved. Your target ${r.check.tuned > 0 ? 'rises' : 'drops'} by ${Math.abs(r.check.tuned)} kcal.` : 'Weigh-in saved')
   }
 
   return (

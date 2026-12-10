@@ -140,6 +140,16 @@ const add = (s: AppState, items: FoodTemplate[], at: string) => applyFuel(s, add
   ok('losing more than 1% a week in a cut: paused at once, no question', rf.check?.pause === true && rf.patch.nutrition?.paused === day(MON, 14) && rf.check.needsYes === false, rf.check)
   const tp = tunePatch({ ...rf.check!, correction: 120 }, true, MON)
   ok('tune yes: correction stored, question waits', tp.nutrition?.correction?.kcal === 120 && tp.nutrition.tuneAsked === MON && tunePatch(rf.check!, false, MON).nutrition?.correction === undefined)
+  // Dec 10: a weight going up during a cut lowers the target on its own at a weigh-in, no question, at most every 14 days
+  let flat = s1, tunedAt: string | null = null, tunedBy = 0
+  for (let wk = 1; wk <= 8 && !tunedAt; wk++) {
+    const r = weighInPatch(flat, 87.6 + wk * 0.2, day(MON, wk * 7))
+    flat = applyFuel(flat, r.patch)
+    if (r.check?.tuned) { tunedAt = day(MON, wk * 7); tunedBy = r.check.tuned }
+  }
+  ok('weight going up in a cut: the target drops on its own, no question', tunedAt != null && tunedBy < 0 && flat.nutrition!.correction?.date === tunedAt && flat.nutrition!.correction!.kcal === tunedBy, { tunedAt, tunedBy, c: flat.nutrition!.correction })
+  const again = weighInPatch(flat, 89.4, day(tunedAt ?? MON, 7))
+  ok('a week later: no second step (14-day spacing)', !again.check?.tuned && again.check?.needsYes === false, again.check)
   const offLog = applyFuel(s1, logPatch(false))
   ok('weigh-ins off: weigh-ins kept, log false, no correction used', offLog.nutrition!.weighIns!.length === 1 && fuelState(offLog.nutrition, MON).log === false)
   const sum = weightSummary(fast, day(MON, 7))

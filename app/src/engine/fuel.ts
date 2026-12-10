@@ -288,13 +288,14 @@ export const weighDayOf = (n: NutritionData | undefined) => n?.weighDay ?? 2
  *  on the saved state:
  *  - losing more than 1% of body weight a week during a cut pauses the cut at once (paused = today, no question asked);
  *  - the same fast loss outside a cut raises the target by 150 kcal at once (the engine's override);
- *  - a normal fine-tune needs a "yes" to "Did you eat close to your target most days?" first: the check comes back with
- *    needsYes and the screen asks (tunePatch). Asked at most once every 14 days.
+ *  - a normal fine-tune applies on its own (Dec 10: everything guided, no question). At most one every 14 days
+ *    (SPACING_DAYS). The check comes back with needsYes false and tuned = the kcal step applied, for the toast.
+ *    tunePatch stays for older callers.
  *  check: null when there is no target (no body, targets off). kg: kilograms, rounded to 0.01 (a typed 180.0 lb comes back
  *  as 180.0 lb). The fast-loss override never stacks: a second save on the same day replaces today's override (it is
  *  worked out from the correction stored before it, kept in correction.prev), and no override runs within 14 days of the
  *  last correction (SPACING_DAYS). */
-export function weighInPatch(s: AppState, kg: number, today: Date | string): { patch: FuelPatch; check: WeighInCheck | null } {
+export function weighInPatch(s: AppState, kg: number, today: Date | string): { patch: FuelPatch; check: (WeighInCheck & { tuned?: number }) | null } {
   const t = isoOf(today)
   const p = s.profile
   const n = s.nutrition ?? {}
@@ -316,8 +317,11 @@ export function weighInPatch(s: AppState, kg: number, today: Date | string): { p
   if (todays) nutrition.correction = prior ? { kcal: prior.kcal, date: prior.date } : undefined
   if (check.pause) nutrition.paused = t
   else if (check.card === 'fast-loss' && check.step > 0 && !check.needsYes && spaced) nutrition.correction = { kcal: check.correction, date: t, prev: prior ? { kcal: prior.kcal, date: prior.date } : null }
-  const asked = n.tuneAsked && daysBetweenIso(n.tuneAsked, t) < SPACING_DAYS
-  return { patch: { body, nutrition }, check: check.needsYes && asked ? { ...check, needsYes: false } : check }
+  else if (check.needsYes && check.step !== 0 && spaced) {
+    nutrition.correction = { kcal: check.correction, date: t, prev: prior ? { kcal: prior.kcal, date: prior.date } : null }
+    return { patch: { body, nutrition }, check: { ...check, needsYes: false, tuned: check.step } }
+  }
+  return { patch: { body, nutrition }, check: { ...check, needsYes: false } }
 }
 
 /** The answer to "Did you eat close to your target most days?". Yes stores the engine's new correction; no keeps it.
