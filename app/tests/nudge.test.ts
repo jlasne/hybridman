@@ -786,7 +786,7 @@ const bannedRe = new RegExp(`(^|[^\\p{L}'’])(${BANNED.join('|')})(?=$|[^\\p{L}
   const bangs = NUDGE_DECK.filter((t) => (t.title + t.body).includes('!')).length
   ok('C1 every template passes the copy rules at worst-case slot values', errs.length === 0, errs)
   ok('C1 one exclamation mark in the whole deck', bangs === 1, bangs)
-  ok('C1 143 templates in 33 situations', NUDGE_DECK.length === 143 && Object.keys(per).length === 33, [NUDGE_DECK.length, Object.keys(per).length])
+  ok('C1 146 templates in 34 situations', NUDGE_DECK.length === 146 && Object.keys(per).length === 34, [NUDGE_DECK.length, Object.keys(per).length])
   // C6 every situation has at least 3 templates
   ok('C6 every situation has 3+ templates', Object.values(per).every((n) => n >= 3), per)
 }

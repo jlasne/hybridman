@@ -48,7 +48,7 @@ export type Situation =
   | 'setup_guide' | 'first_session' | 'race_after' | 'week_race' | 'week_taper' | 'week_deload' | 'week_block'
   | 'countdown_session' | 'countdown_week' | 'countdown' | 'target_countdown' | 'target_day' | 'session_comeback'
   | 'plan_fit' | 'week_close_some' | 'week_close_none' | 'missed_session' | 'session_milestone' | 'session_strength'
-  | 'session_easy' | 'session_intervals' | 'session_walk' | 'week_done' | 'week_ahead' | 'session_eve' | 'checkin_nutrition'
+  | 'session_easy' | 'session_intervals' | 'session_stations' | 'session_walk' | 'week_done' | 'week_ahead' | 'session_eve' | 'checkin_nutrition'
 
 export type Channel = 'training' | 'checkins'
 export type Slots = Partial<Record<string, string>>
@@ -570,9 +570,9 @@ const PRIO: Record<Situation, number> = {
   setup_guide: 5, first_session: 6, race_after: 7, week_race: 8, week_taper: 8, week_deload: 8, week_block: 8,
   countdown_session: 9, countdown_week: 9, countdown: 9, target_countdown: 9, target_day: 9, session_comeback: 10,
   plan_fit: 11, week_close_some: 12, week_close_none: 12, missed_session: 13, session_milestone: 14, session_strength: 15,
-  session_easy: 15, session_intervals: 15, session_walk: 15, week_done: 16, week_ahead: 16, session_eve: 17, checkin_nutrition: 18,
+  session_easy: 15, session_intervals: 15, session_stations: 15, session_walk: 15, week_done: 16, week_ahead: 16, session_eve: 17, checkin_nutrition: 18,
 }
-const PLAIN_CUES: ReadonlySet<Situation> = new Set<Situation>(['session_strength', 'session_easy', 'session_intervals', 'session_walk'])
+const PLAIN_CUES: ReadonlySet<Situation> = new Set<Situation>(['session_strength', 'session_easy', 'session_intervals', 'session_stations', 'session_walk'])
 const WEEK_STARTS: ReadonlySet<Situation> = new Set<Situation>(['week_race', 'week_taper', 'week_deload', 'week_block'])
 const EVE_PLAIN: ReadonlySet<Situation> = new Set<Situation>([...PLAIN_CUES, 'missed_session', 'week_close_some', 'week_close_none', 'session_milestone', 'first_session'])
 
@@ -982,7 +982,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
     }
     // P15 plain session cue
     if (x && sess) {
-      const sit: Situation = x.kind === 'strength' ? 'session_strength' : x.run?.walk != null ? 'session_walk' : x.run?.type === 'intervals' ? 'session_intervals' : 'session_easy'
+      const sit: Situation = x.kind === 'strength' ? 'session_strength' : x.run?.walk != null ? 'session_walk' : x.run?.stations ? 'session_stations' : x.run?.type === 'intervals' ? 'session_intervals' : 'session_easy'
       const slot = cueSlot(d)
       if (slot) cs.push(base(sit, slot, sess.slots, sess.ctx))
     }

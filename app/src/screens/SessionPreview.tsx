@@ -109,7 +109,7 @@ export function SessionPreview({ s: sess, onStart, startLabel, onReopen, onRemov
           <p className="small muted"><Gloss text={sess.run.paceWhy} /></p>
           <ul className="step-list">
             {sess.run.steps.slice(0, 7).map((st, k) => (
-              <li key={k}><span className={`step-bar ${st.kind}`} /><span className="grow">{st.label}</span><span className="num small">{st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0)}{st.pace ? <span className="dim"> · {paceNum(st.pace, du, true)} {paceLabel(du)}</span> : null}</span></li>
+              <li key={k}><span className={`step-bar ${st.kind}`} /><span className="grow">{st.label}</span><span className="num small">{st.reps ? `${st.reps} reps` : st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0)}{st.pace ? <span className="dim"> · {paceNum(st.pace, du, true)} {paceLabel(du)}</span> : null}</span></li>
             ))}
             {sess.run.steps.length > 7 && <li className="small dim">+ {sess.run.steps.length - 7} more steps</li>}
           </ul>

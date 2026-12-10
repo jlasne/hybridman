@@ -479,6 +479,8 @@ function runRows(run: RunPlan, du: DistUnit): Row[] {
     const r0 = reps[0]
     rows.push({ name: r0.label, sub: at(r0.pace, r0.effort), qty: r0.distanceM && !r0.durationSec ? <Qty v={distNum(r0.distanceM / 1000, du)} u={du} size="s" /> : <Qty v={Math.round((r0.durationSec ?? 0) / 60)} u="min" size="s" /> })
   }
+  const st = run.steps.filter((x) => x.kind === 'station')
+  if (st.length) rows.push({ name: 'Stations', sub: st.map((x) => `${x.label} ${x.reps ? `× ${x.reps}` : `${x.distanceM} m`}`).join(' · '), qty: <Qty v={st.length} u={st.length > 1 ? 'stations' : 'station'} size="s" /> })
   for (const x of run.steps.filter((y) => y.kind === 'cooldown')) rows.push({ name: x.label, sub: at(x.pace, x.effort), qty: <Qty v={Math.round((x.durationSec ?? 0) / 60)} u="min" size="s" /> })
   return rows
 }

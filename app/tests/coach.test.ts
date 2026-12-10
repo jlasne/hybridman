@@ -18,6 +18,8 @@ import { SOURCE_ASK, sourceSave } from '../src/engine/onboarding'
 import { programChange as pgChange, draftFor as pgDraft, currentProgram as pgCurrent } from '../src/engine/programs'
 import { altSuggest, rankAlternatives, swapPlanned, notInGymPatch, undoNotInGymPatch } from '../src/engine/swap'
 import { firstChoices, firstMove, firstPending, firstRoll, signupIso } from '../src/engine/plan'
+import { hyroxOf, stationsWeek, HYROX_PACE } from '../src/engine/plan'
+import { adapt as adaptSession } from '../src/engine/adapt'
 import { byId as exById, SETUP_EQUIPMENT as SETUP_EQ, available as exAvailable } from '../src/data/exercises'
 import { putDraft, dropDraft, draftOf, draftSets, removeLog, reopenStrength, reopenRun, strengthLogOf, startWord, startNext, DRAFT_DAYS, type StrengthDraft } from '../src/engine/draft'
 import type { AppState, Away, PlannedSession } from '../src/engine/types'
@@ -1753,6 +1755,38 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   ok('same day: intervals next to heavy legs run easy, 30 min at most', d0[0].run!.type === 'easy' && d0[0].durationMin <= 30)
   const st = weekPlan({ ...nw, priority: 'strength', mode: 'hybrid' }, 1, { assign: { easy: 0 }, note: '', seen: true }, []).filter((x) => x.day === 0)
   ok('same day, strength first: lift first, run easy after', st.length === 2 && st[0].kind === 'strength' && st[0].notes!.some((n) => n.text.startsWith('2 sessions today: lift first')), st.map((x) => [x.id, x.notes]))
+}
+
+// ============ HYROX: run + stations (v1.8 beta 13; Sub-1:15 Blueprint, 100 HYROX Workouts) ============
+{
+  const hx: Profile = { ...base, block4: 0, race: { kind: 'hyrox', date: iso(dateOf(start, 12, 5)) } } // race in week index 12
+  const ivOf = (p: Profile, w: number) => weekPlan(p, w, undefined, []).find((x) => x.id === 'intervals')!
+  const kinds = Array.from({ length: 14 }, (_, w) => { const x = ivOf(hx, w).run!; return x.stations ? 'S' : x.type === 'intervals' ? 'I' : 'e' }).join('')
+  // weeks 5 and 9 are the hard build weeks within 8 weeks of the race; deloads (3, 7), taper (11), race week (12) keep their own runs
+  ok('HYROX: stations replace intervals on the hard weeks of the last 8 before the race only', kinds === 'eIeIeSeIeSeIIe', kinds)
+  ok('HYROX: a 5K or a plain hybrid plan never gets stations', !hyroxOf({ ...hx, race: { kind: '10k', date: hx.race!.date } }) && !hyroxOf({ ...base, block4: 0 }) && !stationsWeek({ ...base, block4: 0 }, 5))
+  ok('HYROX: a strength-only member with a HYROX date gets none', !hyroxOf({ ...hx, mode: 'strength' }))
+  const nd: Profile = { ...base, block4: 0, race: undefined, plannedRace: 'hyrox' }
+  ok('HYROX, no date yet: no stations (an undated race changes nothing)', Array.from({ length: 8 }, (_, w) => stationsWeek(nd, w)).every((x) => !x))
+  const s5 = ivOf(hx, 5)
+  const r = s5.run!
+  const st = r.steps.filter((x) => x.kind === 'station'), runs = r.steps.filter((x) => x.kind === 'run')
+  ok('HYROX session: titled "Run + stations", the why names it', s5.title === 'Run + stations' && s5.why.startsWith('Run + stations'), [s5.title, s5.why])
+  ok('HYROX session: 5 rounds in block 2 of 1 km at race pace, a station after each, 90 s between rounds', runs.length === 5 && st.length === 5 && runs.every((x) => x.distanceM === 1000) && r.steps.filter((x) => x.kind === 'recover').every((x) => x.durationSec === 90) && r.summary === '5 × 1 km + station', r.summary)
+  ok('HYROX session: race pace = 5K pace + 15%', runs.every((x) => Math.abs(x.pace! - (1500 / 5) * HYROX_PACE) < 0.01), runs[0].pace)
+  ok('HYROX session: 5 different stations in a gym, sandbag lunges and a row among them', new Set(st.map((x) => x.label)).size === 5 && st.some((x) => x.label === 'Sandbag lunges') && st.some((x) => x.label === 'Row' && x.distanceM === 500))
+  ok('HYROX session: each station has reps or meters and a cue', st.every((x) => (x.reps ?? x.distanceM ?? 0) > 0 && x.effort.length > 20))
+  ok('HYROX session: 50 to 75 min with warm-up and cool-down', r.totalMin >= 50 && r.totalMin <= 75, r.totalMin)
+  const dbs = ivOf({ ...hx, setup: 'dumbbells' }, 5).run!.steps.filter((x) => x.kind === 'station').map((x) => x.label)
+  ok('HYROX, dumbbells only: no row, no sandbag', !dbs.includes('Row') && dbs.includes('Dumbbell lunges') && dbs.includes('Dumbbell thrusters'), dbs)
+  const bw = runPlan({ ...hx, setup: 'bodyweight' }, 'intervals', 5, []).steps.filter((x) => x.kind === 'station').map((x) => x.label)
+  ok('HYROX, bodyweight: burpee broad jumps and walking lunges only', bw.every((x) => x === 'Burpee broad jumps' || x === 'Walking lunges'), bw)
+  const bg = runPlan({ ...hx, experience: 'beginner' }, 'intervals', 5, [])
+  const bgSt = bg.steps.filter((x) => x.kind === 'station')
+  ok('HYROX, beginner: 1 fewer round, 800 m runs, about 60% of the station reps', bg.steps.filter((x) => x.kind === 'run').length === 4 && bg.steps.filter((x) => x.kind === 'run').every((x) => x.distanceM === 800) && bgSt.every((x) => !x.reps || x.reps <= 12), bg.steps.map((x) => [x.label, x.reps ?? x.distanceM]))
+  ok('HYROX, first block: 4 rounds', runPlan({ ...hx, race: { kind: 'hyrox', date: iso(dateOf(start, 6, 5)) } }, 'intervals', 1, []).steps.filter((x) => x.kind === 'run').length === 4)
+  const tired = adaptSession(hx, s5, 'tired', [])
+  ok('HYROX, tired check-in: becomes an easy run, the note names the stations', tired.run!.type === 'easy' && tired.adjustNote!.startsWith('Run + stations swapped'), tired.adjustNote)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

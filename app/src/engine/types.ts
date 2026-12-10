@@ -231,7 +231,8 @@ export interface PlannedExercise {
 
 export interface RunStep {
   label: string
-  kind: 'warmup' | 'run' | 'recover' | 'cooldown'
+  kind: 'warmup' | 'run' | 'recover' | 'cooldown' | 'station' // station: a HYROX-style move between runs (v1.8 beta 13)
+  reps?: number // station reps (a station has reps or distanceM)
   durationSec?: number
   distanceM?: number
   pace?: number // sec per km
@@ -250,6 +251,7 @@ export interface RunPlan {
   zone: number // main heart-rate zone target
   goal: string // the coach's goal for this run
   walk?: number // run-walk stage (0-based) when the member is building up to 30 min
+  stations?: true // HYROX run + stations: the intervals of a race-specific week (v1.8 beta 13)
   notes?: CoachNote[] // run-level adjustments, merged into the session notes
 }
 

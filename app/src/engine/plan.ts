@@ -663,6 +663,7 @@ function rawRunPlan(p: Profile, id: SessionId, w: number, logs: Log[] = [], o: R
     else if (!hardWeek(p, w)) { type = 'easy'; strides = true; notes.push({ k: 'mix', text: 'An easy run with 4 short strides this week. 4 runs out of 5 stay easy: your engine grows and your legs stay fresh for lifting.' }) }
   }
   const rf = runFocus(p, w, logs)
+  if (type === 'intervals' && stationsWeek(p, w)) return stationsPlan(p, w, o)
   if (type === 'intervals') return intervalsPlan(p, w, logs, deload, wtr, notes, rf?.run === 'speed' ? rf : undefined, o)
   return easyPlan(p, type, w, logs, deload, cb, pain, wtr, notes, o, rf?.run === 'endurance' && id === enduranceRun(p) ? rf : undefined, strides)
 }
@@ -688,6 +689,79 @@ const INTERVAL_TABLE: [number, number][] = [[5, 800], [6, 800], [4, 1000], [5, 1
 export function deloadRunFactor(p: Profile, w: number): number {
   if (earlyDeload(p, w)) return DELOAD.runEarly
   return buildRunMin(p, w) < DELOAD.lowRunMin ? DELOAD.runLow : DELOAD.run
+}
+
+// ---------- HYROX: run + stations (v1.8 beta 13) ----------
+// Half of a HYROX race is running right after a station, on tired legs. Sources: The Sub-1:15 Blueprint and its 12-week
+// plan, 100 HYROX Workouts. Base and build train speed with plain intervals; the race-specific weeks (the last 8 before
+// the race) swap them for runs at race pace with a station after each. A race with no date yet changes nothing.
+// Stations need no sled or SkiErg: 71 of the book's 100 workouts do the same.
+
+/** A HYROX athlete: a hybrid plan with a dated HYROX race. */
+export const hyroxOf = (p: Profile) => p.mode === 'hybrid' && p.race?.kind === 'hyrox' && !!p.race.date
+export const STATIONS_FROM = 8 // race-specific phase: the last 8 weeks before the race
+/** Week w's intervals become run + stations: a HYROX athlete's hard week in the race-specific phase, never a deload,
+ *  the 2 taper weeks or the week after the race (those keep their own runs). */
+export function stationsWeek(p: Profile, w: number): boolean {
+  if (!hyroxOf(p) || deloadWeek(p, w) || !hardWeek(p, w)) return false
+  const wtr = weeksToRace(p, w)
+  return wtr != null && wtr >= 2 && wtr <= STATIONS_FROM
+}
+
+interface Station { label: string; reps?: number; m?: number; effort: string; sec: number; kit?: 'dumbbell' | 'rower' }
+/** Stations by kit, in the order a session rotates them. Reps are the intermediate dose; beginners do about 60%.
+ *  Cues are the book's transition rules. */
+function stationsFor(setup: EquipmentSetup): Station[] {
+  const eq = SETUP_EQUIPMENT[setup]
+  const lunge = eq.includes('sandbag') ? 'Sandbag lunges' : eq.includes('dumbbell') ? 'Dumbbell lunges' : 'Walking lunges'
+  const all: Station[] = [
+    { label: 'Burpee broad jumps', reps: 10, sec: 60, effort: 'Steady rhythm you could hold for 80 m. Step back instead of jumping back if needed, never stop.' },
+    { label: lunge, reps: 20, sec: 75, effort: 'Back knee touches the floor. After: short quick steps for the first 100 m of the run.' },
+    { label: 'Dumbbell thrusters', reps: 15, sec: 60, kit: 'dumbbell', effort: 'Your wall-ball stand-in: deep squat, drive up, arms finish overhead. Walk 10 s after, then build to pace.' },
+    { label: 'Row', m: 500, sec: 120, kit: 'rower', effort: 'Strong legs, long strokes, steady pace. Stand up slowly before you run.' },
+    { label: 'Farmers carry', m: 50, sec: 45, kit: 'dumbbell', effort: 'Heavy dumbbells, tall chest, quick steps. Grip is what fails first in the race.' },
+  ]
+  return all.filter((x) => !x.kit || eq.includes(x.kit))
+}
+
+/** HYROX race pace: about 15% slower than 5K pace, as each run starts on tired legs. */
+export const HYROX_PACE = 1.15
+const STATION_RUN_M = 1000 // the race distance between stations
+const ROUND_REST = 90 // book: 60 to 90 s between rounds
+
+function stationsPlan(p: Profile, w: number, o: RunOpts = {}): RunPlan {
+  const beg = p.experience === 'beginner'
+  const notes: CoachNote[] = []
+  const p5 = p.fiveK ? p.fiveK / 5 : null
+  const du = distUnitOf(p)
+  const pace = p5 ? p5 * HYROX_PACE : undefined
+  // 4 rounds, 5 from the second block; beginners 1 fewer at 800 m (book: beginners 50 to 80% of the volume)
+  let rounds = 4 - (beg ? 1 : 0) + Math.min(blockNum(p, w), 1)
+  if (o.reps && o.reps < 1) { const was = rounds; rounds = Math.max(2, Math.round(rounds * o.reps)); if (rounds < was && o.repsWhy) notes.push({ k: 'cap', text: o.repsWhy }) }
+  const runM = beg ? 800 : STATION_RUN_M
+  const list = stationsFor(p.setup)
+  const steps: RunStep[] = [{ label: 'Warm-up jog', kind: 'warmup', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy, then 3 short pickups', zone: 2 }]
+  let stationSec = 0
+  for (let i = 0; i < rounds; i++) {
+    const st = list[(i + w) % list.length]
+    const reps = st.reps ? Math.max(5, Math.round((st.reps * (beg ? 0.6 : 1)) / 5) * 5) : undefined
+    const m = st.m ? Math.round((st.m * (beg ? 0.6 : 1)) / 50) * 50 || 50 : undefined
+    stationSec += st.sec * (beg ? 0.7 : 1)
+    steps.push({ label: `Run ${i + 1} of ${rounds}`, kind: 'run', distanceM: runM, pace, effort: 'HYROX race pace: controlled, the same on every run', zone: 4 })
+    steps.push({ label: st.label, kind: 'station', ...(reps ? { reps } : { distanceM: m }), effort: st.effort, zone: 4 })
+    if (i < rounds - 1) steps.push({ label: 'Rest', kind: 'recover', durationSec: ROUND_REST, effort: 'Walk, breathe, drink', zone: 1 })
+  }
+  steps.push({ label: 'Cool-down jog', kind: 'cooldown', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy', zone: 1 })
+  const runSec = (runM / 1000) * (pace ?? DEFAULT_PACE * 0.95)
+  const totalSec = 1200 + rounds * runSec + stationSec + (rounds - 1) * ROUND_REST
+  const distanceKm = 2 * (600 / (p5 ? p5 * 1.3 : DEFAULT_PACE)) + (rounds * runM) / 1000
+  return {
+    type: 'intervals', stations: true, steps, totalMin: r5(totalSec / 60), distanceKm: round1(distanceKm),
+    summary: `${rounds} × ${runM >= 1000 ? `${runM / 1000} km` : `${runM} m`} + station`, lead: 'pace', zone: 4, notes,
+    goal: 'Run on tired legs. Half of HYROX is running straight out of a station: hold race pace from the first steps of each run, even when your legs feel heavy.',
+    paceWhy: pace ? `Runs at ${pacePer(pace, du, true)}, about 15% slower than your 5K pace: your HYROX race pace. The first 100 m after a station feel heavy: short steps, then settle into pace.`
+      : 'No 5K time yet: run at a pace you could hold for 8 km. Add a 5K time in Profile and every pace becomes exact.',
+  }
 }
 
 function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr: number | null, notes: CoachNote[], focus?: FocusTarget, o: RunOpts = {}): RunPlan {
@@ -1016,7 +1090,7 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
     const near = id === 'intervals' && day != null && !doneIds.has(id) ? legsNear(day) : null
     const pair = day != null && on(day).some((x) => x !== id && META[x].kind !== m.kind)
     // the order on a shared day is the pair note's job (below)
-    const run = m.kind === 'run' ? runPlan(p, id, w, logs, near ? { ...ro, easy: { max: 30, why: `Heavy legs ${near}: an easy run of 30 min at most instead of intervals. A hard run needs 48 h from heavy legs.` } } : ro) : undefined
+    const run = m.kind === 'run' ? runPlan(p, id, w, logs, near ? { ...ro, easy: { max: 30, why: `Heavy legs ${near}: an easy run of 30 min at most instead of ${stationsWeek(p, w) ? 'run + stations' : 'intervals'}. A hard run needs 48 h from heavy legs.` } } : ro) : undefined
     const durationMin = run ? run.totalMin : strengthMinutes(exercises, p.experience === 'beginner')
     const notes: CoachNote[] = []
     if (deload) notes.push({ k: 'deload', text: deloadNote(p, id, w, early?.why, ids.some((x) => META[x].kind === 'run'), run?.walk != null) })
@@ -1054,12 +1128,12 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
     // said once, on the session that comes first
     if (pair && (m.kind === 'run') === runFirst) notes.push({ k: 'mix', text: runFirst ? '2 sessions today: run first, lift at least 6 hours later.' : '2 sessions today: lift first, run easy after, at least 6 hours later.' })
     if (run?.notes) notes.push(...run.notes.map((n) => (id === backId && n.text.includes(backWhy) && backWhy ? { ...n, k: 'return' as const } : n)))
-    const title = run?.walk != null ? 'Run-walk' : run && run.type !== id && id === 'intervals' ? 'Easy run' : m.title
+    const title = run?.walk != null ? 'Run-walk' : run?.stations ? 'Run + stations' : run && run.type !== id && id === 'intervals' ? 'Easy run' : m.title
     return {
       key: `${w}:${id}`, week: w, id, kind: m.kind, title, short: m.short, day, deload, setup: sSetup, notes,
       ...(hasEdit(p, ov, w, id) ? { edited: true as const } : {}),
       ...(paused.has(id) ? { away: 'off' as const } : aw ? { away: aw.kind } : {}),
-      durationMin, why: raceDrop[id] ?? (paused.has(id) ? pausedWhy(p, w) : day == null ? (w === 0 && !ov?.assign?.[id] ? 'Your first week starts mid-week: this one joins from Monday.' : 'Dropped this week to protect recovery.') : run?.walk != null ? `Run-walk on ${DAY_LONG[day]}: short runs with walking breaks build your running base without overloading legs that are new to it.` : why(run && run.type !== 'intervals' && id === 'intervals' ? 'easy' : id, week, day)), exercises, run,
+      durationMin, why: raceDrop[id] ?? (paused.has(id) ? pausedWhy(p, w) : day == null ? (w === 0 && !ov?.assign?.[id] ? 'Your first week starts mid-week: this one joins from Monday.' : 'Dropped this week to protect recovery.') : run?.walk != null ? `Run-walk on ${DAY_LONG[day]}: short runs with walking breaks build your running base without overloading legs that are new to it.` : (run?.stations ? (t: string) => t.replace(/^Intervals/, 'Run + stations') : (t: string) => t)(why(run && run.type !== 'intervals' && id === 'intervals' ? 'easy' : id, week, day))), exercises, run,
     }
   }).sort((x, y) => (x.day ?? 9) - (y.day ?? 9) || (x.kind === y.kind ? 0 : (x.kind === 'run') === runFirst ? -1 : 1))
 }

@@ -117,7 +117,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
       <Icon n="heart" s={14} /> Zone {z}{hasZones ? ` · ${zoneText(p.hr, z)}` : ''}
     </button>
   )
-  const stepAmount = (st: RunStep) => (st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0))
+  const stepAmount = (st: RunStep) => (st.reps ? `${st.reps} reps` : st.distanceM ? `${st.distanceM} m` : fmtClock(st.durationSec ?? 0))
 
   return (
     <div className={`player set-screen run-screen ph-no-capture rs-${mode} ${paused ? 'paused' : ''}`}>
@@ -139,7 +139,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
       <div className="rs-scroll">
         {mode === 'brief' && (
           <div className="set-body rs-body" key="brief">
-            <span className="set-eyebrow">{run.walk != null ? `Run-walk · stage ${run.walk + 1} of ${WALK_STAGES.length}` : session.deload ? 'Deload week' : ZONE_INFO[run.zone].name}</span>
+            <span className="set-eyebrow">{run.walk != null ? `Run-walk · stage ${run.walk + 1} of ${WALK_STAGES.length}` : session.deload ? 'Deload week' : run.stations ? 'HYROX' : ZONE_INFO[run.zone].name}</span>
             <h2 className="display d-xl set-name">{session.title}</h2>
             <div className="set-qty">
               {run.type === 'intervals' && lead?.distanceM ? <Qty size="xxl" v={runs.length} x={lead.distanceM} xu="m" />
@@ -163,8 +163,10 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
             <span className="set-eyebrow">{paused ? 'Paused' : `Step ${idx + 1} of ${n}`}</span>
             <h2 className="display d-xl set-name">{step.label}</h2>
             <div className="set-qty rs-clock">
-              <Qty size="xxl" v={stepLeft != null ? fmtClock(Math.max(0, stepLeft)) : fmtClock(stepEl)}
-                u={step.distanceM ? `left · ${step.distanceM} m` : step.durationSec ? 'left' : 'elapsed'} />
+              {step.kind === 'station'
+                ? <Qty size="xxl" v={step.reps ?? step.distanceM ?? 0} u={step.reps ? 'reps' : 'm'} />
+                : <Qty size="xxl" v={stepLeft != null ? fmtClock(Math.max(0, stepLeft)) : fmtClock(stepEl)}
+                  u={step.distanceM ? `left · ${step.distanceM} m` : step.durationSec ? 'left' : 'elapsed'} />}
             </div>
             <div className="rs-facts">
               {step.pace ? <Qty size={run.lead === 'pace' && step.kind === 'run' ? 'l' : 's'} v={tp(step.pace)} u={paceLabel(du)} /> : null}
@@ -174,7 +176,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
             {after && <p className="rs-next">Next: <b>{after.label}</b> · {stepAmount(after)}</p>}
             <div className="rs-ctl">
               <button className="glass-btn" onClick={togglePause} aria-label={paused ? 'Resume' : 'Pause'}>{paused ? <Icon n="play" s={20} /> : <Icon n="pause" s={20} />}</button>
-              <button className="btn lime" onClick={next}>{step.distanceM ? 'Rep done' : idx >= n - 1 ? 'Finish' : 'Next step'} <Icon n="skip" s={16} /></button>
+              <button className="btn lime" onClick={next}>{step.kind === 'station' ? 'Station done' : step.distanceM ? (run.stations ? 'Run done' : 'Rep done') : idx >= n - 1 ? 'Finish' : 'Next step'} <Icon n="skip" s={16} /></button>
             </div>
           </div>
         )}
@@ -224,8 +226,8 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
           <div className="target-grid">
             <Target lead={run.lead === 'hr'} label="Heart rate" val={`Zone ${run.zone}`}
               sub={hasZones ? zoneText(p.hr, run.zone) : 'Set your zones'} onClick={openZones} />
-            <Target lead={run.lead === 'pace'} label={run.type === 'intervals' ? 'Rep pace' : 'Pace guide'}
-              val={lead?.pace ? tp(lead.pace) : 'By feel'} sub={run.lead === 'pace' ? `${perDist(du)}, every rep` : `${perDist(du)}, changes with the day`} />
+            <Target lead={run.lead === 'pace'} label={run.stations ? 'Race pace' : run.type === 'intervals' ? 'Rep pace' : 'Pace guide'}
+              val={lead?.pace ? tp(lead.pace) : 'By feel'} sub={run.lead === 'pace' ? `${perDist(du)}, every ${run.stations ? 'run' : 'rep'}` : `${perDist(du)}, changes with the day`} />
             <Target label={run.type === 'intervals' ? 'Distance' : 'Time'} val={run.type === 'intervals' ? `${distNum(run.distanceKm, du)} ${du}` : fmtDur(run.totalMin)} sub={run.type === 'intervals' ? `about ${fmtDur(run.totalMin)}` : `about ${distNum(run.distanceKm, du)} ${du}`} />
           </div>
           {!hasZones && (

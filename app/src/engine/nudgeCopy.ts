@@ -1,4 +1,4 @@
-// Coach messages copy deck: 143 templates. GENERATED from notif/copy.json by tools/gen-nudge-copy.mjs: edit the deck, then regenerate.
+// Coach messages copy deck: 146 templates. GENERATED from notif/copy.json by tools/gen-nudge-copy.mjs: edit the deck, then regenerate.
 // A writer adds a variant by adding a line to the deck: no code change (spec.md 5.1).
 import type { Template } from './nudge'
 
@@ -18,6 +18,9 @@ export const NUDGE_DECK: Template[] = [
   {"situation":"session_intervals","id":"session_intervals.2","title":"Intervals today, {min} min","body":"{run}, then an easy cool-down. The app keeps time for every rep.","slots":["min","run"]},
   {"situation":"session_intervals","id":"session_intervals.3","title":"Speed session: {run}","body":"{min} min. One hard session a week is what moves your speed. Ready when you are.","slots":["run","min"]},
   {"situation":"session_intervals","id":"session_intervals.4","title":"Session {n} of {count}: intervals","body":"{run} today. Tap to see each rep’s pace and rest.","slots":["n","count","run"],"gate":["prevLogged"]},
+  {"situation":"session_stations","id":"session_stations.1","title":"Today: run + stations","body":"{run}, {min} min. Race pace on every run, even straight out of a station.","slots":["run","min"]},
+  {"situation":"session_stations","id":"session_stations.2","title":"HYROX day, {min} min","body":"{run}. Half the race is running straight out of a station: today you train exactly that.","slots":["min","run"]},
+  {"situation":"session_stations","id":"session_stations.3","title":"Session {n} of {count}: run + stations","body":"{run} today. Tap to see each station.","slots":["n","count","run"],"gate":["prevLogged"]},
   {"situation":"session_walk","id":"session_walk.1","title":"Run-walk, stage {stage} of 8","body":"Today: {run}. Two runs that feel 6 out of 10 or easier move you up a stage.","slots":["stage","run"]},
   {"situation":"session_walk","id":"session_walk.2","title":"Today: {run}","body":"Stage {stage} of 8 on the way to 30 min of running. {min} min in all, walks included.","slots":["run","stage","min"]},
   {"situation":"session_walk","id":"session_walk.3","title":"Stage {stage} of 8 today","body":"{run}, {min} min in all. Each stage builds toward 30 minutes non-stop.","slots":["stage","run","min"]},

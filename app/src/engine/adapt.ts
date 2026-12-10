@@ -22,11 +22,12 @@ export function adapt(p: Profile, s: PlannedSession, r: Readiness, logs: Log[] =
   if (run.walk != null) return { ...s, readiness: r, adjustNote: 'Run-walk stays as planned: it is easy by design. Walk longer between runs if you need to, and rate the session honestly at the end.' }
   if (run.type === 'intervals') {
     const easy = runPlan(p, 'easy', s.week, logs)
+    const what = run.stations ? 'Run + stations' : 'Intervals'
     return {
       ...s, title: 'Easy run', run: { ...easy, summary: `${fmtDur(easy.totalMin)} easy` }, durationMin: easy.totalMin, readiness: r,
       adjustNote: r === 'tired'
-        ? 'Intervals swapped for an easy run in zone 2. Hard efforts on a tired body add fatigue, not speed. The intervals come back next week.'
-        : 'Intervals swapped for an easy run in zone 2. If a pain changes how you run, stop and rest: one run missed costs nothing.',
+        ? `${what} swapped for an easy run in zone 2. Hard efforts on a tired body add fatigue, not speed. ${run.stations ? 'The stations come back' : 'The intervals come back'} next week.`
+        : `${what} swapped for an easy run in zone 2. If a pain changes how you run, stop and rest: one run missed costs nothing.`,
     }
   }
   const k = 0.75

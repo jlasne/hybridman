@@ -139,12 +139,12 @@ export function firstRows(p: Profile, s: Pick<AppState, 'weeks' | 'logs'>, today
     const minutes = ps.kind === 'run' && ps.run ? Math.round(ps.run.totalMin) : ps.durationMin
     if (ps.kind === 'run' && ps.run) {
       const step = ps.run.steps.find((st) => st.kind === 'run' && st.pace)
-      const title = ps.run.type === 'intervals' ? `Intervals, ${ps.run.summary}` : `${ps.title}, ${Math.round(ps.run.totalMin)} min`
+      const title = ps.run.type === 'intervals' ? `${ps.title}, ${ps.run.summary}` : `${ps.title}, ${Math.round(ps.run.totalMin)} min`
       const sub = ps.run.type === 'intervals' ? (step ? `${step.effort}` : `Zone ${ps.run.zone}`) : (p.fiveK && step ? 'from your 5K time' : `Zone ${ps.run.zone}, by feel`)
       const paced = !!step?.pace && !!p.fiveK
       return {
         date, kind: 'run', title, sub, value: step?.pace ? paceNum(step.pace, distUnitOf(p), true) : null, unit: step?.pace ? paceLabel(distUnitOf(p)) : null,
-        name: ps.run.type === 'intervals' ? 'Intervals' : ps.title, best: paced ? `From your 5K: ${fmtClock(p.fiveK!)}` : null, reps: null, perHand: false, minutes, session: ps.title,
+        name: ps.title, best: paced ? `From your 5K: ${fmtClock(p.fiveK!)}` : null, reps: null, perHand: false, minutes, session: ps.title,
       }
     }
     const main = ps.exercises.find((e) => e.main) ?? ps.exercises[0]
