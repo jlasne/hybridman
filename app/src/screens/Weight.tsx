@@ -159,7 +159,7 @@ export default function Weight({ onClose, focus = false }: { onClose: () => void
 }
 
 /** The fine-tune question (R13): asked before the engine moves the target, at most every 14 days. */
-function TuneSheet({ check, line, logs, onAnswer }: { check: WeighInCheck; line: string | null; logs: ReturnType<typeof recentLogs>; onAnswer: (yes: boolean) => void }) {
+export function TuneSheet({ check, line, logs, onAnswer }: { check: WeighInCheck; line: string | null; logs: ReturnType<typeof recentLogs>; onAnswer: (yes: boolean) => void }) {
   // Safety (review U4): a lower target while her logs sit more than 10% under it asks to keep it, with Keep as the default.
   // Otherwise both answers weigh the same: no lime nudge toward either.
   const under = check.step < 0 && logs != null && logs.avg < 0.9 * logs.target

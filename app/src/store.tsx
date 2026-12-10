@@ -3,7 +3,8 @@ import { iso, mondayOf, todayLocal, addDays, dateOf, weekIndexOf } from './engin
 import { block4From, weekPlan } from './engine/plan'
 import { suggest } from './engine/progress'
 import { zones } from './engine/hr'
-import { applyFuel, migrateFuel, startNutrition, type FuelPatch } from './engine/fuel'
+import { applyFuel, fuelTarget, migrateFuel, startNutrition, type FuelPatch } from './engine/fuel'
+import type { FoodEntry } from './engine/food'
 import { applySched, formedFlag, localStamp, onRestore, recordDeliveries, recordOpen, recordSessionStart, recordTap, toScheduled, type Nudge } from './engine/nudge'
 import { dropDraft, putDraft, removeLog, type SessionDraft } from './engine/draft'
 import { keepUnitsNote, migrateUnits } from './engine/units'
@@ -188,7 +189,47 @@ export function buildDemo(p: Profile): AppState {
     : []
   // The calorie card on the demo: her own body numbers, or a 30-year-old man of 180 cm and 82 kg, the health screen
   // answered "None of these" on the first day. A loss goal still waits for its check-in, as for a real member.
-  const body = profile.body ?? { sex: 'male' as const, age: 30, heightCm: 180, weightKg: 82 }
-  const nutrition = startNutrition(body, [], start)
-  return { ...EMPTY, profile: { ...profile, body }, logs, entries, ...(nutrition ? { nutrition } : {}) }
+  if (profile.body) {
+    const nutrition = startNutrition(profile.body, [], start)
+    return { ...EMPTY, profile, logs, entries, ...(nutrition ? { nutrition } : {}) }
+  }
+  return { ...EMPTY, ...demoFuel({ ...EMPTY, profile, logs, entries }, start, today) }
+}
+
+// The preview's Fuel tab (v1.9): a loss goal from 82.4 to 78 kg started with the program, its check-in answered no,
+// a weigh-in most mornings (not yet today) and 2 weeks of meals around the target. Quick entries: no food list needed.
+const DEMO_MEALS: [string, string, number][][] = [
+  [['07:30', 'Skyr, granola and berries', 0.22], ['12:45', 'Chicken wrap and an apple', 0.33], ['19:30', 'Salmon, rice and greens', 0.45]],
+  [['08:00', 'Eggs on toast, coffee', 0.25], ['13:00', 'Pasta with tuna', 0.38], ['16:30', 'Whey shake and a banana', 0.1], ['20:00', 'Steak, potatoes, salad', 0.27]],
+  [['07:45', 'Oats with banana and a whey shake', 0.27], ['12:30', 'Burrito bowl', 0.38], ['19:45', 'Chicken curry with rice', 0.35]],
+  [['09:00', 'Bagel with cream cheese', 0.2], ['13:15', 'Sandwich and nuts', 0.32], ['20:30', 'Pizza with friends', 0.48]],
+]
+function demoFuel(s0: AppState, start: string, today: Date): Pick<AppState, 'profile' | 'logs' | 'entries' | 'nutrition'> {
+  const t = iso(today)
+  const body0 = { sex: 'male' as const, age: 30, heightCm: 180, weightKg: 82.4, goalKg: 78 }
+  const n0 = startNutrition(body0, [], start) ?? {}
+  const weighIns: { date: string; kg: number }[] = []
+  for (let d = start, i = 0; d < t; d = iso(addDays(new Date(d + 'T12:00'), 1)), i++) {
+    if (i > 0 && rnd() < 0.2) continue
+    weighIns.push({ date: d, kg: Math.round((82.4 - 0.075 * i + (rnd() - 0.5) * 0.9) * 100) / 100 })
+  }
+  const last = weighIns[weighIns.length - 1]
+  const body = { ...body0, weightKg: last.kg }
+  const nutrition = { ...n0, checkIns: [{ date: start, kg: 82.4, yes: false }], log: true, weighIns, weightDate: last.date, journal: { on: true, since: start } }
+  const st: AppState = { ...s0, profile: { ...s0.profile!, body }, nutrition }
+  const tg = fuelTarget(st, t)?.target
+  const kcal = tg?.kcal ?? 2400, prot = tg?.proteinG ?? 150
+  const foodLog: FoodEntry[] = []
+  const meal = (date: string, [hm, name, share]: [string, string, number], dayK: number, dayP: number) => {
+    const k = Math.round((dayK * share) / 10) * 10, p = Math.round(dayP * share), f = Math.round((k * (0.25 + rnd() * 0.1)) / 9)
+    foodLog.push({ id: `demo-${date}-${hm}`, at: `${date}T${hm}`, source: 'quick', ref: name, name, portion: '1 meal', qty: 1, kcal: k, proteinG: p, fatG: f, carbsG: Math.max(0, Math.round((k - p * 4 - f * 9) / 4)) })
+  }
+  for (let i = 13; i >= 1; i--) {
+    const date = iso(addDays(today, -i))
+    if (date < start) continue
+    const dayK = kcal * (i === 4 ? 1.3 : 0.88 + rnd() * 0.18), dayP = prot * (0.75 + rnd() * 0.3)
+    for (const m of DEMO_MEALS[i % DEMO_MEALS.length]) meal(date, m, dayK, dayP)
+  }
+  if (new Date().getHours() >= 8) meal(t, ['07:40', 'Oats with banana and a whey shake', 0.27], kcal, prot)
+  return { profile: st.profile, logs: s0.logs, entries: s0.entries, nutrition: { ...nutrition, foodLog } }
 }

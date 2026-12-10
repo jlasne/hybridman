@@ -69,7 +69,7 @@ the one opened last is on top, so closing a layer sends the screen under it agai
 | `onboarding` | First run questions (steps below) |
 | `guide` | The numbers guide |
 | `paywall` | Our paywall, or Superwall's (StoreWall) |
-| `today`, `program`, `dashboard` | The 3 tabs |
+| `today`, `program`, `fuel`, `dashboard` | The 4 tabs (`fuel` since v1.9) |
 | `profile` | Profile, from the avatar |
 | `exercise` | Exercise detail |
 | `session_preview` | A session's preview |

@@ -11,6 +11,7 @@ import Onboarding from './screens/Onboarding'
 import Today from './screens/Today'
 import Plan from './screens/Plan'
 import Progress from './screens/Progress'
+import Fuel from './screens/Fuel'
 import { ExerciseDetail } from './screens/Library'
 import Profile from './screens/Profile'
 import Guide from './screens/Guide'
@@ -33,10 +34,11 @@ import { afterReveal, freshSignup, launchWall, openDue, sessionLocked, signupOwe
 
 // v1.7: 3 tabs in a floating pill. Today is today's session, Program holds the week, the plan and the exercises,
 // Dashboard holds progress and the countdown. Profile stays behind the avatar on Today.
-type Tab = 'today' | 'program' | 'dashboard'
+type Tab = 'today' | 'program' | 'fuel' | 'dashboard'
 const TABS: { k: Tab; label: string; icon: IconName }[] = [
   { k: 'today', label: 'Today', icon: 'today' },
   { k: 'program', label: 'Program', icon: 'program' },
+  { k: 'fuel', label: 'Fuel', icon: 'food' }, // v1.9: weight and food on one tab (screens/Fuel.tsx)
   { k: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
 ]
 /** The ground (styles.css --bg): the status bar matches it. */
@@ -269,6 +271,7 @@ function Shell() {
       <div className="screen-wrap" style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }} key={tab}>
         {tab === 'today' && <Today onStart={start} onProfile={() => { haptic.tap(); setMe(true) }} onUnits={() => openProfileAt('Units')} onDashboard={openDash} />}
         {tab === 'program' && <Plan onStart={start} onOpen={openEx} />}
+        {tab === 'fuel' && <Fuel onProfile={openBody} />}
         {tab === 'dashboard' && <Progress onProfile={openBody} />}
       </div>
       <nav className="pill-tabbar" aria-label="Main">

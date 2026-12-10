@@ -9,7 +9,7 @@ export const SCREENS = [
   // The first run
   'onboarding', 'guide', 'paywall',
   // The 3 tabs and the layers over them
-  'today', 'program', 'dashboard', 'profile', 'exercise',
+  'today', 'program', 'dashboard', 'fuel', 'profile', 'exercise',
   'session_preview', 'program_library', 'program_detail', 'food', 'weight', 'performance',
   // A session
   'workout', 'run_session', 'session_summary',

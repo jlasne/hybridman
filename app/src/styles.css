@@ -920,7 +920,7 @@ button.tile:active { scale: .98; background-color: var(--card-2); transition: sc
 .chip-row.scroll > * { flex: none; }
 
 /* Pill tab bar: 3 tabs in a floating pill. Opt in with <div class="app pill-nav">: screens then clear the pill. */
-.pill-tabbar { position: absolute; left: var(--pill-inset); right: var(--pill-inset); bottom: calc(var(--bottom) + var(--pill-lift)); z-index: 20; height: var(--pill-h); padding: 4px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border-radius: calc(var(--pill-h) / 2); background: var(--tabbar); -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%); box-shadow: inset 0 0 0 1px var(--hair), 0 12px 32px -12px rgba(0, 0, 0, .7); }
+.pill-tabbar { position: absolute; left: var(--pill-inset); right: var(--pill-inset); bottom: calc(var(--bottom) + var(--pill-lift)); z-index: 20; height: var(--pill-h); padding: 4px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; border-radius: calc(var(--pill-h) / 2); background: var(--tabbar); -webkit-backdrop-filter: blur(24px) saturate(140%); backdrop-filter: blur(24px) saturate(140%); box-shadow: inset 0 0 0 1px var(--hair), 0 12px 32px -12px rgba(0, 0, 0, .7); }
 .pill-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: calc((var(--pill-h) - 8px) / 2); color: var(--muted); font: 700 11px/1 var(--text); letter-spacing: 0; text-transform: none; transition: background-color 180ms linear, color 180ms linear, scale var(--t-press) var(--spring-press); }
 .pill-tab:active { scale: .94; transition: scale 90ms var(--sink); }
 .pill-tab.on { background: var(--tab-on); color: var(--ink); }

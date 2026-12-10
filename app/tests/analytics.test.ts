@@ -82,7 +82,7 @@ const ok = (name: string, cond: boolean, info: unknown = '') => { if (cond) pass
 // ---------- Screen names: stable ----------
 {
   // A rename breaks the PostHog charts: this list changes only on purpose (and docs/analytics.md with it)
-  const expected = 'onboarding,guide,paywall,today,program,dashboard,profile,exercise,session_preview,program_library,program_detail,food,weight,performance,workout,run_session,session_summary,sheet_checkin,sheet_max_ask,sheet_plan_rules,sheet_glossary,sheet_start_over,sheet_demo,sheet_hr_setup,sheet_restore,sheet_health,sheet_delete_body,sheet_coach,sheet_goal,sheet_weigh_day,sheet_weigh_check,sheet_weigh_tune,sheet_fuel_why,sheet_fuel_health,sheet_fuel_check,sheet_session_type,sheet_locked'
+  const expected = 'onboarding,guide,paywall,today,program,dashboard,fuel,profile,exercise,session_preview,program_library,program_detail,food,weight,performance,workout,run_session,session_summary,sheet_checkin,sheet_max_ask,sheet_plan_rules,sheet_glossary,sheet_start_over,sheet_demo,sheet_hr_setup,sheet_restore,sheet_health,sheet_delete_body,sheet_coach,sheet_goal,sheet_weigh_day,sheet_weigh_check,sheet_weigh_tune,sheet_fuel_why,sheet_fuel_health,sheet_fuel_check,sheet_session_type,sheet_locked'
   ok('screen names are the documented list', SCREENS.join() === expected, SCREENS.join())
   ok('screen names are unique snake_case', new Set(SCREENS).size === SCREENS.length && SCREENS.every((s) => /^[a-z_]+$/.test(s)))
   ok('the 3 tabs match App.tsx tab keys', (['today', 'program', 'dashboard'] as const).every((t) => isScreen(t)))

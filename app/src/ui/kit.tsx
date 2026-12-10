@@ -12,6 +12,7 @@ import {
   UserCircleIcon, UserIcon, UsersThreeIcon, VideoCameraIcon, WarningIcon, XIcon, YoutubeLogoIcon,
 } from '@phosphor-icons/react'
 import { PencilSimpleIcon, PlantIcon, PushPinIcon } from '@phosphor-icons/react' // v1.8 Programs
+import { MicrophoneIcon } from '@phosphor-icons/react' // v1.9 Fuel: dictate a meal
 import { useBack } from '../back'
 import { useScreen } from '../analytics'
 import type { ScreenName } from '../engine/analytics'
@@ -43,6 +44,7 @@ export type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | '
   // v1.8: the food journal (a food row, the repeat of a meal, the scan, delete)
   | 'food' | 'repeat' | 'barcode' | 'trash'
   | 'sprout' | 'pin' | 'pencil' // v1.8 Programs: Beginner start, a pinned session, Build your own
+  | 'mic' // v1.9 Fuel
 
 // Phosphor (MIT), filled and rounded like STNDR's set (docs/design-language.md, v1.7 icons).
 // Fill for places, kinds and objects (tabs, answers, session kinds, media, tiles); Bold for actions and controls (arrows,
@@ -73,6 +75,7 @@ const P: Record<IconName, [PhIcon, IconWeight]> = {
   deload: [BatteryChargingIcon, 'fill'], lock: [LockSimpleIcon, 'fill'],
   food: [ForkKnifeIcon, 'fill'], repeat: [ArrowCounterClockwiseIcon, 'bold'], barcode: [BarcodeIcon, 'bold'], trash: [TrashIcon, 'bold'],
   sprout: [PlantIcon, 'fill'], pin: [PushPinIcon, 'fill'], pencil: [PencilSimpleIcon, 'bold'],
+  mic: [MicrophoneIcon, 'fill'],
 }
 
 /** `w` (the old stroke width) is accepted and ignored, so every call site keeps compiling; `weight` overrides the default. */

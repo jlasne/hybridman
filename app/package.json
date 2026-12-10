@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "postinstall": "node scripts/patch-superwall-android.mjs",
     "test:coach": "vite build --ssr tests/coach.test.ts --outDir .test-out --emptyOutDir --logLevel warn && node .test-out/coach.test.js",
-    "test:nutrition": "vite build --ssr tests/nutrition.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/nutrition.test.js && vite build --ssr tests/fuel.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/fuel.test.js && vite build --ssr tests/food.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/food.test.js",
+    "test:nutrition": "vite build --ssr tests/nutrition.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/nutrition.test.js && vite build --ssr tests/fuel.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/fuel.test.js && vite build --ssr tests/food.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/food.test.js && vite build --ssr tests/meal.test.ts --outDir .test-out-nutrition --emptyOutDir --logLevel warn && node .test-out-nutrition/meal.test.js",
     "test:nudge": "vite build --ssr tests/nudge.test.ts --outDir .test-out-nudge --emptyOutDir --logLevel warn && TZ=America/New_York node .test-out-nudge/nudge.test.js",
     "test:paywall": "vite build --ssr tests/paywall.test.ts --outDir .test-out-paywall --emptyOutDir --logLevel warn && node .test-out-paywall/paywall.test.js",
     "test:analytics": "vite build --ssr tests/analytics.test.ts --outDir .test-out-analytics --emptyOutDir --logLevel warn && node .test-out-analytics/analytics.test.js",

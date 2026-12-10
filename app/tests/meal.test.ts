@@ -1,0 +1,86 @@
+// Tests for the Fuel tab's engine (src/engine/meal.ts): a typed meal, macro goals, the 14 days, the weight words.
+// Run: npm run test:nutrition (this file runs last)
+import { readFileSync } from 'node:fs'
+import { parseFoods } from '../src/engine/food'
+import { daySeries, hitOf, macroGoals, mealChunks, paceWord, parseMeal, usualPortion, weeklyRate } from '../src/engine/meal'
+import type { NutritionTarget } from '../src/engine/nutrition'
+import type { NutritionData } from '../src/engine/types'
+
+let pass = 0, fail = 0
+const ok = (name: string, cond: boolean, info: unknown = '') => { if (cond) pass++; else fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
+const foods = parseFoods((JSON.parse(readFileSync('public/data/foods.json', 'utf8')) as { f: never[] }).f)
+const meal = (q: string) => parseMeal(foods, q)
+const names = (q: string) => meal(q)?.items.map((t) => t.name) ?? []
+
+// ---------- Typed meals ----------
+ok('chunks: and, with, commas, on', JSON.stringify(mealChunks('Oats with banana and a whey shake, 2 eggs on toast')) === '["oats","banana","a whey shake","2 eggs","toast"]', mealChunks('Oats with banana and a whey shake, 2 eggs on toast'))
+ok('under 3 letters: nothing', meal('ab') === null)
+ok('nothing known: null', meal('zzzz qqqq') === null)
+{
+  const m = meal('200g rice and 150 g chicken breast')!
+  ok('grams typed: that weight', m.items.length === 2 && m.items[0].portion === '200 g' && m.items[1].portion === '150 g', m.items.map((t) => t.portion))
+  ok('grams typed: 200 g rice and 150 g chicken is 450 to 600 kcal', m.kcal >= 450 && m.kcal <= 600, m.kcal)
+  ok('grams typed: about 50 g protein', m.protein >= 40 && m.protein <= 60, m.protein)
+}
+{
+  const m = meal('2 eggs on toast')!
+  ok('a count: 2 eggs', m.items[0].qty === 2 && /egg/i.test(m.items[0].name), m.items[0])
+  ok('"on" splits: toast is its own food', /toast/i.test(m.items[1]?.name ?? ''), names('2 eggs on toast'))
+}
+ok('a plain word means the plain food: chicken is not nuggets', !/nugget/i.test(names('chicken')[0]), names('chicken'))
+ok('a plain word means the plain food: pizza is not pizza rolls', !/rolls/i.test(names('pizza')[0]), names('pizza'))
+ok('a side word she typed stays: chicken nuggets', /nugget/i.test(names('chicken nuggets')[0]), names('chicken nuggets'))
+ok('fries are fries, not fry sauce', /french fries/i.test(names('steak and fries')[1] ?? ''), names('steak and fries'))
+{
+  const m = meal('Oats with banana and a whey shake')!
+  ok('a usual breakfast: 300 to 500 kcal', m.kcal >= 300 && m.kcal <= 500, m.kcal)
+  ok('sum: macros add up to the items', Math.abs(m.protein - m.items.reduce((a, t) => a + t.proteinG, 0)) < 0.01)
+}
+ok('an unknown part is listed, the rest still counts', (() => { const m = meal('rice and zzqx')!; return m.items.length === 1 && m.parts.some((p) => !p.t && p.text === 'zzqx') })())
+{
+  const steak = foods.find((f) => f.name === 'Steak')
+  ok('usual portion: a regular one, never the smallest', !!steak && /regular/.test(usualPortion(steak).label), steak && usualPortion(steak))
+  const fries = foods.find((f) => /^French fries, fast food/.test(f.name))
+  ok('usual portion: never one fry', !!fries && !/\bfry\b/.test(usualPortion(fries).label), fries && usualPortion(fries))
+}
+
+// ---------- Macro goals ----------
+const tg = (kcal: number | null, proteinG: number | null, kcalHidden = false) => ({ kcal, proteinG, kcalHidden }) as NutritionTarget
+{
+  const g = macroGoals(tg(2500, 150))
+  ok('fat about 28% of calories', g.fat === Math.round((2500 * 0.28) / 9), g)
+  ok('carbs the rest', g.carbs === Math.round((2500 - 600 - g.fat! * 9) / 4), g)
+  ok('calories hidden: protein only', JSON.stringify(macroGoals(tg(2500, 150, true))) === '{"kcal":null,"protein":150,"carbs":null,"fat":null}')
+  ok('carbs never negative', macroGoals(tg(1200, 250)).carbs! >= 0)
+}
+
+// ---------- The last 14 days ----------
+{
+  const n: NutritionData = { foodLog: [
+    { id: '1', at: '2026-12-10T08:00', source: 'quick', name: 'a', portion: '', qty: 1, kcal: 500, proteinG: 30, carbsG: 60, fatG: 15 },
+    { id: '2', at: '2026-12-10T12:00', source: 'quick', name: 'b', portion: '', qty: 1, kcal: 700, proteinG: 40, fatG: 20 },
+    { id: '3', at: '2026-11-20T12:00', source: 'quick', name: 'old', portion: '', qty: 1, kcal: 900, proteinG: 40 },
+  ] }
+  const xs = daySeries(n, '2026-12-10', 14)
+  ok('14 days, oldest first, today last', xs.length === 14 && xs[0].date === '2026-11-27' && xs[13].date === '2026-12-10')
+  ok('today sums its entries (missing carbs count 0)', xs[13].kcal === 1200 && xs[13].protein === 70 && xs[13].carbs === 60 && xs[13].fat === 35 && xs[13].n === 2, xs[13])
+  ok('older entries stay out', xs.every((x) => x.kcal !== 900))
+  ok('an empty day has n 0', xs[0].n === 0)
+}
+ok('hit: within 10% is ok', hitOf(95, 100, false) === 'ok' && hitOf(110, 100, false) === 'ok')
+ok('hit: over 10% is over', hitOf(111, 100, false) === 'over')
+ok('hit: under a past day is under, today is open', hitOf(50, 100, false) === 'under' && hitOf(50, 100, true) === 'open')
+
+// ---------- Weight words ----------
+const pts = (start: number, perDay: number, n: number) => Array.from({ length: n }, (_, i) => ({ date: `2026-11-${String(i + 1).padStart(2, '0')}`, trend: start + perDay * i }))
+ok('rate: kg a week over the last 2 weeks', Math.abs((weeklyRate(pts(80, -0.1, 20)) ?? 0) + 0.7) < 0.01, weeklyRate(pts(80, -0.1, 20)))
+ok('rate: under 10 days of trend, none', weeklyRate(pts(80, -0.1, 8)) === null)
+ok('pace: 0.5% a week down is ok', paceWord('lose', 80, -0.4, 75) === 'ok')
+ok('pace: 0.1% a week down is slow', paceWord('lose', 80, -0.08, 75) === 'slow')
+ok('pace: 1.2% a week down is too fast', paceWord('lose', 80, -1, 75) === 'fast')
+ok('pace: at the goal, reached', paceWord('lose', 74.9, -0.4, 75) === 'reached')
+ok('pace: holding, 0.5% a week is drift', paceWord('maintain', 80, 0.4, null) === 'drift')
+ok('pace: gain 0.3% a week is ok', paceWord('gain', 80, 0.24, 85) === 'ok')
+
+console.log(`\nmeal: ${pass} passed, ${fail} failed`)
+if (fail) process.exit(1)
