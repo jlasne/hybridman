@@ -11,8 +11,9 @@
 /* The screen scrolls under the composer: room for it above the tab bar */
 .fz.fz-pad{padding-bottom:calc(var(--bottom) + var(--pill-lift) + var(--pill-h) + 190px)}
 /* The composer sits on the tab bar, inside .app (position fixed) */
-.fz.fz-eat{position:absolute;left:0;right:0;bottom:calc(var(--bottom) + var(--pill-lift) + var(--pill-h));z-index:19;pointer-events:none}
-.fz.fz-eat .eat-in{max-width:430px;margin:0 auto;padding:12px 12px 10px;pointer-events:auto;background:linear-gradient(180deg,rgba(12,13,14,0),rgba(12,13,14,.97) 26px)}
+.fz.fz-eat{position:absolute;left:0;right:0;bottom:0;z-index:19;pointer-events:none}
+.fz.fz-eat .eat-in{pointer-events:auto;padding:22px var(--gut,16px) calc(var(--bottom) + var(--pill-lift) + var(--pill-h) + 14px);background:linear-gradient(180deg,rgba(12,13,14,0) 0,#0C0D0E 22px)}
+.fz.fz-eat .comp{box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 -6px 24px rgba(0,0,0,.35)}
 .fz .bar{display:block}
 /* App-wide .qty and .num are big stat numbers: here they are small steppers */
 .fz .qty{font-size:13px;white-space:nowrap}
