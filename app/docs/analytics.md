@@ -5,7 +5,11 @@ session). Body, health, nutrition, food, weight, check-in and lift or run number
 
 ## Status
 
-- Code in place, **off until a key is added**. No key: PostHog never loads, nothing is sent, the app behaves as before.
+- **On since 10 Dec 2026.** Project in the PostHog organization "hybridmanapp", **EU Cloud** (project 392697). The public
+  token and host are in `app/.env.production`, so local Android builds and Codemagic iOS builds both carry them.
+- Checked on a production build: events (`/e/`) and replay (`/s/`) reach `eu.i.posthog.com` with status 200.
+  Headless Chrome is dropped by PostHog's bot filter; real phones are not.
+- No key (a build without `.env.production`): PostHog never loads, nothing is sent, the app behaves as before.
 - Off in tests (`MODE=test`, and the tests never pass a key).
 - Files: `src/engine/analytics.ts` (the allowlist, pure), `src/analytics.ts` (the SDK wrapper and `useScreen`),
   `tests/analytics.test.ts` (`npm run test:analytics`, part of `npm test`).
@@ -155,7 +159,6 @@ body numbers, goals, dates, names, the race, prices.
 - With Superwall live, `purchase_started` and `purchase_cancelled` are not sent: they happen inside Superwall's screen.
 - GDPR: sharing is on by default (opt-out). For EU members, PostHog plus replay may need opt-in consent. A founder and
   legal decision; switching to opt-in is one default in `src/analytics.ts`.
-- US or EU PostHog cloud: the founder picks, then sets `VITE_POSTHOG_HOST`.
 - Session replay inside the Capacitor WebView is checked in headless Chrome only. Check one real recording per
   platform (iOS WKWebView with `capacitor://localhost`, Android WebView).
 - The Privacy Policy must name PostHog (and Superwall, Reception).
