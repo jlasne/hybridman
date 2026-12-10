@@ -14,6 +14,7 @@ const TERMS: Term[] = [
   { href: "/resources/made-for-you/your-first-hyrox", phrases: ["your first HYROX", "first HYROX", "first-timers", "first race"] },
   { href: "/resources/made-for-you/lifters-new-to-running", phrases: ["new to running", "from the gym", "live in the gym", "lift more than you run"] },
   { href: "/letters/lifting-and-running-same-week", phrases: ["hard legs and hard runs", "48 hours", "lift and run", "lifting and running", "easy runs"] },
+  { href: "/letters/hyrox-shoes", phrases: ["HYROX shoes", "shoes for HYROX", "grippy shoes"] },
   { href: "/resources/side-by-side/hyrox-vs-crossfit", phrases: ["HYROX vs CrossFit", "HYROX or CrossFit", "CrossFit Open", "CrossFit"] },
   { href: "/letters/hyrox-athx-deka-which-race", phrases: ["pick your first race", "which race", "3 rules to pick"] },
   { href: "/letters/what-is-hyrox", phrases: ["what is HYROX", "HYROX explained", "HYROX race format", "how HYROX works"] },

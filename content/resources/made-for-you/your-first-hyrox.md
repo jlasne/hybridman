@@ -66,7 +66,7 @@ Then it's 1 km, 1 station, 8 times. Between each run and each station, you cross
 1. **Running the first 1 km too fast.** The crowd pulls you. The sled push punishes you. Set your pace in advance with the [pace calculator](/resources/tools/hyrox-pace-calculator).
 2. **Stopping on the sled.** A stopped sled takes the most force to restart. Short steps, keep moving.
 3. **No wall ball plan.** 100 reps at the end of the race need sets decided in advance, like 25, 25, 20, 15, 15.
-4. **New shoes or new gels on race day.** Test everything in training first.
+4. **New shoes or new gels on race day.** Test everything in training first. Not sure about your pair? Read [what shoes to wear for HYROX](/letters/hyrox-shoes).
 5. **Ignoring the Roxzone.** You cross it 16 times. Walk in with a plan for each station.
 
 ## Before you go

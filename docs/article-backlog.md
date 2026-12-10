@@ -25,7 +25,7 @@ Each topic: working title · level · searches it answers.
 13. Hybrid training for women · Beginner · "hybrid training for women", "hyrox women"
 14. HYROX doubles: rules, weights and how to split the work · Beginner · "hyrox doubles rules", "hyrox doubles mixed weights"
 15. HYROX nutrition: the week before and race day · Beginner · "hyrox nutrition race day", "hyrox nutrition guide"
-16. HYROX shoes: what to look for · Beginner · "hyrox shoes", "hybrid training shoes"
+16. HYROX shoes: what to look for · Beginner · "hyrox shoes", "hybrid training shoes" · published: /letters/hyrox-shoes
 17. Wall balls: weight, target height, rules and pacing 100 reps · Beginner · "hyrox wall balls weight/rules/height"
 18. Sled push and pull: weights, technique and gym alternatives · Beginner · "hyrox sled push weight", "hyrox sled pull"
 19. Burpee broad jumps: the standard and how to pace 80 m · Beginner · "hyrox burpee broad jump standard/technique"
