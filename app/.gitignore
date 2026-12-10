@@ -25,6 +25,7 @@ dist-ssr
 .test-out
 .test-out-nutrition
 .test-out-nudge
+.test-out-goals
 .test-out-paywall
 .test-out-analytics
 

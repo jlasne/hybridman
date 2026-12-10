@@ -372,5 +372,6 @@ export interface TrackedMetric {
   unit?: 'kg' | 'reps' | 'time' | 'km' | 'other' // custom
   linkEx?: string // custom: the exercise it measures, so a focus can train it
   better?: 'up' | 'down'
+  goal?: number // Progress "Your goals": the member's goal, in the metric's units (unset: the automatic one, engine/goals.ts)
 }
 export interface MetricEntry { id: string; metricId: string; date: string; value: number }

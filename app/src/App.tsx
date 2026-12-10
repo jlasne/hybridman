@@ -33,13 +33,13 @@ import { PAYWALL_SKIPPABLE, hasAccess, paywallHidden, paywallPreview, refreshAcc
 import { afterReveal, freshSignup, launchWall, openDue, sessionLocked, signupOwed } from './engine/paywallCopy'
 
 // v1.7: 3 tabs in a floating pill. Today is today's session, Program holds the week, the plan and the exercises,
-// Dashboard holds progress and the countdown. Profile stays behind the avatar on Today.
+// Progress holds the goals, easy runs, recovery and the countdown. Profile stays behind the avatar on Today.
 type Tab = 'today' | 'program' | 'fuel' | 'dashboard'
 const TABS: { k: Tab; label: string; icon: IconName }[] = [
   { k: 'today', label: 'Today', icon: 'today' },
   { k: 'program', label: 'Program', icon: 'program' },
   { k: 'fuel', label: 'Fuel', icon: 'food' }, // v1.9: weight and food on one tab (screens/Fuel.tsx)
-  { k: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { k: 'dashboard', label: 'Progress', icon: 'dashboard' },
 ]
 /** The ground (styles.css --bg): the status bar matches it. */
 const GROUND = '#0C0D0E'
@@ -229,9 +229,10 @@ function Shell() {
 
   // Today's countdown and fuel rows open the Dashboard on their card (Progress.tsx: .countdown tiles, the .fuel card)
   function openDash(card: 'countdown' | 'fuel') {
+    if (card === 'fuel') { setTab('fuel'); return } // v1.9: the fuel card lives on the Fuel tab
     setTab('dashboard')
     setTimeout(() => {
-      const el = document.querySelector(card === 'fuel' ? '.screen.dash .fuel' : '.screen.dash .countdown, .screen.dash .dash-pending')
+      const el = document.querySelector('.screen.dash .countdown, .screen.dash .dash-pending')
       const box = el?.closest('.screen')
       if (el && box) box.scrollBy({ top: el.getBoundingClientRect().top - box.getBoundingClientRect().top - 16, behavior: 'smooth' })
     }, 240)
@@ -272,7 +273,7 @@ function Shell() {
         {tab === 'today' && <Today onStart={start} onProfile={() => { haptic.tap(); setMe(true) }} onUnits={() => openProfileAt('Units')} onDashboard={openDash} />}
         {tab === 'program' && <Plan onStart={start} onOpen={openEx} />}
         {tab === 'fuel' && <Fuel onProfile={openBody} />}
-        {tab === 'dashboard' && <Progress onProfile={openBody} />}
+        {tab === 'dashboard' && <Progress />}
       </div>
       <nav className="pill-tabbar" aria-label="Main">
         {TABS.map(({ k, label, icon }) => (

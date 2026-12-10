@@ -529,3 +529,28 @@
 .fz .fcal-e{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink2);padding:2px 0}
 .fz .fcal-e em{font-style:normal;color:var(--ink3,#888);text-align:right}
 .fz .fcal-why{font-size:14px;color:var(--amber);margin:-6px 0 12px}
+/* Progress (prototype "Your goals", Dec 10): header buttons, the Edit sheet, the countdown and the 2 links */
+.fz .tops{display:flex;gap:6px}
+.fz .guideB.pgi{padding:0 6px}
+.fz .editB{height:32px;padding:0 14px;border-radius:999px;background:var(--card2);font-size:13px;font-weight:700;color:var(--ink2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.fz .pg-cd{margin-bottom:12px}
+.fz .er{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.fz .er>span:not(.grip){flex:1;font-weight:600;text-align:left}
+.fz .er .eg{font-size:12.5px;color:var(--muted);white-space:nowrap;padding:4px 8px;border-radius:999px;background:var(--card2)}
+.fz .er button.x,.fz .er button.p{width:30px;height:30px;border-radius:10px;background:var(--card2);font-weight:900}
+.fz .er button.x{color:var(--red)}.fz .er button.p{color:var(--lime)}
+.fz .er button.x:disabled{opacity:.3}
+.fz .er.drag{touch-action:none;user-select:none;-webkit-user-select:none;background:var(--card);position:relative}
+.fz .elist.dragging .er{transition:transform .18s var(--ease)}
+.fz .elist.dragging .er.lift{transition:none;z-index:2;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.55);background:var(--card2);border-bottom-color:transparent}
+.fz .grip{flex:0 0 auto;width:22px;height:30px;display:grid;place-content:center;gap:3px;cursor:grab;margin-left:-4px;touch-action:none}
+.fz .grip i{display:block;width:14px;height:2px;border-radius:1px;background:rgba(255,255,255,.3)}
+.fz .er.lift .grip i{background:var(--lime)}
+.fz .estep{display:flex;align-items:center;justify-content:center;gap:18px;padding:10px 0;border-bottom:1px solid var(--line)}
+.fz .estep button{width:38px;height:38px;border-radius:50%;background:var(--card2);font-size:20px;font-weight:800}
+.fz .estep b{min-width:110px;text-align:center}
+.fz .grp{font:700 11.5px var(--text);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 2px}
+.fz .pg-links{display:grid;gap:8px;margin:4px 0 12px}
+.fz .pg-links button{display:flex;align-items:center;gap:10px;padding:13px 16px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1px var(--ring);text-align:left}
+.fz .pg-links b{flex:1;font-size:14.5px}.fz .pg-links em{font-style:normal;font-size:12.5px;color:var(--muted)}.fz .pg-links i{font-style:normal;font-size:20px;color:var(--muted)}
+.fz.dash .ttl{white-space:nowrap;font-size:30px}

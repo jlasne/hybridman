@@ -80,6 +80,7 @@ the one opened last is on top, so closing a layer sends the screen under it agai
 | `sheet_plan_rules`, `sheet_glossary`, `sheet_start_over`, `sheet_demo`, `sheet_hr_setup`, `sheet_restore`, `sheet_health`, `sheet_delete_body`, `sheet_coach`, `sheet_goal` | Profile sheets |
 | `sheet_weigh_day`, `sheet_weigh_check`, `sheet_weigh_tune` | Weight sheets |
 | `sheet_fuel_why`, `sheet_fuel_history`, `sheet_fuel_health`, `sheet_fuel_check` | Fuel sheets (history: the on-target calendar, no food data sent) |
+| `sheet_goals_edit`, `sheet_progress_guide` | Progress sheets: edit your goals (order, add, remove, goal value), the Progress guide |
 | `sheet_session_type` | Programs: pick a session type |
 | `sheet_locked` | The lock after the free session: See plans, or chat with us |
 
