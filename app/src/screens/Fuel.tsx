@@ -595,6 +595,8 @@ function Guide({ prog }: { prog: 'hybrid' | 'strength' }) {
 function DemoBar({ hour, setHour }: { hour: number; setHour: (h: number) => void }) {
   const { s, d } = useStore()
   const [sc, setSc] = useState('cut')
+  // The preview opens with 6 weeks of food history, so the calendar has something to show
+  useEffect(() => { if (!(s.nutrition?.foodLog ?? []).some((e) => e.at.slice(0, 10) < iso(todayLocal()))) d({ t: 'fuel', patch: scenarioPatch(s, 'cut', todayLocal()) }) }, []) // eslint-disable-line
   return (
     <div className="demo" aria-label="Preview states">
       <b>Preview</b>
