@@ -105,6 +105,11 @@ Every value is one of the listed words. Nothing else is accepted.
 | `run_logged` | none | A run is logged. No distance, time or pace |
 | `support_opened` | `from`: `today`, `paywall` or `locked` | The Support button |
 | `backup_exported` | `from`: `profile`, `today` or `paywall` | A backup file was saved |
+| `app_opened` | none | The app opens, and each return from the background (native only) |
+
+Every event also carries 2 properties, registered once at load (`SUPER` in `engine/analytics.ts`): `platform` (`ios`,
+`android` or `web`) and `app_version` (`1.8.0`, from package.json). A value outside that shape is removed; the event
+still goes. `web` is the browser preview: the PostHog dashboard leaves it out.
 
 `arm`: `control`, `annual_higher`, `monthly_higher` (the price test, docs/paywall.md), or `in_app` for our own React
 paywall (no test). With Superwall live the arm is not sent: the app does not learn it (see "Open points").

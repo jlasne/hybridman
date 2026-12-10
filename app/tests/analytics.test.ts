@@ -1,6 +1,6 @@
 // Analytics tests (docs/analytics.md): the allowlist keeps every body, health, food, weight, check-in and training number
 // on the phone, screen names stay stable, and the opt-out stops sending at once. Run: npm run test:analytics
-import { ARMS, EVENTS, MASK, ONBOARDING_STEPS, stepOf, SCREENS, SCREEN_EVENT, clean, gate, isScreen, maskAttribute, posthogConfig, topOf, type ScreenName } from '../src/engine/analytics'
+import { ARMS, EVENTS, MASK, ONBOARDING_STEPS, stepOf, SCREENS, SCREEN_EVENT, clean, gate, isScreen, superProps, maskAttribute, posthogConfig, topOf, type ScreenName } from '../src/engine/analytics'
 import { OFF_KEY, makeAnalytics, type AnalyticsClient, type KeyStore } from '../src/analytics'
 
 let pass = 0, fail = 0
@@ -71,6 +71,12 @@ const ok = (name: string, cond: boolean, info: unknown = '') => { if (cond) pass
   ok('gate: a screen with our own extra key is dropped', gate(cr(SCREEN_EVENT, { $screen_name: 'today', weight: 82 })) === null)
   ok('gate: replay snapshots pass', gate(cr('$snapshot', { $snapshot_data: [] })) !== null)
   ok('gate: null stays null', gate(null) === null)
+  ok('gate: platform and version pass on an event', (() => { const r = gate(cr('run_logged', { platform: 'ios', app_version: '1.8.0' })); return r?.properties.platform === 'ios' && r?.properties.app_version === '1.8.0' })())
+  ok('gate: platform and version pass on a screen', gate(cr(SCREEN_EVENT, { $screen_name: 'today', platform: 'android', app_version: '1.8.0' })) !== null)
+  ok('gate: a bad version is removed, the event stays', (() => { const r = gate(cr('run_logged', { app_version: '82 kg' })); return !!r && !('app_version' in r.properties) })())
+  ok('gate: a bad platform is removed, the event stays', (() => { const r = gate(cr('app_opened', { platform: 'Sam' })); return !!r && !('platform' in r.properties) })())
+  ok('superProps: the build values', JSON.stringify(superProps('ios', '1.8.0')) === '{"platform":"ios","app_version":"1.8.0"}')
+  ok('superProps: anything else is left out', JSON.stringify(superProps('windows', 'dev')) === '{}')
 }
 
 // ---------- Screen names: stable ----------

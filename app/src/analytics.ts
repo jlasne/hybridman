@@ -6,7 +6,11 @@
 // lift or run numbers never leave the phone: no event property takes a number or free text, and session replay masks
 // every input and every piece of text on screen.
 import { useEffect } from 'react'
-import { MASK, SCREEN_EVENT, clean, gate, isScreen, maskAttribute, posthogConfig, topOf, type EventName, type ScreenName } from './engine/analytics'
+import { Capacitor } from '@capacitor/core'
+import { App } from '@capacitor/app'
+import { MASK, SCREEN_EVENT, clean, gate, isScreen, maskAttribute, posthogConfig, superProps, topOf, type EventName, type ScreenName } from './engine/analytics'
+
+const APP_VERSION = Object.values(import.meta.glob<string>('../package.json', { eager: true, import: 'version' }))[0] ?? ''
 
 /** The opt-out, on this phone (localStorage): '1' = the member turned sharing off. */
 export const OFF_KEY = 'hybridman.analytics.off'
@@ -126,12 +130,20 @@ async function loadPosthog({ key, host }: { key: string; host: string }): Promis
     // The last gate: an event outside the allowlist, or person properties, never leave (engine/analytics.ts gate)
     before_send: (cr) => gate(cr),
   })
+  // Every event carries the platform word and the app version (engine/analytics.ts SUPER), nothing else
+  posthog.register(superProps(Capacitor.getPlatform(), APP_VERSION))
   return posthog
 }
 
 export const analytics: Analytics = makeAnalytics(posthogConfig(import.meta.env ?? {}), localKeys, loadPosthog)
 export const track = analytics.track
 export const initAnalytics = analytics.init
+
+/** app_opened at launch and on each return from the background (Capacitor App resume; the web has none). */
+export function trackAppOpens() {
+  track('app_opened')
+  if (Capacitor.isNativePlatform()) void App.addListener('resume', () => { track('app_opened') }).catch(() => {})
+}
 
 // ---------- Screen views ----------
 // Each screen or sheet registers while it is open (useScreen); the one opened last is on top. A view is sent when the

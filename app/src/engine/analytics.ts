@@ -55,6 +55,8 @@ export const EVENTS: Record<string, Record<string, Values>> = {
   session_started: { session_type: SESSION_TYPES },
   session_completed: { session_type: SESSION_TYPES },
   run_logged: {},
+  /** The app opened: at launch and on each return from the background. Active members and retention count it. */
+  app_opened: {},
   support_opened: { from: FROM },
   backup_exported: { from: FROM },
 }
@@ -90,16 +92,32 @@ const OWN = (k: string) => k.startsWith('$') || POSTHOG_KEYS.has(k)
  *  exceptions, web vitals, heatmaps, identify and person updates are all off (analytics.ts) and dropped here too. */
 const SYSTEM = new Set([SCREEN_EVENT, '$snapshot', '$opt_in'])
 
+/** Two properties sent with every event (posthog.register in analytics.ts), so charts split by platform and version.
+ *  Each takes a fixed shape only: a value outside it is removed, the event still goes. */
+export const SUPER: Record<string, (v: unknown) => boolean> = {
+  platform: (v) => v === 'ios' || v === 'android' || v === 'web',
+  app_version: (v) => typeof v === 'string' && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(v),
+}
+/** The super properties for this build: the platform word and the version from package.json. */
+export function superProps(platform: string, version: string): Record<string, string> {
+  const out: Record<string, string> = {}
+  if (SUPER.platform(platform)) out.platform = platform
+  if (SUPER.app_version(version)) out.app_version = version
+  return out
+}
+
 /** The last check before anything is sent (PostHog before_send): an event outside the allowlist goes nowhere, a
  *  $screen keeps only a listed screen name, and person properties ($set, $set_once) are removed. */
 export function gate<T extends { event: string; properties: Record<string, unknown>; $set?: unknown; $set_once?: unknown }>(cr: T | null): T | null {
   if (!cr) return null
-  const props = cr.properties ?? {}
+  const props = { ...(cr.properties ?? {}) }
+  for (const k of Object.keys(SUPER)) if (k in props && !SUPER[k](props[k])) delete props[k]
+  const isOwn = (k: string) => OWN(k) || Object.prototype.hasOwnProperty.call(SUPER, k)
   if (SYSTEM.has(cr.event)) {
     if (cr.event === SCREEN_EVENT && !isScreen(props.$screen_name)) return null
-    if (cr.event === SCREEN_EVENT && Object.keys(props).some((k) => !OWN(k))) return null
+    if (cr.event === SCREEN_EVENT && Object.keys(props).some((k) => !isOwn(k))) return null
   } else {
-    const ours = Object.fromEntries(Object.entries(props).filter(([k]) => !OWN(k)))
+    const ours = Object.fromEntries(Object.entries(props).filter(([k]) => !isOwn(k)))
     if (!clean(cr.event, ours)) return null
   }
   const out: T = { ...cr, properties: { ...props } }

@@ -8,13 +8,14 @@ import './styles.css'
 import App from './App'
 import { initBackButton } from './back'
 import { hasSuperwallKey, initBilling } from './superwall'
-import { initAnalytics } from './analytics'
+import { initAnalytics, trackAppOpens } from './analytics'
 
 // Android Back closes the top layer, then goes to Today, then leaves. Web: Escape closes the top layer.
 initBackButton()
 // Analytics (docs/analytics.md): with VITE_POSTHOG_KEY in the build and sharing on, PostHog loads in the background;
 // screen views sent before it is ready wait in a short queue. No key: nothing loads.
 void initAnalytics()
+trackAppOpens()
 const render = () => createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 // Billing (docs/paywall.md "Superwall setup"): with this platform's Superwall key in the build, configure it before the
 // first render, so the launch's access check asks the store; the first screen never waits more than 1.5 s for it.
