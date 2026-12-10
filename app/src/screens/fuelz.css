@@ -480,3 +480,52 @@
 .fz .do.pop{animation:fzPopIn .35s var(--ease) both,fzPopOut .5s ease 3.5s forwards}
 @keyframes fzPopIn{from{opacity:0;transform:translateY(6px) scale(.97)}}
 @keyframes fzPopOut{to{opacity:0;transform:translateY(-4px)}}
+/* Fuel history calendar (founder 2026-12-10): cyan on target, amber ring off target, no red or green */
+.fz .topB{display:flex;gap:8px;align-items:center}
+.fz .calB{width:32px;height:32px;border-radius:999px;display:grid;place-items:center;background:var(--card2);color:var(--ink2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.fz .fcal .sh-t{font:800 22px var(--serif);margin:0 0 12px}
+.fz .fcal .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.fz .fcal-i{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:var(--card2);margin-bottom:16px;font-size:14px;color:var(--ink2);line-height:1.4}
+.fz .fcal-i b{color:var(--ink);font-size:15px}
+.fz .fcal-r{display:flex;align-items:baseline;gap:10px}
+.fz .fcal-r b{font:800 28px var(--serif);color:var(--cyan)}
+.fz .fcal-i.uneven .fcal-r b{color:var(--amber)}
+.fz .fcal-r span{font-size:13px}
+.fz .fcal-bar{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.08)}
+.fz .fcal-bar i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--cyan);transition:width .6s}
+.fz .fcal-i.uneven .fcal-bar i{background:var(--amber)}
+.fz .fcal-bar em{position:absolute;top:-3px;width:2px;height:12px;background:var(--ink2);border-radius:1px}
+.fz .fcal-h{display:flex;justify-content:space-between;align-items:center;margin:4px 0 10px}
+.fz .fcal-h b{font-size:15px}
+.fz .fcal-h button{width:34px;height:34px;border-radius:50%;background:var(--card2);font-size:20px;color:var(--ink)}
+.fz .fcal-h button:disabled{opacity:.25}
+.fz .fcal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.fz .fcal-w{text-align:center;font-size:11px;font-weight:700;color:var(--ink3,#888)}
+.fz .fcal-d{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--ink2);background:rgba(255,255,255,.04)}
+.fz .fcal-d.m-on{background:var(--cyan);color:#000}
+.fz .fcal-d.m-off{box-shadow:inset 0 0 0 2px var(--amber);background:transparent;color:var(--ink)}
+.fz .fcal-d.m-today{box-shadow:inset 0 0 0 2px var(--ink2);background:transparent;color:var(--ink)}
+.fz .fcal-d.m-future{opacity:.3}
+.fz .fcal-d:disabled{cursor:default}
+.fz .fcal-k{display:flex;gap:14px;justify-content:center;margin:14px 0 6px;font-size:12px;color:var(--ink2)}
+.fz .fcal-k span{display:flex;align-items:center;gap:6px}
+.fz .fcal-k i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.08)}
+.fz .fcal-k i.m-on{background:var(--cyan)}
+.fz .fcal-k i.m-off{background:transparent;box-shadow:inset 0 0 0 2px var(--amber)}
+.fz .fcal .note{text-align:center;font-size:12px;color:var(--ink2);margin-top:6px}
+.fz .fcal-back{font-size:14px;font-weight:700;color:var(--ink2);margin-bottom:10px}
+.fz .fcal-tag{font-size:12px;font-weight:800;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.fz .fcal-tag.m-on{background:var(--cyan);color:#000}
+.fz .fcal-tag.m-off{box-shadow:inset 0 0 0 1.5px var(--amber);color:var(--amber)}
+.fz .fcal-tag.m-today{box-shadow:inset 0 0 0 1.5px var(--ink2);color:var(--ink2)}
+.fz .fcal-t{display:flex;gap:10px;margin:6px 0 16px}
+.fz .fcal-t div{flex:1;padding:12px;border-radius:14px;background:var(--card2);display:flex;flex-direction:column;gap:2px}
+.fz .fcal-t span{font-size:12px;color:var(--ink2);font-weight:700}
+.fz .fcal-t b{font-size:18px}
+.fz .fcal-t em{font-style:normal;font-size:12px;color:var(--ink2)}
+.fz .fcal-m{padding:10px 0;border-top:1px solid rgba(255,255,255,.06)}
+.fz .fcal-mh{display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px}
+.fz .fcal-mh span{color:var(--ink2)}
+.fz .fcal-e{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--ink2);padding:2px 0}
+.fz .fcal-e em{font-style:normal;color:var(--ink3,#888);text-align:right}
+.fz .fcal-why{font-size:14px;color:var(--amber);margin:-6px 0 12px}

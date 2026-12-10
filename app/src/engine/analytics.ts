@@ -18,7 +18,7 @@ export const SCREENS = [
   'sheet_plan_rules', 'sheet_glossary', 'sheet_start_over', 'sheet_demo', 'sheet_hr_setup', 'sheet_restore',
   'sheet_health', 'sheet_delete_body', 'sheet_coach', 'sheet_goal',
   'sheet_weigh_day', 'sheet_weigh_check', 'sheet_weigh_tune',
-  'sheet_fuel_why', 'sheet_fuel_health', 'sheet_fuel_check',
+  'sheet_fuel_why', 'sheet_fuel_history', 'sheet_fuel_health', 'sheet_fuel_check',
   'sheet_session_type', 'sheet_locked',
 ] as const
 export type ScreenName = (typeof SCREENS)[number]

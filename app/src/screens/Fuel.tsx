@@ -26,6 +26,7 @@ import { TuneSheet } from './Weight'
 import { GUIDE, INFO } from './fuelGuide'
 import { SCENARIOS, scenarioPatch } from './fuelDemo'
 import { useScreen } from '../analytics'
+import { FuelCalendar } from './FuelCalendar'
 import './fuelz.css'
 
 const BASE = import.meta.env.BASE_URL
@@ -59,7 +60,7 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
   const gate = foodGate(s, today)
   const wGate = weighGate(s, today)
   const [toast, setToast] = useState<string | null>(null)
-  const [sheet, setSheet] = useState<null | 'weigh' | 'goal' | 'guide' | 'check' | { tune: WeighInCheck }>(null)
+  const [sheet, setSheet] = useState<null | 'weigh' | 'goal' | 'guide' | 'check' | 'cal' | { tune: WeighInCheck }>(null)
   const [skip, setSkip] = useState(() => ls.get(SKIP_KEY))
   const [grow, setGrow] = useState<{ k: number; n: number } | null>(null) // the meal that just landed: the bars fill
   const p = s.profile
@@ -102,7 +103,10 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
         {DEMO && <DemoBar hour={hour} setHour={setHour} />}
         <div className="top">
           <h1 className="ttl">Fuel <em>today</em></h1>
-          <button className="guideB" onClick={() => { haptic.tap(); setSheet('guide') }} aria-label="Fuel guide"><i>i</i>Guide</button>
+          <span className="topB">
+            <button className="calB" onClick={() => { haptic.tap(); setSheet('cal') }} aria-label="Fuel history"><Icon n="calendar" s={16} /></button>
+            <button className="guideB" onClick={() => { haptic.tap(); setSheet('guide') }} aria-label="Fuel guide"><i>i</i>Guide</button>
+          </span>
         </div>
         {wGate === 'ok' && (
           <VerdictCard lb={lb} check={check === 'needed' || check === 'due' ? check : null} skip={skip === today} hour={hour}
@@ -135,6 +139,7 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
         {sheet != null && typeof sheet === 'object' && <TuneSheet check={sheet.tune} line={recentLogLine(s, today)} logs={recentLogs(s, today)}
           onAnswer={(yes) => { d({ t: 'fuel', patch: tunePatch(sheet.tune, yes, today) }); haptic.win(); setSheet(null); setToast(yes ? 'Target updated' : 'Target kept') }} />}
       </Sheet>
+      <Sheet open={sheet === 'cal'} onClose={() => setSheet(null)} name="sheet_fuel_history">{sheet === 'cal' && <div className="fz"><FuelCalendar n={s.nutrition} today={today} goals={goals} mode={mode} /></div>}</Sheet>
       <Sheet open={sheet === 'guide'} onClose={() => setSheet(null)} name="sheet_fuel_why">{sheet === 'guide' && <Guide prog={p.mode} />}</Sheet>
       {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
     </>

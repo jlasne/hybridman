@@ -330,3 +330,52 @@ export function mealIdea(o: { eaten: Macros; zones: ReturnType<typeof zonesOf>; 
   }
   return { name, h, kind, list: parts.map((x) => x[2]), t: sum(parts), why }
 }
+
+// ---------- Fuel calendar (founder 2026-12-10) ----------
+/** A past day against its targets. on: protein at 90% of its target or more, and energy within 10% (hitOf). The two
+ *  numbers that drive results. Protein-only members are judged on protein, kidney members on energy. Each day uses the
+ *  target saved that day (foodDays), else today's. Today is 'today': not over, never judged. 'none': nothing logged. */
+export type DayMark = 'on' | 'off' | 'none' | 'today' | 'future'
+export interface CalDay { date: string; mark: DayMark; kcal: number; protein: number; tk: number | null; tp: number | null; n: number }
+export function dayMark(x: { kcal: number; protein: number; n: number }, tk: number | null, tp: number | null, mode: 'both' | 'protein' | 'kcal'): 'on' | 'off' | 'none' {
+  if (!x.n) return 'none'
+  const pOk = mode === 'kcal' || !tp || x.protein >= tp * 0.9
+  const kOk = mode === 'protein' || !tk || hitOf(x.kcal, tk, false) === 'ok'
+  return pOk && kOk ? 'on' : 'off'
+}
+/** Every day of a month ("2026-12"), with its mark. */
+export function monthDays(n: NutritionData | undefined, month: string, today: string, goals: { kcal: number | null; protein: number | null }, mode: 'both' | 'protein' | 'kcal'): CalDay[] {
+  const first = parseIso(`${month}-01`)
+  const len = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
+  const by = new Map<string, { kcal: number; protein: number; n: number }>()
+  for (const e of n?.foodLog ?? []) {
+    const d = e.at.slice(0, 10)
+    if (!d.startsWith(month)) continue
+    const x = by.get(d) ?? { kcal: 0, protein: 0, n: 0 }
+    x.kcal += e.kcal; x.protein += e.proteinG; x.n++
+    by.set(d, x)
+  }
+  const saved = new Map((n?.foodDays ?? []).map((x) => [x.date, x]))
+  const out: CalDay[] = []
+  for (let i = 0; i < len; i++) {
+    const date = iso(addDays(first, i))
+    const x = by.get(date) ?? { kcal: 0, protein: 0, n: 0 }
+    const sv = saved.get(date)
+    const tk = sv?.kcal ?? goals.kcal, tp = sv?.protein ?? goals.protein
+    const mark: DayMark = date > today ? 'future' : date === today ? 'today' : dayMark(x, tk, tp, mode)
+    out.push({ date, mark, ...x, tk, tp })
+  }
+  return out
+}
+/** How steady the fuel was over the 28 days before today: on-target days out of logged days. 80% or more is steady
+ *  (the 80/20 rule of thumb used by sport dietitians; UNSOURCED as a cut-off). Under 7 logged days: still learning. */
+export const STEADY = 0.8
+export function steadiness(n: NutritionData | undefined, today: string, goals: { kcal: number | null; protein: number | null }, mode: 'both' | 'protein' | 'kcal'): { on: number; logged: number; pct: number; level: 'learning' | 'steady' | 'uneven' } {
+  const t = parseIso(today)
+  const months = [...new Set(Array.from({ length: 28 }, (_, i) => iso(addDays(t, -1 - i)).slice(0, 7)))]
+  const from = iso(addDays(t, -28))
+  const days = months.flatMap((m) => monthDays(n, m, today, goals, mode)).filter((x) => x.date >= from && x.date < today && x.mark !== 'none')
+  const on = days.filter((x) => x.mark === 'on').length, logged = days.length
+  const pct = logged ? on / logged : 0
+  return { on, logged, pct, level: logged < 7 ? 'learning' : pct >= STEADY ? 'steady' : 'uneven' }
+}

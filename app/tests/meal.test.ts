@@ -2,7 +2,7 @@
 // Run: npm run test:nutrition (this file runs last)
 import { readFileSync } from 'node:fs'
 import { parseFoods } from '../src/engine/food'
-import { daySeries, hitOf, macroGoals, mealChunks, paceWord, parseMeal, usualPortion, weeklyRate } from '../src/engine/meal'
+import { dayMark, daySeries, hitOf, monthDays, steadiness, macroGoals, mealChunks, paceWord, parseMeal, usualPortion, weeklyRate } from '../src/engine/meal'
 import type { NutritionTarget } from '../src/engine/nutrition'
 import type { NutritionData } from '../src/engine/types'
 
@@ -81,6 +81,29 @@ ok('pace: 1.2% a week down is too fast', paceWord('lose', 80, -1, 75) === 'fast'
 ok('pace: at the goal, reached', paceWord('lose', 74.9, -0.4, 75) === 'reached')
 ok('pace: holding, 0.5% a week is drift', paceWord('maintain', 80, 0.4, null) === 'drift')
 ok('pace: gain 0.3% a week is ok', paceWord('gain', 80, 0.24, 85) === 'ok')
+
+// ---------- Fuel calendar and steadiness ----------
+{
+  const g = { kcal: 2500, protein: 150 }
+  ok('a day at 92% protein and 104% energy is on target', dayMark({ kcal: 2600, protein: 138, n: 3 }, 2500, 150, 'both') === 'on')
+  ok('energy 15% over is off target', dayMark({ kcal: 2875, protein: 160, n: 3 }, 2500, 150, 'both') === 'off')
+  ok('protein at 80% is off target', dayMark({ kcal: 2500, protein: 120, n: 3 }, 2500, 150, 'both') === 'off')
+  ok('protein-only members are judged on protein alone', dayMark({ kcal: 4000, protein: 150, n: 2 }, 2500, 150, 'protein') === 'on')
+  ok('a day with nothing logged is none', dayMark({ kcal: 0, protein: 0, n: 0 }, 2500, 150, 'both') === 'none')
+  const log = (date: string, kcal: number, p: number) => ({ id: date, at: `${date}T12:00`, source: 'quick' as const, name: 'x', portion: '1', qty: 1, kcal, proteinG: p })
+  const days: string[] = []
+  for (let i = 1; i <= 20; i++) days.push(`2026-11-${String(i + 10).padStart(2, '0')}`)
+  const n = { foodLog: days.map((d, i) => (i < 15 ? log(d, 2500, 150) : log(d, 1500, 80))) }
+  const st = steadiness(n as never, '2026-12-01', g, 'both')
+  ok('steadiness counts on-target days over logged days', st.on === 15 && st.logged === 20 && st.level === 'uneven', JSON.stringify(st))
+  const n2 = { foodLog: days.map((d, i) => (i < 17 ? log(d, 2500, 150) : log(d, 1500, 80))) }
+  ok('85% is steady', steadiness(n2 as never, '2026-12-01', g, 'both').level === 'steady')
+  ok('under 7 logged days is learning', steadiness({ foodLog: days.slice(0, 5).map((d) => log(d, 2500, 150)) } as never, '2026-12-01', g, 'both').level === 'learning')
+  const m = monthDays(n as never, '2026-11', '2026-11-25', g, 'both')
+  ok('the month has 30 days, today unjudged, later days future', m.length === 30 && m[24].mark === 'today' && m[25].mark === 'future' && m[0].mark === 'none')
+  const saved = { ...n, foodDays: [{ date: '2026-11-11', kcal: 3000, maint: null, protein: 150 }] }
+  ok('a day uses the target saved that day', monthDays(saved as never, '2026-11', '2026-12-01', g, 'both')[10].mark === 'off')
+}
 
 console.log(`\nmeal: ${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
