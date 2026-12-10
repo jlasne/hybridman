@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import JsonLd from "@/components/JsonLd";
+import Analytics from "@/components/Analytics";
 import { organizationLd, personLd, websiteLd } from "@/lib/seo";
 
 // Same three families and weights as physiquebydiogo.com
@@ -47,7 +48,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: antiFlash }} />
         <JsonLd data={[organizationLd, websiteLd, personLd]} />
       </head>
-      <body>{children}</body>
+      <body>
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }

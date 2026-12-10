@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Roll } from "./Btn";
 import { EMAIL_RE, MAILCHEAP_FORM_URL } from "@/lib/waitlist";
+import { track } from "@/lib/analytics";
 
 type Props = {
   label?: string;
@@ -41,6 +42,7 @@ export default function SignupForm({
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; pending?: boolean; error?: string };
       if (data.ok) {
         setState(data.pending ? "pending" : "done");
+        track("newsletter_signup");
       } else {
         setState("error");
         setError(data.error || "Something went wrong. Try again.");

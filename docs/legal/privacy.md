@@ -72,6 +72,8 @@ No body, health or nutrition values are sent to PostHog.
 
 You can turn analytics and session replay off at any time in **Settings** in the app.
 
+**On this website (hybridman.app)**, PostHog counts visits to the main pages: the home page, the guides and tools hub, the 3 tools and the race calendar. It receives the page address, the site you came from, clicks on those pages, your browser type and your IP address, which PostHog may use to estimate your country. It sets no cookies and stores nothing on your device. Article and guide pages send nothing to PostHog. The data is hosted in PostHog's EU cloud.
+
 ### 5.4 Food search (Open Food Facts)
 
 When you scan a barcode, the app sends that barcode to Open Food Facts (world.openfoodfacts.org) to fetch the product's nutrition data. Nothing else is sent with it. Open Food Facts receives your IP address as part of any internet request. Open Food Facts is a public food database run by a non-profit. Its own privacy policy applies.
