@@ -4,7 +4,7 @@ import { block4From, weekPlan } from './engine/plan'
 import { suggest } from './engine/progress'
 import { zones } from './engine/hr'
 import { applyFuel, fuelTarget, migrateFuel, startNutrition, type FuelPatch } from './engine/fuel'
-import type { FoodEntry } from './engine/food'
+import { entryFrom, type FoodEntry } from './engine/food'
 import { applySched, formedFlag, localStamp, onRestore, recordDeliveries, recordOpen, recordSessionStart, recordTap, toScheduled, type Nudge } from './engine/nudge'
 import { dropDraft, putDraft, removeLog, type SessionDraft } from './engine/draft'
 import { keepUnitsNote, migrateUnits } from './engine/units'
@@ -230,6 +230,11 @@ function demoFuel(s0: AppState, start: string, today: Date): Pick<AppState, 'pro
     const dayK = kcal * (i === 4 ? 1.3 : 0.88 + rnd() * 0.18), dayP = prot * (0.75 + rnd() * 0.3)
     for (const m of DEMO_MEALS[i % DEMO_MEALS.length]) meal(date, m, dayK, dayP)
   }
-  if (new Date().getHours() >= 8) meal(t, ['07:40', 'Oats with banana and a whey shake', 0.27], kcal, prot)
+  // Today: weighed foods (per 100 g, USDA), so Edit's - and + work on them
+  const gram = (hm: string, xs: [string, number, number, number, number, number][]) => xs.forEach(([name, g, k, p, c, f], j) =>
+    foodLog.push({ id: `demo-${t}-${hm}-${j}`, at: `${t}T${hm}`, ...entryFrom({ name, kcal: k, protein: p, carbs: c, fat: f }, 'fndds', { label: `${g} g`, grams: g }, 1) }))
+  const h = new Date().getHours()
+  if (h >= 8) gram('07:40', [['Oats, dry', 60, 379, 13, 68, 6.5], ['Milk, semi-skimmed', 250, 50, 3.4, 4.8, 1.8], ['Banana', 120, 89, 1.1, 22.8, 0.3], ['Peanut butter', 16, 588, 25, 20, 50]])
+  if (h >= 13) gram('12:30', [['Chicken breast, grilled', 180, 165, 31, 0, 3.6], ['Rice, white, cooked', 150, 130, 2.7, 28, 0.3], ['Broccoli, steamed', 100, 35, 2.4, 7.2, 0.4]])
   return { profile: st.profile, logs: s0.logs, entries: s0.entries, nutrition: { ...nutrition, foodLog } }
 }
