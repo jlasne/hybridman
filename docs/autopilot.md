@@ -46,6 +46,10 @@ Goal: 1 new article a day on www.hybridman.app, as good as /letters/build-muscle
 - Every letter needs a photo cover. Text covers fail the content check.
 - `node scripts/cover.mjs --missing` covers every letter that has none.
 
+## 4b. Standing rules
+
+Follow content/PLAN.md section 8. The address must hold the search words. The content check fails it otherwise.
+
 ## 5. Checks (all must pass)
 
 - `grep -nP '—|–|;'` on the new file finds nothing.

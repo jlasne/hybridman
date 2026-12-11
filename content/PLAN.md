@@ -73,7 +73,7 @@ Every morning, in this order. Stop at the first blocker and report it.
 
 1. **Get up to date.** Pull the working branch. Read this file, docs/voice.md and docs/autopilot.md.
 2. **1 new page, max.** Take the first priority page in section 4 that isn't blocked and isn't done. If none is left, take the next backlog item. Follow section 2.
-3. **Upgrade 1 older page.** Take the page with the oldest `updated` date. Add an official source it lacks, move it to the answer format if it answers a question in section 3, and set `updated` to today.
+3. **Upgrade 1 older page.** First take the top line of the "To improve" list that `node scripts/check-content.mjs` prints: give the FAQ answer a sourced number, or add the next question people ask. If the list is empty, take the page with the oldest `updated` date. Add an official source it lacks, move it to the answer format if it answers a question in section 3, and set `updated` to today.
 4. **Keep pages fresh.** Every page is rechecked within 90 days: sources still live, numbers still true, links still working. Then set `updated` to today. `node scripts/check-content.mjs` lists the pages over 90 days.
 5. **In January.** Change "(2026)" to "(2027)" in titles, only on pages checked in the last 90 days. Recheck the others first.
 6. **Race calendar.** Once a week, check the dates in src/lib/races.ts against the official calendars and set RACES_CHECKED to today.
@@ -108,3 +108,19 @@ A founder asked the 10 questions of section 3 to ChatGPT (free), Perplexity (fre
 - Small HYROX sites already cited: roxhype.com, roxlyfe.com, roxtribe.com, findyouredge.app, hyroxdatalab.com, regymenfitnessascension.com, crossfitzeeburg.com, puregym.com, runrepeat.com, redbull.com. Study their pages. Outreach drafts stay unsent.
 - Blocker first: Google indexing. No Search Console property was found in the founder's main Google account on 2026-12-10. A founder finds or creates the property, then requests indexing for the new pages.
 - Run the same test again once a month and compare with this baseline.
+
+## 8. Standing rules (every lesson becomes a daily rule)
+
+Each improvement we make once becomes a rule here. The content check enforces what it can. The rest is in the daily routine.
+
+| Rule | Why | How it is kept |
+|---|---|---|
+| Every letter has a photo cover, shown on the card and at the top of the article | 12 of 13 pages cited by AI have images. Founder request 2026-12-11 | `node scripts/cover.mjs <slug>`. The check fails a letter without one |
+| The address holds the search words | 13 of 13 cited pages do this | The check fails an address with under 2 of 3 words in the title or keywords |
+| The answer comes first, in 2 sentences, with a table | 10 of 13 cited pages answer before any intro | The check, for answer pages |
+| Every FAQ answer gives a number, and answer pages have 4 to 8 FAQ questions | Cited pages give concrete numbers (13 of 13) and longer FAQs | The check prints a "To improve" list. Routine step 3 fixes 1 line a day |
+| Every page gives the same answer on gaps, order and easy pace | Pages contradicted each other until 2026-12-11 | docs/voice.md section 6c. Read it before writing |
+| A renamed page keeps its old address working | Links and search results keep working | A permanent redirect in next.config.ts, done by a human session |
+| AI answer test once a month | Baseline 0 of 49 on 2026-12-10 (section 7) | A founder reruns the 10 questions. Compare with the baseline |
+
+When a new lesson comes up, add a line to this table the same day.

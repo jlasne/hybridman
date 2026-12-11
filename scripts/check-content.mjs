@@ -15,6 +15,9 @@
 // Extra rule for letters (content/journal): a photo cover. `cover` is set, the file exists and it is
 // a frame from assets/cover-library (or a hand-made photo cover listed in legacy.json).
 // Make one with `node scripts/cover.mjs <slug>`.
+// Every page: the address (slug) holds the search. At least 2 of 3 slug words appear in the title or keywords.
+// "To improve" list (a warning, not an error): answer pages with under 4 FAQ questions, or an FAQ answer
+// without a number. The daily routine upgrades 1 of them a day (content/PLAN.md section 5).
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -44,6 +47,7 @@ const sentences = (text) => text.split(/\n+/).flatMap((line) => line.split(/(?<=
 
 let errors = 0;
 const stale = [];
+const improve = [];
 const cutoff = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
 for (const file of files) {
   const rel = path.relative(ROOT, file);
@@ -75,7 +79,17 @@ for (const file of files) {
 
   if (/ vs /i.test(data.title ?? "") && !/\(20\d\d\)/.test(data.title)) fail(`comparison title without the year: "${data.title}"`);
 
+  const slug = path.basename(file, ".md");
+  const slugWords = slug.split("-").filter((w) => w.length > 2 && !/^\d+$/.test(w));
+  const searchText = [data.title, ...(data.keywords ?? [])].join(" ").toLowerCase();
+  const slugHits = slugWords.filter((w) => searchText.includes(w)).length;
+  if (slugWords.length && slugHits * 3 < slugWords.length * 2)
+    fail(`address "${slug}" does not hold the search: only ${slugHits} of ${slugWords.length} words appear in the title or keywords`);
+
   if (data.format === "answer") {
+    const faq = data.faq ?? [];
+    if (faq.length < 4) improve.push(`${rel}: ${faq.length} FAQ questions, add the next questions people ask (4 to 8)`);
+    for (const f of faq) if (!/\d/.test(f.a ?? "")) improve.push(`${rel}: FAQ "${f.q}" gives no number`);
     if (sources.length < 3 || sources.length > 8) fail(`answer page needs 3 to 8 sources, has ${sources.length}`);
     if (!String(data.description ?? "").trim()) fail("answer missing: the description is the answer, shown under the H1");
     if (!/^\|.*\|\s*$/m.test(content)) fail("answer page needs a comparison or decision table");
@@ -83,6 +97,7 @@ for (const file of files) {
   }
 }
 
+if (improve.length) console.log(`\nTo improve (1 a day, see content/PLAN.md section 5):\n${improve.join("\n")}`);
 if (stale.length) console.log(`\nOlder than 90 days, recheck sources, numbers and links (oldest first):\n${stale.sort().join("\n")}`);
 console.log(errors ? `\n${errors} problem(s) in ${files.length} pages.` : `✓ ${files.length} pages pass the content check.`);
 process.exit(errors ? 1 : 0);
