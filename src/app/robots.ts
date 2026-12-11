@@ -1,3 +1,4 @@
+export const dynamic = "force-static";
 import type { MetadataRoute } from "next";
 
 // Search engines and AI answer tools are welcome: being quoted by them is part of the plan.

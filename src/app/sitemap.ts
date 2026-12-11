@@ -1,3 +1,4 @@
+export const dynamic = "force-static";
 import type { MetadataRoute } from "next";
 import { getPosts } from "@/lib/journal";
 import { RACES_CHECKED } from "@/lib/races";
