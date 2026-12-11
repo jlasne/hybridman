@@ -6,6 +6,8 @@ import type { NextConfig } from "next";
 // and worker/index.js reads the rewrites (PostHog proxy on /ingest).
 const nextConfig: NextConfig = {
   output: "export",
+  // Keep PostHog calls that end in / (e.g. /ingest/e/) from being redirected on Vercel
+  skipTrailingSlashRedirect: true,
 };
 
 export default nextConfig;
