@@ -47,8 +47,9 @@ const dynamic = lines.filter((l) => /[:*]/.test(l.split(" ")[0])).length;
 if (lines.length > 2000) fail(`${lines.length} redirects: Cloudflare allows 2,000`);
 if (dynamic > 100) fail(`${dynamic} redirects with patterns: Cloudflare allows 100`);
 
-// Rewrites: only to another domain, served by the Worker (worker/index.js)
-for (const r of cfg.rewrites ?? []) {
+// Rewrites: only to another domain, served by the Worker (worker/index.js).
+// A source ending in "/:name*/" is a Vercel-only twin (Vercel drops the final slash otherwise); the Worker keeps the slash already.
+for (const r of (cfg.rewrites ?? []).filter((r) => !/\/:\w+\*\/$/.test(r.source))) {
   if (!/^https:\/\//.test(r.destination)) fail(`rewrite ${r.source}: internal rewrites are not supported`);
   if (!splatName(r.source) || !r.destination.endsWith(`:${splatName(r.source)}*`)) fail(`rewrite ${r.source}: must end with /:name* on both sides`);
   if (!underWorker(r.source)) fail(`rewrite ${r.source}: add its path to run_worker_first in wrangler.jsonc`);

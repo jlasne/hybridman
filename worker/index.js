@@ -4,7 +4,7 @@
 // 2. /media/*: videos with byte ranges (answer 206), which iPhones need to play them.
 import config from "../vercel.json";
 
-const REWRITES = (config.rewrites ?? []).map((r) => {
+const REWRITES = (config.rewrites ?? []).filter((r) => !/\/:\w+\*\/$/.test(r.source)).map((r) => {
   const name = r.source.match(/:(\w+)\*$/)[1];
   return { from: r.source.slice(0, -(name.length + 3)), to: r.destination.slice(0, -(name.length + 3)) };
 });
