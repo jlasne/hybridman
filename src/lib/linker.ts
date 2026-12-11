@@ -18,7 +18,7 @@ const TERMS: Term[] = [
   { href: "/resources/side-by-side/hyrox-vs-crossfit", phrases: ["HYROX vs CrossFit", "HYROX or CrossFit", "CrossFit Open", "CrossFit"] },
   { href: "/letters/hyrox-athx-deka-which-race", phrases: ["pick your first race", "which race", "3 rules to pick"] },
   { href: "/letters/what-is-hyrox", phrases: ["what is HYROX", "HYROX explained", "HYROX race format", "how HYROX works"] },
-  { href: "/letters/hybrid-training-science", phrases: ["interference effect", "concurrent training", "cardio kills gains", "kill your gains", "what the research says"] },
+  { href: "/letters/hybrid-training-science", phrases: ["build muscle and train for HYROX", "interference effect", "concurrent training", "cardio kills gains", "kill your gains", "what the research says"] },
   { href: "/letters/strength-training-for-runners", phrases: ["strength training for runners", "running economy", "faster runner", "lifting for runners", "half squats"] },
   { href: "/letters/protein-for-hybrid-athletes", phrases: ["how much protein", "protein per meal", "protein timing", "protein before bed"] },
   { href: "/letters/hybrid-race-calendar-2027", phrases: ["World Championships", "championships", "2027 season", "Hong Kong"] },

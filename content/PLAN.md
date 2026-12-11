@@ -44,7 +44,7 @@ Status: ✓ live in the answer format · ↑ live, upgrade to the answer format 
 | 3 | HYROX vs ATHX vs DEKA: which hybrid race should I do? (2026) | /resources/side-by-side/hyrox-vs-athx-vs-deka | ✓ |
 | 4 | HYROX Open vs Pro: which division should I race? (2026) | /resources/side-by-side/hyrox-open-vs-pro | ✓ |
 | 5 | How many weeks do I need to train for HYROX? | /resources/tools/race-countdown | ✓ |
-| 6 | Can I build muscle and train for HYROX at the same time? | /letters/hybrid-training-science | ↑ |
+| 6 | Can I build muscle and train for HYROX at the same time? | /letters/hybrid-training-science | ✓ |
 | 7 | What is a good HYROX time for a first race? | /letters/good-hyrox-time | ✎ |
 | 8 | What shoes should I wear for HYROX? | /letters/hyrox-shoes | ✓ |
 | 9 | How much does it cost to enter HYROX? | /resources/made-for-you/hyrox-entry-price | ⏸ |
@@ -55,7 +55,7 @@ Status: ✓ live in the answer format · ↑ live, upgrade to the answer format 
 Write these before the backlog. Skip a blocked one and take the next.
 
 1. **Done 2026-12-10: /resources/tools/race-countdown** (question 5). Title: "How many weeks do I need to train for HYROX?". Answer first: 12 weeks, with the phases. Decision table: weeks left → what to do. Sources: hyrox.com/the-fitness-race, the HYROX study (Brandt 2025, PMC11994925), 1 taper study from docs/science-library.md.
-2. **Upgrade /letters/hybrid-training-science** (question 6). Title: "Can I build muscle and train for HYROX at the same time?". It already has 10 studies. Add the answer in 2 lines, a decision table and 1 official source (a national body's activity guidelines).
+2. **Done 2026-12-11: /letters/hybrid-training-science** (question 6). Title: "Can I build muscle and train for HYROX at the same time?". It already has 10 studies. Add the answer in 2 lines, a decision table and 1 official source (a national body's activity guidelines).
 3. **Blocked (checked 2026-12-10): /letters/good-hyrox-time** (question 7). The HYROX science report prints only the 11-athlete study (median 86.2 minutes). No official finish-time bands found yet. A founder can point to an official results summary, then write it. Format: answer page with a table of finish-time bands. Sources: the official HYROX results and rankings (hyrox.com, results pages), the HYROX study (median 86.5 minutes for 11 recreational athletes), the HYROX sports science report if its PDF can be read. Use only times the sources print. No invented averages by age.
 4. **Done 2026-12-10 as /letters/hyrox-shoes** (question 8). Format: decision table by station (runs, sleds, burpee broad jumps, lunges). Sources: the official HYROX rulebook (hyrox.com/rulebook, equipment rules), the HYROX tip already on your-first-hyrox (grippy shoes help on the sled push), 1 study on running shoes and injury or economy. No brand recommendations unless a source names them.
 5. **Blocked: /resources/made-for-you/hyrox-entry-price** (question 9). Ticket prices load inside the HYROX ticket widget and change by city and wave. A founder reads the prices for 3 cities (1 US, 1 UK, 1 EU) with the date, then the page can be written.

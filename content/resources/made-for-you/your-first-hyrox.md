@@ -51,7 +51,7 @@ Count your weeks with the [race countdown](/resources/tools/race-countdown).
 - **Weeks 5 to 10, race prep:** add 1 run with 1 km repeats. After each run, practise 2 or 3 stations. You're training to run on tired legs.
 - **Weeks 11 and 12, taper:** cut your volume in half. Keep 1 short session at race pace.
 
-New to running? Start with [running for lifters](/resources/made-for-you/lifters-new-to-running). New to lifting? Start the sleds light and add weight every 2 weeks.
+New to running? Start with [running for lifters](/resources/made-for-you/lifters-new-to-running). New to lifting? Start the sleds light and add weight every 2 weeks. Want to build muscle along the way? Read [can I build muscle and train for HYROX at the same time](/letters/hybrid-training-science).
 
 ## What race day looks like
 
