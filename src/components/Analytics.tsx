@@ -16,7 +16,7 @@ export default function Analytics() {
     started = true;
     import("posthog-js").then(({ default: posthog }) => {
       posthog.init(POSTHOG_KEY, {
-        api_host: "/ingest", // proxied through our own domain (next.config.ts)
+        api_host: "/ingest", // proxied through our own domain (vercel.json rewrites, served by worker/index.js)
         ui_host: "https://eu.posthog.com",
         persistence: "memory", // no cookies, no local storage: no consent banner needed
         capture_pageview: "history_change",

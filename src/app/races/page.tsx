@@ -27,7 +27,8 @@ const raceDates = (r: Race) => {
 
 const RACE_IMAGE = "https://www.hybridman.app/covers/hybrid-race-calendar-2027.jpg";
 
-export const revalidate = 86400;
+// Built as a static page: the list of upcoming races refreshes at each daily build.
+export const dynamic = "force-static";
 
 export const metadata: Metadata = {
   title: "Hybrid race calendar: HYROX, ATHX and DEKA dates",
