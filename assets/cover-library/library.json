@@ -1,0 +1,14 @@
+[
+  { "file": "run-treadmill-legs.jpg", "tags": ["run", "shoes"] },
+  { "file": "row-rope.jpg", "tags": ["row", "cardio"] },
+  { "file": "lunge-close.jpg", "tags": ["lunge", "station", "legs"] },
+  { "file": "pullup-back.jpg", "tags": ["strength", "upper"] },
+  { "file": "dumbbells-standing.jpg", "tags": ["strength", "muscle"] },
+  { "file": "row-head-down.jpg", "tags": ["row", "cardio", "recovery"] },
+  { "file": "lunge-standing.jpg", "tags": ["lunge", "station", "legs"] },
+  { "file": "shoulder-press.jpg", "tags": ["strength", "upper"] },
+  { "file": "plate-back.jpg", "tags": ["strength", "muscle"] },
+  { "file": "incline-press.jpg", "tags": ["strength", "upper", "muscle"] },
+  { "file": "row-upright.jpg", "tags": ["row", "cardio"] },
+  { "file": "run-treadmill-wide.jpg", "tags": ["run", "race"] }
+]

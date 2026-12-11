@@ -1,46 +1,83 @@
-// Branded article cover, 1200x800 JPG.
-// Usage: node scripts/cover.mjs <slug> "<Category>" "<Title>"
-// Writes public/covers/<slug>.jpg. Uses the Playwright Chromium already installed.
-import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+// Article cover: a photo frame from Diogo's training clips, 1200x844 JPG.
+// Usage:
+//   node scripts/cover.mjs <slug> [frame]   cover for 1 article (frame = a file name in the library, optional)
+//   node scripts/cover.mjs --missing        cover for every article that has none
+// Picks the least-used frame in assets/cover-library, then the one whose tags best match
+// the article's title, keywords and category. Writes public/covers/<slug>.jpg and sets
+// `cover:` in the article's frontmatter.
+import { createHash } from "node:crypto";
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import matter from "gray-matter";
 
-const require = createRequire(import.meta.url);
-const { chromium } = require("playwright");
-const [slug, category, title] = process.argv.slice(2);
-if (!slug || !category || !title) {
-  console.error('Usage: node scripts/cover.mjs <slug> "<Category>" "<Title>"');
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+const LIB = path.join(ROOT, "assets/cover-library");
+const COVERS = path.join(ROOT, "public/covers");
+const JOURNAL = path.join(ROOT, "content/journal");
+
+// Words in an article that point to a tag
+const HINTS = {
+  run: ["run", "running", "pace", "km", "zone 2", "interval", "marathon", "treadmill"],
+  shoes: ["shoe", "shoes", "gear"],
+  row: ["row", "rowing", "erg", "ski", "zone 2", "interval"],
+  cardio: ["cardio", "endurance", "vo2", "aerobic", "conditioning"],
+  lunge: ["lunge", "lunges", "sandbag"],
+  station: ["station", "sled", "wall ball", "burpee", "farmers", "hyrox"],
+  legs: ["leg", "legs", "squat", "knee"],
+  strength: ["strength", "lift", "lifting", "gym", "weights", "press"],
+  upper: ["pull", "push", "press", "shoulder", "back"],
+  muscle: ["muscle", "protein", "gains", "hypertrophy", "physique"],
+  recovery: ["recovery", "sleep", "rest", "twice a day", "taper"],
+  race: ["race", "races", "calendar", "deka", "athx", "division"],
+};
+
+const hash = (p) => createHash("md5").update(readFileSync(p)).digest("hex");
+const library = JSON.parse(readFileSync(path.join(LIB, "library.json"), "utf8"));
+for (const f of library) f.hash = hash(path.join(LIB, f.file));
+
+function uses() {
+  const count = Object.fromEntries(library.map((f) => [f.file, 0]));
+  for (const c of readdirSync(COVERS).filter((n) => n.endsWith(".jpg"))) {
+    const h = hash(path.join(COVERS, c));
+    const f = library.find((x) => x.hash === h);
+    if (f) count[f.file]++;
+  }
+  return count;
+}
+
+function pick(data) {
+  const text = [data.title, data.category, ...(data.keywords ?? [])].join(" ").toLowerCase();
+  const score = (f) => f.tags.reduce((s, t) => s + (HINTS[t] ?? [t]).filter((w) => text.includes(w)).length, 0);
+  const used = uses();
+  return [...library].sort((a, b) => used[a.file] - used[b.file] || score(b) - score(a))[0];
+}
+
+function coverFor(slug, frame) {
+  const file = path.join(JOURNAL, `${slug}.md`);
+  if (!existsSync(file)) throw new Error(`no article at content/journal/${slug}.md`);
+  const raw = readFileSync(file, "utf8");
+  const { data } = matter(raw);
+  const f = frame ? library.find((x) => x.file === frame || x.file === `${frame}.jpg`) : pick(data);
+  if (!f) throw new Error(`no frame "${frame}" in assets/cover-library`);
+  copyFileSync(path.join(LIB, f.file), path.join(COVERS, `${slug}.jpg`));
+  const line = `cover: "/covers/${slug}.jpg"`;
+  const next = /^cover:.*$/m.test(raw) ? raw.replace(/^cover:.*$/m, line) : raw.replace(/^date:.*$/m, (d) => `${d}\n${line}`);
+  if (next !== raw) writeFileSync(file, next);
+  console.log(`${slug} ← ${f.file}`);
+}
+
+const [arg, frame] = process.argv.slice(2);
+if (!arg) {
+  console.error("Usage: node scripts/cover.mjs <slug> [frame] | --missing");
   process.exit(1);
 }
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
-const b64 = (p) => readFileSync(path.join(root, p)).toString("base64");
-const icon = `data:image/png;base64,${b64("public/brand/hybridman-icon-512.png")}`;
-const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const size = title.length > 60 ? 64 : title.length > 40 ? 76 : 92;
-
-const html = `<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@900&family=Instrument+Serif&display=block" rel="stylesheet">
-<style>
-*{margin:0;box-sizing:border-box}
-body{width:1200px;height:800px;background:#000;color:#fff;font-family:Archivo,"Arial Black",sans-serif;overflow:hidden;position:relative}
-.glow{position:absolute;inset:0;background:radial-gradient(60% 55% at 85% 100%,rgba(224,251,172,.55),transparent 70%),radial-gradient(90% 80% at 40% 115%,#24C7D6 0%,#0099FF 38%,rgba(0,40,90,.6) 62%,transparent 80%)}
-.wrap{position:absolute;inset:0;padding:72px 80px;display:flex;flex-direction:column;justify-content:flex-end;gap:28px}
-.cat{font-family:"Instrument Serif",Georgia,serif;font-size:40px;color:#24C7D6}
-h1{font-weight:900;font-size:${size}px;line-height:.95;letter-spacing:-.02em;text-transform:uppercase;max-width:1040px}
-.rule{height:6px;width:240px;border-radius:3px;background:linear-gradient(90deg,#E0FBAC,#24C7D6,#0099FF)}
-.brand{position:absolute;top:64px;left:80px;display:flex;align-items:center;gap:16px;font-weight:900;font-size:30px;letter-spacing:-.02em}
-.brand img{width:48px;height:48px}
-</style></head><body>
-<div class="glow"></div>
-<div class="brand"><img src="${icon}" alt="">HYBRIDMAN</div>
-<div class="wrap"><p class="cat">${esc(category)}</p><h1>${esc(title)}</h1><span class="rule"></span></div>
-</body></html>`;
-
-const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
-await page.setContent(html, { waitUntil: "networkidle" }).catch(() => {});
-await page.evaluate(() => document.fonts.ready);
-const out = path.join(root, "public/covers", `${slug}.jpg`);
-await page.screenshot({ path: out, type: "jpeg", quality: 86 });
-await browser.close();
-console.log(out);
+if (arg === "--missing") {
+  for (const n of readdirSync(JOURNAL).filter((n) => n.endsWith(".md"))) {
+    const slug = n.replace(/\.md$/, "");
+    const { data } = matter(readFileSync(path.join(JOURNAL, n), "utf8"));
+    const p = data.cover ? path.join(ROOT, "public", String(data.cover)) : null;
+    if (!p || !existsSync(p)) coverFor(slug);
+  }
+} else {
+  coverFor(arg, frame);
+}

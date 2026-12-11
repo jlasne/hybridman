@@ -12,6 +12,10 @@
 //   - the answer comes first: the description (shown right under the H1) is the answer, 2 sentences max
 //   - a table (comparison or decision) in the body
 //   - a description of 2 sentences max
+// Extra rule for letters (content/journal): a photo cover. `cover` is set, the file exists and it is
+// a frame from assets/cover-library (or a hand-made photo cover listed in legacy.json).
+// Make one with `node scripts/cover.mjs <slug>`.
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
@@ -28,6 +32,13 @@ const walk = (dir) => {
 walk(path.join(ROOT, "content/journal"));
 walk(path.join(ROOT, "content/resources"));
 
+const md5 = (p) => createHash("md5").update(fs.readFileSync(p)).digest("hex");
+const LIB = path.join(ROOT, "assets/cover-library");
+const PHOTOS = new Set([
+  ...JSON.parse(fs.readFileSync(path.join(LIB, "library.json"), "utf8")).map((f) => md5(path.join(LIB, f.file))),
+  ...Object.values(JSON.parse(fs.readFileSync(path.join(LIB, "legacy.json"), "utf8")).covers),
+]);
+
 const STUDY = /\b(19|20)\d\d\b|study|studies|review|trial|meta-analysis|athletes|players/i;
 const sentences = (text) => text.split(/\n+/).flatMap((line) => line.split(/(?<=[.!?])\s+/));
 
@@ -42,6 +53,13 @@ for (const file of files) {
   const answers = (data.faq ?? []).map((f) => f.a).join(" ");
   const takeaways = (data.takeaways ?? []).join(" ");
   const prose = [data.title, data.description, takeaways, answers, content].join("\n");
+
+  if (rel.startsWith("content/journal/")) {
+    const cover = data.cover ? path.join(ROOT, "public", String(data.cover)) : null;
+    if (!cover) fail("no cover: run node scripts/cover.mjs <slug>");
+    else if (!fs.existsSync(cover)) fail(`cover file missing: ${data.cover}`);
+    else if (!PHOTOS.has(md5(cover))) fail(`cover is not a photo from assets/cover-library: run node scripts/cover.mjs <slug>`);
+  }
 
   const checked = String(data.updated ?? data.date ?? "");
   if (checked < cutoff) stale.push(`${checked}  ${rel}`);

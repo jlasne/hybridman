@@ -47,7 +47,7 @@ Status: ✓ live in the answer format · ↑ live, upgrade to the answer format 
 | 6 | Can I build muscle and train for HYROX at the same time? | /letters/hybrid-training-science | ✓ |
 | 7 | What is a good HYROX time for a first race? | /letters/good-hyrox-time | ✎ |
 | 8 | What shoes should I wear for HYROX? | /letters/hyrox-shoes | ✓ |
-| 9 | How much does it cost to enter HYROX? | /resources/made-for-you/hyrox-entry-price | ⏸ |
+| 9 | How much does it cost to enter HYROX? | /resources/made-for-you/hyrox-entry-price | ✎ |
 | 10 | Should I use a training app, an online plan or a coach for HYROX? (2026) | /resources/side-by-side/hyrox-app-vs-coach | ⏸ |
 
 ## 4. Priority pages, in order
@@ -58,7 +58,11 @@ Write these before the backlog. Skip a blocked one and take the next.
 2. **Done 2026-12-11: /letters/hybrid-training-science** (question 6). Title: "Can I build muscle and train for HYROX at the same time?". It already has 10 studies. Add the answer in 2 lines, a decision table and 1 official source (a national body's activity guidelines).
 3. **Blocked (checked 2026-12-10): /letters/good-hyrox-time** (question 7). The HYROX science report prints only the 11-athlete study (median 86.2 minutes). No official finish-time bands found yet. A founder can point to an official results summary, then write it. Format: answer page with a table of finish-time bands. Sources: the official HYROX results and rankings (hyrox.com, results pages), the HYROX study (median 86.5 minutes for 11 recreational athletes), the HYROX sports science report if its PDF can be read. Use only times the sources print. No invented averages by age.
 4. **Done 2026-12-10 as /letters/hyrox-shoes** (question 8). Format: decision table by station (runs, sleds, burpee broad jumps, lunges). Sources: the official HYROX rulebook (hyrox.com/rulebook, equipment rules), the HYROX tip already on your-first-hyrox (grippy shoes help on the sled push), 1 study on running shoes and injury or economy. No brand recommendations unless a source names them.
-5. **Blocked: /resources/made-for-you/hyrox-entry-price** (question 9). Ticket prices load inside the HYROX ticket widget and change by city and wave. A founder reads the prices for 3 cities (1 US, 1 UK, 1 EU) with the date, then the page can be written.
+5. **Ready: /resources/made-for-you/hyrox-entry-price** (question 9). Prices read by a founder on 2026-12-10 on the official HYROX event pages, no checkout started. Use these numbers as they are, with the date "read on 10 Dec 2026". Prices change by wave and many slots were sold out.
+   - Manchester, UK, 20 to 31 Jan 2027: Singles Open £125.00 incl. VAT. Singles Pro £125.00. Doubles £120.00 per ticket, 2 tickets per team. Booking fee not shown. https://gb.hyrox.com/event/hyrox-manchester-season-26-27-mn4iut
+   - Amsterdam, NL, 22 to 31 Jan 2027: Singles Open €120.00 incl. VAT. Singles Pro €120.00. Doubles €115.00 per ticket, 2 tickets per team. Booking fee not shown. https://benelux.hyrox.com/event/hyrox-amsterdam-season-26-27-rf7w1x
+   - Chicago, US, 11 to 15 Feb 2027: Singles Open $207.68 all-in ($195.00 plus $12.68 fees, before tax). Singles Pro $207.68. Doubles: the page shows $394.05 and does not say if that is per person or per team, so leave Chicago Doubles out. https://usa.hyrox.com/events/hyrox-chicago-season-26-27-jdc8lw
+   - Format: answer page. Answer first: about £125, €120 or $208 for 1 Singles entry. Table: city, Singles Open, Singles Pro, Doubles per ticket. Say prices rise by wave and to check the event page. Sources: the 3 event pages, hyrox.com/find-my-race.
 6. **Blocked: /resources/side-by-side/hyrox-app-vs-coach** (question 10). Needs the founders: what Hybridman offers today (app status, coaching offer), and which named competitors to compare. HYROX itself lists training clubs, performance coaches and online training partners on hyrox.com.
 
 After the list, continue with docs/article-backlog.md in its order.
@@ -95,3 +99,12 @@ Every morning, in this order. Stop at the first blocker and report it.
 - /races: each SportsEvent has an image and a description. Offers only with the official event page, never an invented price. No performer.
 - Hubs (/letters, /resources) list every live page. Every page links to 2 to 4 related pages.
 - IndexNow key file: public/26712ce4e92ed356fd4eae61a9f40ae2.txt.
+
+## 7. AI answer test (baseline 2026-12-10)
+
+A founder asked the 10 questions of section 3 to ChatGPT (free), Perplexity (free), Gemini, Claude and Google (French). 49 answers collected.
+- hybridman.app was cited in 0 of 49 answers.
+- Google AI Overviews and Perplexity cite sources every time: they are the first targets. ChatGPT cited sources in 3 of 10 answers, Gemini in 4, Claude in 5.
+- Small HYROX sites already cited: roxhype.com, roxlyfe.com, roxtribe.com, findyouredge.app, hyroxdatalab.com, regymenfitnessascension.com, crossfitzeeburg.com, puregym.com, runrepeat.com, redbull.com. Study their pages. Outreach drafts stay unsent.
+- Blocker first: Google indexing. No Search Console property was found in the founder's main Google account on 2026-12-10. A founder finds or creates the property, then requests indexing for the new pages.
+- Run the same test again once a month and compare with this baseline.

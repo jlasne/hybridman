@@ -40,7 +40,11 @@ Goal: 1 new article a day on www.hybridman.app, as good as /letters/hybrid-train
 
 ## 4. Cover
 
-`node scripts/cover.mjs <slug> "<Category>" "<Short title, 6 words max>"` writes public/covers/<slug>.jpg.
+`node scripts/cover.mjs <slug>` picks a photo of Diogo training from assets/cover-library, writes public/covers/<slug>.jpg and sets `cover:` in the frontmatter.
+- It takes the least-used photo first, then the one that best fits the title and keywords.
+- To choose one by hand: `node scripts/cover.mjs <slug> <frame>`, a file name listed in assets/cover-library/library.json.
+- Every letter needs a photo cover. Text covers fail the content check.
+- `node scripts/cover.mjs --missing` covers every letter that has none.
 
 ## 5. Checks (all must pass)
 
