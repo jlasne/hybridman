@@ -19,6 +19,8 @@ const serif = localFont({ variable: "--font-instrument", src: [{ path: "./fonts/
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.hybridman.app"),
+  // Google Search Console ownership (public token, safe to publish)
+  verification: { google: "8GSJxhj4Eqn75hlcZdaYWyn6k6pCulwVQSNYyzw2Q34" },
   title: {
     default: "Hybridman · The home of hybrid racing and training",
     template: "%s · Hybridman",
