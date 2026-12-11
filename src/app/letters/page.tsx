@@ -28,7 +28,7 @@ const FAQ = [
 ];
 
 const START_HERE = [
-  ["made-for-you", "your-first-hyrox"],
+  ["made-for-you", "hyrox-training-plan-for-beginners"],
   ["stations", "the-8-hyrox-stations"],
   ["tools", "hyrox-pace-calculator"],
 ] as const;

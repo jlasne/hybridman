@@ -64,6 +64,6 @@ Running still decides most of your time in both. In the first HYROX study (2025,
 2. You finish your wall balls in sets of 15 or more.
 3. You want a harder test more than a faster time.
 
-Still before your first race? Start in Open. Here's [your first HYROX, week by week](/resources/made-for-you/your-first-hyrox).
+Still before your first race? Start in Open. Here's [your first HYROX, week by week](/resources/made-for-you/hyrox-training-plan-for-beginners).
 
 Moving up? Reset your run pace with the [HYROX pace calculator](/resources/tools/hyrox-pace-calculator), because heavier sleds change your run splits.

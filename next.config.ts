@@ -19,6 +19,10 @@ const nextConfig: NextConfig = {
       { source: "/journal/:slug", destination: "/letters/:slug", permanent: true },
       { source: "/splits", destination: "/letters#newsletter", permanent: true },
       { source: "/newsletter", destination: "/letters#newsletter", permanent: true },
+      // Renamed 2026-12-11 so the address holds the question people search
+      { source: "/resources/tools/race-countdown", destination: "/resources/tools/how-long-to-train-for-hyrox", permanent: true },
+      { source: "/resources/made-for-you/your-first-hyrox", destination: "/resources/made-for-you/hyrox-training-plan-for-beginners", permanent: true },
+      { source: "/letters/hybrid-training-science", destination: "/letters/build-muscle-and-train-for-hyrox", permanent: true },
       // About pages live on Diogo's coaching site
       { source: "/diogo", destination: "https://www.physiquebydiogo.com/#coach", permanent: true },
       { source: "/about", destination: "https://www.physiquebydiogo.com/#coach", permanent: true },

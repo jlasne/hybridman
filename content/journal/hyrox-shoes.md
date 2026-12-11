@@ -34,7 +34,7 @@ sources:
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5856879/"
   - title: "Cheung and Ngai 2016. Effects of footwear on running economy in distance runners: a meta-analytical review. Journal of Science and Medicine in Sport"
     url: "https://pubmed.ncbi.nlm.nih.gov/25819704/"
-next: "/resources/made-for-you/your-first-hyrox"
+next: "/resources/made-for-you/hyrox-training-plan-for-beginners"
 ---
 
 Race day is close. You open the shoe rack.
@@ -118,4 +118,4 @@ That's 2 sled pushes, 2 km of running and 1 lunge set in about 30 minutes.
 
 What the science doesn't settle: no study we found compares shoes across a full HYROX race.
 
-New to the race? Start with the [12-week plan for your first HYROX](/resources/made-for-you/your-first-hyrox). Want the station details? Read [the 8 HYROX stations](/resources/stations/the-8-hyrox-stations).
+New to the race? Start with the [12-week plan for your first HYROX](/resources/made-for-you/hyrox-training-plan-for-beginners). Want the station details? Read [the 8 HYROX stations](/resources/stations/the-8-hyrox-stations).

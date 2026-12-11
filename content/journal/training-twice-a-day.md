@@ -88,7 +88,7 @@ A 2016 study split 58 rugby players into 3 groups. Each did strength and enduran
 
 A 2022 review of 43 studies agrees. Sessions 3 hours or more apart showed no significant loss of explosive strength.
 
-Run at 7:00 and lift at 18:00. That's 11 hours of recovery. The week plan is in [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week). The research is in [muscle and endurance at the same time](/letters/hybrid-training-science).
+Run at 7:00 and lift at 18:00. That's 11 hours of recovery. The week plan is in [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week). The research is in [muscle and endurance at the same time](/letters/build-muscle-and-train-for-hyrox).
 
 > **Do this:** Leave at least 6 hours between your 2 sessions.
 

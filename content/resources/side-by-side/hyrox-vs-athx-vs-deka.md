@@ -5,7 +5,7 @@ updated: "2026-12-09"
 order: 1
 format: "answer"
 level: "New to hybrid"
-next: "/resources/made-for-you/your-first-hyrox"
+next: "/resources/made-for-you/hyrox-training-plan-for-beginners"
 keywords: ["hyrox vs deka", "hyrox vs athx", "deka fit vs deka strong", "hybrid fitness races", "best hybrid race for beginners"]
 takeaways:
   - "HYROX: 8 × 1 km of running and 8 stations. Suits runners and all-rounders."
@@ -70,7 +70,7 @@ HYROX is mostly running. In the first HYROX study (2025, 11 athletes), the runs 
 | Want to race with a partner | HYROX Doubles, or a DEKA or ATHX team format |
 | Want a time you can compare worldwide | HYROX |
 
-Pick the date that leaves you 12 weeks to prepare. Count them with the [race countdown](/resources/tools/race-countdown).
+Pick the date that leaves you 12 weeks to prepare. Count them with the [race countdown](/resources/tools/how-long-to-train-for-hyrox).
 
 The full guide, with the 3 rules to pick: [HYROX, ATHX or DEKA: 3 rules to pick your first race](/letters/hyrox-athx-deka-which-race).
 

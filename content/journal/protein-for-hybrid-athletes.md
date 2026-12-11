@@ -58,7 +58,7 @@ How much protein? When? Is the shake after training a must?
 
 A 2018 review pooled 49 trials with 1,863 lifters. Above about 1.6 g per kg a day, muscle gains stopped growing.
 
-That's 112 g a day at 70 kg and 128 g at 80 kg. [Lifting and running in 1 plan](/letters/hybrid-training-science) doesn't change it.
+That's 112 g a day at 70 kg and 128 g at 80 kg. [Lifting and running in 1 plan](/letters/build-muscle-and-train-for-hyrox) doesn't change it.
 
 The sports nutrition society (ISSN) gives a range of 1.4 to 2.0 g per kg. Food can cover it. Think eggs, fish and chicken. Greek yogurt and lean beef work too. So do tofu and lentils. A whey shake fills a gap.
 
@@ -142,4 +142,4 @@ On your long-run day, add 30 g of protein before bed. That gives 142 g at 70 kg 
 
 What the science doesn't settle: the long-run number comes from 1 study of 6 men.
 
-Racing [your first HYROX](/resources/made-for-you/your-first-hyrox) soon? Then plan the training this protein feeds with [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week).
+Racing [your first HYROX](/resources/made-for-you/hyrox-training-plan-for-beginners) soon? Then plan the training this protein feeds with [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week).

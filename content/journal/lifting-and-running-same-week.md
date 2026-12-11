@@ -84,7 +84,7 @@ Your body catches up, and the next block starts fresh. Skip it, and burnout pick
 | Your block | When | What to do |
 |---|---|---|
 | Balanced | Your default | Muscle and cardio move up together. |
-| Race prep | Starts [12 weeks out](/resources/tools/race-countdown) | Running goes up. 2 lifting sessions a week hold your strength. |
+| Race prep | Starts [12 weeks out](/resources/tools/how-long-to-train-for-hyrox) | Running goes up. 2 lifting sessions a week hold your strength. |
 | Physique push | After a race | 8 to 12 weeks of muscle first. 2 runs a week keep your engine. |
 
 ## Your week to copy

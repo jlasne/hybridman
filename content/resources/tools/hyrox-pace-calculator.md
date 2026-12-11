@@ -44,7 +44,7 @@ The calculator takes your goal time, removes your station time and your Roxzone 
 
 ## How to use your pace
 
-- **[Your first race](/resources/made-for-you/your-first-hyrox):** run the first 1 km at your pace or 5 seconds slower. The sled push hurts more when you arrive fast.
+- **[Your first race](/resources/made-for-you/hyrox-training-plan-for-beginners):** run the first 1 km at your pace or 5 seconds slower. The sled push hurts more when you arrive fast.
 - **Your station time:** time yourself on each station in training, at your [race weight](/resources/tools/hyrox-weights). 80 seconds off on stations moves your run pace by 10 seconds per km.
 - **The Roxzone:** you cross it 16 times. Lose 15 seconds per crossing, and that's 4 minutes gone. Walk in with a plan for each station.
 

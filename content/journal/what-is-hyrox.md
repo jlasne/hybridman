@@ -37,7 +37,7 @@ sources:
     url: "https://hyrox.com/find-my-race/"
   - title: "Brandt et al. 2025. Acute physiological responses and performance determinants in HYROX. Frontiers in Physiology"
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/"
-next: "/resources/made-for-you/your-first-hyrox"
+next: "/resources/made-for-you/hyrox-training-plan-for-beginners"
 ---
 
 Your friend posts a photo. Sweaty and grinning, with a HYROX medal.
@@ -120,7 +120,7 @@ Over 98% of HYROX athletes finish, per HYROX. Over 90,000 raced in the 2022/23 s
 
 In 2025, the first HYROX study tested 11 recreational athletes in a simulated race. The faster ones had a higher VO2max, more endurance training and less body fat. Heart rate, lactate and effort all peaked at the wall balls.
 
-HYROX's Sports Science Report puts running as the biggest share of race time. Why you can lift and run at once: [what 10 studies say about muscle and endurance](/letters/hybrid-training-science).
+HYROX's Sports Science Report puts running as the biggest share of race time. Why you can lift and run at once: [what 10 studies say about muscle and endurance](/letters/build-muscle-and-train-for-hyrox).
 
 > **Do this:** Run 2 to 3 times a week before you add extra station work.
 
@@ -159,4 +159,4 @@ Last runs much slower than your first? Start slower next time. Repeat the test i
 
 What the science doesn't settle: the first HYROX study tested only 11 athletes.
 
-Pick a date 12 weeks out in our [race calendar](/races). It lists HYROX, ATHX and DEKA races in the US and Europe for the next 6 months. Then follow [your first HYROX, week by week](/resources/made-for-you/your-first-hyrox). Not sure HYROX is your race? Compare all 3 in [HYROX vs ATHX vs DEKA](/resources/side-by-side/hyrox-vs-athx-vs-deka).
+Pick a date 12 weeks out in our [race calendar](/races). It lists HYROX, ATHX and DEKA races in the US and Europe for the next 6 months. Then follow [your first HYROX, week by week](/resources/made-for-you/hyrox-training-plan-for-beginners). Not sure HYROX is your race? Compare all 3 in [HYROX vs ATHX vs DEKA](/resources/side-by-side/hyrox-vs-athx-vs-deka).

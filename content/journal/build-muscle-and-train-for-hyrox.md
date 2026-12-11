@@ -3,7 +3,7 @@ title: "Can I build muscle and train for HYROX at the same time?"
 description: "Yes: a 2022 review of 43 studies found cardio does not cut muscle size or max strength. Keep most runs easy and eat about 1.6 g of protein per kg a day."
 date: "2026-12-03"
 category: "Training"
-cover: "/covers/hybrid-training-science.jpg"
+cover: "/covers/build-muscle-and-train-for-hyrox.jpg"
 level: "All levels"
 updated: "2026-12-11"
 reviewedBy: null

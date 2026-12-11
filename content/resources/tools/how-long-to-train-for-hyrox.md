@@ -6,7 +6,7 @@ tool: "countdown"
 order: 3
 level: "All levels"
 format: "answer"
-next: "/resources/made-for-you/your-first-hyrox"
+next: "/resources/made-for-you/hyrox-training-plan-for-beginners"
 keywords: ["how many weeks to train for hyrox", "hyrox training plan 12 weeks", "hyrox in 6 weeks", "hyrox taper", "hyrox countdown"]
 takeaways:
   - "Plan 12 weeks: 4 weeks of base, 6 weeks of race prep, 2 weeks of taper."
@@ -88,4 +88,4 @@ The volume dropped by 41 to 60%. Intensity and the number of sessions stayed the
 
 Find your race in the [race calendar](/races), or see [3 championships and 12 races to plan before June 2027](/letters/hybrid-race-calendar-2027).
 
-Want every week written out? Follow the [12-week plan for your first HYROX](/resources/made-for-you/your-first-hyrox).
+Want every week written out? Follow the [12-week plan for your first HYROX](/resources/made-for-you/hyrox-training-plan-for-beginners).

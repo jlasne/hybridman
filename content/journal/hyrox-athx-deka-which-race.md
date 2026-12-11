@@ -30,7 +30,7 @@ sources:
     url: "https://www.spartan.com/en/deka"
   - title: "ATHX Games (official site)"
     url: "https://athxgames.com/"
-next: "/resources/made-for-you/your-first-hyrox"
+next: "/resources/made-for-you/hyrox-training-plan-for-beginners"
 ---
 
 You've seen the videos. Sleds and wall balls. Grins on the finish mat.
@@ -106,4 +106,4 @@ Your goal for race 1: cross the line and learn your numbers. Race 2 is where you
 
 All 3 races side by side: [HYROX vs ATHX vs DEKA](/resources/side-by-side/hyrox-vs-athx-vs-deka). Coming from CrossFit? Read [HYROX vs CrossFit](/resources/side-by-side/hyrox-vs-crossfit).
 
-Find a date in the [Hybridman race calendar](/races). It lists HYROX, ATHX and DEKA races in the US and Europe for the next 6 months. Then follow [your first HYROX, week by week](/resources/made-for-you/your-first-hyrox). The [race countdown](/resources/tools/race-countdown) shows the weeks you have left.
+Find a date in the [Hybridman race calendar](/races). It lists HYROX, ATHX and DEKA races in the US and Europe for the next 6 months. Then follow [your first HYROX, week by week](/resources/made-for-you/hyrox-training-plan-for-beginners). The [race countdown](/resources/tools/how-long-to-train-for-hyrox) shows the weeks you have left.

@@ -70,6 +70,13 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
             <span className="grad-rule" aria-hidden="true" />
           </header>
 
+          {post.cover && (
+            <figure className="post__cover">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={post.cover} alt={`Cover photo: ${post.title}`} width={1200} height={844} fetchPriority="high" decoding="async" />
+            </figure>
+          )}
+
           <Takeaways items={x.takeaways} />
           <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
           <NextLine page={next} />

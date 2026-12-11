@@ -1,7 +1,7 @@
 # Daily article autopilot
 
 Runs once a day from a scheduled task. Approved by Jeremy on 2026-12-03: "programmer la rédaction de tout le content du site en automatique et push tout en ligne".
-Goal: 1 new article a day on www.hybridman.app, as good as /letters/hybrid-training-science.
+Goal: 1 new article a day on www.hybridman.app, as good as /letters/build-muscle-and-train-for-hyrox.
 
 ## 0. Setup
 

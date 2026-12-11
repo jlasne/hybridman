@@ -12,7 +12,7 @@ const COLS = [
       { label: "HYROX vs ATHX vs DEKA", href: "/resources/side-by-side/hyrox-vs-athx-vs-deka" },
       { label: "The 8 HYROX stations", href: "/resources/stations/the-8-hyrox-stations" },
       { label: "HYROX weights", href: "/resources/tools/hyrox-weights" },
-      { label: "Your first HYROX", href: "/resources/made-for-you/your-first-hyrox" },
+      { label: "Your first HYROX", href: "/resources/made-for-you/hyrox-training-plan-for-beginners" },
       { label: "All letters", href: "/letters" },
     ],
   },

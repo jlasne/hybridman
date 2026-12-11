@@ -90,9 +90,9 @@ export default function RacesPage() {
         <nav className="races__plan" aria-label="Plan your race">
           <p className="serif accent">Plan your race</p>
           <ul>
-            <li><Link className="link" href="/resources/tools/race-countdown">Race countdown: weeks left and your training phase</Link></li>
+            <li><Link className="link" href="/resources/tools/how-long-to-train-for-hyrox">Race countdown: weeks left and your training phase</Link></li>
             <li><Link className="link" href="/letters/hyrox-athx-deka-which-race">HYROX, ATHX or DEKA: pick your first race</Link></li>
-            <li><Link className="link" href="/resources/made-for-you/your-first-hyrox">Your first HYROX: a 12-week plan</Link></li>
+            <li><Link className="link" href="/resources/made-for-you/hyrox-training-plan-for-beginners">Your first HYROX: a 12-week plan</Link></li>
             <li><Link className="link" href="/letters/hybrid-race-calendar-2027">The championships to plan before June 2027</Link></li>
           </ul>
         </nav>

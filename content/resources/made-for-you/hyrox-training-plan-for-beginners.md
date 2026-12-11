@@ -16,7 +16,7 @@ faq:
   - q: "Can a beginner do HYROX?"
     a: "Yes. HYROX has no time limit and no qualification, and over 98% of starters finish, per HYROX. Give yourself 12 weeks of training."
   - q: "How long does a first HYROX take?"
-    a: "Your time depends on your running pace and your station times. Use the HYROX pace calculator to set a goal that matches your training."
+    a: "In the first HYROX study, 11 recreational athletes took 86.5 minutes for a full race simulation. Running was 51.2 of those minutes. Use the HYROX pace calculator to set your own goal."
   - q: "Is there a time limit at HYROX?"
     a: "No. HYROX sets no finishing time limit. Start waves go off every 10 minutes all day."
   - q: "What should I wear for my first HYROX?"
@@ -45,13 +45,13 @@ Running is the biggest part. In the first HYROX study (2025, 11 recreational ath
 
 ## Your 12 weeks
 
-Count your weeks with the [race countdown](/resources/tools/race-countdown).
+Count your weeks with the [race countdown](/resources/tools/how-long-to-train-for-hyrox).
 
 - **Weeks 1 to 4, base:** run 2 to 3 times a week, at an [easy, talking pace](/letters/lifting-and-running-same-week). Lift twice a week with full body sessions.
 - **Weeks 5 to 10, race prep:** add 1 run with 1 km repeats. After each run, practise 2 or 3 stations. You're training to run on tired legs.
 - **Weeks 11 and 12, taper:** cut your volume in half. Keep 1 short session at race pace.
 
-New to running? Start with [running for lifters](/resources/made-for-you/lifters-new-to-running). New to lifting? Start the sleds light and add weight every 2 weeks. Want to build muscle along the way? Read [can I build muscle and train for HYROX at the same time](/letters/hybrid-training-science).
+New to running? Start with [running for lifters](/resources/made-for-you/lifters-new-to-running). New to lifting? Start the sleds light and add weight every 2 weeks. Want to build muscle along the way? Read [can I build muscle and train for HYROX at the same time](/letters/build-muscle-and-train-for-hyrox).
 
 ## What race day looks like
 

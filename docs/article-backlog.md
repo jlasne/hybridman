@@ -44,7 +44,7 @@ Each topic: working title · level · searches it answers.
 30. Knees and lower back: preventing injury in hybrid training · All levels · "hyrox injury prevention", "hyrox knee injury"
 
 ## Science (study-backed, plain words)
-31. Does cardio kill gains? The interference effect explained · All levels · "does cardio kill gains", "interference effect" · published: /letters/hybrid-training-science
+31. Does cardio kill gains? The interference effect explained · All levels · "does cardio kill gains", "interference effect" · published: /letters/build-muscle-and-train-for-hyrox
 32. Strength training makes you a faster runner: what the studies show · Beginner · "strength training for runners", "running economy" · published: /letters/strength-training-for-runners
 33. Protein for hybrid athletes: how much, when, and what the research says · All levels · "protein for hybrid athletes", "how much protein hyrox" · published: /letters/protein-for-hybrid-athletes
 34. Zone 2 or intervals? What the research says for hybrid athletes · Intermediate · "zone 2 vs hiit", "polarized training" · published: /letters/zone-2-vs-intervals

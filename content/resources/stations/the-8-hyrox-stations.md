@@ -78,4 +78,4 @@ Break the 100 reps into sets before you start, such as 25, 25, 20, 15, 15. The f
 
 Pick your 2 weakest stations. Practise them after a run, twice a week, for 8 weeks. That's how you train running on tired legs.
 
-Racing Pro? Sleds, carries, lunges and wall balls get heavier: see [HYROX Open vs Pro](/resources/side-by-side/hyrox-open-vs-pro). First race? Avoid [the 5 first-timer mistakes](/resources/made-for-you/your-first-hyrox).
+Racing Pro? Sleds, carries, lunges and wall balls get heavier: see [HYROX Open vs Pro](/resources/side-by-side/hyrox-open-vs-pro). First race? Avoid [the 5 first-timer mistakes](/resources/made-for-you/hyrox-training-plan-for-beginners).

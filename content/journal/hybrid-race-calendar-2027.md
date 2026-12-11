@@ -28,7 +28,7 @@ sources:
     url: "https://athxgames.com/"
   - title: "DEKA by Spartan (official site)"
     url: "https://www.spartan.com/en/deka"
-next: "/resources/tools/race-countdown"
+next: "/resources/tools/how-long-to-train-for-hyrox"
 ---
 
 Your next race decides your next 12 weeks.
@@ -63,7 +63,7 @@ Those 12 weeks give you time to build your running, [hold your strength](/letter
 
 HYROX adds US dates during the season. A closer race may show up after you plan.
 
-The [race countdown](/resources/tools/race-countdown) tells you which phase you're in today.
+The [race countdown](/resources/tools/how-long-to-train-for-hyrox) tells you which phase you're in today.
 
 > **Do this:** Check the official calendar before you lock your training block.
 

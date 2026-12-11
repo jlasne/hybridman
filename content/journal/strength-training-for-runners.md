@@ -37,7 +37,7 @@ sources:
     url: "https://pubmed.ncbi.nlm.nih.gov/34757594/"
   - title: "Brandt et al. 2025. Acute physiological responses and performance determinants in HYROX. Frontiers in Physiology"
     url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/"
-next: "/letters/hybrid-training-science"
+next: "/letters/build-muscle-and-train-for-hyrox"
 ---
 
 4 sets of 4 half squats. 3 times a week. Nothing else changed.
@@ -84,7 +84,7 @@ Strength doesn't replace your runs. It makes each kilometre you run cost less.
 
 The first HYROX study (2025, 11 athletes) found that faster athletes had a higher VO2max and more endurance training. Running fitness drives your time.
 
-Strength is the multiplier. A 2022 review of 43 studies found that adding cardio didn't cost lifters muscle or max strength. More on that: [muscle and endurance at the same time](/letters/hybrid-training-science).
+Strength is the multiplier. A 2022 review of 43 studies found that adding cardio didn't cost lifters muscle or max strength. More on that: [muscle and endurance at the same time](/letters/build-muscle-and-train-for-hyrox).
 
 Strong legs also carry you through the [8 HYROX stations](/resources/stations/the-8-hyrox-stations).
 

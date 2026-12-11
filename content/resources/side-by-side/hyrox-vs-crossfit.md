@@ -71,7 +71,7 @@ The first scientific study on HYROX came out in 2025. 11 recreational athletes d
 
 Faster athletes had a higher VO2max and more endurance training. The authors found moderate to low demands on max strength, coordination and mobility.
 
-> **Do this:** Build your running base first. Our [first HYROX plan](/resources/made-for-you/your-first-hyrox) takes 12 weeks.
+> **Do this:** Build your running base first. Our [first HYROX plan](/resources/made-for-you/hyrox-training-plan-for-beginners) takes 12 weeks.
 
 ## 3. The CrossFit Open tests more skills
 

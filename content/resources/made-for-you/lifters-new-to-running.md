@@ -52,7 +52,7 @@ Running eats into recovery, and your legs feel it first.
 
 The full week, with a sample plan: [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week).
 
-Worried about your gains? A 2022 review of 43 studies found that adding cardio did not reduce muscle size or max strength. The studies, in plain words: [muscle and endurance at the same time](/letters/hybrid-training-science).
+Worried about your gains? A 2022 review of 43 studies found that adding cardio did not reduce muscle size or max strength. The studies, in plain words: [muscle and endurance at the same time](/letters/build-muscle-and-train-for-hyrox).
 
 ## Week 5: your first hard session
 
