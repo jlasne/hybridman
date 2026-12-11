@@ -72,6 +72,14 @@ Training advice leans on peer-reviewed research. Start from docs/science-library
 - The "In short" box holds exactly 4 takeaways a reader can apply this week, each with a number.
 - Sources list: PubMed, PMC or the journal page. The study title and journal, never a blog about it.
 
+## 6c. House rules (the same answer on every page)
+
+Every page gives these answers. A page that disagrees gets fixed to match.
+- **Gap on 1 day:** at least 6 hours between a lift and a hard run. In the 2016 rugby study, 6 hours beat 0 and 24 hours did best.
+- **Gap across the week:** 48 hours between heavy legs and a hard run. Say it is a coaching rule: the studies tested shorter gaps.
+- **Order on 1 day:** put your main goal first. Leg strength: lift first. Running: run first. HYROX practice: race order, 1 km then 1 station. An easy run can follow a lift.
+- **Easy pace:** you can talk in full sentences. 3 words between breaths means slow down.
+
 ## 7. Self-check before publishing
 
 - [ ] First line is a number, a result or a tension.

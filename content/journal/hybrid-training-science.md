@@ -57,7 +57,7 @@ The World Health Organization agrees on the goal. Its 2020 guidelines tell adult
 |---|---|
 | Want more muscle while you train for HYROX | Keep 4 runs out of 5 easy. Eat about 1.6 g of protein per kg a day. |
 | Lift and run on the same day | Lift first if leg strength is your priority. |
-| Have hard legs and a hard run in the same week | Leave at least 6 hours between them. 24 is better. |
+| Plan hard legs and a hard run in 1 week | Put 48 hours between them. On 1 day, at least 6 hours. |
 | Train jumps or sprints | Do them on fresh legs, 3 hours or more from other sessions. |
 
 ## 1. Cardio won't shrink your muscles
@@ -114,7 +114,7 @@ So you can build both. Push muscle for 8 to 12 weeks and hold your running. Then
 |---|---|
 | More muscle | Lift 2 to 3 times a week. Keep most runs easy. Hit 1.6 g/kg of protein. |
 | A faster HYROX | Build your engine first. Lift 2 times a week to stay strong and run more economically. |
-| Both | 24 hours between hard legs and hard runs. Lift first when sessions share a day. |
+| Both | 48 hours between hard legs and hard runs. On a shared day, put your main goal first. |
 
 The full week plan is in [48 hours between hard legs and hard runs](/letters/lifting-and-running-same-week). [Lifters starting to run](/resources/made-for-you/lifters-new-to-running) get the step-by-step version.
 

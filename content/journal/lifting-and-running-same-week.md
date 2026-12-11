@@ -5,18 +5,18 @@ date: "2026-11-28"
 category: "Training"
 cover: "/covers/lifting-and-running-same-week.jpg"
 level: "Beginner"
-updated: "2026-12-09"
+updated: "2026-12-11"
 keywords: ["hybrid training program", "lifting and running same week", "hybrid training split", "concurrent training", "running and lifting"]
 takeaways:
   - "Leave 48 hours between a heavy leg session and a hard run."
-  - "Same day? Run first. Lift at least 6 hours later."
+  - "Hard run and a lift on 1 day? Run first. Lift at least 6 hours later."
   - "Every 4th week, cut your volume in half and keep the same weights."
   - "This week: run easy 4 runs out of 5, at a pace where you can talk."
 faq:
   - q: "Can I build muscle and run faster at the same time?"
     a: "Yes, over a year. Inside one 8 to 12 week block, push 1 goal and hold the other: same weights, fewer sets."
   - q: "Should I run or lift first on the same day?"
-    a: "Run first. Lift at least 6 hours later, so your legs are fresh for the run."
+    a: "Put your main goal first. For a hard run, run first and lift at least 6 hours later. An easy run can come right after lifting."
   - q: "How many days a week should a hybrid athlete train?"
     a: "The sample week here has 4 training days and 3 rest days: 2 strength sessions, 1 hard run, 1 long easy run and 2 short easy runs after lifting."
 sources:
@@ -41,7 +41,7 @@ Here it is in the 4 rules [a good hybrid coach](https://www.physiquebydiogo.com/
 
 A heavy leg day and a hard run tire the same muscles. Squats on Monday? Your next hard run is Wednesday.
 
-Both on the same day? Run first, while your legs are fresh. Lift at least 6 hours later.
+A hard run and a lift on the same day? Run first, while your legs are fresh. Lift at least 6 hours later. An easy run can follow a lift. The full order by goal is in [lift or run first](/letters/lift-or-run-first).
 
 A 2016 study on rugby players backs the gap. The more hours between strength and endurance work, the bigger the gains. A 2022 review agrees: explosive strength suffered most when both shared a session.
 
