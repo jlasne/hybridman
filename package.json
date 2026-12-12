@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "check:content": "node scripts/check-content.mjs",
-    "indexnow": "node scripts/indexnow.mjs"
+    "indexnow": "node scripts/indexnow.mjs",
+    "build:cf": "npm run build && node scripts/cf-routes.mjs"
   },
   "dependencies": {
     "gray-matter": "^4.0.3",

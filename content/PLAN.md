@@ -120,7 +120,7 @@ Each improvement we make once becomes a rule here. The content check enforces wh
 | The answer comes first, in 2 sentences, with a table | 10 of 13 cited pages answer before any intro | The check, for answer pages |
 | Every FAQ answer gives a number, and answer pages have 4 to 8 FAQ questions | Cited pages give concrete numbers (13 of 13) and longer FAQs | The check prints a "To improve" list. Routine step 3 fixes 1 line a day |
 | Every page gives the same answer on gaps, order and easy pace | Pages contradicted each other until 2026-12-11 | docs/voice.md section 6c. Read it before writing |
-| A renamed page keeps its old address working | Links and search results keep working | A permanent redirect in next.config.ts, done by a human session |
+| A renamed page keeps its old address working | Links and search results keep working | A permanent redirect in vercel.json, done by a human session |
 | AI answer test once a month | Baseline 0 of 49 on 2026-12-10 (section 7) | A founder reruns the 10 questions. Compare with the baseline |
 
 When a new lesson comes up, add a line to this table the same day.
