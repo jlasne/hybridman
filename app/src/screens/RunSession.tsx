@@ -250,7 +250,7 @@ export default function RunSession({ session, onClose }: { session: PlannedSessi
           </div>
         </div>
       </Sheet>
-      <Sheet open={sheet === 'zones'} onClose={() => setSheet(null)}><HrSetupForm value={p.hr} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
+      <Sheet open={sheet === 'zones'} onClose={() => setSheet(null)}><HrSetupForm value={p.hr} birthAge={p.body?.birth ? p.body.age : undefined} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
       <Sheet open={sheet === 'why'} onClose={() => setSheet(null)}><HrWhy /></Sheet>
       <Sheet open={sheet === 'leave'} onClose={() => setSheet(null)}>
         <div className="stack gap-12">

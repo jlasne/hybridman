@@ -8,7 +8,6 @@ import { Icon, Qty, Stepper, haptic, type IconName } from './kit'
 import { UnitChip } from './UnitChip'
 import { useStore } from '../store'
 import { retarget, retargetPreview } from '../engine/retarget'
-import { META, sessionsFor } from '../engine/plan'
 import { DAY_SHORT, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
 import { RACE_KINDS, RACE_LABEL, RACE_TRAINS, TARGET_LABEL } from '../engine/coach'
 import { SAME, makeTarget, targetChoices, targetEffect, targetKinds } from '../engine/target'
@@ -31,14 +30,6 @@ export const FOCUS: { k: string; mode: Mode; priority?: Priority; t: string; ico
 ]
 export const focusKey = (p: Profile) => (p.mode === 'strength' ? 'strength-only' : p.priority ?? 'balanced')
 export const focusLabel = (p: Profile) => FOCUS.find((f) => f.k === focusKey(p))!.t
-
-/** "3 lifts, 1 run on 4 days": the onboarding's own wording for the same mix. */
-function mixLine(p: Profile): string {
-  const ids = sessionsFor(p)
-  const lifts = ids.filter((id) => META[id].kind === 'strength').length, runs = ids.length - lifts
-  const n = (x: number, w: string) => `${x} ${w}${x === 1 ? '' : 's'}`
-  return `${n(lifts, 'lift')}${runs ? `, ${n(runs, 'run')}` : ''} on ${p.days.length} days`
-}
 
 /** The goal weight's direction: lose, gain or keep. */
 export type BodyDir = 'lose' | 'gain' | 'keep'
@@ -137,7 +128,7 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
             return (
               <button key={f.k} className={`answer-card ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => { haptic.pick(); setFocus(f.k) }}>
                 <span className="ico"><Icon n={f.icon} s={20} /></span>
-                <span className="t">{f.t}<span className="s">{mixLine({ ...p, mode: f.mode, priority: f.priority ?? p.priority })}</span></span>
+                <span className="t">{f.t}</span>
                 <span className="tick"><Icon n="check" s={14} /></span>
               </button>
             )

@@ -208,7 +208,8 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   const last = hist[hist.length - 1]?.log
   const dlOnly = last ? undefined : all[all.length - 1]?.log // only met in a deload week (swapped in then)
   const deload = !!pe.deload
-  const unit = ex.loadType === 'time' ? 's' : ' reps'
+  const time = ex.loadType === 'time'
+  const unit = time ? ' s' : ' reps'
 
   if (ex.loadType !== 'weight') {
     const bl = last ?? dlOnly
@@ -229,11 +230,11 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
         const move = ex.id === NEGATIVE ? 'pull-up' : lc(ex.name)
         return { weight: null, reps: NEG_REPS, sets: pe.sets, tag: 'start', why: `Slow negatives: start at the top, lower in 5 seconds, ${NEG_REPS} per set. They build your first ${move}.` }
       }
-      return { weight: null, reps: pe.repMin, sets: pe.sets, tag: 'start', why: `First time: aim for ${pe.repMin}${unit} per set, with 2 to 3 more left in the tank.` }
+      return { weight: null, reps: pe.repMin, sets: pe.sets, tag: 'start', why: time ? `First time: hold ${pe.repMin} s per set. Stop when your form starts to slip.` : `First time: aim for ${pe.repMin} reps per set, with 2 to 3 more left in the tank.` }
     }
     const minDone = Math.min(...bl.sets.filter((s) => s.done).map((s) => s.r))
     const rf = pe.ret ? (deload ? Math.min(pe.ret.factor, DELOAD.bwReps) : pe.ret.factor) : 1
-    if (pe.ret) return { weight: null, reps: Math.max(1, Math.round(minDone * rf)), sets: pe.sets, tag: 'return', why: `Comeback: ${Math.round(rf * 100)}% of your last ${minDone}${unit}. Easy reps today, you build back fast.` }
+    if (pe.ret) return { weight: null, reps: Math.max(1, Math.round(minDone * rf)), sets: pe.sets, tag: 'return', why: `Comeback: ${Math.round(rf * 100)}% of your last ${minDone}${unit}. ${time ? 'Easy holds' : 'Easy reps'} today, you build back fast.` }
     if (deload) {
       // Timed moves keep their seconds (row-erg at an easy effort); slow negatives stay at 3; reps moves take about 60%
       if (ex.loadType === 'time') return { weight: null, reps: minDone, sets: pe.sets, tag: 'deload', why: `Deload: same ${minDone}${unit}, half the sets.${ex.pattern === 'conditioning' ? ' Easy effort: you can talk the whole time.' : ''}` }
@@ -243,7 +244,7 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     }
     const t = minDone + ex.increment
     if (ex.id === NEGATIVE && minDone >= NEG_GRADUATE) return { weight: null, reps: t, sets: pe.sets, tag: 'reps', why: `${minDone} slow negatives on every set: try 1 strict pull-up first today. Got it? Swap back to Pull-up in Program.` }
-    return { weight: null, reps: t, sets: pe.sets, tag: 'reps', why: `Beat last time: your lowest set was ${minDone}${unit}. Aim for ${t}${unit} on every set.` }
+    return { weight: null, reps: t, sets: pe.sets, tag: 'reps', why: time ? `Hold longer: your shortest set was ${minDone} s. Aim for ${t} s on every set.` : `Beat last time: your lowest set was ${minDone} reps. Aim for ${t} reps on every set.` }
   }
 
   const u = loadUnitOf(p), g = gridOf(ex, u)
@@ -419,3 +420,5 @@ export const lightStart = (p: Profile, pe: Pick<PlannedExercise, 'exId' | 'main'
 export const TAG_LABEL: Record<Tag, string> = {
   up: 'Load up', hold: 'Hold', reps: 'Add reps', down: 'Step back', calibrate: 'First time', start: 'Start', deload: 'Deload', return: 'Comeback', protect: 'Protect',
 }
+/** The chip a move shows: a hold (plank, side plank, a timed carry) adds seconds, never reps (founder 2026-12-12). */
+export const tagLabel = (tag: Tag, ex: { loadType: string }) => (tag === 'reps' && ex.loadType === 'time' ? 'Add time' : TAG_LABEL[tag])

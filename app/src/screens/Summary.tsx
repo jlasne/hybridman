@@ -2,15 +2,15 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Icon, Qty, haptic, Gloss, type IconName } from '../ui/kit'
 import { useCountUp } from '../ui/fx'
 import { byId } from '../data/exercises'
-import { suggest, TAG_LABEL } from '../engine/progress'
+import { suggest, tagLabel } from '../engine/progress'
 import { blockLen, blockWeek, deloadWeek, planFor, sessionsFor, weekPlan } from '../engine/plan'
 import { ZONES } from '../engine/coach'
-import { dateOf, fmtClock, fmtDay, fmtDur, lc } from '../engine/dates'
+import { dateOf, fmtClock, fmtDay, lc } from '../engine/dates'
 import type { BodyZone, Log, PlannedSession } from '../engine/types'
 import { useStore } from '../store'
 import { better, defaultMetrics, fmtDelta, fmtValue, series } from '../engine/metrics'
 import './summary.css'
-import { LB_PER_KG, distIn, distNum, distUnitOf, loadNum, loadUnitOf, paceLabel, paceNum } from '../engine/units'
+import { distIn, distNum, distUnitOf, loadNum, loadUnitOf, paceLabel, paceNum } from '../engine/units'
 import { useScreen } from '../analytics'
 
 const GYM = '/media/gym.jpg'
@@ -83,45 +83,31 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
   const covered = new Set(moved.map((x) => x.m.exId).filter(Boolean))
   const extraPrs = prs.filter((id) => !covered.has(id)).slice(0, 2)
   const shown = moved.slice(0, 3 - extraPrs.length)
+  // What went up today, biggest first (a pace counts when it got faster); the rest are first marks or same as last time
+  const up = (x: (typeof moved)[number]) => x.delta != null && x.delta !== 0 && (better(x.m) === 'up' ? x.delta > 0 : x.delta < 0)
+  const gains = shown.filter(up).sort((x, y) => Number(y.focus) - Number(x.focus) || Math.abs(y.delta!) / y.value - Math.abs(x.delta!) / x.value)
+  const marks = shown.filter((x) => !up(x) && (x.delta == null || x.delta === 0))
+  const gainLine = (g: (typeof moved)[number]) => g.m.kind === 'z2pace' ? `Faster at the same easy effort: ${fmtValue(g.m, g.value, lu, du)}.`
+    : `${g.m.label}, estimated max ${fmtValue(g.m, g.value, lu, du)}. You got stronger today.`
 
   const eyebrow = blockDone ? `Block complete · ${bl} of ${bl} weeks`
     : weekDone ? `Week complete · ${planned} of ${planned}`
-    : `${doneThisWeek} of ${planned} this week`
+    : null // founder 2026-12-12: "1 of 4 this week" said nothing here; only a finished week or block is worth a line
 
   return (
     <div className="player sm-screen ph-no-capture">
       <div className="sm-scroll">
         <header className="sm-hero" style={{ ['--img' as string]: `url(${heroOf(log, session)})` } as CSSProperties}>
           <div className="sm-hero-in">
-            <span className="set-eyebrow"><span className="ok"><Icon n="check" s={12} /></span>{eyebrow}</span>
+            {eyebrow && <span className="set-eyebrow"><span className="ok"><Icon n="check" s={12} /></span>{eyebrow}</span>}
             <h1 className="display sm-title">{session.title}</h1>
-            <p className="sm-hi">Nice work, <span className="serif">{p.name || 'you'}</span></p>
           </div>
         </header>
 
         <div className="sm-body">
-          {log.type === 'strength' ? (() => {
-            const vol = log.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0)
-            const reps = log.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.r, 0), 0)
-            const sets = log.exercises.reduce((a, e) => a + e.sets.length, 0)
-            return (
-              <div className="stat-grid sm-stats">
-                {(() => {
-                  // "45 min", or "1h05" from an hour (one duration format app-wide)
-                  const min = Math.max(1, Math.round(log.durationSec / 60))
-                  return min < 60
-                    ? <Stat icon="clock" v={<Count to={min} fmt={(v) => `${Math.round(v)}`} />} u="min" label="Duration" />
-                    : <Stat icon="clock" v={<Count to={min} fmt={(v) => fmtDur(v)} />} label="Duration" />
-                })()}
-                <Stat icon="check" v={<Count to={sets} fmt={(v) => `${Math.round(v)}`} />} label="Sets" />
-                {vol > 0
-                  ? <Stat icon="dumbbell" v={<Count to={lu === 'lb' ? vol * LB_PER_KG : vol} fmt={(v) => Math.round(v).toLocaleString('en-US')} />} u={lu} label="Volume" />
-                  : <Stat icon="dumbbell" v={<Count to={reps} fmt={(v) => `${Math.round(v)}`} />} label="Reps" />}
-                {/* The lifts behind the count are named in "Your numbers today" */}
-                <Stat icon="trophy" v={prs.length} label={prs.length === 1 ? 'New best' : 'New bests'} />
-              </div>
-            )
-          })() : (
+          {/* Founder 2026-12-12: no duration, sets or volume tiles for a lifting session. What counts is the max she just
+              moved: "+10 kg" on her estimated squat max says progress better than any total. A run keeps its 4 numbers. */}
+          {log.type === 'run' && (
             <div className="stat-grid sm-stats">
               <Stat icon="run" v={<Count to={distIn(log.distanceKm, du)} fmt={(v) => v.toFixed(1)} />} u={du} label="Distance" />
               <Stat icon="clock" v={<Count to={log.durationSec} fmt={(v) => fmtClock(Math.round(v))} />} label="Time" />
@@ -132,56 +118,57 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
             </div>
           )}
 
-          {(shown.length > 0 || extraPrs.length > 0) && (
+          {gains.length > 0 && (() => {
+            const [top, ...rest] = gains
+            return (
+              <div className="tile sm-gain">
+                <span className="tile-label">{top.m.kind === 'z2pace' ? 'Your easy pace' : 'Your max'}</span>
+                <div className="sm-gain-top">
+                  <span className="sm-gain-n num">{fmtDelta(top.m, top.delta!, lu, du)}</span>
+                  <span className="sm-gain-t">{gainLine(top)}</span>
+                </div>
+                {rest.map((g) => (
+                  <div key={g.m.id} className="li sm-gain-row">
+                    <span className="grow t">{g.focus ? '★ ' : ''}{g.m.label}</span>
+                    <span className="s">{fmtValue(g.m, g.value, lu, du)}</span>
+                    <span className="sm-up num">{fmtDelta(g.m, g.delta!, lu, du)}</span>
+                  </div>
+                ))}
+              </div>
+            )
+          })()}
+          {gains.length === 0 && (marks.length > 0 || extraPrs.length > 0) && (
             <div className="tile sm-list">
-              <span className="tile-label">Your numbers today</span>
-              {extraPrs.map((id) => (
-                <div key={id} className="li">
-                  <span className="grow t">{byId(id).name}</span>
-                  <span className="sm-best"><Icon n="trophy" s={14} /> New best</span>
+              <span className="tile-label">Your max</span>
+              {extraPrs.map((id) => <div key={id} className="li"><span className="grow t">{byId(id).name}</span><span className="sm-best"><Icon n="trophy" s={14} /> New best</span></div>)}
+              {marks.map(({ m, value, delta }) => (
+                <div key={m.id} className="li">
+                  <span className="grow t">{m.label}</span>
+                  <span className="s">{delta == null ? 'First mark' : 'Same as last time'}</span>
+                  <span className="sm-val num">{fmtValue(m, value, lu, du)}</span>
                 </div>
               ))}
-              {shown.map(({ m, value, delta, focus }) => {
-                const good = delta != null && (better(m) === 'up' ? delta > 0 : delta < 0)
-                return (
-                  <div key={m.id} className="li">
-                    <div className="grow stack"><span className="t">{focus ? '★ ' : ''}{m.label}</span><span className="s">{m.kind === 'z2pace' ? 'Zone 2 pace' : m.kind === 'total' ? 'Total' : 'Estimated max'}</span></div>
-                    <div className="stack sm-val">
-                      <span className="num">{fmtValue(m, value, lu, du)}</span>
-                      <span className={`s ${good ? 'up' : ''}`}>{delta == null ? 'Your baseline' : delta === 0 ? 'Same as last time' : `${fmtDelta(m, delta, lu, du)} vs last time`}</span>
-                    </div>
-                  </div>
-                )
-              })}
             </div>
           )}
 
-          {/* Next time, open (P4): built from what she just logged */}
+          {/* Next time (P4), compact (founder 2026-12-12): one line per move, the numbers and a chip, no why lines */}
           {log.type === 'strength' && nextSess && nextSess.exercises.length > 0 && (
-            <div className="tile sm-list">
+            <div className="tile sm-list sm-next">
               <div className="sm-next-head">
                 <span className="tile-label">Next {lc(session.title)}</span>
                 {nextDate && <span className="sm-when">{nextDate}</span>}
               </div>
-              {nextDeload && <p className="sm-deload">Deload week: half the sets, loads at 80%, so the next block starts fresh.</p>}
+              {nextDeload && <p className="sm-deload">Deload: half the sets, 80% loads.</p>}
               {nextSess.exercises.map((pe) => {
                 const sg = suggest(p, logs, pe, nextW)
                 const ex = byId(pe.exId)
-                // A deload week: the blue line above says it once, so the rows keep only their numbers.
-                // Start and first-time tags: the why line already says it, so no chip.
-                const plain = nextDeload && sg.tag === 'deload'
-                const chip = !plain && sg.tag !== 'start' && sg.tag !== 'calibrate'
+                const chip = !(nextDeload && sg.tag === 'deload') && (sg.tag === 'up' || sg.tag === 'reps' || sg.tag === 'down')
+                const reps = ex.loadType === 'time' ? `${sg.reps} s` : `${sg.reps}`
                 return (
-                  <div key={pe.slot} className="li sm-ex">
-                    <div className="grow stack gap-4">
-                      <span className="t">{ex.name}</span>
-                      {!plain && <span className="s"><Gloss text={sg.why} /></span>}
-                    </div>
-                    <div className="stack sm-val">
-                      {sg.weight != null && <Qty size="s" v={`${ex.loadType !== 'weight' ? '+' : ''}${loadNum(sg.weight, lu)}`} u={lu} />}
-                      <span className="s">{sg.sets} × {sg.reps}{ex.loadType === 'time' ? ' s' : ''}</span>
-                      {chip && <span className={`chip ${sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{TAG_LABEL[sg.tag]}</span>}
-                    </div>
+                  <div key={pe.slot} className="li sm-nx">
+                    <span className="grow t">{ex.name}</span>
+                    {chip && <span className={`sm-tag ${sg.tag === 'down' ? 'dn' : ''}`}>{tagLabel(sg.tag, ex)}</span>}
+                    <span className="sm-nx-v num">{sg.weight != null ? `${ex.loadType !== 'weight' ? '+' : ''}${loadNum(sg.weight, lu)} ${lu} · ` : ''}{sg.sets} × {reps}</span>
                   </div>
                 )
               })}

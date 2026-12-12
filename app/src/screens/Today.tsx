@@ -12,18 +12,16 @@ import { countdown, pendingRace } from '../engine/target'
 import { blockStory, type BlockStory } from '../engine/blockStory'
 import { firstSession, guideCount, guideSteps, upcomingSessions } from '../engine/guide'
 import { byId } from '../data/exercises'
-import type { Log, PlannedSession, RaceKind } from '../engine/types'
+import type { PlannedSession, RaceKind } from '../engine/types'
 import type { IconName } from '../ui/kit'
 import { currentWeek, useStore } from '../store'
 import { SessionPreview } from './SessionPreview'
-import { HowItWorks } from './Plan'
 import { askReminderPermission, daysSince, DEFAULT_REMINDERS, native, notifPermission, saveBackup } from '../native'
 import { weekReview } from '../engine/review'
 import { openSupport, supportAvailable, supportDemo, useSupportUnread } from '../support'
 import { track } from '../analytics'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
 import { distNum, distUnitOf, unitsNoteText, unitsOf, UNITS_NOTE } from '../engine/units'
-import { useBack } from '../back'
 import './today.css'
 
 /** The session's photo: its first exercise with a poster (Diogo's clip frame), the run photo, else the gym. */
@@ -47,14 +45,13 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   const [cantTrain, setCantTrain] = useState(false)
   // "Not today" on her first session (v1.8 beta 5): the day picked in the sheet, null when the sheet is closed
   const [later, setLater] = useState<string | null>(null)
-  const [progOpen, setProgOpen] = useState<'program' | 'rules' | null>(null)
+  const [progOpen, setProgOpen] = useState<'program' | null>(null)
   const [demoChat, setDemoChat] = useState(false)
   const [noteOpen, setNoteOpen] = useState<'adjusted' | 'physio' | 'review' | 'remind' | null>(null)
   // Coach messages on, but Android reset the permission to "ask" (an app unused for months): the prompt comes back
   const [perm, setPerm] = useState<string | null>(null)
   useEffect(() => { if (s.reminders?.on) notifPermission().then(setPerm) }, [s.reminders?.on])
   // Android Back inside the program sheet: the rules go back to the program view first, then the sheet closes
-  useBack(progOpen === 'rules', () => setProgOpen('program'))
   const unread = useSupportUnread()
 
   const skippedToday = Object.keys(s.skipped).filter((k) => k.startsWith(`${w}:`))
@@ -295,13 +292,11 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
             <div className="td-hero-top">
               <span className="td-tag on"><Icon n="check" s={13} /> Done</span>
               <span className="grow" />
-              {/* Founder R1: the done session opens to add sets or remove it */}
-              <button className="td-round" onClick={() => open(doneToday[0])} aria-label="The whole session, add sets or remove it"><Icon n="list" s={18} /></button>
             </div>
             <h2 className="td-title">{doneToday.map((x) => x.title).join(' + ')}</h2>
-            <LogQty logs={s.logs.filter((l) => doneToday.some((x) => x.key === l.key))} />
+            {/* Founder 2026-12-12: no duration once done, and one clear way back into the session (see it, change it) */}
             <p className="td-line">Sleep and protein do the rest.</p>
-            <button className="link td-edit" onClick={() => { haptic.tap(); open(doneToday[0]) }}>Add sets or remove</button>
+            <button className="link td-edit" onClick={() => { haptic.tap(); open(doneToday[0]) }}>See or edit your session</button>
             {nextS && <NextRow x={nextS} label={when(nextS)} onOpen={() => open(nextS)} />}
           </div>
         ) : (
@@ -366,9 +361,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
       </Sheet>
 
       <Sheet open={!!progOpen} onClose={() => setProgOpen(null)}>
-        {progOpen === 'rules' ? <HowItWorks /> : (
-          <BlockStorySheet st={story} onRules={() => { haptic.tap(); setProgOpen('rules') }} />
-        )}
+        <BlockStorySheet st={story} />
       </Sheet>
 
       <Sheet open={demoChat} onClose={() => setDemoChat(false)}>
@@ -451,21 +444,6 @@ function SessionQty({ x }: { x: PlannedSession }) {
   )
 }
 
-/** What she logged today: minutes, then sets or distance (km or mi). */
-function LogQty({ logs }: { logs: Log[] }) {
-  // 1 min at least, as the summary shows it: a session logged in seconds still took a minute
-  const min = Math.max(logs.length ? 1 : 0, Math.round(logs.reduce((a, l) => a + l.durationSec, 0) / 60))
-  const sets = logs.reduce((a, l) => a + (l.type === 'strength' ? l.exercises.reduce((b, e) => b + e.sets.filter((x) => x.done).length, 0) : 0), 0)
-  const km = logs.reduce((a, l) => a + (l.type === 'run' ? l.distanceKm : 0), 0)
-  const du = distUnitOf(useStore().s.profile)
-  return (
-    <div className="td-qtys">
-      {min >= 60 ? <Qty v={fmtDur(min)} size="m" /> : <Qty v={min} u="min" size="m" />}
-      {sets > 0 && <Qty v={sets} u={sets === 1 ? 'set' : 'sets'} size="m" />}
-      {km > 0 && <Qty v={distNum(km, du)} u={du} size="m" />}
-    </div>
-  )
-}
 
 /** The next session, as a row inside the hero: its photo, when, its name and time. Opens its preview. */
 function NextRow({ x, label, onOpen }: { x: PlannedSession; label: string; onOpen: () => void }) {
@@ -484,7 +462,7 @@ function NextRow({ x, label, onOpen }: { x: PlannedSession; label: string; onOpe
 }
 
 /** The coach explains the block: what it is for, what should go up, what holds, and each week in numbers (engine/blockStory.ts). */
-function BlockStorySheet({ st, onRules }: { st: BlockStory | null; onRules: () => void }) {
+function BlockStorySheet({ st }: { st: BlockStory | null }) {
   if (!st) return null
   return (
     <div className="stack gap-16 bs">
@@ -524,7 +502,6 @@ function BlockStorySheet({ st, onRules }: { st: BlockStory | null; onRules: () =
         </div>
       </div>
       {st.next && <p className="muted small">{st.next}</p>}
-      <button className="btn ghost" style={{ alignSelf: 'flex-start', width: 'auto', padding: 0 }} onClick={onRules}>How your plan works</button>
     </div>
   )
 }

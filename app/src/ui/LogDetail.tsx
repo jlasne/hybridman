@@ -6,7 +6,7 @@ import { fmtClock, fmtDate, parseIso } from '../engine/dates'
 import type { Log } from '../engine/types'
 import { distNum, fmtLoad, fmtVolume, paceLabel, paceNum, type DistUnit, type LoadUnit } from '../engine/units'
 
-const EFFORT: Record<number, string> = { 6: '4 reps left', 7: '3 reps left', 8: '2 reps left', 9: '1 rep left', 10: 'Max effort' }
+const EFFORT: Record<number, string> = { 5: '5+ reps left', 6: '4 reps left', 7: '3 reps left', 8: '2 reps left', 9: '1 rep left', 10: 'Max effort' }
 const FEEL: Record<string, string> = { ready: 'Ready', tired: 'Tired', sore: 'Sore or in pain' }
 
 /** One line that sums up a logged session. */

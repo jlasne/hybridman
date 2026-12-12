@@ -104,7 +104,9 @@ export interface Retarget { date: string; from: number; before: PlanShape; run?:
 
 /** Body numbers for the daily calorie and protein target (src/engine/nutrition.ts). Kilograms and centimetres.
  *  sex 'both' = the "Show me both" answer: the average of the two formulas, every check-in question (docs/nutrition.md R2, R14). */
-export interface BodyStats { sex: 'male' | 'female' | 'both'; age: number; heightCm: number; weightKg: number; goalKg?: number }
+export interface BodyStats { sex: 'male' | 'female' | 'both'; age: number; heightCm: number; weightKg: number; goalKg?: number
+  /** Birth date, YYYY-MM-DD (founder 2026-12-12): age follows it on its own (store.tsx migrateAge). Older saves have only age. */
+  birth?: string }
 
 /** The calorie and protein target's memory between weeks (AppState.nutrition). nutrition.ts NutritionState stays the source
  *  of truth for each field; engine/fuel.ts turns this into the NutritionState the engine reads. Optional everywhere: a

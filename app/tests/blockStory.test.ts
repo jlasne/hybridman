@@ -15,7 +15,7 @@ const s = (name: string, p: Profile, w: number) => { const x = blockStory(p, w, 
   const x = s('lifting, volume block', base, 1)
   ok('volume block: build muscle', /muscle/i.test(x.goal), x.goal)
   ok('4 weeks, week 2 is now', x.weeks.length === 4 && x.weeks[1].now && x.kicker === 'Block 1 · week 2 of 4', x.kicker)
-  ok('week 4 is the easy week with half the sets', x.weeks[3].easy && x.weeks[3].tag === 'Easy week' && x.weeks[3].lift !== x.weeks[0].lift, x.weeks[3])
+  ok('week 4 is the easy week with half the sets', x.weeks[3].easy && x.weeks[3].tag === 'Deload' && x.weeks[3].lift !== x.weeks[0].lift, x.weeks[3])
   ok('no running line for a lifter', x.weeks.every((k) => k.run == null) && x.hold == null)
   ok('next block turns muscle into strength', /strength/.test(x.next ?? ''), x.next)
 }

@@ -512,3 +512,10 @@
 .obx-split b { color: #fff; font-weight: 700; }
 /* v1.8: a short phone (under 680 px tall) drops the reminder's second line, so the reveal keeps its last line */
 @media (max-height: 680px) { .obx-remind .s { display: none; } }
+
+/* Birthday (founder 2026-12-12): a date field, the age under it moves on its own */
+.obx-birth { margin-top: 28px; display: flex; flex-direction: column; gap: 14px; }
+.obx-date { height: 64px; display: flex; align-items: center; gap: 12px; padding: 0 18px; border-radius: 18px; background: var(--card-2, #1c1d1f); color: var(--muted); }
+.obx-date:focus-within { box-shadow: inset 0 0 0 1.5px var(--cyan); }
+.obx-date input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; color: var(--ink); font: 700 22px/1 var(--text); font-variant-numeric: tabular-nums; color-scheme: dark; }
+.obx-age { font: 400 15px/1.4 var(--text); color: var(--muted); }

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useReducer, type ReactNode } from 'react'
-import { iso, mondayOf, todayLocal, addDays, dateOf, weekIndexOf } from './engine/dates'
+import { ageAt, iso, mondayOf, todayLocal, addDays, dateOf, weekIndexOf } from './engine/dates'
 import { block4From, weekPlan } from './engine/plan'
 import { suggest } from './engine/progress'
 import { zones } from './engine/hr'
@@ -84,7 +84,15 @@ export const migrateBlocks = (s: AppState, today = todayLocal()): AppState =>
 /** v1.8 beta 10, on every load and restored backup, idempotent: an old save gets the load and distance units of its body
  *  units (engine/units.ts migrateUnits), the race names ("5 km time" -> "5K time", engine/metrics.ts) and its block
  *  switch week (migrateBlocks). */
-export const upgrade = (s: AppState): AppState => migrateBlocks(migrateMetricLabels(migrateUnits(s)))
+/** The age follows the birth date (founder 2026-12-12): body numbers and heart-rate zones read it fresh at each launch. */
+export function migrateAge(s: AppState, today = iso(todayLocal())): AppState {
+  const p = s.profile, b = p?.body
+  if (!p || !b?.birth) return s
+  const age = ageAt(b.birth, today)
+  if (b.age === age && (p.hr?.age == null || p.hr.age === age)) return s
+  return { ...s, profile: { ...p, body: { ...b, age }, ...(p.hr ? { hr: { ...p.hr, age } } : {}) } }
+}
+export const upgrade = (s: AppState): AppState => migrateAge(migrateBlocks(migrateMetricLabels(migrateUnits(s))))
 
 function load(): AppState {
   try {

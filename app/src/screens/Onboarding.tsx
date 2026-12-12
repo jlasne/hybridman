@@ -9,7 +9,7 @@ import { Icon, Mark, Qty, haptic, type IconName } from '../ui/kit'
 import { Capacitor } from '@capacitor/core'
 import { useBack } from '../back'
 import { nudge, reducedMotion, useCountUp } from '../ui/fx'
-import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
+import { DAY_LONG, DAY_SHORT, addDays, ageAt, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndexOf, weekday, yearsAgo } from '../engine/dates'
 import { META, sessionsFor, weekPlan } from '../engine/plan'
 import { RACE_LABEL, RACE_TRAINS } from '../engine/coach'
 import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup } from '../data/exercises'
@@ -78,7 +78,8 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [tKind, setTKind] = useState<TargetKind | null>(null)
   const [tWeeks, setTWeeks] = useState<TargetWeeks | null>(null)
   const [sex, setSex] = useState<BodyStats['sex'] | null>(null)
-  const [age, setAge] = useState<number | null>(null)
+  const [birth, setBirth] = useState('') // founder 2026-12-12: the birth date, so the age moves on its own
+  const age = birth ? ageAt(birth, iso(today)) : null
   const [height, setHeight] = useState<number | null>(null)
   const [weight, setWeight] = useState<number | null>(null)
   const [goalDir, setGoalDir] = useState<GoalDir | null>(null) // Lose / Gain / Keep my weight: the dial follows for lose or gain
@@ -110,7 +111,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const inferred = inferExperience(coach ?? 'self')
   const kind = raceKind && raceKind !== 'none' ? raceKind : null
   const goal_ = goalDir === 'lose' || goalDir === 'gain' ? goalKg : null // "Keep my weight": no goal weight
-  const body: BodyStats | undefined = sex && age && height && weight ? { sex, age, heightCm: height, weightKg: weight, ...(goal_ != null ? { goalKg: goal_ } : {}) } : undefined
+  const body: BodyStats | undefined = sex && age && height && weight ? { sex, age, birth, heightCm: height, weightKg: weight, ...(goal_ != null ? { goalKg: goal_ } : {}) } : undefined
   const draft: Profile = useMemo(() => ({
     name: name.trim(), mode: hybrid ? 'hybrid' : 'strength', days: [...days].sort((a, b) => a - b), experience: inferred.experience,
     setup: setup ?? 'gym', fiveK: null, baselines: {}, startDate, firstDay: weekday(today), swaps: {},
@@ -121,7 +122,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     ...(hybrid ? { priority: PRIORITY[goal as Exclude<Goal, 'only'>] } : {}),
     ...(body ? { body } : {}),
     units,
-  }), [units, name, hybrid, days, inferred.experience, setup, startDate, today, kind, noDate, raceDate, raceKind, tKind, tWeeks, goal, body?.sex, body?.age, body?.heightCm, body?.weightKg, body?.goalKg]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [units, name, hybrid, days, inferred.experience, setup, startDate, today, kind, noDate, raceDate, raceKind, tKind, tWeeks, goal, body?.sex, body?.age, body?.birth, body?.heightCm, body?.weightKg, body?.goalKg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // The check-in step: only when the engine, given the answers so far, holds a cut back for it (target.needs has 'check-in').
   // Before the health answer it reads "None of these", so the progress already counts the step for a loss goal.
@@ -286,8 +287,14 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       </Frame>
     ); break
     case 'age': body_ = (
-      <Frame {...common} title={<>How <em>old</em> are you?</>} foot={dial(age, next)}>
-        <Dial value={age} set={setAge} min={16} max={80} step={1} anchor={30} unit="years" label="Age" onEnter={() => dialNext(age, next)} />
+      <Frame {...common} title={<>Your <em>birthday</em>?</>} foot={dial(age != null && age >= 16 && age <= 80 ? age : null, next)}>
+        <div className="obx-birth in" style={I(2)}>
+          <label className="obx-date">
+            <Icon n="calendar" s={20} />
+            <input type="date" aria-label="Birth date" value={birth} min={yearsAgo(80, iso(today))} max={yearsAgo(16, iso(today))} onChange={(e) => setBirth(e.target.value)} />
+          </label>
+          <p className="obx-age" aria-live="polite">{age != null ? (age < 16 || age > 80 ? 'Hybridman is for 16 to 80.' : `${age} years`) : 'Your age updates on its own.'}</p>
+        </div>
       </Frame>
     ); break
     case 'height': {

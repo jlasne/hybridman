@@ -10,7 +10,7 @@ import type { Log, PlannedSession, Profile } from './types'
 export interface StoryWeek {
   w: number
   n: number // 1-based week in the block
-  tag: 'Build' | 'Easy week' | 'Taper' | 'Race week' | 'Week after' | 'Ramp'
+  tag: 'Build' | 'Deload' | 'Taper' | 'Race week' | 'Week after' | 'Ramp'
   line: string // what this week asks, in one sentence
   lift: string | null // main lifts, e.g. "4 × 6–8"
   run: string | null // e.g. "Long run 60 min" or "75 min running"
@@ -64,7 +64,9 @@ export function blockStory(p0: Profile, w: number, logs: Log[] = []): BlockStory
 
   const weeksIdx = Array.from({ length: pos.len }, (_, k) => pos.start + k)
   const all = weeksIdx.map((x) => ({ x, n: nums(p0, x, logs) }))
-  const cur = all.find((a) => a.x === w)!.n
+  // The block's numbers read from its first build week: in the easy week, "2 sets" would misdescribe the block
+  const firstBuild = all.find((a) => !deloadKind(planFor(p0, a.x), a.x) && !racePhase(p0, a.x)) ?? all.find((a) => a.x === w)!
+  const cur = firstBuild.n
   const hasRuns = all.some((a) => a.n.runs > 0)
   const hasLifts = all.some((a) => a.n.sets > 0)
   const lead: Lead = !hybrid || !hasRuns ? 'lift' : !hasLifts ? 'run' : raceBlock || pr === 'run' ? 'run' : pr === 'strength' ? 'lift' : 'both'
@@ -120,7 +122,7 @@ export function blockStory(p0: Profile, w: number, logs: Log[] = []): BlockStory
     if (ph === 'taper') return { ...base, tag: 'Taper', line: 'Easy and long runs 30% shorter, loads stay. You arrive fresh.', easy: true }
     if (ph === 'after') return { ...base, tag: 'Week after', line: 'Back to training after your race, runs a little shorter.', easy: true }
     if (dk) return {
-      ...base, tag: 'Easy week', easy: true,
+      ...base, tag: 'Deload', easy: true,
       line: `${dk === 'early' ? 'Brought forward: your recovery asked for it. ' : ''}Half the sets at 80% loads${n.runs ? ', shorter runs' : ''}. Your body absorbs the work: this is where the gains show.`,
     }
     const i = b++

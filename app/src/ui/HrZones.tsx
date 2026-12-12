@@ -20,8 +20,9 @@ export function ZoneTable({ hr, highlight }: { hr?: HrSetup; highlight?: number 
 }
 
 /** Guided zone setup: each extra number makes the zones more personal. */
-export function HrSetupForm({ value, onSave }: { value?: HrSetup; onSave: (h: HrSetup) => void }) {
-  const [h, setH] = useState<HrSetup>(value ?? {})
+export function HrSetupForm({ value, birthAge, onSave }: { value?: HrSetup; birthAge?: number; onSave: (h: HrSetup) => void }) {
+  // With a birthday in Profile the age comes from it and moves on its own (founder 2026-12-12): no age field here
+  const [h, setH] = useState<HrSetup>(() => ({ ...(value ?? {}), ...(birthAge != null ? { age: birthAge } : {}) }))
   const [test, setTest] = useState(false)
   const m = hrMethod(h)
   const set = (k: keyof HrSetup) => (v: number | null) => setH({ ...h, [k]: v ?? undefined })
@@ -34,8 +35,8 @@ export function HrSetupForm({ value, onSave }: { value?: HrSetup; onSave: (h: Hr
       </div>
 
       <div className="card stack gap-12">
-        <Field n={1} t="Your age" s="Gives an estimate of your max heart rate">
-          <Stepper value={h.age ?? null} step={1} placeholder="Age" onChange={set('age')} />
+        <Field n={1} t="Your age" s={birthAge != null ? 'From your birthday in Profile' : 'Gives an estimate of your max heart rate'}>
+          {birthAge != null ? <span className="num">{birthAge}</span> : <Stepper value={h.age ?? null} step={1} placeholder="Age" onChange={set('age')} />}
         </Field>
         <Field n={2} t="Resting heart rate" s="Your watch shows it, or count 60 s in bed after waking">
           <Stepper value={h.rest ?? null} step={1} placeholder="bpm" onChange={set('rest')} />

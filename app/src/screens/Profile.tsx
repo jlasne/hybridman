@@ -1,27 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Icon, Qty, Sheet, Stepper, haptic, type IconName } from '../ui/kit'
 import { UnitChip, useUnits } from '../ui/UnitChip'
-import { HEALTH_LABEL, HEALTH_NONE, bodyPatch, checkInDueDate, deleteBodyPatch, doctorOkPatch, freezePatch, fuelTarget, healthPatch, migrateFuel, type FuelPatch } from '../engine/fuel'
+import { bodyPatch, checkInDueDate, deleteBodyPatch, doctorOkPatch, freezePatch, fuelTarget, healthPatch, migrateFuel, type FuelPatch } from '../engine/fuel'
 import { type Activity } from '../engine/nutrition'
-import { HealthForm, NutritionNote } from '../ui/HealthForm'
+import { HealthForm } from '../ui/HealthForm'
 import { SETUP_LABEL, byId, type EquipmentSetup } from '../data/exercises'
 import { undoNotInGymPatch } from '../engine/swap'
 import { DAY_SHORT, dateOf, fmtClock, fmtDay } from '../engine/dates'
 import type { AppState, BodyStats, Experience, Profile as P, Units } from '../engine/types'
 import { RACE_LABEL, TARGET_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
 import { planFor, rampNow, sessionsFor } from '../engine/plan'
-import { iso, todayLocal } from '../engine/dates'
+import { ageAt, iso, todayLocal, yearsAgo } from '../engine/dates'
 import { buildDemo, currentWeek, devMode, useStore } from '../store'
-import { HowItWorks } from './Plan'
 import { HrSetupForm, ZoneTable } from '../ui/HrZones'
 import { METHOD_LABEL, hrMethod } from '../engine/hr'
-import { askReminderPermission, daysSince, mutedChannels, native, notifPermission, readBackup, saveBackup } from '../native'
+import { askReminderPermission, mutedChannels, native, notifPermission, readBackup, saveBackup } from '../native'
 import { coachSettings, explain, type Channel } from '../engine/nudge'
 import { ampm, usTimes } from '../ui/coachText'
-import { GLOSSARY } from '../data/glossary'
-import { fmtDate, parseIso } from '../engine/dates'
+import { fmtShort } from '../engine/dates'
 import { SAME } from '../engine/target'
-import { IMPERIAL, METRIC, cmToIn, fmtPaceU, fmtFtIn, inToCm, kgToLb, lbToKg, systemOf, unitsOf } from '../engine/units'
+import { cmToIn, fmtPaceU, fmtFtIn, inToCm, kgToLb, lbToKg, unitsOf } from '../engine/units'
 import { GoalSheet, bodyDir, focusLabel, type GoalKind } from '../ui/GoalSheet'
 import { analytics, track } from '../analytics'
 import { superwall } from '../superwall'
@@ -43,7 +41,7 @@ export default function Profile() {
   const p = s.profile!
   const w = currentWeek(p)
   const todayIso = iso(todayLocal())
-  const [sheet, setSheet] = useState<null | 'rules' | 'reset' | 'demo' | 'hr' | 'glossary' | 'restore' | 'health' | 'delbody' | 'coach'>(null)
+  const [sheet, setSheet] = useState<null | 'reset' | 'demo' | 'hr' | 'restore' | 'health' | 'delbody' | 'coach'>(null)
   const [share, setShare] = useState(() => analytics.sharing())
   const [buyNote, setBuyNote] = useState<string | null>(null)
   const [remMsg, setRemMsg] = useState<string | null>(null)
@@ -74,7 +72,6 @@ export default function Profile() {
   const setFixed = (m: number) => setRem({ hour: Math.floor(m / 60), minute: m % 60 })
   /** "Mon, Dec 7 · 5:30 PM" for a planned message. */
   const msgWhen = (day: string, time: string) => { const [h, m] = time.split(':').map(Number); return `${day === todayIso ? 'Today' : fmtDay(day)}, ${ampm(h, m)}` }
-  const backupAge = daysSince(s.lastBackup)
   const dev = devMode()
 
   // Experience, equipment, 5 km and run base: applied at once. This week's moved and skipped days stay, unless the week's
@@ -119,7 +116,6 @@ export default function Profile() {
   // unit chips on the other screens write through the same setter (ui/UnitChip.tsx useUnits)
   const { setUnits: putUnits } = useUnits()
   const setUnits = (x: Partial<Units>) => { haptic.pick(); putUnits({ ...un, ...x }) }
-  const sys = systemOf(un)
   const lb = un.weight === 'lb', ftin = un.height === 'ftin'
   const dir = bodyDir(p.body)
   const noGoalAge = bd.age != null && bd.age < 18
@@ -133,7 +129,6 @@ export default function Profile() {
   const showKcal = nu.showKcal ?? !flags?.includes('eating-disorder') // the engine's default: off with an eating disorder
   const numberShown = !(bodyDone(bd) && bd.age < 18) && !flags?.includes('pregnant') // under 18 or pregnant: never a number
   const fuel = (f: FuelPatch) => { haptic.pick(); d({ t: 'fuel', patch: f }) }
-  const healthLine = flags == null ? 'Not answered yet' : flags.length ? flags.map((f) => HEALTH_LABEL[f]).join(', ') : HEALTH_NONE
   const ACTIVITY: [Activity, string][] = [['sitting', 'Sitting'], ['part', 'On my feet part of the day'], ['most', 'On my feet most of the day']]
 
   return (
@@ -184,7 +179,6 @@ export default function Profile() {
                   </div>
                 ))}
               </div>
-              <span className="pf-line">Your plans leave these moves out.</span>
             </>
           )}
           {p.mode === 'hybrid' && (
@@ -211,7 +205,7 @@ export default function Profile() {
                   </div>
                   <input className="slider" type="range" min={900} max={2700} step={15} value={p.fiveK ?? 1650} aria-label="5K time" aria-valuetext={p.fiveK != null ? fmtClock(p.fiveK) : 'Not set'} style={{ ['--p' as string]: ((p.fiveK ?? 1650) - 900) / 1800 }} onChange={(e) => d({ t: 'patch', p: { fiveK: +e.target.value } })} />
                 </>
-              ) : <span className="pf-line">Your runs go by feel. Add a recent time to get your paces in min per {un.distance === 'mi' ? 'mile' : 'km'}.</span>}
+              ) : null}
             </>
           )}
         </div>
@@ -226,8 +220,14 @@ export default function Profile() {
               {([['male', 'Male'], ['female', 'Female']] as const).map(([x, l]) => <button key={x} className={bd.sex === x ? 'on' : ''} aria-pressed={bd.sex === x} onClick={() => { haptic.pick(); setBody({ sex: x }) }}>{l}</button>)}
             </div>
           </div>
-          {/* Age 16 to 80, the onboarding's range */}
-          <BodyRow icon="age" label="Age" u="years"><Stepper label="Age" value={bd.age ?? null} step={1} placeholder="Add" onChange={(v) => setBody({ age: num(first(bd.age, v, 1, 30), 16, 80) })} /></BodyRow>
+          {/* Birthday (founder 2026-12-12): the age follows it, 16 to 80 as in onboarding. An older save shows its age until set */}
+          <div className="pf-row">
+            <span className="lbl">Birthday</span>
+            <label className="pf-field pf-birth">
+              <input type="date" aria-label="Birth date" value={bd.birth ?? ''} min={yearsAgo(80, todayIso)} max={yearsAgo(16, todayIso)}
+                onChange={(e) => { const b = e.target.value; if (!b) return; const age = ageAt(b, todayIso); if (age < 16 || age > 80) return; setBody({ birth: b, age }); if (p.hr) d({ t: 'patch', p: { hr: { ...p.hr, age } } }) }} />
+            </label>
+          </div>
           {ftin ? (
             <BodyRow icon="height" label="Height" sub={bd.heightCm ? fmtFtIn(cmToIn(bd.heightCm)) : undefined} u={<><span className="u pf-in">in</span><UnitChip dim="height" /></>}>
               <Stepper label="Height" value={bd.heightCm ? cmToIn(bd.heightCm) : null} step={1} placeholder="Add" onChange={(v) => { const x = num(first(bd.heightCm ? cmToIn(bd.heightCm) : undefined, v, 1, bd.sex === 'female' ? 65 : 69), 48, 90); setBody({ heightCm: x == null ? undefined : inToCm(x) }) }} />
@@ -240,25 +240,16 @@ export default function Profile() {
           ) : (
             <BodyRow icon="weight" label="Weight" u={<UnitChip dim="weight" />}><Stepper label="Weight" value={bd.weightKg ?? null} step={0.5} decimals={1} placeholder="Add" onChange={(v) => setBody({ weightKg: num(first(bd.weightKg, v, 0.5, bd.sex === 'female' ? 65 : 75), 30, 250, 0.5) })} /></BodyRow>
           )}
-          <p className="pf-line pf-foot">{bodyDone(bd) || !Object.keys(bd).length ? `Stays on this phone. ${SAME}` : 'Add sex, age, height and weight to save.'}</p>
+          {!bodyDone(bd) && Object.keys(bd).length > 0 && <p className="pf-line pf-foot">Add sex, birthday, height and weight to save.</p>}
         </div>
       </Section>
 
-      {/* Units: one Metric or Imperial choice, then each dimension on its own. Values are stored metric */}
+      {/* Units, 2 rows (founder 2026-12-12): distance, then weight. Weight sets body weight, lifting loads and height
+          together (kg with cm, lb with ft in). Values are stored metric */}
       <Section t="Units">
         <div className="pf-pad pf-rows">
-          <div className="pf-row">
-            <span className="lbl">System<span className="sub">{sys === 'mixed' ? 'Your own mix' : 'Sets the 4 below'}</span></span>
-            <div className="seg pf-sys" role="radiogroup" aria-label="Unit system">
-              {([['metric', 'Metric', METRIC], ['imperial', 'Imperial', IMPERIAL]] as const).map(([k, l, u]) => (
-                <button key={k} role="radio" className={sys === k ? 'on' : ''} aria-checked={sys === k} onClick={() => setUnits({ ...u })}>{l}</button>
-              ))}
-            </div>
-          </div>
-          <UnitRow label="Height" value={un.height} items={[['cm', 'cm'], ['ftin', 'ft in']]} set={(height) => setUnits({ height })} />
-          <UnitRow label="Body weight" value={un.weight} items={[['kg', 'kg'], ['lb', 'lb']]} set={(weight) => setUnits({ weight })} />
-          <UnitRow label="Lifting loads" value={un.load} items={[['kg', 'kg'], ['lb', 'lb']]} set={(load) => setUnits({ load })} />
-          <UnitRow label="Distance and pace" value={un.distance} items={[['km', 'km'], ['mi', 'mi']]} set={(distance) => setUnits({ distance })} />
+          <UnitRow label="Distance" value={un.distance} items={[['km', 'km'], ['mi', 'mi']]} set={(distance) => setUnits({ distance })} />
+          <UnitRow label="Weight" value={un.weight} items={[['kg', 'kg'], ['lb', 'lb']]} set={(weight) => setUnits({ weight, load: weight, height: weight === 'lb' ? 'ftin' : 'cm' })} />
         </div>
       </Section>
 
@@ -289,7 +280,7 @@ export default function Profile() {
             </div>
             <div className="pf-row">
               <span className="ico-circle sm"><Icon n="scale" s={18} /></span>
-              <span className="lbl">Body fat<span className="sub">If you know it</span></span>
+              <span className="lbl">Body fat</span>
               <Stepper label="Body fat" value={nu.bodyFatPct ?? null} step={1} placeholder="Add" onChange={(v) => {
                 const x = v == null || v <= 0 ? undefined : clamp(Math.round(first(nu.bodyFatPct, v, 1, 20)!), 3, 60)
                 fuel({ nutrition: { bodyFatPct: x } })
@@ -298,13 +289,13 @@ export default function Profile() {
             </div>
             <button className="li" onClick={() => { haptic.tap(); setSheet('health') }}>
               <span className="ico-circle sm"><Icon n="heart" s={18} /></span>
-              <div className="grow stack"><span className="t">Health answers</span><span className="s">{healthLine}</span></div>
+              <span className="grow t">Health answers</span>
               <Icon n="chevron" s={16} />
             </button>
             {(sexF === 'female' || sexF === 'both') && (
               <div className="pf-row">
                 <span className="ico-circle sm"><Icon n="female" s={18} /></span>
-                <span className="lbl">Birth control<span className="sub">Hormonal</span></span>
+                <span className="lbl">Hormonal birth control</span>
                 <div className="seg pf-yn">
                   {([true, false] as const).map((x) => <button key={String(x)} className={nu.contraception === x ? 'on' : ''} aria-pressed={nu.contraception === x} onClick={() => fuel({ nutrition: { contraception: x } })}>{x ? 'Yes' : 'No'}</button>)}
                 </div>
@@ -314,14 +305,14 @@ export default function Profile() {
             {(native || dev) && rem.on && checkInDueDate(s) && (
               <button className="li" role="switch" aria-checked={rem.checkins} onClick={() => setRem({ checkins: !rem.checkins })}>
                 <span className="ico-circle sm"><Icon n="calendar" s={18} /></span>
-                <div className="grow stack"><span className="t">Check-in reminder</span><span className="s">A private note when your 4-week check-in is due.</span></div>
+                <span className="grow t">Check-in reminder</span>
                 <span className={`toggle ${rem.checkins ? 'on' : ''}`} />
               </button>
             )}
             {fu?.target.needs.includes('doctor-ok') && (
               <button className="li" onClick={() => fuel(doctorOkPatch(todayIso))}>
                 <span className="ico-circle sm"><Icon n="check" s={18} /></span>
-                <div className="grow stack"><span className="t">My doctor said OK</span><span className="s">Tap once a doctor has checked.</span></div>
+                <span className="grow t">My doctor said OK</span>
               </button>
             )}
           </>
@@ -332,14 +323,13 @@ export default function Profile() {
             <span className="grow t">Delete my body data</span>
           </button>
         )}
-        <div className="pf-pad"><NutritionNote /></div>
       </Section>
 
       {p.mode === 'hybrid' && (
         <Section t="Heart rate">
           <button className="li" onClick={() => { haptic.tap(); setSheet('hr') }}>
             <span className="ico-circle sm"><Icon n="heart" s={18} /></span>
-            <div className="grow stack"><span className="t">Heart-rate zones</span><span className="s">{hrMethod(p.hr) ? METHOD_LABEL[hrMethod(p.hr)!].name : 'Not set: easy runs use the talk test'}</span></div>
+            <span className="grow t">Heart-rate zones</span>
             <span className={`chip ${hrMethod(p.hr) === 'lthr' ? 'on' : hrMethod(p.hr) === 'reserve' ? 'cyan' : ''}`}>{hrMethod(p.hr) ? METHOD_LABEL[hrMethod(p.hr)!].accuracy.split(',')[0] : 'Set up'}</span>
           </button>
           {hrMethod(p.hr) && <div className="pf-pad"><ZoneTable hr={p.hr} highlight={2} /></div>}
@@ -352,7 +342,7 @@ export default function Profile() {
         <Section t="Coach messages">
           <button className="li" role="switch" aria-checked={rem.on} onClick={() => setRem({ on: !rem.on })}>
             <span className="ico-circle sm"><Icon n="chat" s={18} /></span>
-            <div className="grow stack"><span className="t">Coach messages</span><span className="s">{rem.on ? 'A short note before each session, at your usual time. Rest days stay quiet.' : 'Your plan keeps adapting in the app.'}</span></div>
+            <span className="grow t">Coach messages</span>
             <span className={`toggle ${rem.on ? 'on' : ''}`} />
           </button>
           {rem.on && (
@@ -378,7 +368,7 @@ export default function Profile() {
               </div>
               <button className="li" role="switch" aria-checked={rem.weekly} onClick={() => setRem({ weekly: !rem.weekly })}>
                 <span className="ico-circle sm"><Icon n="plan" s={18} /></span>
-                <div className="grow stack"><span className="t">Sunday recap</span><span className="s">Your week and the week ahead, Sundays at 7:00 PM. A Sunday session keeps its own note instead.</span></div>
+                <span className="grow t">Sunday recap</span>
                 <span className={`toggle ${rem.weekly ? 'on' : ''}`} />
               </button>
               {coach && coach.next.length > 0 && (
@@ -397,11 +387,7 @@ export default function Profile() {
       )}
 
       <Section t="Your data">
-        <div className="stack gap-8 pf-pad">
-          <span className="pf-line">Your plan and history are saved on this phone only. Save a backup file to keep them if you change or reset your phone.</span>
-          <span className="pf-line pf-ink">{s.lastBackup ? `Last backup: ${fmtDate(parseIso(s.lastBackup))}${backupAge && backupAge > 30 ? `, ${backupAge} days ago` : ''}.` : 'No backup yet.'}</span>
-        </div>
-        <button className="li" onClick={async () => { haptic.tap(); if (await saveBackup(s)) { track('backup_exported', { from: 'profile' }); haptic.win(); d({ t: 'set', patch: { lastBackup: iso(todayLocal()) } }) } }}><span className="ico-circle sm"><Icon n="download" s={18} /></span><span className="grow t">Save a backup</span><Icon n="chevron" s={16} /></button>
+        <button className="li" onClick={async () => { haptic.tap(); if (await saveBackup(s)) { track('backup_exported', { from: 'profile' }); haptic.win(); d({ t: 'set', patch: { lastBackup: iso(todayLocal()) } }) } }}><span className="ico-circle sm"><Icon n="download" s={18} /></span><span className="grow t">Save a backup</span>{s.lastBackup && <span className="pf-when">{fmtShort(s.lastBackup)}</span>}<Icon n="chevron" s={16} /></button>
         <button className="li" onClick={() => { haptic.tap(); fileRef.current?.click() }}><span className="ico-circle sm"><Icon n="upload" s={18} /></span><span className="grow t">Restore from a backup</span><Icon n="chevron" s={16} /></button>
         <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={async (e) => {
           const f = e.target.files?.[0]; e.target.value = ''
@@ -432,31 +418,32 @@ export default function Profile() {
               <span className="grow t">Share anonymous usage data</span>
               <span className={`toggle ${share ? 'on' : ''}`} />
             </button>
-            <p className="pf-line pf-pad">The screens you open and key steps, like finishing a session, with a random id and no name. Your body, food, weight and training numbers stay on this phone.</p>
           </>
         )}
+        <button className="li" onClick={() => { haptic.tap(); setSheet('reset') }}><span className="ico-circle sm pf-red"><Icon n="close" s={18} /></span><span className="grow t" style={{ color: 'var(--red)' }}>Start over</span></button>
       </Section>
 
       <Section t="Your coach">
         <a className="li pf-coach" href={COACH_URL} target="_blank" rel="noopener noreferrer" onClick={() => haptic.tap()}>
           <img src="/media/diogo-avatar.jpg" alt="" />
-          <div className="grow stack"><span className="t">Train 1-to-1 with Diogo</span><span className="s">Your plan follows his method: loads, deloads, lifting and running.</span></div>
+          <div className="grow stack"><span className="t">Train 1-to-1 with Diogo</span></div>
           <Icon n="chevron" s={16} />
         </a>
       </Section>
 
-      <Section t="About">
-        <button className="li" onClick={() => { haptic.tap(); setSheet('rules') }}><span className="ico-circle sm"><Icon n="info" s={18} /></span><span className="grow t">How your plan works</span><Icon n="chevron" s={16} /></button>
-        <button className="li" onClick={() => { haptic.tap(); setSheet('glossary') }}><span className="ico-circle sm"><Icon n="library" s={18} /></span><span className="grow t">Glossary</span><Icon n="chevron" s={16} /></button>
-        {dev && <button className="li" onClick={() => { haptic.tap(); setSheet('demo') }}><span className="ico-circle sm"><Icon n="spark" s={18} /></span><span className="grow t">Load 3 weeks of demo training</span><span className="chip">Dev</span></button>}
-        <button className="li" onClick={() => { haptic.tap(); setSheet('reset') }}><span className="ico-circle sm pf-red"><Icon n="close" s={18} /></span><span className="grow t" style={{ color: 'var(--red)' }}>Start over</span></button>
-      </Section>
+      {/* Founder 2026-12-12: no About in the app. How your plan works and the glossary are hidden (the web and the support
+          chat answer questions); Start over lives in Your data. The demo loader stays for dev builds only. */}
+      {dev && (
+        <Section t="Dev">
+          <button className="li" onClick={() => { haptic.tap(); setSheet('demo') }}><span className="ico-circle sm"><Icon n="spark" s={18} /></span><span className="grow t">Load 3 weeks of demo training</span><span className="chip">Dev</span></button>
+        </Section>
+      )}
       <p className="center tiny dim"><span style={{ whiteSpace: 'nowrap' }}>Hybridman: Muscles &amp; Miles</span> · <span style={{ whiteSpace: 'nowrap' }}>Method PHYSIQUE by Diogo</span>{APP_VERSION && APP_VERSION !== '0.0.0' ? <><br />v{APP_VERSION}</> : null}</p>
 
       <Sheet open={!!goalSheet} onClose={() => setGoalSheet(null)} name="sheet_goal">
         {goalSheet && <GoalSheet key={goalSheet} kind={goalSheet} onDone={() => setGoalSheet(null)} />}
       </Sheet>
-      <Sheet open={sheet === 'hr'} onClose={() => setSheet(null)} name="sheet_hr_setup"><HrSetupForm value={p.hr} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
+      <Sheet open={sheet === 'hr'} onClose={() => setSheet(null)} name="sheet_hr_setup"><HrSetupForm value={p.hr} birthAge={p.body?.birth ? p.body.age : undefined} onSave={(h) => { d({ t: 'patch', p: { hr: h } }); setSheet(null) }} /></Sheet>
       <Sheet open={sheet === 'health'} onClose={() => setSheet(null)} name="sheet_health">
         <HealthForm sex={sexF} value={flags ?? null} layout="sheet" onDone={(f) => { d({ t: 'fuel', patch: healthPatch(s, f, todayIso) }); setSheet(null) }} />
       </Sheet>
@@ -492,16 +479,6 @@ export default function Profile() {
             </div>
           </div>
         )}
-      </Sheet>
-      <Sheet open={sheet === 'rules'} onClose={() => setSheet(null)} name="sheet_plan_rules"><HowItWorks /></Sheet>
-      <Sheet open={sheet === 'glossary'} onClose={() => setSheet(null)} name="sheet_glossary">
-        <div className="stack gap-12">
-          <span className="eyebrow">Glossary</span>
-          <h3 className="display d-m">Words in your plan</h3>
-          <div className="stack gap-12" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
-            {GLOSSARY.map((t) => <div key={t.k} className="stack gap-4"><span style={{ fontWeight: 700 }}>{t.word}</span><span className="small muted">{t.def}</span></div>)}
-          </div>
-        </div>
       </Sheet>
       <Sheet open={sheet === 'restore'} onClose={() => { setSheet(null); setRestore(null) }} name="sheet_restore">
         <div className="stack gap-12">

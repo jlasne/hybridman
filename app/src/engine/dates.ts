@@ -83,3 +83,11 @@ export function fmtDur(min: number, step = 1): string {
   const h = Math.floor(m / 60), r = Math.round(m % 60)
   return r ? `${h}h${String(r).padStart(2, '0')}` : `${h}h`
 }
+
+/** Whole years from a birth date (YYYY-MM-DD) to a day: the age the body numbers and heart-rate zones use. */
+export function ageAt(birth: string, on: string): number {
+  const [by, bm, bd] = birth.split('-').map(Number), [y, m, d] = on.split('-').map(Number)
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0)
+}
+/** The birth date for an age today (16 to 80 years ago), for the date field's bounds. */
+export const yearsAgo = (n: number, on: string) => `${Number(on.slice(0, 4)) - n}${on.slice(4)}`

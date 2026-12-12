@@ -5,7 +5,7 @@
 import { Icon, Qty, Why, Gloss, haptic } from '../ui/kit'
 import { CoachNotes } from '../ui/CoachNotes'
 import { byId } from '../data/exercises'
-import { maxesToAsk, suggest, TAG_LABEL, type Tag } from '../engine/progress'
+import { maxesToAsk, suggest, tagLabel } from '../engine/progress'
 import { guideFlow, guideSteps } from '../engine/guide'
 import { DAY_LONG, dateOf, fmtClock, fmtDur, fmtShort } from '../engine/dates'
 import type { Log, PlannedSession } from '../engine/types'
@@ -14,11 +14,10 @@ import { useState } from 'react'
 import { iso, todayLocal } from '../engine/dates'
 import { reopenRun, reopenStrength } from '../engine/draft'
 import { EditSession } from '../ui/EditSession'
-import { distNum, distUnitOf, fmtVolume, loadNum, loadUnitOf, paceLabel, paceNum } from '../engine/units'
+import { distNum, distUnitOf, loadNum, loadUnitOf, paceLabel, paceNum } from '../engine/units'
 import { useScreen } from '../analytics'
 
 /** Tags the why line already says ("Starting at 85 kg", "First time: pick a weight"): no chip for them. */
-const QUIET = new Set<Tag>(['start', 'calibrate'])
 
 /** onReopen: a done session opens again to add sets (a run: its log), after its draft is stored (engine/draft.ts).
  *  onRemoved: a done session was removed; the plan and the next loads recompute from the logs left. */
@@ -48,23 +47,21 @@ export function SessionPreview({ s: sess, onStart, startLabel, onReopen, onRemov
       {!done && <CoachNotes notes={sess.notes} />}
       {log ? (
         <>
-          <div className="tile sp-stats">
-            <div><Qty v={fmtClock(log.durationSec)} size="m" /><span className="tile-sub">Time</span></div>
-            {log.type === 'run' ? <>
+          {/* Founder 2026-12-12: a done lifting session shows what was lifted, not time, sets or volume totals */}
+          {log.type === 'run' && (
+            <div className="tile sp-stats">
+              <div><Qty v={fmtClock(log.durationSec)} size="m" /><span className="tile-sub">Time</span></div>
               <div><Qty v={distNum(log.distanceKm, du).toFixed(1)} u={du} size="m" /><span className="tile-sub">Distance</span></div>
               {log.distanceKm > 0 && <div><Qty v={paceNum(log.durationSec / log.distanceKm, du)} u={paceLabel(du)} size="m" /><span className="tile-sub">Pace</span></div>}
-            </> : <>
-              <div><Qty v={log.exercises.reduce((a, e) => a + e.sets.length, 0)} u={log.exercises.reduce((a, e) => a + e.sets.length, 0) === 1 ? 'set' : 'sets'} size="m" /><span className="tile-sub">Work</span></div>
-              {(() => { const v = fmtVolume(log.exercises.reduce((a, e) => a + e.sets.reduce((b, x) => b + x.w * x.r, 0), 0), lu); return <div><Qty v={v.v} u={v.u} size="m" /><span className="tile-sub">Volume</span></div> })()}
-            </>}
-          </div>
+            </div>
+          )}
           {log.type === 'strength' && (
             <div className="tile">
               {log.exercises.map((e) => (
                 <div key={e.exId} className="li" style={{ alignItems: 'flex-start' }}>
                   <div className="grow stack gap-4">
-                    <div className="row between gap-8"><span className="tile-title">{byId(e.exId).name}</span><span className="small muted">RPE {e.rpe}</span></div>
-                    <span className="num small muted">{e.sets.map((x) => x.w ? `${loadNum(x.w, lu)}×${x.r}` : `${x.r}`).join('  ·  ')}</span>
+                    <div className="row between gap-8"><span className="tile-title">{byId(e.exId).name}</span>{byId(e.exId).loadType !== 'time' && <span className="small muted">{e.rpe <= 5 ? '5+' : 10 - e.rpe} left</span>}</div>
+                    <span className="num small muted">{e.sets.map((x) => x.w ? `${loadNum(x.w, lu)}×${x.r}` : byId(e.exId).loadType === 'time' ? `${x.r} s` : `${x.r}`).join('  ·  ')}</span>
                   </div>
                 </div>
               ))}
@@ -86,19 +83,14 @@ export function SessionPreview({ s: sess, onStart, startLabel, onReopen, onRemov
             )
             const sg = suggest(p, s.logs, pe, sess.week)
             return (
-              <div key={pe.slot} className="li sp-ex">
+              // Founder 2026-12-12: one line per move, the numbers and a short chip; the coach's why waits in the session
+              <div key={pe.slot} className="li sp-ex sp-row">
                 <div className="ex-thumb">{ex.poster ? <img src={ex.poster} alt="" loading="lazy" /> : <Icon n="dumbbell" s={18} />}</div>
-                <div className="grow stack gap-4">
-                  <div className="row between gap-8">
-                    <span className="tile-title">{ex.name}</span>
-                    <span className="sp-load">
-                      {sg.weight != null && <Qty v={`${ex.loadType !== 'weight' ? '+' : ''}${loadNum(sg.weight, lu)}`} u={lu} size="s" />}
-                      <Qty v={sg.sets} x={time ? `${sg.reps} s` : sg.reps} size="s" />
-                    </span>
-                  </div>
-                  <span className="tile-sub"><Gloss text={sg.why} /></span>
-                  {!QUIET.has(sg.tag) && <span className={`chip ${sg.tag === 'down' ? 'red' : sg.tag === 'deload' ? 'blue' : 'cyan'}`} style={{ alignSelf: 'flex-start' }}>{TAG_LABEL[sg.tag]}</span>}
+                <div className="grow stack gap-4 sp-mid">
+                  <span className="tile-title">{ex.name}</span>
+                  {(sg.tag === 'up' || sg.tag === 'reps' || sg.tag === 'down' || sg.tag === 'deload') && <span className={`sp-tag ${sg.tag === 'down' ? 'dn' : sg.tag === 'deload' ? 'bl' : ''}`}>{tagLabel(sg.tag, ex)}</span>}
                 </div>
+                <span className="sp-load num">{sg.weight != null ? `${ex.loadType !== 'weight' ? '+' : ''}${loadNum(sg.weight, lu)} ${lu} · ` : ''}{sg.sets} × {time ? `${sg.reps} s` : sg.reps}</span>
               </div>
             )
           })}
@@ -152,7 +144,7 @@ export function DoneActions({ log, session, onReopen, onRemoved }: { log: Log; s
     </div>
   ) : (
     <div className="stack gap-8 mt-8">
-      {session && onReopen && <button className="btn soft" onClick={reopen}><Icon n={log.type === 'run' ? 'run' : 'plus'} s={16} /> {draft ? 'Resume editing' : log.type === 'run' ? 'Edit run' : 'Add sets'}</button>}
+      {session && onReopen && <button className="btn soft" onClick={reopen}><Icon n={log.type === 'run' ? 'run' : 'pencil'} s={16} /> {draft ? 'Resume editing' : log.type === 'run' ? 'Edit run' : 'Edit session'}</button>}
       <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={() => { haptic.tap(); setConfirmDel(true) }}>Remove session</button>
     </div>
   )

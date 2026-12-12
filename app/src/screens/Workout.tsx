@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow, Gloss, type IconName } from '../ui/kit'
 import { UnitChip } from '../ui/UnitChip'
 import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL, type Exercise } from '../data/exercises'
-import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, TAG_LABEL, type Suggestion } from '../engine/progress'
+import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, tagLabel, type Suggestion } from '../engine/progress'
 import { startNext, startWord, strengthLogOf, type StartWord, type StrengthDraft } from '../engine/draft'
 import { completesWeek, plannedExercises } from '../engine/plan'
 import { CoachNotes } from '../ui/CoachNotes'
@@ -23,10 +23,10 @@ import { track, useScreen } from '../analytics'
 interface Row { w: number | null; r: number; done: boolean }
 interface ExState { pe: PlannedExercise; sg: Suggestion; rows: Row[]; rpe: number | null }
 
-/** [RPE stored, reps left shown]. The question asks reps left, so the answer she taps is the reps left. */
-const RPE_OPTS: [number, string][] = [[6, '4+'], [7, '3'], [8, '2'], [9, '1'], [10, '0']]
-/** The starting-point question (founder R3) splits 4 from 5+: the target is 3 to 4 left. */
-const START_OPTS: [number, string][] = [[5, '5+'], [6, '4'], [7, '3'], [8, '2'], [9, '1'], [10, '0']]
+/** [RPE stored, reps left shown]. One scale everywhere, 0 to 5+ (founder 2026-12-12): asked once per move, on its last
+ *  set (every set was too much friction), and on the starting-point set. Never on a hold: a hold has no reps. */
+const RPE_OPTS: [number, string][] = [[5, '5+'], [6, '4'], [7, '3'], [8, '2'], [9, '1'], [10, '0']]
+const START_OPTS = RPE_OPTS
 const GYM = '/media/gym.jpg' // racks and plates, no person: the backdrop for a move without a clip
 /** A load number in her unit (kg to 0.01, lb to the half pound). */
 const kg = (x: number, u: LoadUnit) => `${loadIn(x, u)}`
@@ -144,7 +144,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     }))
   }, [lu]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const toggleSet = (i: number, j: number): Logged => {
+  const toggleSet = (i: number, j: number, quiet = false): Logged => {
     const x = items[i]
     const row = x.rows[j]
     const ex = byId(x.pe.exId)
@@ -165,7 +165,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       prs.current.add(x.pe.exId)
       haptic.big()
       setToast({ msg: `New best · ${ex.name} ${fmtLoad(w, lu)} × ${row.r}`, icon: 'trophy' })
-    } else haptic.tap()
+    } else if (!quiet) haptic.tap()
     const isLast = x.rows.filter((r) => r.done).length + 1 >= x.rows.length
     if (!isLast) setRest({ until: Date.now() + x.pe.rest * 1000, total: x.pe.rest })
     else setRest(null)
@@ -176,10 +176,10 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   /** Done on the set screen: logs the shown numbers (same rules as the list's check). An exercise's last set asks its effort. */
   const logSet = () => {
     if (ci < 0) return
-    const res = toggleSet(ci, cj)
+    const res = toggleSet(ci, cj, true)
     // no weight yet: the weight stepper stays open under the toast, so the next tap sets it
     setEdit(res === 'blocked' ? 'w' : null)
-    if (res === 'last') setEffortFor(ci)
+    if (res === 'last' && byId(items[ci].pe.exId).loadType !== 'time') setEffortFor(ci)
   }
   const pickEffort = (i: number, v: number) => {
     haptic.pick()
@@ -327,8 +327,8 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       {phase === 'effort' && (
         <div className="set-body" key={`effort-${effortFor}`}>
           <span className="set-eyebrow"><span className="ok"><Icon n="check" s={12} /></span>{byId(mx.pe.exId).name} done</span>
-          <h2 className="display d-l set-name">Reps left in the tank?</h2>
-          <div className="rpe-row set-rpe">
+          <h2 className="display d-l set-name">Reps left on your last set?</h2>
+          <div className="rpe-row set-rpe rpe-six">
             {RPE_OPTS.map(([v, l]) => (
               <button key={v} className={`rpe ${mx.rpe === v ? 'on' : ''}`} aria-label={`${l} reps left`} onClick={() => pickEffort(mi, v)}>{l}</button>
             ))}
@@ -398,7 +398,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                 </div>
                 <div style={{ padding: '0 14px 10px' }}>
                   <div className="row gap-8" style={{ marginBottom: 8 }}>
-                    <span className={`chip ${x.sg.tag === 'up' ? 'lime-o' : x.sg.tag === 'down' ? 'red' : x.sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{x.sg.tag === 'reps' && ex.loadType === 'time' ? 'Add time' : TAG_LABEL[x.sg.tag]}</span>
+                    <span className={`chip ${x.sg.tag === 'up' ? 'lime-o' : x.sg.tag === 'down' ? 'red' : x.sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{tagLabel(x.sg.tag, ex)}</span>
                     {ex.loadType === 'weight' && ex.equipment.includes('barbell') && x.rows[0].w ? <button className="chip" onClick={() => fromList(() => setPlates(x.rows[0].w))}>Plates</button> : null}
                     {!allDone && i !== ci && <button className="chip" onClick={() => { haptic.tap(); setFocusEx(i); setEffortFor(null); setListOpen(false) }}>Go to it</button>}
                     {(ex.loadType === 'weight' || addsLoad(ex.id)) && <span className="grow" />}
@@ -423,10 +423,10 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                 <div className="row" style={{ padding: '4px 14px 12px' }}>
                   <button className="chip" onClick={() => update(i, (y) => ({ ...y, rows: [...y.rows, { ...y.rows[y.rows.length - 1], done: false }] }))}><Icon n="plus" s={12} w={2.4} /> Add set</button>
                 </div>
-                {allDone && (
+                {allDone && byId(x.pe.exId).loadType !== 'time' && (
                   <div className="stack gap-8 fade-in" style={{ padding: '4px 14px 14px', borderTop: '1px solid var(--line)' }}>
-                    <span className="small" style={{ paddingTop: 10 }}>Reps left in the tank?</span>
-                    <div className="rpe-row">
+                    <span className="small" style={{ paddingTop: 10 }}>Reps left on your last set?</span>
+                    <div className="rpe-row rpe-six">
                       {RPE_OPTS.map(([v, l]) => (
                         <button key={v} className={`rpe ${x.rpe === v ? 'on' : ''}`} aria-label={`${l} reps left`} onClick={() => { haptic.pick(); update(i, (y) => ({ ...y, rpe: v })) }}>{l}</button>
                       ))}
@@ -555,8 +555,30 @@ function SetView({ x, j, lu, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExSt
   const weight = ex.loadType === 'weight' || (added && (r.w ?? 0) > 0)
   // Each set brings the next of Diogo's cues: set 1 the first, set 2 the second, then around again
   const tip = ex.cues.length ? ex.cues[j % ex.cues.length] : null
+  // Founder 2026-12-12: a logged set must read as logged. Done turns into a lime check for a beat, then the rest screen.
+  const [ok, setOk] = useState(false)
+  const blocked = ex.loadType === 'weight' && (r.w == null || r.w <= 0)
+  const done = () => {
+    if (ok) return
+    if (blocked) { onDone(); return } // no weight yet: the toast and the stepper, at once
+    haptic.tap()
+    setOk(true)
+    window.setTimeout(onDone, reducedMotion() ? 0 : 420)
+  }
+  // A hold runs on the app's timer: Start counts the target down, Stop logs the seconds held (founder 2026-12-12)
+  const hold = ex.loadType === 'time'
+  const [t0, setT0] = useState<number | null>(null)
+  const now = useNow(t0 != null ? 200 : 60000)
+  const held = t0 != null ? Math.min(r.r, Math.floor((now - t0) / 1000)) : 0
+  useEffect(() => {
+    if (t0 == null || held < r.r) return
+    setT0(null)
+    haptic.big()
+    done()
+  }, [held]) // eslint-disable-line react-hooks/exhaustive-deps
+  const stop = () => { const x = Math.max(1, held); setT0(null); if (x < r.r) onR(x); done() }
   return (
-    <div className="set-body">
+    <div className={`set-body ${ok ? 'ok' : ''}`}>
       <div className="set-eyebrow-row">
         <span className="set-eyebrow">Set {j + 1} of {x.rows.length}</span>
         {/* The planned move is not there, taken, or not for today: an alternative in one tap (ui/AltSheet.tsx) */}
@@ -585,7 +607,21 @@ function SetView({ x, j, lu, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExSt
           {edit === 'w' ? <>{isPerHand(ex) && <span className="u">each</span>}<UnitChip dim="load" /></> : <span className="u">{ex.loadType === 'time' ? 'sec' : 'reps'}</span>}
         </div>
       ) : tip ? <p className="set-tip">{tip}</p> : null}
-      <button className="btn lime" onClick={onDone}>Done</button>
+      {hold && t0 != null ? (
+        <div className="hold-run" aria-live="polite">
+          <Ring pct={held / Math.max(1, r.r)} size={64} stroke={5} color="var(--lime)"><span className="num">{fmtClock(r.r - held)}</span></Ring>
+          <button className="btn lime" onClick={() => { haptic.hit(); stop() }}>Stop · {fmtClock(held)} held</button>
+        </div>
+      ) : hold && !ok ? (
+        <div className="hold-go">
+          <button className="btn lime" onClick={() => { haptic.hit(); setT0(Date.now()) }}><Icon n="play" s={16} /> Start {fmtClock(r.r)}</button>
+          <button className="btn ghost" onClick={done}>Already done</button>
+        </div>
+      ) : (
+        <button className={`btn lime ${ok ? 'ok' : ''}`} onClick={done} aria-label={ok ? `Set ${j + 1} done` : 'Done'}>
+          {ok ? <><Icon n="check" s={18} w={2.6} /> Set {j + 1} done</> : 'Done'}
+        </button>
+      )}
     </div>
   )
 }

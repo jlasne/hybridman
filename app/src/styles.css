@@ -1048,3 +1048,27 @@ button.tile:active { scale: .98; background-color: var(--card-2); transition: sc
 }
 /* a unit outside Profile: plain text, the member set it in Profile (founder 2026-12-12) */
 .uchip-static { flex: none; font: 600 12px/1 var(--text); color: var(--muted); }
+
+/* ---------- Set logged (founder 2026-12-12): Done turns into a lime check for a beat, the numbers light up, then the rest
+   screen grows in from the ring (no blank frame between the two). */
+@keyframes okPop { 0% { scale: 1; } 40% { scale: 1.04; } 100% { scale: 1; } }
+.set-body > .btn.lime.ok { gap: 8px; background: var(--lime); color: #000; animation: okPop 380ms var(--ios); }
+.set-body.ok .set-qty, .set-body.ok .set-name { color: var(--lime); transition: color 160ms linear; }
+.set-body.ok .set-eyebrow-row, .set-body.ok .set-tip { opacity: .4; transition: opacity 160ms linear; }
+@keyframes restIn { from { opacity: 0; scale: .9; } }
+.set-rest { animation: restIn 320ms var(--ios) backwards; }
+/* a hold: Start runs the app's timer, Stop logs the seconds held */
+.hold-go, .hold-run { margin-top: 20px; display: flex; flex-direction: column; gap: 8px; }
+.hold-run { flex-direction: row; align-items: center; gap: 14px; }
+.hold-run .btn { flex: 1; }
+.hold-run .num { font: 700 15px/1 var(--display); }
+.hold-go .btn.lime { gap: 8px; }
+@media (prefers-reduced-motion: reduce) { .set-body > .btn.lime.ok, .set-rest { animation: none; } }
+/* A session to come, compact (founder 2026-12-12): thumb, name with a short chip, then load · sets × reps */
+.sp-ex.sp-row { align-items: center; }
+.sp-row .sp-mid { min-width: 0; }
+.sp-row .tile-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-row .sp-load { font: 700 14px/1 var(--display); font-stretch: var(--wdth-num-s); color: var(--ink); }
+.sp-tag { font: 700 10.5px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; color: var(--cyan); }
+.sp-tag.dn { color: var(--red); }
+.sp-tag.bl { color: var(--blue-ink, var(--blue)); }

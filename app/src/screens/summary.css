@@ -40,3 +40,17 @@
 .sm-pain .chip-row { margin-top: 12px; }
 .sm-pain .chip-row > button.chip.red { background: var(--red-tint); color: var(--red); box-shadow: inset 0 0 0 1px rgba(255, 107, 94, .3); }
 .sm-pain .why { margin-top: 12px; }
+
+/* Your max (founder 2026-12-12): the biggest gain of the day, big, then the other gains on one line each */
+.sm-gain { padding: 14px 16px 6px; }
+.sm-gain-top { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 10px; }
+.sm-gain-n { font: 700 48px/1 var(--display); font-stretch: var(--wdth-num-s); color: var(--cyan); }
+.sm-gain-t { font: 400 14px/1.4 var(--text); color: var(--ink-2); }
+.sm-gain-row, .sm-nx { align-items: center !important; gap: 10px; }
+.sm-gain-row .s { flex: none; }
+.sm-up { flex: none; min-width: 64px; text-align: right; font: 700 16px/1 var(--display); color: var(--cyan); }
+/* Next session, compact: a line per move */
+.sm-nx .t { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sm-nx-v { flex: none; font: 700 14px/1 var(--display); font-stretch: var(--wdth-num-s); color: var(--ink); }
+.sm-tag { flex: none; font: 700 10.5px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; color: var(--cyan); }
+.sm-tag.dn { color: var(--red); }
