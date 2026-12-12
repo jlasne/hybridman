@@ -106,7 +106,9 @@ A founder asked the 10 questions of section 3 to ChatGPT (free), Perplexity (fre
 - hybridman.app was cited in 0 of 49 answers.
 - Google AI Overviews and Perplexity cite sources every time: they are the first targets. ChatGPT cited sources in 3 of 10 answers, Gemini in 4, Claude in 5.
 - Small HYROX sites already cited: roxhype.com, roxlyfe.com, roxtribe.com, findyouredge.app, hyroxdatalab.com, regymenfitnessascension.com, crossfitzeeburg.com, puregym.com, runrepeat.com, redbull.com. Study their pages. Outreach drafts stay unsent.
-- Blocker first: Google indexing. No Search Console property was found in the founder's main Google account on 2026-12-10. A founder finds or creates the property, then requests indexing for the new pages.
+- Update 2026-12-12: Google indexing is working. The Search Console domain property for hybridman.app exists. It shows 18 pages indexed and 3 not indexed (2 reasons), with 301 impressions, 0 clicks and an average position of 64.9 over 3 months.
+- So the blocker is ranking, not indexing: position 65 is page 7 of Google. AI answers cite pages from the top results.
+- Monthly: export Performance (queries and pages) from Search Console. Upgrade first the pages that rank 5 to 20 for a query, then the pages with impressions and no click.
 - Run the same test again once a month and compare with this baseline.
 
 ## 8. Standing rules (every lesson becomes a daily rule)
