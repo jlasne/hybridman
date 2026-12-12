@@ -4,6 +4,7 @@ Runs once a day from a scheduled task. Approved by Jeremy on 2026-12-03: "progra
 Goal: 1 new letter a day in content/journal, live on www.hybridman.app/letters, as good as /letters/build-muscle-and-train-for-hyrox.
 The new letter is never skipped. An upgrade or a resource page is extra work, never the page of the day.
 Guard: only a file in content/journal dated today means today's letter is done.
+Where it runs: the scheduled task fires into the main Hybridman session, which has push access. A fresh session per run was tried on 2026-12-12: GitHub refused its push (the repository is not in its sources). The 7:53 publish check writes the letter if the 6:47 run left none.
 
 ## 0. Setup
 

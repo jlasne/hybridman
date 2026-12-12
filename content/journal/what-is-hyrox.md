@@ -159,4 +159,6 @@ Last runs much slower than your first? Start slower next time. Repeat the test i
 
 What the science doesn't settle: the first HYROX study tested only 11 athletes.
 
+New to mixing lifting and running? Start with [what hybrid training is, and who it's for](/letters/what-is-hybrid-training).
+
 Pick a date 12 weeks out in our [race calendar](/races). It lists HYROX, ATHX and DEKA races in the US and Europe for the next 6 months. A Singles entry costs £125 in Manchester or €120 in Amsterdam. See [how much HYROX costs](/resources/made-for-you/how-much-does-hyrox-cost). Then follow [your first HYROX, week by week](/resources/made-for-you/hyrox-training-plan-for-beginners). Not sure HYROX is your race? Compare all 3 in [HYROX vs ATHX vs DEKA](/resources/side-by-side/hyrox-vs-athx-vs-deka).

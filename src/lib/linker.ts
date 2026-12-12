@@ -25,6 +25,7 @@ const TERMS: Term[] = [
   { href: "/letters/hybrid-race-calendar-2027", phrases: ["World Championships", "championships", "2027 season", "Hong Kong"] },
   { href: "/letters/zone-2-vs-intervals", phrases: ["Zone 2 or intervals", "polarized training", "4 x 4 intervals"] },
   { href: "/letters/training-twice-a-day", phrases: ["training twice a day", "train twice a day", "sleep and recovery", "hours of sleep"] },
+  { href: "/letters/what-is-hybrid-training", phrases: ["what is hybrid training", "hybrid training means", "hybrid athlete means"] },
   { href: "/letters/lift-or-run-first", phrases: ["lift or run first", "run or lift first", "cardio before or after weights", "exercise order"] },
   ];
 
