@@ -12,6 +12,7 @@ const TERMS: Term[] = [
   { href: "/resources/side-by-side/hyrox-open-vs-pro", phrases: ["Open vs Pro", "Pro division", "Open and Pro", "Open or Pro"] },
   { href: "/resources/side-by-side/hyrox-vs-athx-vs-deka", phrases: ["HYROX vs ATHX vs DEKA", "HYROX, ATHX and DEKA", "HYROX, ATHX or DEKA", "DEKA STRONG", "DEKA FIT"] },
   { href: "/resources/made-for-you/hyrox-training-plan-for-beginners", phrases: ["your first HYROX", "first HYROX", "first-timers", "first race"] },
+  { href: "/resources/made-for-you/how-much-does-hyrox-cost", phrases: ["HYROX costs", "entry price", "ticket price", "cost to enter"] },
   { href: "/resources/made-for-you/lifters-new-to-running", phrases: ["new to running", "from the gym", "live in the gym", "lift more than you run"] },
   { href: "/letters/lifting-and-running-same-week", phrases: ["hard legs and hard runs", "48 hours", "lift and run", "lifting and running", "easy runs"] },
   { href: "/letters/hyrox-shoes", phrases: ["HYROX shoes", "shoes for HYROX", "grippy shoes"] },
