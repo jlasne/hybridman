@@ -1,7 +1,9 @@
 # Daily article autopilot
 
 Runs once a day from a scheduled task. Approved by Jeremy on 2026-12-03: "programmer la rédaction de tout le content du site en automatique et push tout en ligne".
-Goal: 1 new article a day on www.hybridman.app, as good as /letters/build-muscle-and-train-for-hyrox.
+Goal: 1 new letter a day in content/journal, live on www.hybridman.app/letters, as good as /letters/build-muscle-and-train-for-hyrox.
+The new letter is never skipped. An upgrade or a resource page is extra work, never the page of the day.
+Guard: only a file in content/journal dated today means today's letter is done.
 
 ## 0. Setup
 
@@ -11,7 +13,7 @@ Goal: 1 new article a day on www.hybridman.app, as good as /letters/build-muscle
 
 ## 1. Pick the topic
 
-- First: the priority pages in content/PLAN.md section 4 (skip blocked ones). They count as the 1 page of the day.
+- First: the priority pages in content/PLAN.md section 4 (skip blocked ones and done ones), written as a letter in content/journal.
 - Then: open docs/article-backlog.md. Take the first line without "· published:".
 - Order: the Science section (31 to 36) first, then 1 to 30.
 - If every topic is published: find 10 new topics from Google search suggestions (US), append them under "## Autopilot suggestions" with level and searches, then take the first one.

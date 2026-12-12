@@ -8,7 +8,7 @@ Read first: docs/voice.md (how we write) and docs/autopilot.md (how a page gets 
 
 1. Never change the landing page, the home redirect (/ goes to /letters), prices, the app status or store links.
 2. Never contact anyone: no emails, no messages, no posts, no outreach.
-3. Publish at most 1 new page a day. The daily letter from docs/article-backlog.md counts as that page.
+3. Publish 1 new letter in content/journal (/letters) every day, no more. An upgrade or a resource page never replaces it (rule set 2026-12-12, after 2 days with no letter).
 4. Never invent a claim, a number, a quote, a testimonial or an expert opinion. A gap goes to the founders' to-do list.
 5. Never write that Diogo wrote, reviewed or approved a page. The byline stays "Hybridman editorial team".
 6. No secrets and no personal data in the repo. No model names in commits.
@@ -72,7 +72,7 @@ After the list, continue with docs/article-backlog.md in its order.
 Every morning, in this order. Stop at the first blocker and report it.
 
 1. **Get up to date.** Pull the working branch. Read this file, docs/voice.md and docs/autopilot.md.
-2. **1 new page, max.** Take the first priority page in section 4 that isn't blocked and isn't done. If none is left, take the next backlog item. Follow section 2.
+2. **1 new letter, every day.** It goes in content/journal and shows on /letters. Take the first priority page in section 4 that isn't blocked and isn't done, written as a letter. If none is left, take the next backlog item. Follow section 2. Resource pages are only made when a founder asks.
 3. **Upgrade 1 older page.** First take the top line of the "To improve" list that `node scripts/check-content.mjs` prints: give the FAQ answer a sourced number, or add the next question people ask. If the list is empty, take the page with the oldest `updated` date. Add an official source it lacks, move it to the answer format if it answers a question in section 3, and set `updated` to today.
 4. **Keep pages fresh.** Every page is rechecked within 90 days: sources still live, numbers still true, links still working. Then set `updated` to today. `node scripts/check-content.mjs` lists the pages over 90 days.
 5. **In January.** Change "(2026)" to "(2027)" in titles, only on pages checked in the last 90 days. Recheck the others first.
