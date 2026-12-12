@@ -57,7 +57,7 @@ Follow content/PLAN.md section 8. The address must hold the search words. The co
 - Every sentence 25 words max.
 - `node scripts/check-content.mjs` passes.
 - `npx tsc --noEmit` passes.
-- `npx next build` passes.
+- `npm run build:cf` passes (the Cloudflare build: static pages, then redirects).
 - In the built page: FAQ data present, sources listed, at least 4 internal links.
 If a check fails and you cannot fix it, publish nothing and stop with a short note of what failed.
 
@@ -66,9 +66,12 @@ If a check fails and you cannot fix it, publish nothing and stop with a short no
 1. Mark the topic in docs/article-backlog.md: add "· published: /letters/<slug>" at the end of its line.
 2. Commit with a message like "Article: <title>". End the message with the attribution lines your session gives you.
 3. Push to `claude/tender-brown-xjmcek`.
-4. Deploy to production with the Vercel tool create_deployment: slug `jeremys-projects-10271e92`, skipAutoDetectionConfirmation `1`, requestBody `{name: "hybridman", project: "hybridman", target: "production", gitSource: {type: "github", org: "jlasne", repo: "hybridman", ref: "claude/tender-brown-xjmcek", sha: <the new commit>}}`.
-   If the Vercel tool is not available in your session, skip the deploy and say so in your final 2 lines: "pushed, deploy pending". The next deploy ships every pushed article.
-5. Poll https://www.hybridman.app/letters/<slug> every 10 seconds, up to 5 minutes, until it answers 200 with the title. The site shows a bot check to curl: use Playwright.
+4. Publish: Jeremy approved on 2026-12-12 pushing to main every day. Cloudflare Workers Builds builds and serves main.
+   - `git fetch origin main`, then check main is an ancestor of the branch: `git merge-base --is-ancestor origin/main HEAD`.
+   - If yes: `git push origin claude/tender-brown-xjmcek:main` (fast-forward only).
+   - If no: `git merge --no-edit origin/main`, run every check again, push the branch, then push to main. Never force-push main.
+   - Do not deploy to Vercel. The site left Vercel on 2026-12-11.
+5. Poll the new page (https://www.hybridman.app/letters/<slug> or its /resources/ address) every 15 seconds, up to 10 minutes, until it answers 200 with the title. curl works on Cloudflare.
 6. Tell IndexNow: `node scripts/indexnow.mjs --days 1`.
 7. End with the short founders' report from content/PLAN.md section 5.
 

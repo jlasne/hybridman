@@ -80,8 +80,8 @@ Every morning, in this order. Stop at the first blocker and report it.
 7. **Checks before every commit:**
    - `node scripts/check-content.mjs` (must pass)
    - `npx tsc --noEmit`
-   - `npx next build`
-8. **Commit, 1 per page.** Push the working branch. Deploy as docs/autopilot.md says.
+   - `npm run build:cf`
+8. **Commit, 1 per page.** Push the working branch, then push it to main (fast-forward). Cloudflare publishes main. Details in docs/autopilot.md.
 9. **Tell IndexNow** after the deploy is live: `node scripts/indexnow.mjs --days 1`. Bing, Yandex and others read it. Google does not: new URLs go in the report for Search Console.
 10. **Report to the founders**, short:
     - the page published (URL) and the page upgraded (URL)
