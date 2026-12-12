@@ -10,7 +10,7 @@ export function WeekReviewCard({ r, onClose, compact }: { r: WeekReview; onClose
       <div className="row between gap-8">
         <div className="row gap-12">
           {!compact && <img className="avatar" src="/media/diogo-avatar.jpg" alt="Diogo" />}
-          <div className="stack"><span className="tile-title">{compact ? `Week ${r.week + 1}` : 'Last week'}</span>{!compact && <span className="tile-sub" style={{ marginTop: 0 }}>Your review · week {r.week + 1}</span>}</div>
+          <div className="stack"><span className="tile-title">{compact ? `Week ${r.week + 1}` : 'Last week'}</span></div>
         </div>
         <div className="row gap-8">
           <span className={`chip ${TONE[r.verdict]}`}>{VERDICT_LABEL[r.verdict]}</span>

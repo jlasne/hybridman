@@ -100,7 +100,7 @@ function load(): AppState {
     // the preview's demo replaces a save with no member yet (a browser that opened onboarding before)
     if (raw && !(import.meta.env.VITE_DEMO === '1' && !JSON.parse(raw).profile)) return upgrade(migrateFuel({ ...EMPTY, ...JSON.parse(raw) }, iso(todayLocal()))) // dates a v1.7 preview goal (engine/fuel.ts)
   } catch { /* first launch */ }
-  // The web preview (built with VITE_DEMO=1): no onboarding, a demo member with 3 weeks of training, dated from today
+  // The web preview (built with VITE_DEMO=1): no onboarding, a demo member with 9 weeks of training, dated from today
   if (import.meta.env.VITE_DEMO === '1') return buildDemo(DEMO_PROFILE())
   return EMPTY
 }
@@ -158,11 +158,13 @@ const DEMO_PROFILE = (): Profile => ({
   hr: { age: 30 }, runBase: true, units: { height: 'cm', weight: 'kg', load: 'kg', distance: 'km' }, guided: iso(todayLocal()),
 })
 
+export const DEMO_WEEKS = 9
 export function buildDemo(p: Profile): AppState {
   seed = 7
   const today = todayLocal()
-  const start = iso(addDays(mondayOf(today), -21))
-  const profile: Profile = { ...p, startDate: start, firstDay: null, block4: 0 }
+  // 9 weeks back: 2 full blocks and the 3rd under way, so Progress shows blocks, trends and gains (not "Learning you")
+  const start = iso(addDays(mondayOf(today), -7 * DEMO_WEEKS))
+  const profile: Profile = { ...p, startDate: start, firstDay: null, block4: 0, firstOn: undefined, planFrom: undefined, retarget: undefined }
   let logs: Log[] = []
   const zs = zones(profile.hr)
   const todayW = weekIndexOf(start, today)
@@ -182,16 +184,17 @@ export function buildDemo(p: Profile): AppState {
           const weight = sg.weight ?? DEFAULT_W[pe.exId] ?? 0
           const sets = Array.from({ length: pe.sets }, (_, i) => {
             const target = sg.weight == null ? pe.repMax - 1 : sg.reps
-            const r = Math.max(pe.repMin - 1, Math.min(pe.repMax, target + (rnd() > 0.55 ? 1 : 0) - (i === pe.sets - 1 && rnd() > 0.7 ? 1 : 0)))
+            // A steady member: the top of the range most sessions, a last-set miss now and then
+            const r = Math.max(pe.repMin - 1, Math.min(pe.repMax, target + (rnd() > 0.3 ? 1 : 0) - (i === pe.sets - 1 && rnd() > 0.85 ? 1 : 0)))
             return { w: weight, r, done: true }
           })
-          return { exId: pe.exId, sets, rpe: 7 + Math.round(rnd() * 3) / 2 }
+          return { exId: pe.exId, sets, rpe: 7 + Math.round(rnd() * 2) / 2 }
         })
         logs = [...logs, { type: 'strength', key: s.key, week: w, sessionId: s.id as SessionId, date: dIso, durationSec: s.durationMin * 60 + Math.round(rnd() * 300), exercises }]
       }
     }
   }
-  // Two 5 km results, 3 weeks apart, so the race metric shows a line
+  // Two 5 km results, 9 weeks apart, so the race metric shows a line
   const entries = profile.mode === 'hybrid' && profile.fiveK
     ? [{ id: 'd1', metricId: 'race-5', date: start, value: profile.fiveK + 45 }, { id: 'd2', metricId: 'race-5', date: iso(addDays(today, -2)), value: profile.fiveK }]
     : []

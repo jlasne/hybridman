@@ -4,13 +4,15 @@
 // Plan (founder R6): the program, the current block's 4 weeks (the next block shows in its last week), the programs
 // and the log. The rules live in Profile (HowItWorks, below).
 // Exercises: the library, her program's moves first (Library.tsx).
-// Android Back: Plan or Exercises go back to Week first, then the tab goes back to Today (App.tsx).
+// Founder 2026-12-12: 2 views, Block (the block in progress) and Exercises. A week is a detail of the block: a tap on a week
+// opens it, with its arrows to move between weeks. Android Back: the week goes back to Block, Exercises to Block, then Today.
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Icon, Qty, Sheet, Toast, Why, haptic, type IconName } from '../ui/kit'
 import { DAY_LONG, DAY_SHORT, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekday } from '../engine/dates'
 import { AWAY_LABEL, awayRange, currentAway, isOff } from '../engine/away'
 import { AwaySheet } from '../ui/AwaySheet'
-import { META, blockLen, blockNum, blockWeek, deloadWeek, program, weekFocus, weekPlan } from '../engine/plan'
+import { META, blockLen, blockNum, blockPos, blockWeek, deloadWeek, program, weekFocus, weekPlan } from '../engine/plan'
+import { blockStory } from '../engine/blockStory'
 import { anchorOf } from '../engine/target'
 import type { Log, PlannedSession, Profile } from '../engine/types'
 import { currentWeek, useStore } from '../store'
@@ -23,8 +25,8 @@ import { programLabel } from '../engine/programs'
 import './program.css'
 import { distUnitOf, loadUnitOf, type LoadUnit } from '../engine/units'
 
-type View = 'week' | 'plan' | 'exercises'
-const VIEWS: [View, string][] = [['week', 'Week'], ['plan', 'Plan'], ['exercises', 'Exercises']]
+type View = 'week' | 'plan' | 'macro' | 'exercises'
+const VIEWS: [View, string][] = [['plan', 'Block'], ['macro', 'Plan'], ['exercises', 'Exercises']]
 
 /** "Dec 7 to 13", "Dec 28 to Jan 3": US dates, no dash. */
 function range(a: Date, b: Date): string {
@@ -44,15 +46,15 @@ export default function Plan({ onStart, onOpen }: { onStart: (s: PlannedSession,
   const { s } = useStore()
   const p = s.profile!
   const cw = currentWeek(p)
-  const [view, setView] = useState<View>('week')
+  const [view, setView] = useState<View>('plan')
   const [w, setW] = useState(cw)
   const [preview, setPreview] = useState<PlannedSession | null>(null)
   const [logOpen, setLogOpen] = useState<Log | null>(null)
   const [history, setHistory] = useState(false)
   const [programs, setPrograms] = useState<false | 'list' | 'build'>(false) // v1.8: Programs by goal, over the tab; 'build': Build your own (founder R2)
   const tIdx = weekday(todayLocal())
-  // Android Back on Plan or Exercises: the week first
-  useBack(view !== 'week', () => setView('week'))
+  // Android Back on a week or Exercises: the block first
+  useBack(view !== 'plan', () => setView('plan'))
   const show = (v: View) => { if (v === view) return; haptic.pick(); setView(v) }
   const openWeek = (x: number) => { haptic.tap(); setW(x); setView('week') }
 
@@ -61,12 +63,14 @@ export default function Plan({ onStart, onOpen }: { onStart: (s: PlannedSession,
       <div className="top"><span className="display d-l">Program</span></div>
       <div className="seg prog-seg" role="tablist" aria-label="Program">
         {VIEWS.map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={view === k} className={view === k ? 'on' : ''} onClick={() => show(k)}>{label}</button>
+          <button key={k} role="tab" aria-selected={view === k || (k === 'plan' && view === 'week')} className={view === k || (k === 'plan' && view === 'week') ? 'on' : ''} onClick={() => show(k)}>{label}</button>
         ))}
       </div>
 
+      {view === 'week' && <button className="link pw-back" onClick={() => { haptic.tap(); setView('plan') }}><Icon n="back" s={14} /> Block</button>}
       {view === 'week' && <WeekView p={p} w={w} cw={cw} setW={setW} onPreview={setPreview} onLog={setLogOpen} onStart={(x) => onStart(x)} />}
       {view === 'plan' && <PlanView p={p} cw={cw} onWeek={openWeek} onHistory={() => { haptic.tap(); setHistory(true) }} onPrograms={(build) => { haptic.tap(); setPrograms(build ? 'build' : 'list') }} />}
+      {view === 'macro' && <MacroView p={p} cw={cw} />}
       {view === 'exercises' && <ExerciseList onOpen={onOpen} />}
 
       <Sheet open={!!preview} onClose={() => setPreview(null)}>
@@ -151,8 +155,9 @@ function WeekView({ p, w, cw, setW, onPreview, onLog, onStart }: { p: Profile; w
                       <button key={x.key} className="tile pw-sess" onClick={() => { haptic.tap(); if (log) onLog(log); else onPreview(x) }}>
                         <div className="row gap-12">
                           <div className={`sess-badge ${x.kind === 'run' ? 'run' : 'str'} ${log ? 'done' : ''}`} style={{ width: 36, height: 36 }}><Icon n={log ? 'check' : x.kind === 'run' ? 'run' : 'dumbbell'} s={19} /></div>
-                          <div className="grow stack"><span className="tile-title">{x.title}</span><span className="tile-sub">{log ? logSummary(log, loadUnitOf(p), distUnitOf(p)) : planSub(x)}</span></div>
-                          {log ? <span className="chip cyan">See log</span> : missed ? <span className="chip">Missed</span> : isToday ? <span className="chip on">Today</span> : null}
+                          {/* Founder 2026-12-12: a done session is its name and the check; a tap opens the details */}
+                          <div className="grow stack"><span className="tile-title">{x.title}</span>{!log && <span className="tile-sub">{planSub(x)}</span>}</div>
+                          {log ? <Icon n="chevron" s={16} /> : missed ? <span className="chip">Missed</span> : isToday ? <span className="chip on">Today</span> : null}
                         </div>
                       </button>
                     )
@@ -298,19 +303,19 @@ function PlanView({ p, cw, onWeek, onHistory, onPrograms }: { p: Profile; cw: nu
       <div className="tile prog-links">
         <button className="li" onClick={() => onPrograms()}>
           <span className="ico-circle sm"><Icon n="plan" s={18} /></span>
-          <span className="grow stack"><span className="tile-title">Programs by goal</span><span className="tile-sub">{programLabel(p)}, or build your own</span></span>
+          <span className="grow stack"><span className="tile-title">Programs by goal</span><span className="tile-sub">{programLabel(p)}</span></span>
           <Icon n="chevron" s={16} />
         </button>
         {/* Founder R2: Build your own, one tap from Plan */}
         <button className="li" onClick={() => onPrograms(true)}>
           <span className="ico-circle sm"><Icon n="pencil" s={18} /></span>
-          <span className="grow stack"><span className="tile-title">Build your own</span><span className="tile-sub">Your days, sessions and moves</span></span>
+          <span className="grow tile-title">Build your own</span>
           <Icon n="chevron" s={16} />
         </button>
         {s.logs.length > 0 && (
           <button className="li" onClick={onHistory}>
             <span className="ico-circle sm"><Icon n="list" s={18} /></span>
-            <span className="grow stack"><span className="tile-title">Your sessions</span><span className="tile-sub">Every set and run</span></span>
+            <span className="grow tile-title">Your sessions</span>
             <Icon n="chevron" s={16} />
           </button>
         )}
@@ -360,6 +365,62 @@ export function HowItWorks() {
         ))}
       </div>
       <p className="tiny dim mt-8">Method: PHYSIQUE by Diogo</p>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Plan: the macro view (founder 2026-12-12)
+/** Every block from the first to the date she trains for (or the next 3 without one): its dates, its name and what it
+ *  is for, in the engine's own words (engine/blockStory.ts). Past blocks done, the current one lit, the next ones ahead. */
+function MacroView({ p, cw }: { p: Profile; cw: number }) {
+  const { s } = useStore()
+  const anchor = anchorOf(p)
+  const blocks = useMemo(() => {
+    const out: { start: number; len: number; n: number; title: string; goal: string; now: boolean; past: boolean; done: number; total: number; anchorIn: boolean }[] = []
+    const cur = blockPos(p, cw)
+    const end = anchor && anchor.week >= cw ? Math.min(anchor.week, cw + 52) : cur.start + cur.len + 3 * 4 - 1
+    let w = blockPos(p, p.planFrom ?? 0).start
+    while (w <= end && out.length < 20) {
+      const b = blockPos(p, w)
+      const st = blockStory(p, b.start, s.logs)
+      const weeks = Array.from({ length: b.len }, (_, k) => b.start + k)
+      out.push({
+        start: b.start, len: b.len, n: b.n + 1, title: st.title, goal: st.goal,
+        now: b.start === cur.start, past: b.start + b.len <= cw,
+        done: s.logs.filter((l) => weeks.includes(l.week)).length,
+        total: weeks.reduce((a, x) => a + planned(weekPlan(p, x, s.weeks[x], s.logs)).length, 0),
+        anchorIn: !!anchor && anchor.week >= b.start && anchor.week < b.start + b.len,
+      })
+      w = b.start + b.len
+    }
+    return out
+  }, [p, cw, s.logs, s.weeks, anchor?.week]) // eslint-disable-line react-hooks/exhaustive-deps
+  const lastEnd = blocks.length ? dateOf(p.startDate, blocks[blocks.length - 1].start + blocks[blocks.length - 1].len - 1, 6) : null
+
+  return (
+    <div className="stack gap-12">
+      <div className="tile mc-head">
+        <span className="eyebrow">{anchor ? anchor.label : 'Your plan'}</span>
+        <h2 className="display mc-title">{anchor ? fmtDay(anchor.date) : `${blocks.length} blocks`}</h2>
+        <span className="small muted">{anchor ? `${Math.max(0, anchor.week - cw)} weeks away · ${blocks.filter((b) => !b.past).length} blocks to go` : lastEnd ? `Built week by week until ${fmtShort(iso(lastEnd))}, then the next blocks follow.` : ''}</span>
+      </div>
+      <div className="mc-line">
+        {blocks.map((b) => (
+          <div key={b.start} className={`mc-blk ${b.now ? 'now' : ''} ${b.past ? 'past' : ''}`}>
+            <span className="mc-dot">{b.past ? <Icon n="check" s={12} w={2.6} /> : null}</span>
+            <div className="tile mc-card">
+              <div className="mc-top">
+                <span className="mc-n">Block {b.n}{b.now ? ' · now' : ''}</span>
+                <span className="mc-d">{fmtShort(iso(dateOf(p.startDate, b.start, 0)))} to {fmtShort(iso(dateOf(p.startDate, b.start + b.len - 1, 6)))}</span>
+              </div>
+              <span className="tile-title">{b.title}</span>
+              <span className="tile-sub">{b.goal}</span>
+              {b.past && b.total > 0 && <span className="mc-done">{b.done} of {b.total} sessions done</span>}
+              {b.anchorIn && anchor && <span className="mc-anchor"><Icon n={anchor.kind === 'race' ? 'trophy' : 'target'} s={14} /> {anchor.label} · {fmtDay(anchor.date)}</span>}
+            </div>
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

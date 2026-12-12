@@ -464,7 +464,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                   setSwapFor(null)
                 }}>
                   <div className="ex-thumb" style={{ width: 40, height: 40 }}><img src={ex.poster ?? GYM} alt="" /></div>
-                  <div className="grow stack"><span style={{ fontWeight: 700 }}>{ex.name}</span><span className="small muted">{ok ? ex.equipment.join(', ') : 'Not in your equipment'}</span></div>
+                  <div className="grow stack"><span style={{ fontWeight: 700 }}>{ex.name}</span>{!ok && <span className="small muted">Not in your equipment</span>}</div>
                   {ok && <Icon n="chevron" s={16} />}
                 </button>
               ))}
@@ -498,7 +498,6 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                 <span className="ico-circle sm"><Icon n="dumbbell" s={18} /></span>
                 <span className="grow small">{startHint(ex, lu)}</span>
               </div>
-              <p className="small muted">After set 1, tap how it felt. You get one word: up, keep or down.</p>
               <button className="btn lime" onClick={() => { haptic.tap(); closeNote() }}>Got it</button>
             </div>
           )

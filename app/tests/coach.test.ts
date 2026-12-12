@@ -963,7 +963,14 @@ import { addedStart, addedMax as addedMaxOf, bodyKg } from '../src/engine/progre
   const daysOf = (xs: { day: number | null }[]) => xs.map((x) => x.day!)
   const unique = (xs: number[]) => new Set(xs).size === xs.length
   ok('first session: sign-up day has a session before any move', daysOf(on(tue, 0)).includes(1), daysOf(on(tue, 0)))
-  ok('first session: "Not today" offers tomorrow and the 3 days after', JSON.stringify(firstChoices('2026-12-08')) === JSON.stringify(['2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']), firstChoices('2026-12-08'))
+  const fc = firstChoices('2026-12-08')
+  ok('first session: "Start another day" offers the next 14 days, from tomorrow', fc.length === 14 && fc[0] === '2026-12-09' && fc[13] === '2026-12-22', fc)
+  // A 3-week delay: block 1 starts on the week of the first session, so the deload stays in week 4 of the block
+  const t21: Profile = { ...tue, ...firstMove(tue, '2026-12-29') }
+  ok('3-week delay: the plan starts at week 3', t21.planFrom === 3, t21.planFrom)
+  ok('3-week delay: the weeks before hold no session', [0, 1, 2].every((w) => on(t21, w).length === 0), [0, 1, 2].map((w) => on(t21, w).length))
+  ok('3-week delay: block 1 runs weeks 3 to 6, the deload is week 6', [3, 4, 5].every((w) => !isDeload(t21, w)) && isDeload(t21, 6) && !isDeload(t21, 7), [3, 4, 5, 6, 7].map((w) => isDeload(t21, w)))
+  ok('3-week delay: block 2 starts at week 7', blockNum(t21, 3) === blockNum(t21, 6) && blockNum(t21, 7) === blockNum(t21, 3) + 1, [blockNum(t21, 3), blockNum(t21, 6), blockNum(t21, 7)])
   // Postpone to tomorrow (Wednesday)
   const t1: Profile = { ...tue, ...firstMove(tue, '2026-12-09') }
   const w1 = on(t1, 0)

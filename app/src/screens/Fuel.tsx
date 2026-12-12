@@ -86,6 +86,16 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
   const done = new Set(s.logs.map((l) => l.key))
   const todo = plan.find((x) => !done.has(x.key)), did = plan.find((x) => done.has(x.key))
   const check = checkInStatus(fuel.target)
+  // Morning first: the weigh-in (or Skip today) leads the screen. Once it is in, food leads and the weight card waits
+  // below, compact, until the next morning. A check-in to answer keeps the card on top.
+  const checkDue = check === 'needed' || check === 'due' ? check : null
+  const weighFirst = wGate === 'ok' && !!s.nutrition?.log && (!!checkDue || (!weighedToday(s, today) && skip !== today))
+  const weight = wGate === 'ok' && (
+    <VerdictCard lb={lb} check={checkDue} skip={skip === today} hour={hour} compact={!weighFirst}
+      onWeigh={() => { haptic.tap(); setSheet('weigh') }} onSkip={() => { haptic.tap(); ls.set(SKIP_KEY, today); setSkip(today) }}
+      onGoal={() => { haptic.tap(); setSheet('goal') }} onCheck={() => setSheet('check')}
+      onTrackOn={() => { haptic.tap(); d({ t: 'fuel', patch: logPatch(true) }) }} />
+  )
 
   const saveWeigh = (kgIn: number) => {
     const r = weighInPatch(s, kgIn, today)
@@ -108,17 +118,13 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
             <button className="guideB" onClick={() => { haptic.tap(); setSheet('guide') }} aria-label="Fuel guide"><i>i</i>Guide</button>
           </span>
         </div>
-        {wGate === 'ok' && (
-          <VerdictCard lb={lb} check={check === 'needed' || check === 'due' ? check : null} skip={skip === today} hour={hour}
-            onWeigh={() => { haptic.tap(); setSheet('weigh') }} onSkip={() => { ls.set(SKIP_KEY, today); setSkip(today) }}
-            onGoal={() => { haptic.tap(); setSheet('goal') }} onCheck={() => setSheet('check')}
-            onTrackOn={() => { haptic.tap(); d({ t: 'fuel', patch: logPatch(true) }) }} />
-        )}
+        {weighFirst && weight}
+        <Composer mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} onAdd={addMeal} onDraft={setDraft} />
         <TodayCard mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} todo={todo?.title ?? null} did={did?.title ?? null} kind={(todo ?? did)?.kind ?? null} grow={grow} draft={draft} />
         <MealsCard entries={eatenEntries} mode={mode} onToast={setToast} />
+        {!weighFirst && weight}
         <NutritionNote />
       </div>
-      <Composer mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} onAdd={addMeal} onDraft={setDraft} />
       <Sheet open={sheet === 'weigh'} onClose={() => setSheet(null)}>{sheet === 'weigh' && <WeighSheet lb={lb} onSave={saveWeigh} />}</Sheet>
       <Sheet open={sheet === 'goal'} onClose={() => setSheet(null)} name="sheet_goal">
         {sheet === 'goal' && <GoalSheet lb={lb} onSave={(goalKg) => {
@@ -147,12 +153,13 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
 }
 
 // ---------- Your weight trend ----------
-function VerdictCard({ lb, check, skip, hour, onWeigh, onSkip, onGoal, onCheck, onTrackOn }: {
-  lb: boolean; check: string | null; skip: boolean; hour: number; onWeigh: () => void; onSkip: () => void; onGoal: () => void; onCheck: () => void; onTrackOn: () => void
+function VerdictCard({ lb, check, skip, hour, compact, onWeigh, onSkip, onGoal, onCheck, onTrackOn }: {
+  lb: boolean; check: string | null; skip: boolean; hour: number; compact: boolean; onWeigh: () => void; onSkip: () => void; onGoal: () => void; onCheck: () => void; onTrackOn: () => void
 }) {
   const { s } = useStore()
   const today = iso(todayLocal())
   const [open, setOpen] = useState(false)
+  const [full, setFull] = useState(false)
   const ws = useMemo(() => weightSummary(s, today), [s.profile, s.nutrition, today]) // eslint-disable-line
   const v = verdictOf({ logOn: !!s.nutrition?.log, points: ws.points, dir: ws.dir, goalKg: ws.goalKg, goalStartKg: s.nutrition?.goalStartKg ?? null, today })
   const k = lb ? LB_PER_KG : 1, U = lb ? 'lb' : 'kg'
@@ -170,7 +177,7 @@ function VerdictCard({ lb, check, skip, hour, onWeigh, onSkip, onGoal, onCheck, 
   if (v.stage === 'off') {
     return (
       <section className="card vd vd-wait" aria-label="Your trend">
-        <span className="eyebrow">Your weight trend</span><div className="vd-t">Off</div>
+        <div className="vd-t">Weight trend off</div>
         <p className="vd-l">Weigh in each morning to see if you lose fat or muscle.</p>
         <button className="btn2" style={{ marginTop: 12 }} onClick={onTrackOn}>Turn on</button>
       </section>
@@ -189,17 +196,28 @@ function VerdictCard({ lb, check, skip, hour, onWeigh, onSkip, onGoal, onCheck, 
     </div>
   )
   const n = ws.points.length
+  if (compact && !full && (v.stage === 'early' || v.stage === 'full')) {
+    return (
+      <section className={`card vd vd-${v.kind} vd-mini`} aria-label="Your trend">
+        {!check && weighed && <div className="wrow done"><span className="wok">✓</span><b>Weighed today</b><span className="num">{wt(weighed.kg)} {U}</span></div>}
+        {!check && !weighed && skip && <div className="wrow done"><b>Skipped today</b><button className="btn1 sm" onClick={onWeigh}>Weigh in</button></div>}
+        <button className="vd-open" onClick={() => { haptic.tap(); setFull(true) }} aria-label={`${v.title}. See the details`}>
+          <span className="vd-t">{v.title}</span>{pace}
+        </button>
+      </section>
+    )
+  }
   return (
     <section className={`card vd vd-${v.kind}`} aria-label="Your trend">
       {check && (
         <div className="wrow"><span className="wdot" /><b>{check === 'needed' ? 'Quick check-in to start your goal' : 'Your 4-week check-in'}</b><button className="btn1 sm" onClick={onCheck}>Answer</button></div>
       )}
-      {!check && !skip && hour < 11 && !weighed && (
-        <div className="wrow"><span className="wdot" /><b>Morning weigh-in</b><button className="skip" onClick={onSkip}>Skip today</button><button className="btn1 sm" onClick={onWeigh}>Weigh in</button></div>
+      {!check && !skip && !weighed && v.stage !== 'start' && (
+        <div className="wrow"><span className="wdot" /><b>{hour < 11 ? 'Morning weigh-in' : 'Today’s weigh-in'}</b><button className="skip" onClick={onSkip}>Skip today</button><button className="btn1 sm" onClick={onWeigh}>Weigh in</button></div>
       )}
       {!check && weighed && <div className="wrow done"><span className="wok">✓</span><b>Weighed today</b><span className="num">{wt(weighed.kg)} {U}</span></div>}
-      {!check && !weighed && (hour >= 11 || skip) && v.stage !== 'start' && <div className="wrow done"><b>No weigh-in today</b><button className="skip" onClick={onWeigh}>Add one</button></div>}
-      <div className="row"><span className="eyebrow">Your weight trend</span>{v.stage === 'early' && <span className="tag t-learn">Early read</span>}</div>
+      {!check && !weighed && skip && <div className="wrow done"><b>Skipped today</b><button className="btn1 sm" onClick={onWeigh}>Weigh in</button></div>}
+      {v.stage === 'early' && <div className="row"><span className="tag t-learn">Early read</span></div>}
       <div className="vd-t">{v.title}</div>
       {v.stage === 'start' && <><p className="vd-l">Your trend starts with your first weigh-in.</p>{!weighed && <button className="btn1" style={{ marginTop: 12 }} onClick={onWeigh}>Weigh in</button>}</>}
       {v.stage === 'learn' && (

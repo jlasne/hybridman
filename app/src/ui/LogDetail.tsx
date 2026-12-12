@@ -6,7 +6,8 @@ import { fmtClock, fmtDate, parseIso } from '../engine/dates'
 import type { Log } from '../engine/types'
 import { distNum, fmtLoad, fmtVolume, paceLabel, paceNum, type DistUnit, type LoadUnit } from '../engine/units'
 
-const EFFORT: Record<number, string> = { 5: '5+ reps left', 6: '4 reps left', 7: '3 reps left', 8: '2 reps left', 9: '1 rep left', 10: 'Max effort' }
+/** Reps left on the last set, the app's one scale (0 to 5+). A half RPE from an older log reads to the nearest rep. */
+const repsLeft = (rpe: number) => { const n = Math.round(10 - rpe); return n >= 5 ? '5+ reps left' : n <= 0 ? '0 reps left' : `${n} rep${n === 1 ? '' : 's'} left` }
 const FEEL: Record<string, string> = { ready: 'Ready', tired: 'Tired', sore: 'Sore or in pain' }
 
 /** One line that sums up a logged session. */
@@ -24,7 +25,7 @@ export function LogDetail({ log, lu = 'kg', du = 'km' }: { log: Log; lu?: LoadUn
       <span className="eyebrow">{fmtDate(parseIso(log.date))} · done</span>
       <h3 className="display d-m">{META[log.sessionId].title}</h3>
       <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
-        <span className="chip">{fmtClock(log.durationSec)}</span>
+        {log.type === 'run' && <span className="chip">{fmtClock(log.durationSec)}</span>}
         {log.readiness && <span className="chip">Felt: {FEEL[log.readiness]}</span>}
         {log.pain?.map((z) => <span key={z} className="chip red">Pain: {ZONES.find((x) => x.k === z)?.label}</span>)}
       </div>
@@ -32,11 +33,11 @@ export function LogDetail({ log, lu = 'kg', du = 'km' }: { log: Log; lu?: LoadUn
         <div className="list" style={{ maxHeight: '55vh', overflowY: 'auto' }}>
           {log.exercises.map((e) => {
             const ex = byId(e.exId)
-            const unit = ex.loadType === 'time' ? 's' : ''
+            const unit = ex.loadType === 'time' ? ' s' : ''
             return (
               <div key={e.exId} className="li" style={{ alignItems: 'flex-start' }}>
                 <div className="stack gap-8 grow">
-                  <div className="row between gap-8"><span style={{ fontWeight: 700 }}>{ex.name}</span><span className="tiny dim">{EFFORT[e.rpe] ?? `Effort ${e.rpe}/10`}</span></div>
+                  <div className="row between gap-8"><span style={{ fontWeight: 700 }}>{ex.name}</span>{ex.loadType !== 'time' && <span className="tiny dim">{repsLeft(e.rpe)}</span>}</div>
                   <div className="row gap-8" style={{ flexWrap: 'wrap' }}>
                     {e.sets.map((x, k) => <span key={k} className="chip num">{x.w > 0 ? `${fmtLoad(x.w, lu)} × ${x.r}` : `${x.r}${unit}`}</span>)}
                   </div>

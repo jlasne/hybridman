@@ -21,7 +21,6 @@ export function FuelCalendar({ n, today, goals, mode }: { n: NutritionData | und
   const days = useMemo(() => monthDays(n, month, today, goals, mode), [n, month, today, goals, mode])
   const st = useMemo(() => steadiness(n, today, goals, mode), [n, today, goals, mode])
   const lead = (new Date(`${month}-01T12:00`).getDay() + 6) % 7 // Monday first
-  const what = mode === 'protein' ? 'your protein' : mode === 'kcal' ? 'your energy' : 'your protein and energy'
 
   if (pick) return <DayDetail d={pick} n={n} mode={mode} onBack={() => setPick(null)} />
   return (
@@ -44,7 +43,6 @@ export function FuelCalendar({ n, today, goals, mode }: { n: NutritionData | und
         ))}
       </div>
       <div className="fcal-k"><span><i className="m-on" />On target</span><span><i className="m-off" />Off target</span><span><i className="m-none" />Not logged</span></div>
-      <p className="note">On target: {what} within 10% of the day's goal. Tap a day to see what you ate.</p>
     </div>
   )
 }

@@ -435,7 +435,7 @@ export default function Profile() {
           chat answer questions); Start over lives in Your data. The demo loader stays for dev builds only. */}
       {dev && (
         <Section t="Dev">
-          <button className="li" onClick={() => { haptic.tap(); setSheet('demo') }}><span className="ico-circle sm"><Icon n="spark" s={18} /></span><span className="grow t">Load 3 weeks of demo training</span><span className="chip">Dev</span></button>
+          <button className="li" onClick={() => { haptic.tap(); setSheet('demo') }}><span className="ico-circle sm"><Icon n="spark" s={18} /></span><span className="grow t">Load 9 weeks of demo training</span><span className="chip">Dev</span></button>
         </Section>
       )}
       <p className="center tiny dim"><span style={{ whiteSpace: 'nowrap' }}>Hybridman: Muscles &amp; Miles</span> · <span style={{ whiteSpace: 'nowrap' }}>Method PHYSIQUE by Diogo</span>{APP_VERSION && APP_VERSION !== '0.0.0' ? <><br />v{APP_VERSION}</> : null}</p>
@@ -497,7 +497,7 @@ export default function Profile() {
           <div className="stack gap-12">
             <span className="eyebrow">Dev mode</span>
             <h3 className="display d-m">Load demo training?</h3>
-            <p className="small muted">Replaces your history with 3 weeks of sample sessions, built by the real engine. There is no undo: save a backup first to keep your own.</p>
+            <p className="small muted">Replaces your history with 9 weeks of sample sessions, built by the real engine. There is no undo: save a backup first to keep your own.</p>
             <button className="btn lime" onClick={() => { d({ t: 'replace', s: buildDemo(p) }); haptic.win(); setSheet(null) }}>Load demo</button>
           </div>
         </Sheet>

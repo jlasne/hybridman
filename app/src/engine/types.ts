@@ -45,6 +45,7 @@ export interface Profile {
   beginnerStart?: { from: Experience } | false
   notInGym?: NotInGym[] // v1.8 beta 5: moves she marked "Not in my gym" during a session; future plans leave them out (engine/swap.ts)
   firstOn?: string // v1.8 beta 5: ISO date her first session moved to ("Not today", or rolled to the day she opened the app). Missing: the sign-up day (engine/plan.ts firstIso)
+  planFrom?: number // 0-based week block 1 starts: the week of a first session moved to a later week (plan.ts firstMove)
   // v1.8 beta 5: pull-ups and dips asked as ADDED weight in the numbers guide: exercise id -> her best set with a load on
   // the belt (w = added kg, r = reps). The reps fallback stays in maxes (w 0). progress.ts addedStart reads it.
   addedMax?: Record<string, MaxEntry>

@@ -15,7 +15,7 @@ import { autoGoal, easyView, goalMetrics, goalView, goodOf, interference, points
 import { byId } from '../data/exercises'
 import type { Priority, TrackedMetric } from '../engine/types'
 import { distUnitOf, fmtPaceU, loadUnitOf } from '../engine/units'
-import { currentWeek, useStore } from '../store'
+import { buildDemo, currentWeek, DEMO_WEEKS, useStore } from '../store'
 import { useScreen } from '../analytics'
 import Performance from './Performance'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
@@ -28,6 +28,9 @@ const FOCUS: [Priority, string, string][] = [
   ['balanced', 'Both', 'Both progress. Hard runs stay 48 h from leg day, 4 runs out of 5 easy.'],
   ['run', 'Running', 'Your runs first. 2 lifts a week keep your strength: same weights, fewer sets.'],
 ]
+
+// The web preview (VITE_DEMO=1): a one-tap demo history when nothing is measured yet, so the page can be tested
+const DEMO = import.meta.env.VITE_DEMO === '1'
 
 export default function Progress() {
   useScreen('dashboard')
@@ -70,6 +73,11 @@ export default function Progress() {
           <button className="editB" onClick={() => { haptic.tap(); setSheet('edit') }}>Edit</button>
         </div>
       </div>
+      {DEMO && (views.every((g) => g.learning) || s.logs.length < 8) && (
+        <button className="pg-demo" onClick={() => { d({ t: 'replace', s: buildDemo(p) }); haptic.win(); setToast(`✓ ${DEMO_WEEKS} weeks of demo training loaded`) }}>
+          <b>Preview: load {DEMO_WEEKS} weeks of demo training</b><i>›</i>
+        </button>
+      )}
       {cd?.anchor.kind === 'race' && <div className="pg-cd"><RaceTile p={p} cd={cd} logs={s.logs} /></div>}
       {pend && <div className="pg-cd"><PendingRace p={p} kind={pend} onAdd={() => { haptic.hit(); setDateFor(pend) }} /></div>}
 

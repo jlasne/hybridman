@@ -104,7 +104,7 @@ export function RaceDateSheet({ p, kind, cw, onSave }: { p: Profile; kind: RaceK
 /** The best estimated max on a lift: her logs first, else her starting number. kg and gain: whole numbers in her load
  *  unit (the field keeps its old name). */
 
-type Preset = { k: string; t: string; s: string; make?: () => Omit<TrackedMetric, 'id'> }
+type Preset = { k: string; t: string; make?: () => Omit<TrackedMetric, 'id'> }
 
 export function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAdd: (m: TrackedMetric) => void }) {
   const { s } = useStore()
@@ -206,18 +206,18 @@ export function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAd
 
   const groups: [string, Preset[]][] = [
     ['Strength', [
-      { k: 'lift', t: 'A lift', s: 'Estimated max or heaviest set, from your sessions' },
-      { k: 'total', t: 'Total of lifts', s: 'Powerlifting or streetlifting total' },
+      { k: 'lift', t: 'A lift' },
+      { k: 'total', t: 'Total of lifts' },
     ]],
     ['Running', [
-      ...RACES.filter((r) => !has((m) => m.kind === 'race' && m.distanceKm === r.km)).map((r) => ({ k: `race${r.km}`, t: `${r.label} time`, s: 'Your race or time-trial results', make: () => ({ kind: 'race' as const, label: `${r.label} time`, distanceKm: r.km }) })),
-      ...(!has((m) => m.kind === 'z2pace') ? [{ k: 'z2', t: 'Zone 2 pace', s: 'Your easy pace at the same heart rate. It drops as your base grows.', make: () => ({ kind: 'z2pace' as const, label: 'Zone 2 pace' }) }] : []),
-      { k: 'race', t: 'Other distance', s: 'Any distance you race' },
+      ...RACES.filter((r) => !has((m) => m.kind === 'race' && m.distanceKm === r.km)).map((r) => ({ k: `race${r.km}`, t: `${r.label} time`, make: () => ({ kind: 'race' as const, label: `${r.label} time`, distanceKm: r.km }) })),
+      ...(!has((m) => m.kind === 'z2pace') ? [{ k: 'z2', t: 'Zone 2 pace', make: () => ({ kind: 'z2pace' as const, label: 'Zone 2 pace' }) }] : []),
+      { k: 'race', t: 'Other distance' },
     ]],
     ['Hybrid', [
-      ...(!has((m) => m.label === 'Hyrox time') ? [{ k: 'hyrox', t: 'Hyrox time', s: 'Your race results, Open or Pro', make: () => ({ kind: 'custom' as const, label: 'Hyrox time', unit: 'time' as const, better: 'down' as const }) }] : []),
+      ...(!has((m) => m.label === 'Hyrox time') ? [{ k: 'hyrox', t: 'Hyrox time', make: () => ({ kind: 'custom' as const, label: 'Hyrox time', unit: 'time' as const, better: 'down' as const }) }] : []),
     ]],
-    ['Anything else', [{ k: 'custom', t: 'Your own metric', s: 'Weighted pull-up, body weight, plank time…' }]],
+    ['Anything else', [{ k: 'custom', t: 'Your own metric' }]],
   ]
   return (
     <div className="stack gap-12">
@@ -229,7 +229,7 @@ export function AddMetric({ existing, onAdd }: { existing: TrackedMetric[]; onAd
           <div className="list">
             {items.map((it) => (
               <button key={it.k} className="li" onClick={() => it.make ? onAdd(newMetric(it.make())) : setStep(it.k as 'lift')}>
-                <div className="grow stack"><span style={{ fontWeight: 700 }}>{it.t}</span><span className="small muted">{it.s}</span></div>
+                <span className="grow" style={{ fontWeight: 700 }}>{it.t}</span>
                 <Icon n={it.make ? 'plus' : 'chevron'} s={16} />
               </button>
             ))}

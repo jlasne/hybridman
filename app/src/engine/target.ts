@@ -15,8 +15,8 @@ export const TARGET_WEEKS: TargetWeeks[] = [8, 12, 16]
 export const TARGET_DEFAULT_WEEKS: TargetWeeks = 12
 
 /** A profile, or only its start date: a new member's plan, 4-week blocks from week 0. */
-type Start = string | Pick<Profile, 'startDate' | 'block4'>
-const startOf = (s: Start): Pick<Profile, 'startDate' | 'block4'> => (typeof s === 'string' ? { startDate: s, block4: 0 } : s)
+type Start = string | Pick<Profile, 'startDate' | 'block4' | 'planFrom'>
+const startOf = (s: Start): Pick<Profile, 'startDate' | 'block4' | 'planFrom'> => (typeof s === 'string' ? { startDate: s, block4: 0 } : s)
 
 /** The 4 rows of the Target step, by goal. Hybrid: Lift heavier, Run faster (5 km), Run longer, Lose fat.
  *  Strength only: Lift heavier, Build muscle, Lose fat, Stay consistent. */

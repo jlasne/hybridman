@@ -19,3 +19,28 @@
 .prog-weeks .li, .prog-links .li { min-height: 50px; padding: 5px 0; }
 .prog-weeks .li.is-past .tile-title, .prog-weeks .li.is-past .qty .num { color: var(--muted); }
 .prog-links { padding-top: 2px; padding-bottom: 2px; }
+/* Founder 2026-12-12: the day box and its session card sit on one center line, every card the same height */
+.pw-day { align-items: center; }
+.pw-sess { min-height: 56px; display: flex; align-items: center; }
+.pw-sess > .row { width: 100%; align-items: center; }
+.pw-sess > .row > svg:last-child { flex: none; color: var(--muted); }
+.pw-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 4px; font: 600 14px/1 var(--text); color: var(--cyan); }
+
+/* Plan, the macro view (founder 2026-12-12): one line of blocks, past checked, the current one lit, the date at the end */
+.mc-head { gap: 4px; }
+.mc-title { font-size: 34px; line-height: 1; }
+.mc-line { position: relative; display: flex; flex-direction: column; gap: 10px; padding-left: 22px; }
+.mc-line::before { content: ""; position: absolute; left: 7px; top: 14px; bottom: 14px; width: 2px; background: rgba(255,255,255,.1); border-radius: 1px; }
+.mc-blk { position: relative; }
+.mc-dot { position: absolute; left: -22px; top: 16px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); box-shadow: inset 0 0 0 2px rgba(255,255,255,.2); color: #000; }
+.mc-blk.past .mc-dot { background: var(--ink-2, #ccc); box-shadow: none; }
+.mc-blk.now .mc-dot { background: var(--cyan); box-shadow: 0 0 0 4px rgba(91,227,240,.18); }
+.mc-card { gap: 4px; padding: 12px 14px; }
+.mc-blk.now .mc-card { box-shadow: inset 0 0 0 1px var(--cyan); }
+.mc-blk.past .mc-card { opacity: .7; }
+.mc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mc-n { font: 700 11px/1 var(--text); letter-spacing: .06em; text-transform: uppercase; color: var(--cyan); }
+.mc-blk.past .mc-n { color: var(--muted); }
+.mc-d { font: 500 12px/1 var(--text); color: var(--muted); }
+.mc-done { font: 500 12px/1.3 var(--text); color: var(--muted); }
+.mc-anchor { display: inline-flex; align-items: center; gap: 6px; margin-top: 2px; font: 700 13px/1.2 var(--text); color: var(--ink); }

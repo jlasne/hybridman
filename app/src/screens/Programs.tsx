@@ -89,7 +89,7 @@ function Library({ onBack, onOpen }: { onBack: () => void; onOpen: (id: ProgramI
         </div>
         <button className="prg-build" onClick={() => onOpen(cur, true)}>
           <span className="ico-circle sm"><Icon n="pencil" s={18} /></span>
-          <span className="grow stack"><span className="tile-title">Build your own</span><span className="tile-sub">Start from your program. Pick days, sessions and moves.</span></span>
+          <span className="grow tile-title">Build your own</span>
           <Icon n="chevron" s={16} />
         </button>
       </div>

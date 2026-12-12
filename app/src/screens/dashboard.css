@@ -136,3 +136,6 @@
 .dash-weight .tile-title { white-space: nowrap; }
 .dash-weight .qty { --q: 30px; }
 .dash-weight svg { display: block; width: 100%; }
+/* Preview only: the demo history button */
+.dash .pg-demo{display:flex;align-items:center;gap:10px;width:100%;margin-bottom:12px;padding:14px 16px;border-radius:16px;background:rgba(224,251,172,.08);box-shadow:inset 0 0 0 1px rgba(224,251,172,.25);color:var(--lime);text-align:left}
+.dash .pg-demo b{flex:1;font-size:14px}

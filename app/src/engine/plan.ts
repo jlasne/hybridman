@@ -42,10 +42,14 @@ const pct = (rate: number) => Math.round((rate - 1) * 100)
  *  (Profile.block4, set once by store.tsx migrateBlocks), so no block is cut short. */
 export const BLOCK_LEN = 4
 const OLD_LEN = 5
-type BlockP = Pick<Profile, 'block4'>
+type BlockP = Pick<Profile, 'block4' | 'planFrom'>
 
 /** Where week w sits: n the 0-based block, k the 0-based week in it, len the block's length, start its first week. */
 export function blockPos(p: BlockP, w: number): { n: number; k: number; len: number; start: number } {
+  // A first session moved to a later week (founder 2026-12-12, "Start another day"): block 1 starts that week, so a
+  // 3-week delay keeps every block whole, its deload in week 4. The empty weeks before it read as week 1, never a deload.
+  const f = p.planFrom ?? 0
+  if (f > 0) { const r = w - f; if (r < 0) return { n: 0, k: 0, len: BLOCK_LEN, start: f }; const k = r % BLOCK_LEN; return { n: Math.floor(r / BLOCK_LEN), k, len: BLOCK_LEN, start: w - k } }
   const a = p.block4 ?? 0 // a new member (or a draft profile): 4-week blocks from week 0
   if (w < a) { const k = ((w % OLD_LEN) + OLD_LEN) % OLD_LEN; return { n: Math.floor(w / OLD_LEN), k, len: OLD_LEN, start: w - k } }
   const k = (((w - a) % BLOCK_LEN) + BLOCK_LEN) % BLOCK_LEN
@@ -54,7 +58,7 @@ export function blockPos(p: BlockP, w: number): { n: number; k: number; len: num
 export const blockWeek = (p: BlockP, w: number) => blockPos(p, w).k
 export const blockLen = (p: BlockP, w: number) => blockPos(p, w).len
 export const blockNum = (p: BlockP, w: number) => blockPos(p, w).n
-export const isDeload = (p: BlockP, w: number) => { const b = blockPos(p, w); return b.k === b.len - 1 }
+export const isDeload = (p: BlockP, w: number) => { if (w < (p.planFrom ?? 0)) return false; const b = blockPos(p, w); return b.k === b.len - 1 }
 /** The 0-based week the 4-week blocks start for a member whose profile predates them: the first week of her next
  *  5-week block (this week, when it is one). */
 export const block4From = (cur: number) => Math.ceil(Math.max(0, cur) / OLD_LEN) * OLD_LEN
@@ -948,10 +952,23 @@ export function firstPending(p: Profile, logs: Log[], today: string): boolean {
  *  of sign-up), else null. Later, a missed first session is a missed session like any other (reconcile). */
 export const firstRoll = (p: Profile, logs: Log[], today: string): string | null =>
   firstPending(p, logs, today) && firstIso(p)! < today && sinceSignup(p, today) <= FIRST_ROLL_DAYS ? today : null
-/** The profile patch that puts her first session on `to` (ISO). Back on the sign-up day clears the field. */
-export const firstMove = (p: Profile, to: string): Partial<Profile> => ({ firstOn: to === signupIso(p) ? undefined : to })
-/** The days "Not today" offers: tomorrow and the n - 1 days after it (ISO). */
-export const firstChoices = (today: string, n = 4): string[] => Array.from({ length: n }, (_, i) => iso(addDays(parseIso(today), i + 1)))
+/** The profile patch that puts her first session on `to` (ISO). Back on the sign-up day clears the fields. The plan
+ *  starts that week (planFrom): block 1, its build weeks and its deload all move with the first session, whatever
+ *  the delay. A goal change waiting for its week keeps its distance from the start. */
+export function firstMove(p: Profile, to: string): Partial<Profile> {
+  const back = to === signupIso(p)
+  const fw = back ? 0 : Math.max(0, weekIndexOf(p.startDate, parseIso(to)))
+  const was = p.planFrom ?? 0
+  return {
+    firstOn: back ? undefined : to,
+    planFrom: fw || undefined,
+    ...(p.retarget && fw !== was ? { retarget: { ...p.retarget, from: Math.max(fw, p.retarget.from + fw - was) } } : {}),
+  }
+}
+/** How far "Start another day" reaches: 8 weeks from today. */
+export const FIRST_MAX_DAYS = 56
+/** The days "Start another day" offers as chips: tomorrow and the n - 1 days after it (ISO). A date field reaches further. */
+export const firstChoices = (today: string, n = 14): string[] => Array.from({ length: n }, (_, i) => iso(addDays(parseIso(today), i + 1)))
 
 // ---------- Week ----------
 export function baseAssign(p: Profile, w = 1): Partial<Record<SessionId, number | null>> {
@@ -1133,7 +1150,7 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
       key: `${w}:${id}`, week: w, id, kind: m.kind, title, short: m.short, day, deload, setup: sSetup, notes,
       ...(hasEdit(p, ov, w, id) ? { edited: true as const } : {}),
       ...(paused.has(id) ? { away: 'off' as const } : aw ? { away: aw.kind } : {}),
-      durationMin, why: raceDrop[id] ?? (paused.has(id) ? pausedWhy(p, w) : day == null ? (w === 0 && !ov?.assign?.[id] ? 'Your first week starts mid-week: this one joins from Monday.' : 'Dropped this week to protect recovery.') : run?.walk != null ? `Run-walk on ${DAY_LONG[day]}: short runs with walking breaks build your running base without overloading legs that are new to it.` : (run?.stations ? (t: string) => t.replace(/^Intervals/, 'Run + stations') : (t: string) => t)(why(run && run.type !== 'intervals' && id === 'intervals' ? 'easy' : id, week, day))), exercises, run,
+      durationMin, why: raceDrop[id] ?? (paused.has(id) ? pausedWhy(p, w) : day == null ? (w === (p.planFrom ?? 0) && !ov?.assign?.[id] ? 'Your first week starts mid-week: this one joins from Monday.' : 'Dropped this week to protect recovery.') : run?.walk != null ? `Run-walk on ${DAY_LONG[day]}: short runs with walking breaks build your running base without overloading legs that are new to it.` : (run?.stations ? (t: string) => t.replace(/^Intervals/, 'Run + stations') : (t: string) => t)(why(run && run.type !== 'intervals' && id === 'intervals' ? 'easy' : id, week, day))), exercises, run,
     }
   }).sort((x, y) => (x.day ?? 9) - (y.day ?? 9) || (x.kind === y.kind ? 0 : (x.kind === 'run') === runFirst ? -1 : 1))
 }

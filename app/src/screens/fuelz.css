@@ -8,12 +8,18 @@
 .fz .ttl em{font:italic 400 1.05em/.8 var(--serif);text-transform:none;color:var(--lime)}
 .fz .fz-h3{font:800 28px/.95 var(--display);font-stretch:75%;text-transform:uppercase;margin:6px 0 14px}
 .fz .fz-h3 em{font:italic 400 1.05em var(--serif);text-transform:none;color:var(--lime)}
-/* The screen scrolls under the composer: room for it above the tab bar */
-.fz.fz-pad{padding-bottom:calc(var(--bottom) + var(--pill-lift) + var(--pill-h) + 190px)}
-/* The composer sits on the tab bar, inside .app (position fixed) */
-.fz.fz-eat{position:absolute;left:0;right:0;bottom:0;z-index:19;pointer-events:none}
-.fz.fz-eat .eat-in{pointer-events:auto;padding:22px var(--gut,16px) calc(var(--bottom) + var(--pill-lift) + var(--pill-h) + 14px);background:linear-gradient(180deg,rgba(12,13,14,0) 0,#0C0D0E 22px)}
-.fz.fz-eat .comp{box-shadow:inset 0 0 0 1px rgba(255,255,255,.1),0 -6px 24px rgba(0,0,0,.35)}
+/* Room above the tab bar */
+.fz.fz-pad{padding-bottom:calc(var(--bottom) + var(--pill-lift) + var(--pill-h) + 24px)}
+/* The composer leads the food section (founder, Dec 12): inline, the parsed lines open under the input */
+.fz .fz-eat{margin-bottom:12px}
+.fz .fz-eat .eat-in{display:flex;flex-direction:column}
+.fz .fz-eat .parse{order:2}
+.fz .fz-eat .parse.open{margin-top:10px}
+/* The weight card once the weigh-in is in: the title and the pace, a tap opens the rest */
+.fz .vd-mini .vd-open{display:block;width:100%;text-align:left}
+.fz .vd-mini .vd-t{display:block;font-size:24px;margin:4px 0 0}
+.fz .vd-mini .pace{margin:12px 0 2px}
+.fz .vd-mini .wrow{margin-bottom:8px}
 .fz .bar{display:block}
 /* App-wide .qty and .num are big stat numbers: here they are small steppers */
 .fz .qty{font-size:13px;white-space:nowrap}

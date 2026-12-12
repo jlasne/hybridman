@@ -1072,3 +1072,11 @@ button.tile:active { scale: .98; background-color: var(--card-2); transition: sc
 .sp-tag { font: 700 10.5px/1 var(--text); letter-spacing: .04em; text-transform: uppercase; color: var(--cyan); }
 .sp-tag.dn { color: var(--red); }
 .sp-tag.bl { color: var(--blue-ink, var(--blue)); }
+
+/* Library filter: a funnel at the right of the search bar, lit with a count when filters are on (v1.10) */
+.ex-filter { flex: none; position: relative; display: grid; place-items: center; width: 36px; height: 36px; margin-right: -8px; border: 0; border-radius: 10px; background: none; color: var(--muted); }
+.ex-filter.on { color: var(--cyan); }
+.ex-filter b { position: absolute; top: 2px; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--cyan); color: #000; font: 800 10px/16px var(--text); }
+.ex-fsheet .ex-fbtns { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.ex-fsheet .ex-fbtns > .btn { width: auto; min-width: 0; }
+.ex-fsheet .ex-fbtns > .btn:only-child { grid-column: 1 / -1; }
