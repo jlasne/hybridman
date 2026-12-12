@@ -22,6 +22,9 @@ const Reception = registerPlugin<ReceptionPlugin>('Reception')
 
 /** The chat exists in the phone app only. */
 export const supportAvailable = Capacitor.getPlatform() === 'android' || Capacitor.getPlatform() === 'ios'
+/** The web preview (VITE_DEMO=1) shows the chat button too, so the founder sees the Today header as members do.
+ *  There it opens a note: the Reception SDK is native only (reception.sh/llms.txt). */
+export const supportDemo = !supportAvailable && import.meta.env.VITE_DEMO === '1'
 
 export function openSupport() {
   if (supportAvailable) Reception.openChat().catch(() => {})

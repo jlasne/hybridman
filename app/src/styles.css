@@ -1046,3 +1046,5 @@ button.tile:active { scale: .98; background-color: var(--card-2); transition: sc
   html.demo-phone, html.demo-phone body { background: #050506; }
   html.demo-phone .app { left: 50%; right: auto; width: 430px; transform: translateX(-50%); box-shadow: 0 0 0 1px rgba(255, 255, 255, .06); }
 }
+/* a unit outside Profile: plain text, the member set it in Profile (founder 2026-12-12) */
+.uchip-static { flex: none; font: 600 12px/1 var(--text); color: var(--muted); }

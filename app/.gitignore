@@ -33,3 +33,4 @@ dist-ssr
 *.jks
 *.keystore
 keystore.properties
+.test-out-block

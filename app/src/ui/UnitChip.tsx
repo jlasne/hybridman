@@ -26,6 +26,9 @@ export function useUnits() {
 export function UnitChip<K extends UnitDim>({ dim, value, onPick, onSwitch, className = '' }: { dim: K; value?: AllUnits[K]; onPick?: (v: AllUnits[K]) => void; onSwitch?: (v: AllUnits[K]) => void; className?: string }) {
   const { un, setUnit } = useUnits()
   const cur = value ?? un[dim]
+  // Founder 2026-12-12: the member picks her units once, in Profile > Units (and onboarding, which passes onPick).
+  // Everywhere else the unit is a plain label: a second switch next to a number was a duplicate.
+  if (!onPick) return <span className={`u uchip-static ${className}`}>{unitText(cur)}</span>
   const pick = (v: AllUnits[K]) => {
     if (v === cur) return
     haptic.pick()

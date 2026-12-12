@@ -4,16 +4,12 @@
 // guide, the day done, or the rest day with the next session. Profile sits behind the avatar, Support beside it.
 import { useEffect, useMemo, useState } from 'react'
 import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
-import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDate, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
+import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
 import { awayOn, isOff } from '../engine/away'
 import { blockWeek, deloadWeek, firstChoices, firstMove, firstPending, firstRoll, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
 import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import { countdown, pendingRace } from '../engine/target'
-import { fuelTarget, weighDayOf } from '../engine/fuel'
-import { foodGate, journalOn, journalPaused } from '../engine/food'
-import { weighedToday } from '../engine/weight'
-import Food from './Food'
-import Weight from './Weight'
+import { blockStory, type BlockStory } from '../engine/blockStory'
 import { firstSession, guideCount, guideSteps, upcomingSessions } from '../engine/guide'
 import { byId } from '../data/exercises'
 import type { Log, PlannedSession, RaceKind } from '../engine/types'
@@ -23,7 +19,7 @@ import { SessionPreview } from './SessionPreview'
 import { HowItWorks } from './Plan'
 import { askReminderPermission, daysSince, DEFAULT_REMINDERS, native, notifPermission, saveBackup } from '../native'
 import { weekReview } from '../engine/review'
-import { openSupport, supportAvailable, useSupportUnread } from '../support'
+import { openSupport, supportAvailable, supportDemo, useSupportUnread } from '../support'
 import { track } from '../analytics'
 import { WeekReviewCard } from '../ui/WeekReviewCard'
 import { distNum, distUnitOf, unitsNoteText, unitsOf, UNITS_NOTE } from '../engine/units'
@@ -40,7 +36,6 @@ const raceIcon = (k: RaceKind): IconName => (RACE_FAMILY[k] === 'hybrid' ? 'flag
 /** "12 weeks", "9 days", "1 day": weeks from 14 days out, as the Dashboard counts them. */
 const away = (days: number, weeks: number) => (days >= 14 ? `${weeks} weeks` : `${days} day${days === 1 ? '' : 's'}`)
 /** "2,650": en-US grouping, as the fuel card. */
-const fmtN = (n: number) => n.toLocaleString('en-US')
 
 export default function Today({ onStart, onProfile, onUnits, onDashboard }: { onStart: (s: PlannedSession, resume?: boolean) => void; onProfile: () => void; onUnits?: () => void; onDashboard?: (card: DashCard) => void }) {
   const { s, d } = useStore()
@@ -53,6 +48,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   // "Not today" on her first session (v1.8 beta 5): the day picked in the sheet, null when the sheet is closed
   const [later, setLater] = useState<string | null>(null)
   const [progOpen, setProgOpen] = useState<'program' | 'rules' | null>(null)
+  const [demoChat, setDemoChat] = useState(false)
   const [noteOpen, setNoteOpen] = useState<'adjusted' | 'physio' | 'review' | 'remind' | null>(null)
   // Coach messages on, but Android reset the permission to "ask" (an app unused for months): the prompt comes back
   const [perm, setPerm] = useState<string | null>(null)
@@ -117,8 +113,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   const hour = new Date().getHours()
   const greet = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
   const prog = useMemo(() => program(p, w, s.logs), [p, w, s.logs])
-  const weekCount = plan.filter((x) => x.day != null).length
-  const weekDone = plan.filter((x) => doneKeys.has(x.key)).length
+  const story = useMemo(() => (progOpen ? blockStory(p, w, s.logs) : null), [progOpen, p, w, s.logs])
   // The program line: a goal change waiting for Monday, then a ramp week, then the block week (engine/retarget.ts)
   const rt = p.retarget
   const ramp = useMemo(() => rampNow(p, w, s.logs), [p, w, s.logs]) // only when the ramp trims this week
@@ -132,20 +127,8 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   const cdRow = cd && cd.days >= 0
     ? cd.anchor.kind === 'race'
       ? { icon: raceIcon(cd.anchor.race), t: cd.days === 0 ? `${cd.anchor.label} today` : `${cd.anchor.label} in ${away(cd.days, cd.weeks)}`, s: fmtShort(cd.anchor.date) }
-      : { icon: 'target' as IconName, t: `${cd.anchor.label}: ${away(cd.days, cd.weeks)} left`, s: `by ${fmtShort(cd.anchor.date)}` }
+      : null // founder 2026-12-12: a target's "20 weeks left" said nothing, only a competition counts down here
     : pend ? { icon: raceIcon(pend), t: `Add your ${RACE_LABEL[pend]} date`, s: '' } : null
-  // The daily fuel (engine/fuel.ts): only a plain number. Hidden when she hides it, or a safety rule holds the target.
-  const fu = useMemo(() => fuelTarget(s, todayIso), [s.profile, s.logs, s.nutrition, todayIso]) // eslint-disable-line react-hooks/exhaustive-deps
-  const ft = fu?.target
-  const fuelRow = ft && !ft.excluded && !ft.kcalHidden && ft.kcal != null && ft.proteinG != null ? { kcal: ft.kcal, g: ft.proteinG } : null
-  // Cyan shortcuts on the fuel line (reviews U5, U6): "+ Food" while the journal runs, "Weigh in" on her weigh-in day only.
-  // Same safety gate as the Dashboard rows (engine/food.ts foodGate). Never lime.
-  const [food, setFood] = useState(false)
-  const [weigh, setWeigh] = useState(false)
-  const nu = s.nutrition
-  const gateOk = !!fuelRow && foodGate(s, todayIso) === 'ok'
-  const foodLink = gateOk && journalOn(nu) && !journalPaused(nu, todayIso)
-  const weighLink = gateOk && nu?.log === true && weighDayOf(nu) === tIdx && !weighedToday(s, todayIso)
 
   // Light prompts, one at a time: reminders after the first session, a backup once a month
   const resetKey = `remind-reset:${todayIso.slice(0, 7)}`
@@ -195,12 +178,11 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
     <div className="screen today">
       <div className="top">
         <div className="stack">
-          <span className="td-date">{fmtDate(todayLocal())}</span>
           <span className="display td-greet">{greet}{p.name ? `, ${p.name}` : ''}</span>
         </div>
         <div className="row gap-8">
-          {supportAvailable && (
-            <button className="me-btn has-badge" onClick={() => { haptic.tap(); track('support_opened', { from: 'today' }); openSupport() }} aria-label={unread > 0 ? `Support, ${unread} unread` : 'Support'}>
+          {(supportAvailable || supportDemo) && (
+            <button className="me-btn has-badge" onClick={() => { haptic.tap(); if (supportDemo) { setDemoChat(true); return } track('support_opened', { from: 'today' }); openSupport() }} aria-label={unread > 0 ? `Support, ${unread} unread` : 'Support'}>
               <Icon n="chat" s={20} />
               {unread > 0 && <span className="badge">{unread}</span>}
             </button>
@@ -212,13 +194,12 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
       <div className="td-body stagger">
         <div className="tile td-week">
           <button className="td-prog" onClick={() => { haptic.tap(); setProgOpen('program') }}
-            aria-label={`${prog.name}, ${progSub}. What this program does`}>
+            aria-label={`${prog.name}, ${progSub}. What this block is for`}>
             <span className="grow stack">
               <span className="tile-title">{prog.name}</span>
               <span className="tile-sub">{progSub}</span>
             </span>
-            <Qty v={`${weekDone}/${weekCount}`} u="this week" size="s" />
-            <Icon n="chevron" s={16} />
+            <span className="td-info" aria-hidden><Icon n="info" s={18} /></span>
           </button>
           <div className="week-strip">
             {strip.map(({ o, k, x }) => {
@@ -242,19 +223,6 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
               {cdRow.s && <span className="s">{cdRow.s}</span>}
               <Icon n="chevron" s={14} />
             </button>
-          )}
-          {fuelRow && (
-            <div className="td-fact td-fuel">
-              <button className="td-fuel-main" onClick={() => dash('fuel')} aria-label={`Eat about ${fmtN(fuelRow.kcal)} kcal and ${fuelRow.g} g of protein today. Open the Dashboard`}>
-                <Icon n="protein" s={16} />
-                {foodLink && weighLink
-                  ? <span className="grow t"><b>{fmtN(fuelRow.kcal)}</b> kcal · <b>{fuelRow.g}</b> g</span>
-                  : <span className="grow t">Eat about <b>{fmtN(fuelRow.kcal)}</b> kcal · <b>{fuelRow.g}</b> g protein</span>}
-                {!foodLink && !weighLink && <Icon n="chevron" s={14} />}
-              </button>
-              {weighLink && <button className="td-link" onClick={() => { haptic.tap(); setWeigh(true) }}>Weigh in</button>}
-              {foodLink && <button className="td-link" onClick={() => { haptic.tap(); setFood(true) }}>+ Food</button>}
-            </div>
           )}
         </div>
 
@@ -399,13 +367,17 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
 
       <Sheet open={!!progOpen} onClose={() => setProgOpen(null)}>
         {progOpen === 'rules' ? <HowItWorks /> : (
-          <div className="stack gap-12">
-            <span className="eyebrow">Your program · week {bw + 1} of {bl}</span>
-            <h3 className="display d-m">{prog.name}</h3>
-            <p className="lead">{prog.line}</p>
-            <button className="btn ghost" style={{ alignSelf: 'flex-start', width: 'auto', padding: 0 }} onClick={() => { haptic.tap(); setProgOpen('rules') }}>How your plan works</button>
-          </div>
+          <BlockStorySheet st={story} onRules={() => { haptic.tap(); setProgOpen('rules') }} />
         )}
+      </Sheet>
+
+      <Sheet open={demoChat} onClose={() => setDemoChat(false)}>
+        <div className="stack gap-12">
+          <span className="eyebrow">Support chat</span>
+          <h3 className="display d-m">Chat with the coach team</h3>
+          <p className="muted small">In the phone app, this button opens the support chat. The web preview has no chat.</p>
+          <button className="btn soft" onClick={() => setDemoChat(false)}>Got it</button>
+        </div>
       </Sheet>
 
       <Sheet open={cantTrain} onClose={() => setCantTrain(false)}>
@@ -437,8 +409,6 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
           </div>
         )}
       </Sheet>
-      {food && <Food onClose={() => setFood(false)} />}
-      {weigh && <Weight focus onClose={() => setWeigh(false)} />}
     </div>
   )
 }
@@ -510,5 +480,51 @@ function NextRow({ x, label, onOpen }: { x: PlannedSession; label: string; onOpe
       </span>
       <Icon n="chevron" s={16} />
     </button>
+  )
+}
+
+/** The coach explains the block: what it is for, what should go up, what holds, and each week in numbers (engine/blockStory.ts). */
+function BlockStorySheet({ st, onRules }: { st: BlockStory | null; onRules: () => void }) {
+  if (!st) return null
+  return (
+    <div className="stack gap-16 bs">
+      <div className="stack gap-8">
+        <span className="eyebrow">{st.kicker}</span>
+        <h3 className="display d-m">{st.title}</h3>
+        <p className="lead">{st.goal}</p>
+        <p className="muted small">{st.how}</p>
+      </div>
+      {st.grow.length > 0 && (
+        <div className="stack gap-6">
+          <span className="eyebrow">What goes up</span>
+          {st.grow.map((g) => <span key={g} className="bs-pt"><Icon n="spark" s={14} />{g}</span>)}
+        </div>
+      )}
+      {st.hold && (
+        <div className="stack gap-6">
+          <span className="eyebrow">What holds</span>
+          <span className="bs-pt hold"><Icon n="clock" s={14} />{st.hold}</span>
+        </div>
+      )}
+      <div className="stack gap-6">
+        <span className="eyebrow">Week by week</span>
+        <div className="bs-weeks">
+          {st.weeks.map((x) => (
+            <div key={x.w} className={`bs-wk ${x.now ? 'now' : ''} ${x.easy ? 'easy' : ''}`}>
+              <div className="bs-h"><span className="t">Week {x.n}{x.now ? ' · now' : ''}</span><span className="tag">{x.tag}</span></div>
+              <span className="s">{x.line}</span>
+              {(x.lift || x.run) && (
+                <span className="bs-n">
+                  {x.lift && <span><Icon n="dumbbell" s={12} />{x.lift}</span>}
+                  {x.run && <span><Icon n="run" s={12} />{x.run}</span>}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+      {st.next && <p className="muted small">{st.next}</p>}
+      <button className="btn ghost" style={{ alignSelf: 'flex-start', width: 'auto', padding: 0 }} onClick={onRules}>How your plan works</button>
+    </div>
   )
 }
