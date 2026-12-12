@@ -18,7 +18,7 @@ import { distUnitOf, fmtPaceU, loadUnitOf } from '../engine/units'
 import { buildDemo, currentWeek, DEMO_WEEKS, useStore } from '../store'
 import { useScreen } from '../analytics'
 import Performance from './Performance'
-import { WeekReviewCard } from '../ui/WeekReviewCard'
+import { WeekReviews } from '../ui/WeekReviews'
 import { AddMetric, LogResult, PendingRace, RaceDateSheet, RaceTile } from './ProgressParts'
 import './fuelz.css'
 
@@ -65,6 +65,9 @@ export default function Progress() {
   const setPriority = (k: Priority) => { d({ t: 'patch', p: { priority: k } }); haptic.win(); setToast('✓ Plan updated') }
 
   return (
+    <>
+    {/* The explorer is a full screen of its own: outside .fz, whose Fuel styles would restyle its rows and chips */}
+    {perf && <Performance onClose={() => setPerf(false)} />}
     <div className="screen dash fz ph-no-capture">
       <div className="top">
         <h1 className="ttl">Progress <em>week {blockWeek(p, cw) + 1}/{blockLen(p, cw)}</em></h1>
@@ -94,7 +97,6 @@ export default function Progress() {
         </div>
       )}
 
-      {perf && <Performance onClose={() => setPerf(false)} />}
       <Sheet open={sheet === 'edit'} onClose={() => setSheet(null)} name="sheet_goals_edit">
         {sheet === 'edit' && <div className="fz"><EditGoals metrics={metrics} views={views} fv={fv} onSave={setMetrics} onMore={() => setSheet('add')} onDone={() => setSheet(null)} /></div>}
       </Sheet>
@@ -106,11 +108,7 @@ export default function Progress() {
       </Sheet>
       <Sheet open={sheet === 'guide'} onClose={() => setSheet(null)} name="sheet_progress_guide">{sheet === 'guide' && <div className="fz"><Guide /></div>}</Sheet>
       <Sheet open={sheet === 'rev'} onClose={() => setSheet(null)}>
-        <div className="stack gap-12">
-          <span className="eyebrow">Diogo’s method, your numbers</span>
-          <h3 className="display d-m">Your weekly reviews</h3>
-          <div className="stack gap-12" style={{ maxHeight: '60vh', overflowY: 'auto' }}>{reviews.map((r) => <WeekReviewCard key={r.week} r={r} compact />)}</div>
-        </div>
+        <WeekReviews reviews={reviews} />
       </Sheet>
       <Sheet open={!!logFor} onClose={() => setLogFor(null)}>
         {logFor && <LogResult m={logFor} onSave={(v, updatePaces) => {
@@ -125,6 +123,7 @@ export default function Progress() {
       </Sheet>
       {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
     </div>
+    </>
   )
 }
 
@@ -168,6 +167,7 @@ function GoalRow({ g, fv, fd, open, onOpen, focused, onTrain, onLog, inter }: { 
   }
   const pct = Math.max(3, Math.min(97, g.progress * 100))
   const early = g.blocks.length <= 1
+  const why = whyOf(g, fv, inter)
   const eta = g.reached ? <b>Goal reached 🎉</b>
     : g.stuck ? <span className="lo">Flat for {g.flatWeeks} weeks · see why</span>
     : <><b>{fd(m, g.gainBlock)}</b> {early ? 'so far' : 'this block'}{g.eta ? <> · goal around <b>{fmtD(g.eta)}</b></> : null}</>
@@ -181,7 +181,7 @@ function GoalRow({ g, fv, fd, open, onOpen, focused, onTrain, onLog, inter }: { 
       </button>
       <div className={`pg-d${open ? ' open' : ''}`}><div>
         {open && <Chart g={g} fv={fv} fd={fd} />}
-        <div className="why">{whyOf(g, fv, inter)}</div>
+        {why && <div className="why">{why}</div>}
         {g.stuck && !inter && (focused
           ? <div className="do" style={{ marginTop: 8 }}><span className="do-i">✓</span><div><b>Trained more in your plan</b><span>More sets on it each week until it moves again.</span></div></div>
           : <div className="do do-warn"><span className="do-i">→</span><div><b>Train it more</b><span>More sets on it each week. Your plan does the rest.</span></div><button className="btn1" onClick={onTrain}>Add</button></div>)}
@@ -191,14 +191,13 @@ function GoalRow({ g, fv, fd, open, onOpen, focused, onTrain, onLog, inter }: { 
   )
 }
 
-function whyOf(g: GoalView, fv: Fmt, inter: boolean): string {
+/** A line only when it says something to act on: the 48 h clash, a plateau, a goal reached. How a value is computed stays out. */
+function whyOf(g: GoalView, fv: Fmt, inter: boolean): string | null {
   const m = g.m
   if (inter) return 'Your sets feel harder when a hard run came less than 48 h before. See Running and strength below.'
   if (g.stuck) return `Your best is ${fv(m, g.v)}, set ${g.flatWeeks} weeks ago. Your recent sessions have not beaten it.`
   if (g.reached) return 'Goal reached. Tap Edit to set the next one.'
-  if (m.kind === 'race') return `From your race results and your runs of ${Math.max(3, (m.distanceKm ?? 6) / 2)} km or more, scaled to ${m.distanceKm} km.`
-  if (m.kind === 'lift') return `Estimated from your hard sets: the load${m.exId && /pull-up|dip/.test(m.exId) ? ' with your body weight' : ''} and the reps you did.`
-  return 'From the results you logged.'
+  return null
 }
 
 /** The weekly values, one shaded column per block, the goal line, and what each block brought. */

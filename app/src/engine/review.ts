@@ -1,6 +1,6 @@
 // Weekly review: the few points that matter about a finished week, and whether the member is on track.
 // Computed from the logs, so the history of past reviews always exists without being stored.
-import { program, weekPlan, weekFocus } from './plan'
+import { BLOCK_LEN, blockKind, isDeload, program, weekPlan, weekFocus } from './plan'
 import { better, defaultMetrics, fmtDelta, series } from './metrics'
 import { distUnitOf, loadUnitOf } from './units'
 import { dateOf, iso } from './dates'
@@ -20,9 +20,7 @@ export interface WeekReview {
 }
 
 export const VERDICT_LABEL: Record<Verdict, string> = { on: 'On track', close: 'Almost there', off: 'Restart gently' }
-
 /** Last value of a series up to a date (inclusive). */
-const valueAt = (pts: { date: string; value: number }[], d: string) => [...pts].reverse().find((x) => x.date <= d)?.value
 
 export function weekReview(s: AppState, w: number): WeekReview | null {
   const p = s.profile
@@ -43,18 +41,21 @@ export function weekReview(s: AppState, w: number): WeekReview | null {
         ? 'No session logged. This week restarts at your level, no catch-up needed.'
         : `${done} of ${planned} sessions done. This week restarts at your level, no catch-up needed.`
 
-  // Wins: metrics that improved over the week, starred first, 2 at most
-  const end = iso(dateOf(p.startDate, w, 6))
-  const before = iso(dateOf(p.startDate, w - 1, 6))
+  // Wins (founder rule, Dec 12): a week is compared with the SAME week of her last block of the SAME kind (volume with
+  // volume, week 1 with week 1), on the estimated max, so loads and reps compare fairly. With no such block yet, the week
+  // before in the same block. Deload weeks are never compared, either side. Starred first, 2 at most.
+  const ref = compareWeek(p, w)
   const all: TrackedMetric[] = s.metrics ?? defaultMetrics(p)
   const focusIds = (p.focus ?? []).map((f) => f.metricId)
-  const wins = all.flatMap((m) => {
+  const wins = ref == null ? [] : all.flatMap((m) => {
     const pts = series(m, s, all)
-    const now = pts.filter((x) => x.date > before && x.date <= end)
-    if (!now.length) return []
-    const prev = valueAt(pts, before)
-    if (prev == null) return []
-    const bestNow = better(m) === 'up' ? Math.max(...now.map((x) => x.value)) : Math.min(...now.map((x) => x.value))
+    const bestIn = (x: number) => {
+      const a = iso(dateOf(p.startDate, x, 0)), b = iso(dateOf(p.startDate, x, 6))
+      const v = pts.filter((pt) => pt.date >= a && pt.date <= b).map((pt) => pt.value)
+      return v.length ? (better(m) === 'up' ? Math.max(...v) : Math.min(...v)) : null
+    }
+    const bestNow = bestIn(w), prev = bestIn(ref)
+    if (bestNow == null || prev == null) return []
     const delta = bestNow - prev
     const good = better(m) === 'up' ? delta > 0 : delta < 0
     if (!good) return []
@@ -68,6 +69,16 @@ export function weekReview(s: AppState, w: number): WeekReview | null {
 }
 
 /** Every finished week, newest first. */
+/** The week a review compares with: the same week of the last block of the same kind, else the week before in the same
+ *  block; null for a deload week or the first week with nothing like it before. */
+export function compareWeek(p: NonNullable<AppState['profile']>, w: number): number | null {
+  if (isDeload(p, w)) return null
+  const from = p.planFrom ?? 0
+  for (let c = w - BLOCK_LEN; c >= from; c -= BLOCK_LEN) if (blockKind(p, c) === blockKind(p, w) && !isDeload(p, c)) return c
+  const prev = w - 1
+  return prev >= from && !isDeload(p, prev) && blockKind(p, prev) === blockKind(p, w) ? prev : null
+}
+
 export function pastReviews(s: AppState, current: number): WeekReview[] {
   const out: WeekReview[] = []
   for (let w = current - 1; w >= 0; w--) {

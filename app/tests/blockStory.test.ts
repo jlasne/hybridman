@@ -2,6 +2,7 @@
 // Run: npm run test:block
 import { blockStory } from '../src/engine/blockStory'
 import type { Profile } from '../src/engine/types'
+import { compareWeek } from '../src/engine/review'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { if (cond) pass++; else fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -51,5 +52,16 @@ const s = (name: string, p: Profile, w: number) => { const x = blockStory(p, w, 
   const x = s('early deload', { ...base, deloads: [{ w: 1, why: 'tired', at: '2026-09-15' }] } as unknown as Profile, 1)
   ok('an early deload says why', x.weeks[1].easy && /Brought forward/.test(x.weeks[1].line), x.weeks[1])
 }
+// Weekly review comparisons (founder rule, Dec 12): same week of the last block of the same kind, never a deload
+{
+  const p = base // intermediate: volume (weeks 0-3), strength (4-7), volume (8-11); deloads 3, 7, 11
+  ok('review: week 9 (volume, week 2) compares with week 1 (volume, week 2)', compareWeek(p, 9) === 1, compareWeek(p, 9))
+  ok('review: week 12 (strength, week 1) compares with week 4', compareWeek(p, 12) === 4, compareWeek(p, 12))
+  ok('review: a deload week compares with nothing', compareWeek(p, 3) === null && compareWeek(p, 7) === null)
+  ok('review: first strength block, week 2 compares with week 1 of the same block', compareWeek(p, 5) === 4, compareWeek(p, 5))
+  ok('review: first week of the first strength block has nothing like it', compareWeek(p, 4) === null, compareWeek(p, 4))
+  ok('review: never a deload on the other side', [1, 2, 5, 6, 9, 10, 12].every((w) => { const c = compareWeek(p, w); return c == null || ![3, 7, 11].includes(c) }))
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exit(1)
