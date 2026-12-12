@@ -5,7 +5,7 @@ date: "2026-12-10"
 category: "Gear"
 cover: "/covers/hyrox-shoes.jpg"
 level: "Beginner"
-updated: "2026-12-10"
+updated: "2026-12-12"
 reviewedBy: null
 format: "answer"
 keywords: ["hyrox shoes", "shoes for hyrox", "hybrid training shoes", "hyrox shoe rules", "shoes for sled push"]
@@ -18,7 +18,7 @@ faq:
   - q: "Can I wear running shoes for HYROX?"
     a: "Yes. You run 8 x 1 km, the biggest part of the race. In an 11-athlete study, running took 51.2 of 86.2 minutes. Check that the sole grips on the sled push."
   - q: "Can I take my shoes off in HYROX?"
-    a: "Only at wall balls. The official rulebook requires closed-toe shoes at all times, except at the wall ball station. You leave them under the rig and carry them to the finish."
+    a: "Only at wall balls, the 8th and last station. The official rulebook requires closed-toe shoes at all times, except at the wall ball station. You leave them under the rig and carry them to the finish."
   - q: "Should I wear carbon-plated super shoes for HYROX?"
     a: "We found no study that tested them in a HYROX race. In a 2018 lab study, a plated prototype cut the energy cost of running by about 4%. That was pure running at 14 to 18 km/h, funded by the shoemaker."
   - q: "Can I use chalk or gloves in HYROX?"
