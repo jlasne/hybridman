@@ -986,6 +986,12 @@ import { addedStart, addedMax as addedMaxOf, bodyKg } from '../src/engine/progre
   ok('postpone 3 days: no 2 leg sessions on back-to-back days', !w3.some((x) => (x.id === 'lower' || x.id === 'lower_b') && w3.some((y) => y !== x && (y.id === 'lower' || y.id === 'lower_b' || y.id === 'intervals' || y.id === 'long') && Math.abs(y.day! - x.day!) === 1)), w3.map((x) => [x.id, x.day]))
   // No double session on any choice
   ok('no double session for any "Not today" choice', firstChoices('2026-12-08').every((c) => { const q = { ...tue, ...firstMove(tue, c) }; return [0, 1].every((w) => unique(daysOf(on(q, w)))) }))
+  // Across the week edge: a Sunday sign-up whose next Monday is leg day gets no leg session on the Sunday (founder, Dec 13)
+  const sunUp: Profile = { ...tue, firstDay: 6, days: [6, 0, 1, 3, 5] }
+  const sunS = on(sunUp, 0).find((x) => x.day === 6), monS = on(sunUp, 1).find((x) => x.day === 0)
+  const legsId = (id?: string) => !!id && ['lower', 'lower_b', 'full_a', 'full_b'].includes(id)
+  ok('Sunday sign-up: a session on the sign-up day', !!sunS, on(sunUp, 0).map((x) => [x.id, x.day]))
+  ok('Sunday sign-up: never legs on Sunday then legs on Monday', !(legsId(sunS?.id) && legsId(monS?.id)), [sunS?.id, monS?.id])
   // Across the week edge: a Sunday sign-up moved to Monday
   const sun: Profile = { ...tue, firstDay: 6 }
   const sm: Profile = { ...sun, ...firstMove(sun, '2026-12-14') }

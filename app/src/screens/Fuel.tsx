@@ -575,10 +575,11 @@ function GoalSheet({ lb, onSave }: { lb: boolean; onSave: (goalKg: number | null
     if (gd.type === 'gain') v = Math.max(v, Math.ceil((now + 0.5) * 2) / 2)
     haptic.pick(); setGd({ ...gd, to: v })
   }
+  const GD_LABEL = { lose: 'Lose fat', keep: 'Maintain', gain: 'Build muscle' } as const
   return (
     <div className="fz">
       <h3 className="fz-h3">Your <em>goal</em></h3>
-      <div className="gseg">{(['lose', 'keep', 'gain'] as const).map((t) => <button key={t} className={gd.type === t ? 'on' : ''} onClick={() => setGd({ type: t, to: def(t) })}>{t[0].toUpperCase() + t.slice(1)}</button>)}</div>
+      <div className="gseg">{(['lose', 'keep', 'gain'] as const).map((t) => <button key={t} className={gd.type === t ? 'on' : ''} onClick={() => setGd({ type: t, to: def(t) })}>{GD_LABEL[t]}</button>)}</div>
       {gd.type !== 'keep' && <div className="wi"><button aria-label="Less" onClick={() => stepG(-0.5)}>−</button><b className="num">{(gd.to * k).toFixed(1)}<small> {U}</small></b><button aria-label="More" onClick={() => stepG(0.5)}>+</button></div>}
       <p className="g-prev">{gd.type === 'keep' ? <>We keep you within <b>1 {U}</b> of {(now * k).toFixed(1)} {U}.</> : <>At the right pace: <b>{weeksTxt(left / right)}</b>, around {dayIn(left / right)}.<br />{gd.type === 'lose' ? 'Mostly fat, muscle kept.' : 'Mostly muscle, little fat.'}</>}</p>
       <button className="full" onClick={() => onSave(gd.type === 'keep' ? null : Math.round(gd.to * 10) / 10)}>Save</button>

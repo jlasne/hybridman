@@ -984,7 +984,19 @@ export function baseAssign(p: Profile, w = 1): Partial<Record<SessionId, number 
     const later = p.days.filter((d) => d > fd)
     const days = [fd, ...later].slice(0, ids.length)
     // A short first week tries both sides gently: easy run before intervals, before the app knows your pace
-    const keep = [...ids].sort((a, b) => FIRST_WEEK.indexOf(a) - FIRST_WEEK.indexOf(b)).slice(0, days.length)
+    const order = [...ids].sort((a, b) => FIRST_WEEK.indexOf(a) - FIRST_WEEK.indexOf(b))
+    let keep = order.slice(0, days.length)
+    // Across the week edge: a Sunday session meets next week's Monday one. Same recovery rules as inside a week (never
+    // legs 2 days in a row, no hard run the day after legs...): when the first pick clashes, the next session in the
+    // first-week order that fits takes its place.
+    const nextMon = days.includes(6) ? (Object.entries(baseAssign(p, w + 1)) as [SessionId, number | null][]).find(([, d]) => d === 0)?.[0] ?? null : null
+    const edge = (k: SessionId[]) => { const o = assign(k, days); const sun = k.find((id) => o[id] === 6); return sun != null && nextMon != null ? pairPenalty(sun, nextMon) : 0 }
+    if (nextMon && edge(keep) >= 5) {
+      // Swap one pick for a later one, the least important pick first; with no clean fit, the mildest pairing
+      const rest = order.slice(days.length)
+      const alt = keep.map((_, i) => keep.length - 1 - i).flatMap((i) => rest.map((x) => keep.map((y, j) => (j === i ? x : y))))
+      keep = [keep, ...alt].reduce((b, k) => (edge(k) < edge(b) ? k : b), keep)
+    }
     const out: Partial<Record<SessionId, number | null>> = assign(keep, days)
     for (const id of ids) if (!keep.includes(id)) out[id] = null
     return out

@@ -151,7 +151,7 @@ export default function Profile() {
           <GoalRow icon="target" t="Target" v={tg ? `${TARGET_LABEL[tg.kind]} · by ${fmtDay(tg.date)}` : 'None'} onOpen={() => openGoal('target')} />
           {!noGoalAge && !noGoal && (
             <GoalRow icon="goalweight" t="Body goal"
-              v={!p.body ? 'Add your body numbers' : dir === 'keep' ? 'Keep my weight' : `${dir === 'lose' ? 'Lose' : 'Gain'} weight · ${lb ? `${kgToLb(p.body.goalKg!)} lb` : `${+p.body.goalKg!.toFixed(1)} kg`}`}
+              v={!p.body ? 'Add your body numbers' : dir === 'keep' ? 'Maintain my weight' : `${dir === 'lose' ? 'Lose fat' : 'Build muscle'} · ${lb ? `${kgToLb(p.body.goalKg!)} lb` : `${+p.body.goalKg!.toFixed(1)} kg`}`}
               onOpen={() => openGoal('body')} />
           )}
         </div>

@@ -333,17 +333,16 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       const tK = raceKind === 'none' ? tKind : null
       const hint: GoalDir | null = tK === 'fat' ? 'lose' : tK === 'muscle' ? 'gain' : null
       body_ = (
-      <Frame {...common} title={<>Your weight <em>goal</em>?</>}>
+      <Frame {...common} title={<>Your body <em>goal</em>?</>}>
         <Answers picked={picked} value={goalDir ?? hint} onPick={(x) => choose(x, () => {
           if (x !== goalDir) setGoalKg(null)
           setGoalDir(x)
           if ((tK === 'fat' && x === 'gain') || (tK === 'muscle' && x === 'lose')) { setDropT(tK); setTKind(null); setTWeeks(null) } else setDropT(null)
         })} items={[
-          { k: 'lose', icon: 'flame', t: 'Lose weight' },
-          { k: 'gain', icon: 'fist', t: 'Gain weight' },
-          { k: 'keep', icon: 'scale', t: 'Keep my weight' },
+          { k: 'lose', icon: 'flame', t: 'Lose fat' },
+          { k: 'gain', icon: 'fist', t: 'Build muscle' },
+          { k: 'keep', icon: 'scale', t: 'Maintain my weight' },
         ]} />
-        <p className="obx-hint in" style={I(6)}><Icon n="lock" s={14} />Sets your daily calories. Stays on this phone.</p>
       </Frame>
       )
       break

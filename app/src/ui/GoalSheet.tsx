@@ -272,7 +272,7 @@ function BodyGoal({ onDone }: { onDone: () => void }) {
     onDone()
   }
   // The same icons as the onboarding: flame for losing, fist for gaining, the scale for keeping
-  const DIRS: [BodyDir, string, IconName][] = [['lose', 'Lose weight', 'flame'], ['gain', 'Gain weight', 'fist'], ['keep', 'Keep my weight', 'scale']]
+  const DIRS: [BodyDir, string, IconName][] = [['lose', 'Lose fat', 'flame'], ['gain', 'Build muscle', 'fist'], ['keep', 'Maintain my weight', 'scale']]
   return (
     <div className="stack gap-16 gl">
       <div className="stack gap-8">
