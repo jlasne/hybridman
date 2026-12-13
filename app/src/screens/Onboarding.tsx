@@ -14,7 +14,7 @@ import { META, sessionsFor, weekPlan } from '../engine/plan'
 import { RACE_LABEL, RACE_TRAINS } from '../engine/coach'
 import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup } from '../data/exercises'
 import { APP_STORE, SOURCE_LABEL, inferExperience, sourceAsk, loadProjection, sourceSave, weeklyTime, weeksAway, type LoadProjection, type SourcePick } from '../engine/onboarding'
-import { anchorOf, TARGET_DEFAULT_WEEKS, makeTarget, targetEffect, targetKinds } from '../engine/target'
+import { anchorOf, TARGET_DEFAULT_WEEKS, makeTarget, targetKinds } from '../engine/target'
 import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, TargetKind, TargetWeeks } from '../engine/types'
 import { LB_PER_KG, cmToIn, defaultUnits, inToCm, kgToLb, lbToKg, presetUnits, systemOf, withUnit, type AllUnits, type UnitDim } from '../engine/units'
 import { UnitChip } from '../ui/UnitChip'
@@ -693,15 +693,12 @@ function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picke
 const TARGET_ICON: Record<TargetKind, IconName> = { heavier: 'lift', faster: 'bolt', longer: 'run', muscle: 'fist', fat: 'flame', consistent: 'calendar' }
 const TARGET_ROW: Record<TargetKind, string> = { heavier: 'Lift heavier', faster: 'Run faster (5K)', longer: 'Run longer', muscle: 'Build muscle', fat: 'Lose fat', consistent: 'Stay consistent' }
 
-function TargetStep({ leaving, dir, p, kind, weeks, today, onKind, onNext }: Common & {
+function TargetStep({ leaving, dir, p, kind, weeks, onKind, onNext }: Common & {
   p: Profile; kind: TargetKind | null; weeks: TargetWeeks | null; today: Date; startDate: string
   onKind: (k: TargetKind) => void; onWeeks: (w: TargetWeeks) => void; onNext: () => void
 }) {
   const kinds = targetKinds(p.mode)
-  const eff = useMemo(() => (kind ? targetEffect(p, kind, today) : null), [p, kind, today])
   const valid = !!kind && !!weeks
-  const moreRef = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (kind) moreRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' }) }, [kind])
   const cont = () => { if (valid) onNext() }
   return (
     <Frame leaving={leaving} dir={dir} title={<>What’s your <em>target</em>?</>}
@@ -710,17 +707,12 @@ function TargetStep({ leaving, dir, p, kind, weeks, today, onKind, onNext }: Com
         {kinds.map((x, n) => {
           const on = kind === x
           return (
-            <div key={x} className={`obx-card in ${on ? 'on open' : ''}`} style={I(2 + n)}>
-              <button className="hd" aria-pressed={on} aria-expanded={on} onClick={() => onKind(x)}>
+            <div key={x} className={`obx-card in ${on ? 'on' : ''}`} style={I(2 + n)}>
+              <button className="hd" aria-pressed={on} onClick={() => onKind(x)}>
                 <span className="ico"><Icon n={TARGET_ICON[x]} s={22} /></span>
                 <span className="t">{TARGET_ROW[x]}</span>
                 <span className="tick"><Icon n="check" s={14} /></span>
               </button>
-              {on && (
-                <div ref={moreRef} className="more">
-                  {eff && <p className="obx-note">{eff.line}</p>}
-                </div>
-              )}
             </div>
           )
         })}

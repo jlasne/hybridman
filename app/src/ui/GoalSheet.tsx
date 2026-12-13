@@ -10,7 +10,7 @@ import { useStore } from '../store'
 import { retarget, retargetPreview } from '../engine/retarget'
 import { DAY_SHORT, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
 import { RACE_KINDS, RACE_LABEL, RACE_TRAINS, TARGET_LABEL } from '../engine/coach'
-import { SAME, makeTarget, targetChoices, targetEffect, targetKinds } from '../engine/target'
+import { SAME, makeTarget, targetChoices, targetKinds } from '../engine/target'
 import { weeklyTime, weeksAway } from '../engine/onboarding'
 import { applyFuel, bodyPatch, freezePatch, fuelTarget, makeWeightPatch, type FuelPatch } from '../engine/fuel'
 import { MODE_BAND, goalAllowed, meetLineOf, meetPreview, meetRace } from '../engine/nutrition'
@@ -190,7 +190,6 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
               })}
             </div>
           )}
-          <p className="gl-line">{!target ? 'Pick one. It ends on a deload week, so you test fresh.' : targetEffect(draft, target.kind).line}</p>
           {target && <button className="btn ghost sm gl-remove" onClick={() => { haptic.pick(); setTarget(undefined) }}>No target</button>}
         </div>
       )}
