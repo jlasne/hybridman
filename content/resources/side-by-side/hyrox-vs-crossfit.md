@@ -1,7 +1,7 @@
 ---
 title: "HYROX vs CrossFit: which one should I do? (2026)"
 description: "Pick HYROX if you run and want a fixed course you can train for. Pick the CrossFit Open if you love gym skills and want to compete from your own gym."
-updated: "2026-12-09"
+updated: "2026-12-13"
 order: 2
 format: "answer"
 level: "New to hybrid"
@@ -16,7 +16,7 @@ faq:
   - q: "Is HYROX harder than CrossFit?"
     a: "They test different things. HYROX is a long race with 8 km of running. A 2025 study timed recreational athletes at 86.5 minutes. CrossFit Open workouts are shorter and test more gym skills."
   - q: "Can a beginner do HYROX or the CrossFit Open?"
-    a: "Yes, both. HYROX has an Open division with lighter weights than Pro. The CrossFit Open has Foundations and Scaled versions of every workout."
+    a: "Yes, both. Over 98% of HYROX athletes finish, and the race has no time limit. HYROX has an Open division with lighter weights than Pro. The CrossFit Open has Foundations and Scaled versions of every workout."
   - q: "Do I need to travel for the CrossFit Open?"
     a: "No. You do each workout at your gym, at home or in a park. Then you submit your score on the CrossFit Games website."
   - q: "Can I do both?"
@@ -24,6 +24,8 @@ faq:
 sources:
   - title: "HYROX: The fitness race (official race format and divisions)"
     url: "https://hyrox.com/the-fitness-race/"
+  - title: "HYROX. The history"
+    url: "https://hyrox.com/the-history/"
   - title: "CrossFit: 2026 CrossFit Open registration is live (official format, divisions)"
     url: "https://www.crossfit.com/sport/2026-crossfit-open-registration-is-live"
   - title: "CrossFit: The 2026 CrossFit Games season, dates and details by division (official)"
@@ -110,3 +112,5 @@ Note which day you enjoyed most. That's your race.
 What the sources don't settle: no study has compared HYROX and CrossFit athletes head to head.
 
 Still choosing? Compare [HYROX, ATHX and DEKA](/resources/side-by-side/hyrox-vs-athx-vs-deka), or read [what HYROX is](/letters/what-is-hyrox) in 5 minutes.
+
+Coming from running? Read [HYROX vs a marathon or an Ironman](/letters/hyrox-vs-marathon-vs-ironman).
