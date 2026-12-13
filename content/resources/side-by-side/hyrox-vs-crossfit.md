@@ -2,6 +2,7 @@
 title: "HYROX vs CrossFit: which one should I do? (2026)"
 description: "Pick HYROX if you run and want a fixed course you can train for. Pick the CrossFit Open if you love gym skills and want to compete from your own gym."
 updated: "2026-12-13"
+cover: "/covers/hyrox-vs-crossfit.jpg"
 order: 2
 format: "answer"
 level: "New to hybrid"

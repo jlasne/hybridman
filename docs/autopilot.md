@@ -44,8 +44,11 @@ Where it runs: the scheduled task fires into the main Hybridman session, which h
 
 ## 4. Cover
 
-Resource pages show no cover today. The letters in content/journal keep their photo covers.
-- `node scripts/cover.mjs --missing` still covers any letter that has none. Text covers fail the content check.
+`node scripts/cover.mjs <slug>` picks a photo of Diogo training from assets/cover-library, writes public/covers/<slug>.jpg and sets `cover:` in the frontmatter. It works for resource pages and letters.
+- It takes the least-used photo first, then the one that best fits the title and keywords.
+- To choose one by hand: `node scripts/cover.mjs <slug> <frame>`, a file name listed in assets/cover-library/library.json.
+- Every page needs a photo cover (rule since 2026-12-13). The content check fails a page without one.
+- `node scripts/cover.mjs --missing` covers every page that has none.
 
 ## 4b. Standing rules
 

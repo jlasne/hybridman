@@ -2,6 +2,7 @@
 title: "HYROX vs ATHX vs DEKA: which hybrid race should I do? (2026)"
 description: "Runners fit HYROX or DEKA FIT. Lifters pick DEKA STRONG or DEKA MILE, and ATHX fits athletes who train both evenly."
 updated: "2026-12-09"
+cover: "/covers/hyrox-vs-athx-vs-deka.jpg"
 order: 1
 format: "answer"
 level: "New to hybrid"

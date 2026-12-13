@@ -45,6 +45,7 @@ export type ResourceMeta = {
   description: string;
   updated: string; // ISO
   tool: string | null;
+  cover: string | null; // photo cover, /covers/<slug>.jpg (node scripts/cover.mjs)
   readMinutes: number;
   order: number;
 };
@@ -65,6 +66,7 @@ function read(category: CategorySlug, file: string): Resource {
     description: String(data.description ?? ""),
     updated: String(data.updated ?? data.date ?? ""),
     tool: data.tool ? String(data.tool) : null,
+    cover: data.cover ? String(data.cover) : null,
     readMinutes: Math.max(1, Math.round(words / 200)),
     order: Number(data.order ?? 99),
     extras: parseExtras(data),

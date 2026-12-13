@@ -12,7 +12,7 @@
 //   - the answer comes first: the description (shown right under the H1) is the answer, 2 sentences max
 //   - a table (comparison or decision) in the body
 //   - a description of 2 sentences max
-// Extra rule for letters (content/journal): a photo cover. `cover` is set, the file exists and it is
+// Rule for every page (letters and resource pages): a photo cover. `cover` is set, the file exists and it is
 // a frame from assets/cover-library (or a hand-made photo cover listed in legacy.json).
 // Make one with `node scripts/cover.mjs <slug>`.
 // Every page: the address (slug) holds the search. At least 2 of 3 slug words appear in the title or keywords.
@@ -58,7 +58,7 @@ for (const file of files) {
   const takeaways = (data.takeaways ?? []).join(" ");
   const prose = [data.title, data.description, takeaways, answers, content].join("\n");
 
-  if (rel.startsWith("content/journal/")) {
+  {
     const cover = data.cover ? path.join(ROOT, "public", String(data.cover)) : null;
     if (!cover) fail("no cover: run node scripts/cover.mjs <slug>");
     else if (!fs.existsSync(cover)) fail(`cover file missing: ${data.cover}`);

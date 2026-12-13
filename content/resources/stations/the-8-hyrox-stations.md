@@ -2,6 +2,7 @@
 title: "The 8 HYROX stations: distances, weights and technique"
 description: "SkiErg to wall balls, in race order. The distance, the Open weights and the 1 thing to get right on each station."
 updated: "2026-12-03"
+cover: "/covers/the-8-hyrox-stations.jpg"
 order: 1
 level: "Beginner"
 next: "/resources/tools/hyrox-weights"

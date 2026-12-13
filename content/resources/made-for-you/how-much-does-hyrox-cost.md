@@ -2,6 +2,7 @@
 title: "How much does it cost to enter HYROX?"
 description: "One Singles entry costs £125 in Manchester, €120 in Amsterdam and $207.68 in Chicago, on the official ticket pages in December 2026. Doubles cost £120 or €115 per athlete, and prices change by wave."
 updated: "2026-12-12"
+cover: "/covers/how-much-does-hyrox-cost.jpg"
 order: 3
 format: "answer"
 level: "All levels"

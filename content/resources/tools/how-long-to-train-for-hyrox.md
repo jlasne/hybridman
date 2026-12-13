@@ -2,6 +2,7 @@
 title: "How many weeks do I need to train for HYROX?"
 description: "Plan 12 weeks: 4 weeks of base, 6 weeks of race prep and a 2-week taper. HYROX's own science report sets the floor at 6 weeks, so pick your race date below to see your phase today."
 updated: "2026-12-10"
+cover: "/covers/how-long-to-train-for-hyrox.jpg"
 tool: "countdown"
 order: 3
 level: "All levels"

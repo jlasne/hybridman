@@ -2,6 +2,7 @@
 title: "HYROX weights by division, in kg and lb"
 description: "Sled push, sled pull, farmers carry, sandbag lunges and wall balls for Open, Pro and Doubles, women and men. Checked against the official HYROX table."
 updated: "2026-12-03"
+cover: "/covers/hyrox-weights.jpg"
 tool: "weights"
 order: 1
 level: "All levels"

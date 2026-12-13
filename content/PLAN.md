@@ -117,7 +117,7 @@ Each improvement we make once becomes a rule here. The content check enforces wh
 
 | Rule | Why | How it is kept |
 |---|---|---|
-| Every letter has a photo cover, shown on the card and at the top of the article | 12 of 13 pages cited by AI have images. Founder request 2026-12-11 | `node scripts/cover.mjs <slug>`. The check fails a letter without one |
+| Every page (resource pages and letters) has a photo cover at the top | 12 of 13 pages cited by AI have images. Founder requests 2026-12-11 and 2026-12-13 | `node scripts/cover.mjs <slug>`. The check fails a page without one |
 | The address holds the search words | 13 of 13 cited pages do this | The check fails an address with under 2 of 3 words in the title or keywords |
 | The answer comes first, in 2 sentences, with a table | 10 of 13 cited pages answer before any intro | The check, for answer pages |
 | Every FAQ answer gives a number, and answer pages have 4 to 8 FAQ questions | Cited pages give concrete numbers (13 of 13) and longer FAQs | The check prints a "To improve" list. Routine step 3 fixes 1 line a day |

@@ -2,6 +2,7 @@
 title: "HYROX pace calculator: your pace for each 1 km run"
 description: "Enter your goal time and your station time. Get the pace you need on each of the 8 runs, and the Roxzone time that eats into it."
 updated: "2026-12-03"
+cover: "/covers/hyrox-pace-calculator.jpg"
 tool: "pace"
 order: 2
 level: "All levels"

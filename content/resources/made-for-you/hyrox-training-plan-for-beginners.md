@@ -2,6 +2,7 @@
 title: "How should a beginner train for HYROX? A 12-week plan"
 description: "Train for 12 weeks: 4 weeks of easy running and full-body lifting, 6 weeks of race prep, then 2 weeks of taper. Over 98% of HYROX starters finish."
 updated: "2026-12-09"
+cover: "/covers/hyrox-training-plan-for-beginners.jpg"
 order: 1
 format: "answer"
 level: "New to hybrid"

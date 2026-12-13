@@ -2,6 +2,7 @@
 title: "HYROX Open vs Pro: which division should I race? (2026)"
 description: "Race Open first to get a baseline time. Move to Pro when your sleds are a steady walk and your wall balls go in sets of 15 or more."
 updated: "2026-12-09"
+cover: "/covers/hyrox-open-vs-pro.jpg"
 order: 3
 format: "answer"
 level: "Intermediate"

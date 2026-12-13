@@ -2,6 +2,7 @@
 title: "Running for lifters: build your HYROX engine and keep your muscle"
 description: "You're strong. The 8 km of running between stations is the new part. A 4-week start, the 2 rules that protect your strength, and your first hard session."
 updated: "2026-12-03"
+cover: "/covers/lifters-new-to-running.jpg"
 order: 2
 level: "Beginner"
 next: "/letters/hybrid-race-calendar-2027"

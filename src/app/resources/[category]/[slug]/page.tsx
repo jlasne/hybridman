@@ -17,6 +17,15 @@ import { categoryBySlug, getResource, getResources } from "@/lib/resources";
 
 type Params = { category: string; slug: string };
 
+function Cover({ src, title, first }: { src: string; title: string; first?: boolean }) {
+  return (
+    <figure className="post__cover">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={`Cover photo: ${title}`} width={1200} height={844} fetchPriority={first ? "high" : "auto"} decoding="async" />
+    </figure>
+  );
+}
+
 export function generateStaticParams() {
   return getResources().map((r) => ({ category: r.category, slug: r.slug }));
 }
@@ -28,7 +37,7 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
   return {
     title: r.title, description: r.description, alternates: { canonical: `/resources/${r.category}/${r.slug}` },
     keywords: r.extras.keywords.length ? r.extras.keywords : undefined,
-    openGraph: { title: r.title, description: r.description, type: "article", modifiedTime: r.updated, images: ["/opengraph-image.png"] },
+    openGraph: { title: r.title, description: r.description, type: "article", modifiedTime: r.updated, images: [r.cover ?? "/opengraph-image.png"] },
   };
 }
 
@@ -54,7 +63,7 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
     <>
       <Interactions />
       <JsonLd data={[
-        articleLd({ path, title: r.title, description: r.description, date: r.updated, section: cat.name, extras: x }),
+        articleLd({ path, title: r.title, description: r.description, date: r.updated, image: r.cover ?? undefined, section: cat.name, extras: x }),
         breadcrumbLd([{ name: "Home", path: "/letters" }, { name: "Guides & tools", path: "/resources" }, { name: cat.name, path: `/resources/${cat.slug}` }, { name: r.title, path }]),
         faqLd(x.faq),
         toolLd,
@@ -75,11 +84,15 @@ export default async function ResourcePage({ params }: { params: Promise<Params>
             <span className="grad-rule" aria-hidden="true" />
           </header>
 
+          {r.cover && !r.tool && <Cover src={r.cover} title={r.title} first />}
+
           {r.tool && (
             <div className="post__tool" data-hero-intro>
               <ToolEmbed id={r.tool} />
             </div>
           )}
+
+          {r.cover && r.tool && <Cover src={r.cover} title={r.title} />}
 
           <Takeaways items={x.takeaways} />
           <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
