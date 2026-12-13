@@ -220,6 +220,7 @@ export function editWarning(before: { p: Profile; weeks: Record<number, WeekOver
   if (c) {
     const t = META[c.id].title, d = DAY_SHORT[c.day]
     if (c.rule === 'legs') return `${t} on ${d} comes the day after ${META[c.prev].title}: legs 2 days in a row. Expect heavier legs.`
+    if (c.rule === 'upper') return `${t} on ${d} comes the day after ${META[c.prev].title}: upper body 2 days in a row.`
     if (c.rule === 'intervals') return `Intervals on ${d} come the day after legs: they become an easy run. A hard run needs 48 h from heavy legs.`
     if (c.rule === 'hardLegs') return `${t} on ${d} comes the day after intervals: they become an easy run. A hard run needs 48 h from heavy legs.`
     return `${t} on ${d} is the day after your long run. Keep the first sets light.`

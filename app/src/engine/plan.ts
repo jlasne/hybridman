@@ -252,16 +252,17 @@ export function recoveryBudget(p: Profile, n = p.days.length): number {
   return Math.max(...opts.map((x) => weekCost(sessionsFor(x))))
 }
 
-/** A recovery rule a week breaks: legs 2 days in a row, intervals the day after legs or the day before them (48 h
+/** A recovery rule a week breaks: legs 2 days in a row, upper body 2 days in a row, intervals the day after legs or the day before them (48 h
  *  between heavy legs and a hard run, both ways), legs the day after a long run. The week repeats, so Sunday is followed
  *  by Monday. Pins may break them: the screen warns in blue, never blocks, and the intervals become an easy run. */
-export interface Clash { day: number; prev: SessionId; id: SessionId; rule: 'legs' | 'intervals' | 'hardLegs' | 'long' }
+export interface Clash { day: number; prev: SessionId; id: SessionId; rule: 'legs' | 'upper' | 'intervals' | 'hardLegs' | 'long' }
 export function weekClashes(week: (SessionId | null)[]): Clash[] {
   const out: Clash[] = []
   for (let d = 0; d < 7; d++) {
     const prev = week[(d + 6) % 7], id = week[d]
     if (!prev || !id) continue
     if (legLoad(prev) && legLoad(id)) out.push({ day: d, prev, id, rule: 'legs' })
+    else if (upperLoad(prev) && upperLoad(id)) out.push({ day: d, prev, id, rule: 'upper' })
     else if (legLoad(prev) && id === 'intervals') out.push({ day: d, prev, id, rule: 'intervals' })
     else if (prev === 'intervals' && legLoad(id)) out.push({ day: d, prev, id, rule: 'hardLegs' })
     else if (prev === 'long' && legLoad(id)) out.push({ day: d, prev, id, rule: 'long' })
@@ -271,7 +272,8 @@ export function weekClashes(week: (SessionId | null)[]): Clash[] {
 
 // ---------- Scheduling ----------
 const legLoad = (id: SessionId | null) => !!id && (META[id].focus === 'lower' || META[id].focus === 'full')
-const isUpper = (id: SessionId | null) => !!id && META[id].focus === 'upper'
+/** Upper body work: Upper and Full body sessions. Founder rule (Dec 13, 2026): never the same muscle group 2 days in a row. */
+const upperLoad = (id: SessionId | null) => !!id && (META[id].focus === 'upper' || META[id].focus === 'full')
 
 function pairPenalty(a: SessionId | null, b: SessionId | null): number {
   if (!a || !b) return 0
@@ -283,14 +285,15 @@ function pairPenalty(a: SessionId | null, b: SessionId | null): number {
   if (a === 'intervals' && legLoad(b)) p += 10 // no heavy legs the day after a hard run
   if ((a === 'intervals' && b === 'long') || (a === 'long' && b === 'intervals')) p += 5
   if (legLoad(a) && b === 'long') p += 3
-  if (isUpper(a) && isUpper(b)) p += 4
+  if (upperLoad(a) && upperLoad(b)) p += 8 // never the same muscle group two days in a row (founder, Dec 13, 2026)
   if (legLoad(a) && b === 'easy') p -= 1 // easy run after legs helps recovery
   return p
 }
 
-function weekScore(week: (SessionId | null)[]): number {
+/** `after`: the session that follows Sunday when it is not this week's Monday (a short first week meets next week). */
+function weekScore(week: (SessionId | null)[], after?: SessionId | null): number {
   let s = 0
-  for (let d = 0; d < 7; d++) s += pairPenalty(week[d], week[(d + 1) % 7])
+  for (let d = 0; d < 7; d++) s += pairPenalty(week[d], d === 6 && after !== undefined ? after : week[(d + 1) % 7])
   week.forEach((id, d) => {
     if (id === 'long' && d >= 5) s -= 2 // long runs fit the weekend
   })
@@ -307,7 +310,7 @@ function permutations<T>(arr: T[]): T[][] {
 }
 
 /** Place sessions on free days. `fixed` holds days already taken (done sessions). */
-export function assign(ids: SessionId[], days: number[], fixed: (SessionId | null)[] = Array(7).fill(null)): Partial<Record<SessionId, number>> {
+export function assign(ids: SessionId[], days: number[], fixed: (SessionId | null)[] = Array(7).fill(null), after?: SessionId | null): Partial<Record<SessionId, number>> {
   const free = [...days].sort((a, b) => a - b)
   const padded: (SessionId | null)[] = [...ids, ...Array(Math.max(0, free.length - ids.length)).fill(null)]
   let best: (SessionId | null)[] | null = null
@@ -319,7 +322,7 @@ export function assign(ids: SessionId[], days: number[], fixed: (SessionId | nul
     seen.add(sig)
     const week = [...fixed]
     perm.forEach((id, i) => { if (id) week[free[i]] = id })
-    const sc = weekScore(week)
+    const sc = weekScore(week, after)
     if (sc < bestScore) { bestScore = sc; best = perm }
   }
   const out: Partial<Record<SessionId, number>> = {}
@@ -987,17 +990,19 @@ export function baseAssign(p: Profile, w = 1): Partial<Record<SessionId, number 
     const order = [...ids].sort((a, b) => FIRST_WEEK.indexOf(a) - FIRST_WEEK.indexOf(b))
     let keep = order.slice(0, days.length)
     // Across the week edge: a Sunday session meets next week's Monday one. Same recovery rules as inside a week (never
-    // legs 2 days in a row, no hard run the day after legs...): when the first pick clashes, the next session in the
+    // the same muscle group 2 days in a row, no hard run the day after legs...): when the first pick clashes, the next session in the
     // first-week order that fits takes its place.
     const nextMon = days.includes(6) ? (Object.entries(baseAssign(p, w + 1)) as [SessionId, number | null][]).find(([, d]) => d === 0)?.[0] ?? null : null
-    const edge = (k: SessionId[]) => { const o = assign(k, days); const sun = k.find((id) => o[id] === 6); return sun != null && nextMon != null ? pairPenalty(sun, nextMon) : 0 }
+    // The placement scores Sunday against next week's Monday, not against this week's own Monday
+    const place = (k: SessionId[]) => assign(k, days, undefined, nextMon)
+    const edge = (k: SessionId[]) => { const o = place(k); const sun = k.find((id) => o[id] === 6); return sun != null && nextMon != null ? pairPenalty(sun, nextMon) : 0 }
     if (nextMon && edge(keep) >= 5) {
       // Swap one pick for a later one, the least important pick first; with no clean fit, the mildest pairing
       const rest = order.slice(days.length)
       const alt = keep.map((_, i) => keep.length - 1 - i).flatMap((i) => rest.map((x) => keep.map((y, j) => (j === i ? x : y))))
       keep = [keep, ...alt].reduce((b, k) => (edge(k) < edge(b) ? k : b), keep)
     }
-    const out: Partial<Record<SessionId, number | null>> = assign(keep, days)
+    const out: Partial<Record<SessionId, number | null>> = place(keep)
     for (const id of ids) if (!keep.includes(id)) out[id] = null
     return out
   }

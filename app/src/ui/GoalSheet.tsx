@@ -174,6 +174,7 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
       {kind === 'target' && (
         <div className="stack gap-12">
           <div className="chip-row gl-chips">
+            {draft.mode === 'hybrid' && <button className={`chip ${!target ? 'on' : ''}`} aria-pressed={!target} onClick={() => { haptic.pick(); setTarget(undefined) }}>Become a hybrid athlete</button>}
             {tList.map((k) => <button key={k} className={`chip ${target?.kind === k ? 'on' : ''}`} aria-pressed={target?.kind === k}
               onClick={() => { haptic.pick(); setTarget(makeTarget(p, k, target?.weeks ?? 12)) }}>{TARGET_LABEL[k]}</button>)}
           </div>
@@ -190,7 +191,7 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
               })}
             </div>
           )}
-          {target && <button className="btn ghost sm gl-remove" onClick={() => { haptic.pick(); setTarget(undefined) }}>No target</button>}
+          {target && draft.mode !== 'hybrid' && <button className="btn ghost sm gl-remove" onClick={() => { haptic.pick(); setTarget(undefined) }}>No target</button>}
         </div>
       )}
 

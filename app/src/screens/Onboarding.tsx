@@ -275,7 +275,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       onClose={() => { if (locked()) return; haptic.tap(); setRaceFam(null); setRaceKind(null); setRaceDate(''); setNoDate(false) }}
       onNext={cta(next)} />; break
     case 'target': body_ = <TargetStep {...common} p={draft} kind={tKind} weeks={tWeeks} today={today} startDate={startDate}
-      onKind={(x) => { if (locked()) return; haptic.pick(); setTKind(x); setTWeeks(TARGET_DEFAULT_WEEKS); setDropT(null) }} onWeeks={(w) => { haptic.pick(); setTWeeks(w) }} onNext={cta(next)} />; break
+      onKind={(x) => { if (locked()) return; haptic.pick(); setTKind(x === 'none' ? null : x); setTWeeks(x === 'none' ? null : TARGET_DEFAULT_WEEKS); setDropT(null) }} onWeeks={(w) => { haptic.pick(); setTWeeks(w) }} onNext={cta(next)} />; break
     case 'graph': body_ = <GraphStep {...common} p={draft} today={today} onNext={cta(next)} />; break
     case 'sex': body_ = (
       <Frame {...common} title={<>Your <em>sex</em>?</>}>
@@ -689,22 +689,25 @@ function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picke
 }
 
 // ---------------------------------------------------------------- Target (no competition)
-const TARGET_ICON: Record<TargetKind, IconName> = { heavier: 'lift', faster: 'bolt', longer: 'run', muscle: 'fist', fat: 'flame', consistent: 'calendar' }
-const TARGET_ROW: Record<TargetKind, string> = { heavier: 'Lift heavier', faster: 'Run faster (5K)', longer: 'Run longer', muscle: 'Build muscle', fat: 'Lose fat', consistent: 'Stay consistent' }
+const TARGET_ICON: Record<TargetKind | 'none', IconName> = { none: 'spark', heavier: 'lift', faster: 'bolt', longer: 'run', muscle: 'fist', fat: 'flame', consistent: 'calendar' }
+const TARGET_ROW: Record<TargetKind | 'none', string> = { none: 'Become a hybrid athlete', heavier: 'Lift heavier', faster: 'Run faster (5K)', longer: 'Run longer', muscle: 'Build muscle', fat: 'Lose fat', consistent: 'Stay consistent' }
 
 function TargetStep({ leaving, dir, p, kind, weeks, onKind, onNext }: Common & {
   p: Profile; kind: TargetKind | null; weeks: TargetWeeks | null; today: Date; startDate: string
-  onKind: (k: TargetKind) => void; onWeeks: (w: TargetWeeks) => void; onNext: () => void
+  onKind: (k: TargetKind | 'none') => void; onWeeks: (w: TargetWeeks) => void; onNext: () => void
 }) {
-  const kinds = targetKinds(p.mode)
-  const valid = !!kind && !!weeks
+  // Hybrid: "Become a hybrid athlete" comes first and is picked by default: no precise target (founder, Dec 13, 2026)
+  const hybrid = p.mode === 'hybrid'
+  const kinds: (TargetKind | 'none')[] = hybrid ? ['none', ...targetKinds(p.mode)] : targetKinds(p.mode)
+  const sel = kind ?? (hybrid ? 'none' : null)
+  const valid = sel === 'none' || (!!kind && !!weeks)
   const cont = () => { if (valid) onNext() }
   return (
     <Frame leaving={leaving} dir={dir} title={<>What’s your <em>target</em>?</>}
-      foot={kind ? <button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={cont}>Continue</button> : null}>
+      foot={sel ? <button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={cont}>Continue</button> : null}>
       <div className="obx-cards fill">
         {kinds.map((x, n) => {
-          const on = kind === x
+          const on = sel === x
           return (
             <div key={x} className={`obx-card in ${on ? 'on' : ''}`} style={I(2 + n)}>
               <button className="hd" aria-pressed={on} onClick={() => onKind(x)}>

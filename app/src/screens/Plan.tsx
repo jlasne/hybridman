@@ -334,7 +334,7 @@ const rulesOf = (lu: LoadUnit): [string, string][] => [
   ['Deload', 'Every 4th week: half the sets, loads at 80%, 4 reps left in the tank, runs 35% shorter (25% under 150 min a week). Brought forward if 3 fatigue signals stack up in 10 days: hard lifting sessions, easy runs that felt hard, tired or sore check-ins. Then runs are 40% shorter and easy only. No deload in the taper week, race week or week after.'],
   ['Comeback', 'After 12 days off or more, loads restart at 60 to 80% and runs at 40 to 70% of your usual, then climb back about 10% a week.'],
   ['Pain', 'Report pain at the end of a session: moves that load the zone are swapped or lightened, runs shortened, until 2 sessions in a row are pain-free. 3 reports in 3 weeks: see a physical therapist.'],
-  ['Lifting and running', 'Never legs two days in a row. No hard run the day after legs. No legs the day after a long run. Easy runs go after leg days to help recovery.'],
+  ['Lifting and running', 'Never the same muscle group two days in a row. No hard run the day after legs. No legs the day after a long run. Easy runs go after leg days to help recovery.'],
   ['Running volume', 'Never more than 10% above your highest weekly run time of the last 2 weeks. Easy runs that felt hard or ran above zone 2: same duration next week.'],
   ['Paces', 'From your 5K time, then from your real runs: the easy pace guide follows your last 3 easy runs, intervals adjust to how hard they felt.'],
   ['Priority', 'Strength first, balanced or running first. One quality grows while the other holds: about a third less lifting volume keeps strength while running leads.'],

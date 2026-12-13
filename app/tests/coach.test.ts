@@ -992,6 +992,34 @@ import { addedStart, addedMax as addedMaxOf, bodyKg } from '../src/engine/progre
   const legsId = (id?: string) => !!id && ['lower', 'lower_b', 'full_a', 'full_b'].includes(id)
   ok('Sunday sign-up: a session on the sign-up day', !!sunS, on(sunUp, 0).map((x) => [x.id, x.day]))
   ok('Sunday sign-up: never legs on Sunday then legs on Monday', !(legsId(sunS?.id) && legsId(monS?.id)), [sunS?.id, monS?.id])
+  // Founder rule (Dec 13, 2026): never the same muscle group 2 days in a row, across the week edge too. Every set of days,
+  // every sign-up day: a clash only stays when no order of the same sessions on the same days avoids it (too few rest days).
+  {
+    const grp = (id: string | null): string[] => (!id ? [] : ({ lower: ['l'], lower_b: ['l'], upper: ['u'], upper_b: ['u'], full_a: ['l', 'u'], full_b: ['l', 'u'] } as Record<string, string[]>)[id] ?? [])
+    const same = (a: string | null, b: string | null) => grp(a).some((g) => grp(b).includes(g))
+    const legsX = (id: string | null) => grp(id).includes('l')
+    const anyRule = (a: string | null, b: string | null) => same(a, b) || (legsX(a) && b === 'intervals') || (a === 'intervals' && legsX(b)) || (a === 'long' && legsX(b))
+    const perms = <T,>(a: T[]): T[][] => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r])))
+    const fails: string[] = []
+    for (let m = 0; m < 128; m++) {
+      const days = [0, 1, 2, 3, 4, 5, 6].filter((i) => m & (1 << i))
+      if (days.length < 2 || days.length > 6) continue
+      for (const v of [{ mode: 'strength' as const }, ...(['strength', 'balanced', 'run'] as const).map((priority) => ({ mode: 'hybrid' as const, priority }))]) for (const fd of [0, 1, 2, 3, 4, 5, 6]) {
+        const q: Profile = { ...base, ...v, startDate: S0, firstDay: fd, days, baselines: {} }
+        const weeks = [0, 1, 2].map((w) => { const r: (string | null)[] = Array(7).fill(null); for (const x of on(q, w)) r[x.day!] = x.id; return r })
+        for (const w of [0, 1]) {
+          const prevSun = w ? weeks[w - 1][6] : null, nextMon = weeks[w + 1][0]
+          const pairs = (r: (string | null)[]) => [[prevSun, r[0]], ...r.slice(1).map((x, d) => [r[d], x]), [r[6], nextMon]] as [string | null, string | null][]
+          if (!pairs(weeks[w]).some(([a, b]) => same(a, b))) continue
+          const ds = weeks[w].flatMap((x, d) => (x ? [d] : []))
+          const clean = perms(ds.map((d) => weeks[w][d])).some((pp) => { const r: (string | null)[] = Array(7).fill(null); ds.forEach((d, i) => { r[d] = pp[i] }); return !pairs(r).some(([a, b]) => anyRule(a, b)) })
+          // A week 0 that starts on Monday has no Sunday before it: an order clean there only, not in the weeks that repeat, is no miss
+          if (clean && !(w === 0 && fd === 0)) fails.push(`${v.mode} days=${days} signup=${fd} w${w}: ${weeks[w].map((x) => x ?? '-').join(' ')}`)
+        }
+      }
+    }
+    ok('same muscle group 2 days in a row only when the days leave no other order (all day sets, all sign-up days)', fails.length === 0, fails.slice(0, 5))
+  }
   // Across the week edge: a Sunday sign-up moved to Monday
   const sun: Profile = { ...tue, firstDay: 6 }
   const sm: Profile = { ...sun, ...firstMove(sun, '2026-12-14') }

@@ -18,9 +18,10 @@ export const TARGET_DEFAULT_WEEKS: TargetWeeks = 12
 type Start = string | Pick<Profile, 'startDate' | 'block4' | 'planFrom'>
 const startOf = (s: Start): Pick<Profile, 'startDate' | 'block4' | 'planFrom'> => (typeof s === 'string' ? { startDate: s, block4: 0 } : s)
 
-/** The 4 rows of the Target step, by goal. Hybrid: Lift heavier, Run faster (5 km), Run longer, Lose fat.
- *  Strength only: Lift heavier, Build muscle, Lose fat, Stay consistent. */
-export const targetKinds = (mode: Mode): TargetKind[] => (mode === 'hybrid' ? ['heavier', 'faster', 'longer', 'fat'] : ['heavier', 'muscle', 'fat', 'consistent'])
+/** The target rows, by goal. Hybrid: Lift heavier, Run faster (5 km), Run longer (the screens add "Become a hybrid
+ *  athlete" on top: no target). Strength only: Lift heavier, Build muscle, Stay consistent. Lose fat left the list
+ *  (founder, Dec 13, 2026): the body goal sets it. A member who already has it keeps it. */
+export const targetKinds = (mode: Mode): TargetKind[] => (mode === 'hybrid' ? ['heavier', 'faster', 'longer'] : ['heavier', 'muscle', 'consistent'])
 
 /** 0-based plan week a target of `weeks` ends on: the first block deload week (3, 7, 11, 15...) at least `weeks` weeks
  *  from the current week, so the last week before the date is lighter. At sign-up (week 0) it is exactly weeks - 1;
