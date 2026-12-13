@@ -182,8 +182,8 @@ const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 
   }
   ok('dream projection: today gives nothing (no gain, no row)', projectedRows(g({ race: null }), [], '2026-12-07', '2026-12-07').length === 0)
   ok('dream projection: no numbers, no rows', projectedRows(g({ race: null, maxes: {}, fiveK: null }), [], '2026-12-07', '2027-02-28').length === 0)
-  // A logged set above the guide's max lifts the start (an existing member)
-  const heavy: StrengthLog = { type: 'strength', key: 'x', week: 0, sessionId: 'lower', date: '2026-12-07', durationSec: 3000, exercises: [{ exId: 'back-squat', sets: [{ w: 120, r: 5, done: true }] }] } as never
+  // A logged set above the guide's max lifts the start (an existing member). 0 reps left: the Forge estimate reads as Epley
+  const heavy: StrengthLog = { type: 'strength', key: 'x', week: 0, sessionId: 'lower', date: '2026-12-07', durationSec: 3000, exercises: [{ exId: 'back-squat', rpe: 10, sets: [{ w: 120, r: 5, done: true }] }] } as never
   const pl = projectedRows(g(SO), [heavy], '2026-12-07', '2027-02-28').find((r) => r.key === 'lift')
   ok('dream projection: starts from the best logged set', !!pl && pl.now === '140', pl)
   // lb: "now" is what she typed (to the lb), the gain rounds down to 5 lb and never reads larger than the kg gain

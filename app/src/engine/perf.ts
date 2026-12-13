@@ -1,6 +1,7 @@
 // Performance explorer: every exercise, heart-rate zone and distance the member has logged, over time.
 import { byId } from '../data/exercises'
 import { history, knownMax } from './progress'
+import { bwFor, forgeLine, forgeSet, forgeSets, kOf, setMax } from './forge'
 import { DIST_BUCKETS, distUnitOf, fmtLoad, type DistUnit, type LoadUnit } from './units'
 import { zoneOf } from './hr'
 import { addDays, iso, mondayOf, parseIso } from './dates'
@@ -25,15 +26,18 @@ export function loggedExercises(logs: Log[]): { exId: string; sessions: number; 
   return [...m.entries()].map(([exId, v]) => ({ exId, ...v })).sort((a, b) => b.sessions - a.sessions || b.last.localeCompare(a.last))
 }
 
-export function liftSeries(logs: Log[], exId: string, lu: LoadUnit = 'kg'): LiftPoint[] {
+export function liftSeries(logs: Log[], exId: string, lu: LoadUnit = 'kg', p: Profile | null = null): LiftPoint[] {
   const weighted = byId(exId).loadType === 'weight'
+  const fs = forgeSets(p, logs, exId), bw = bwFor(p, exId)
   return history(logs, exId).map((h) => {
     const done = h.log.sets.filter((x) => x.done)
+    // This session's own estimate (Forge, forge.ts): 0 when the session gave no eligible set
+    const own = forgeSet(h, bw)
     const est = (x: { w: number; r: number }) => e1rmSet(x.w, x.r) ?? 0
     const bestSet = weighted ? done.reduce((a, x) => (est(x) > est(a) || (est(a) === 0 && x.w > a.w) ? x : a), done[0]) : done.reduce((a, x) => (x.r > a.r ? x : a), done[0])
     return {
       date: h.date,
-      e1rm: weighted ? r1(Math.max(...done.map(est))) : 0,
+      e1rm: weighted && own ? r1(setMax(own, kOf(fs, h.date).k) - bw) : 0,
       top: weighted ? Math.max(...done.map((x) => x.w)) : 0,
       volume: Math.round(done.reduce((a, x) => a + x.w * x.r, 0)),
       reps: done.reduce((a, x) => a + x.r, 0),
@@ -146,14 +150,14 @@ export interface TrendPoint { date: string; v: number; start?: boolean }
 export function maxTrend(p: Profile, logs: Log[], exId: string): { pts: TrendPoint[]; deloads: string[]; over10: number } {
   const pts: TrendPoint[] = [], deloads: string[] = []
   let over10 = 0
+  // The Forge current max after each session with an eligible set (forge.ts). Deloads and sessions with no estimate
+  // (no reps left logged, more than 3 left, over 12 reps) add no point.
+  const line = new Map(forgeLine(p, logs, exId).map((x) => [x.date, x.v]))
   for (const x of sessionsOf(p, logs, exId)) {
     if (x.deload) { deloads.push(x.date); continue }
-    const ests = x.sets.map((st) => e1rmSet(st.w, st.r)).filter((v): v is number => v != null)
-    if (!ests.length) { if (x.sets.some((st) => st.w > 0)) over10++; continue }
-    const v = r1(Math.max(...ests))
-    const prev = pts[pts.length - 1]
-    if (prev?.date === x.date) prev.v = Math.max(prev.v, v)
-    else pts.push({ date: x.date, v })
+    const v = line.get(x.date)
+    if (v == null) { if (x.sets.some((st) => st.w > 0)) over10++; continue }
+    if (pts[pts.length - 1]?.date !== x.date) pts.push({ date: x.date, v: r1(v) })
   }
   const st = startMax(p, exId)
   if (st && (!pts.length || st.date <= pts[0].date)) pts.unshift({ date: st.date, v: st.v, start: true })

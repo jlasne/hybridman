@@ -1,7 +1,8 @@
 // Member-chosen progress metrics. Lifts and zone 2 pace fill themselves from logged sessions;
 // race times, Hyrox and custom metrics come from results the member logs.
 import { byId } from '../data/exercises'
-import { addsLoad, bodyKg, e1rm, history } from './progress'
+import { history } from './progress'
+import { forgeLine } from './forge'
 import { fmtClock } from './dates'
 import { plannedExercises, sessionsFor } from './plan'
 import { zoneOf, zones } from './hr'
@@ -95,14 +96,12 @@ export function fmtDelta(m: TrackedMetric, d: number, lu: LoadUnit = 'kg', du: D
 export function series(m: TrackedMetric, s: AppState, all: TrackedMetric[], depth = 0): Point[] {
   const entries = (s.entries ?? []).filter((e) => e.metricId === m.id).map((e) => ({ date: e.date, value: e.value }))
   if (m.kind === 'lift' && m.exId) {
-    const auto = history(s.logs, m.exId).map((h) => {
-      const done = h.log.sets.filter((x) => x.done && x.w > 0)
-      // Pull-ups and dips log the ADDED kg (beta 5): the estimated max runs on the total (body weight + added) and shows as
-      // added kg, the way streetlifting counts it. A plain e1rm on the added kg alone would read far too low.
-      const bw = addsLoad(m.exId!) && s.profile ? bodyKg(s.profile) : 0
-      const v = m.measure === 'top' ? Math.max(0, ...done.map((x) => x.w)) : Math.max(0, ...done.map((x) => e1rm(bw + x.w, x.r) - bw))
-      return { date: h.date, value: Math.round(v * 10) / 10 }
-    }).filter((x) => x.value > 0)
+    // Estimated max: the Forge current max after each session (forge.ts): reps left count, recent heavy sets weigh most,
+    // pull-ups and dips run on body weight + added and show as added kg. Top: the heaviest load lifted that session.
+    const auto = (m.measure === 'top'
+      ? history(s.logs, m.exId).map((h) => ({ date: h.date, value: Math.max(0, ...h.log.sets.filter((x) => x.done && x.w > 0).map((x) => x.w)) }))
+      : forgeLine(s.profile, s.logs, m.exId).map((x) => ({ date: x.date, value: x.v }))
+    ).map((x) => ({ date: x.date, value: Math.round(x.value * 10) / 10 })).filter((x) => x.value > 0)
     return [...auto, ...entries].sort((a, b) => a.date.localeCompare(b.date))
   }
   if (m.kind === 'z2pace') {

@@ -168,6 +168,7 @@ export function buildDemo(p: Profile): AppState {
   let logs: Log[] = []
   const zs = zones(profile.hr)
   const todayW = weekIndexOf(start, today)
+  const trueMax: Record<string, number> = {}
   for (let w = 0; w <= todayW; w++) {
     const plan = weekPlan(profile, w, undefined, logs)
     for (const s of plan) {
@@ -188,7 +189,13 @@ export function buildDemo(p: Profile): AppState {
             const r = Math.max(pe.repMin - 1, Math.min(pe.repMax, target + (rnd() > 0.3 ? 1 : 0) - (i === pe.sets - 1 && rnd() > 0.85 ? 1 : 0)))
             return { w: weight, r, done: true }
           })
-          return { exId: pe.exId, sets, rpe: 7 + Math.round(rnd() * 2) / 2 }
+          // Reps left follow a true max that grows 0.5% a week: a lighter block restart leaves more reps in the tank
+          // (Forge shape, engine/forge.ts: reps + RIR = 30 x (max / load - 1) / the fatigue of the sets before)
+          const r0 = sets[sets.length - 1].r, F = 1 + (0.03 + r0 / 100) * (Math.min(sets.length, 6) - 1)
+          if (weight > 0 && trueMax[pe.exId] == null) trueMax[pe.exId] = weight * (1 + ((r0 + 2.5) * F) / 30)
+          const T = (trueMax[pe.exId] ?? 0) * (1 + 0.005 * w)
+          const rir = weight > 0 ? Math.max(0, Math.min(5, Math.round((30 * (T / weight - 1)) / F - r0 + (rnd() - 0.5)))) : 2
+          return { exId: pe.exId, sets, rpe: 10 - rir }
         })
         logs = [...logs, { type: 'strength', key: s.key, week: w, sessionId: s.id as SessionId, date: dIso, durationSec: s.durationMin * 60 + Math.round(rnd() * 300), exercises }]
       }

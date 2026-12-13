@@ -1,6 +1,7 @@
 // Tests for the Progress screen's engine (src/engine/goals.ts): goals, race estimates, flat lifts, interference, easy runs.
 // Run: npm run test:goals
 import { autoGoal, easyView, goalView, hardRunsNearLegs, interference, raceFromRuns, runMark } from '../src/engine/goals'
+import { forgeLine } from '../src/engine/forge'
 import type { AppState, Log, Profile, RunLog, StrengthLog, TrackedMetric } from '../src/engine/types'
 
 let pass = 0, fail = 0
@@ -20,7 +21,8 @@ ok('one value: still learning', goalView(sq, st([lift(0, 100)]), [sq], p, day(1)
   const logs = Array.from({ length: 10 }, (_, i) => lift(i * 7, 100 + i * 2.5))
   const g = goalView(sq, st(logs), [sq], p, day(64))
   ok('rising squat: not flat, a date for the goal', !g.learning && !g.stuck && !!g.eta && g.rate > 0, g)
-  ok('today is the best of the last 3 weeks', Math.abs(g.v - 122.5 * (1 + 5 / 30)) < 0.2, g.v)
+  // Forge current max (founder, Dec 13, 2026): the weighted average of recent sets, 2 reps left counted
+  ok('today is the best of the last 3 weeks', Math.abs(g.v - forgeLine(p, logs, 'back-squat').at(-1)!.v) < 0.1, g.v)
   ok('the goal is the stored one when set', goalView({ ...sq, goal: 200 }, st(logs), [sq], p, day(64)).goal === 200)
 }
 {

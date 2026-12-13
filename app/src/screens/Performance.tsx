@@ -225,7 +225,7 @@ function LiftDetail({ exId }: { exId: string }) {
   const ex = byId(exId)
   const weighted = ex.loadType === 'weight'
   const lu = loadUnitOf(s.profile)
-  const all = liftSeries(s.logs, exId, lu)
+  const all = liftSeries(s.logs, exId, lu, s.profile)
   const last = all[all.length - 1]
   const unit = ex.loadType === 'time' ? ' s' : ' reps'
   const next = useMemo(() => nextWith(s.profile!, s.logs, s.weeks, exId, last?.date), [s.profile, s.logs, s.weeks, exId, last?.date])
@@ -320,9 +320,9 @@ function MaxTile({ exId }: { exId: string }) {
   const lu = loadUnitOf(s.profile)
   const mt = maxTrend(s.profile!, s.logs, exId)
   const { deloads, over10 } = mt, pts = inU(mt.pts, lu)
-  const left = [over10 ? 'sets over 10 reps' : '', deloads.length ? 'deload weeks' : ''].filter(Boolean).join(' and ')
+  const left = [over10 ? 'sets with more than 3 reps left' : '', deloads.length ? 'deload weeks' : ''].filter(Boolean).join(' and ')
   if (!pts.length && over10) return <TopTile exId={exId} />
-  if (!pts.length) return <div className="tile"><span className="pf-sub">Estimated max</span><p className="pf-sub mt-4">Log a set of 1 to 10 reps outside a deload week: your estimated max starts here.</p></div>
+  if (!pts.length) return <div className="tile"><span className="pf-sub">Estimated max</span><p className="pf-sub mt-4">Log a set of 1 to 12 reps with 3 or fewer left: your estimated max starts here.</p></div>
   const cur = pts[pts.length - 1]
   const first = pts[0]
   // An estimate in whole kg or lb (review U22): no decimals that suggest a precision it does not have

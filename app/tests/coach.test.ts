@@ -633,6 +633,39 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
     && JSON.stringify(sourceSave('other', ' ')) === '{"source":"other"}' && sourceSave(null).source === null && JSON.stringify(sourceSave('store')) === '{"source":"store"}')
 }
 
+// ---------------------------------------------------------------- Forge estimated max (plannpull.app/#method, founder Dec 13, 2026)
+import { reffOf, forgeSet, forgeSets, kOf, currentMax, forgeMax, setMax, rirOf, K0 } from '../src/engine/forge'
+{
+  ok('forge: 4 x 5 to failure counts as 6.2 effective reps', Math.abs(reffOf(5, 0, 4) - 6.2) < 1e-9)
+  ok('forge: reps + RIR capped at 12, sets capped at 6', reffOf(10, 5, 1) === 12 && reffOf(5, 0, 9) === reffOf(5, 0, 6))
+  ok('forge: RIR = 10 - rpe, "5+" reads 5', rirOf(8) === 2 && rirOf(10) === 0 && rirOf(5) === 5 && rirOf(undefined) === null)
+  const h = (w: number, reps: number[], rpe: number, date = '2026-11-02') => ({ date, week: 0, log: { exId: 'back-squat', rpe, sets: reps.map((r) => ({ w, r, done: true })) } })
+  ok('forge: more than 3 reps left gives no estimate', forgeSet(h(85, [8, 8, 8, 8], 6)) === null && forgeSet(h(85, [8, 8, 8, 8], 7)) !== null)
+  ok('forge: over 12 reps gives no estimate', forgeSet(h(60, [15], 10)) === null)
+  // The founder's case: the next volume block restarts lighter, but with more reps left the estimate holds
+  const w4 = forgeSet(h(90, [8, 8, 8, 8], 9))!, nb = forgeSet(h(85, [8, 8, 8, 8], 7))!
+  ok('forge: 85 x 8 with 3 left reads at least 90 x 8 with 1 left (4 sets each)', setMax(nb) >= setMax(w4) - 1 && Math.abs(setMax(w4) - 125.9) < 0.1, [setMax(w4), setMax(nb)])
+  ok('forge: Epley would read the restart 6 kg lower', 90 * (1 + 8 / 30) - 85 * (1 + 8 / 30) > 6)
+  // Her own k: sets that follow 1RM 150 at k 40 across 6 formats fit k back
+  const tk = 40, orm = 150
+  const fmts: [number, number, number][] = [[1, 3, 1], [3, 5, 2], [4, 8, 2], [5, 3, 1], [3, 10, 2], [2, 6, 3]]
+  const fs = fmts.map(([n, r, rir], i) => { const reff = reffOf(r, rir, n); return { date: `2026-11-0${i + 1}`, load: orm / (1 + reff / tk), reps: r, rir, sets: n, reff, single: false } })
+  const kf = kOf(fs, '2026-11-07')
+  ok('forge: 6 formats fit her own k (Forge stage)', kf.from === 'fit' && kf.stage === 'forge' && Math.abs(kf.k - tk) < 0.5 && Math.abs(currentMax(fs, '2026-11-07', kf.k)! - orm) < 0.5, kf)
+  ok('forge: fewer than 3 formats keep the generic k', kOf(fs.slice(0, 2), '2026-11-07').k === K0 && kOf(fs.slice(0, 2), '2026-11-07').stage === 'allumage')
+  ok('forge: 3 formats start Chauffe, generic k still used', kOf(fs.slice(0, 3), '2026-11-07').stage === 'chauffe' && kOf(fs.slice(0, 3), '2026-11-07').k === K0)
+  // A tested single sets k from the best set of the 21 days before it, and counts as the max itself
+  const test = forgeSet(h(140, [1], 10, '2026-11-20'))!
+  const pre = { date: '2026-11-10', load: 125, reps: 5, rir: 2, sets: 1, reff: 7, single: false }
+  const kt = kOf([pre, test], '2026-11-21')
+  ok('forge: a tested single anchors k = Reff / (tested / load - 1)', test.single && kt.from === 'test' && Math.abs(kt.k - 7 / (140 / 125 - 1)) < 1e-9, kt)
+  // Pull-ups run on body weight + added and show added kg
+  const pu: Log[] = [{ type: 'strength', key: '0:upper', week: 0, sessionId: 'upper', date: '2026-11-02', durationSec: 3000, exercises: [{ exId: 'pull-up', rpe: 8, sets: [{ w: 20, r: 5, done: true }] }] }]
+  const P2: Profile = { ...base, body: { sex: 'male', age: 30, heightCm: 178, weightKg: 80 } }
+  const fm = forgeMax(P2, pu, 'pull-up', '2026-11-02')
+  ok('forge: pull-ups count body weight, shown as added kg', !!fm && Math.abs(fm.v - (100 * (1 + 7 / 30) - 80)) < 0.01 && forgeSets(P2, pu, 'pull-up')[0].load === 100, fm)
+}
+
 // ---------------------------------------------------------------- v1.8 lift graphs: best weight by reps, estimated max, bodyweight reps
 import { e1rmSet, liftSeries, repBests, maxTrend, repTrend, repBlocks, topTrend } from '../src/engine/perf'
 {
@@ -645,7 +678,8 @@ import { e1rmSet, liftSeries, repBests, maxTrend, repTrend, repBlocks, topTrend 
   ]
   ok('lift graph: Epley only on 1 to 10 reps (a 15-rep set gives no estimate)', e1rmSet(60, 15) === null && e1rmSet(100, 1) === 100 && Math.abs(e1rmSet(100, 5)! - 116.67) < 0.01 && e1rmSet(0, 5) === null)
   const ls = liftSeries(lg, 'back-squat')
-  ok('lift graph: the 60 kg x 15 set no longer inflates the session estimate; undone sets stay out', ls[ls.length - 1].e1rm === 130.3 && ls[ls.length - 1].most === 15 && ls[ls.length - 1].set.w === 115, ls[ls.length - 1])
+  // Forge (founder, Dec 13, 2026): the reps left are asked on the last set, so a session ending on a 15-rep set gives no estimate
+  ok('lift graph: a session ending on 60 kg x 15 gives no estimate (Forge: over 12 reps); undone sets stay out', ls[ls.length - 1].e1rm === 0 && ls[ls.length - 1].most === 15 && ls[ls.length - 1].set.w === 115, ls[ls.length - 1])
   const rb = repBests(P, lg, 'back-squat')!
   ok('lift graph: latest block vs the one before, from their Mondays', rb.cur.block === 1 && rb.last?.block === 0 && rb.cur.from === dIso(5, 0) && rb.last.to === dIso(4, 6), [rb.cur, rb.last])
   const bar = (r: number) => rb.bars.find((b) => b.reps === r)
@@ -656,7 +690,8 @@ import { e1rmSet, liftSeries, repBests, maxTrend, repTrend, repBlocks, topTrend 
   ok('lift graph: 6 bars at most', repBests(P, many, 'back-squat')!.bars.length === 6)
   const mt = maxTrend(P, lg, 'back-squat')
   ok('lift graph: estimated max line leaves the deload week out and marks it', mt.deloads.length === 1 && mt.deloads[0] === dIso(4, 0) && !mt.pts.some((x) => x.date === dIso(4, 0)), mt)
-  ok('lift graph: the onboarding max leads the line, hollow, from the start date', mt.pts[0].start === true && mt.pts[0].v === 120 && mt.pts[0].date <= mt.pts[1].date && mt.pts.length === 8, mt.pts)
+  ok('lift graph: the line rises with recent heavy sets and holds through the deload (weighted current max)', mt.pts.slice(1).every((x) => x.v > 120 && x.v < 140), mt.pts)
+  ok('lift graph: the onboarding max leads the line, hollow, from the start date', mt.pts[0].start === true && mt.pts[0].v === 120 && mt.pts[0].date <= mt.pts[1].date && mt.pts.length === 7, mt.pts)
   ok('lift graph: the member\'s own set beats the onboarding number as the start', maxTrend({ ...P, maxes: { 'back-squat': { w: 100, r: 5, date: dIso(0, 0) } } }, lg, 'back-squat').pts[0].v === 116.7)
   ok('lift graph: a start number entered after the first session is not drawn before it', !maxTrend({ ...P, baselines: {}, maxes: { 'back-squat': { w: 100, r: 5, date: dIso(6, 0) } } }, lg, 'back-squat').pts.some((x) => x.start))
   ok('lift graph: no start number on an old save without maxes or a matching baseline', !maxTrend({ ...P, baselines: {} }, lg, 'back-squat').pts.some((x) => x.start))

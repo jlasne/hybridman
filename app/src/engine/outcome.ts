@@ -9,7 +9,8 @@ import { fuelTarget } from './fuel'
 import { goalPace, projectKg } from './nutrition'
 import { HORIZON, projection, type Panel } from './onboarding'
 import { blockKind, blockLen, blockNum, deloadWeek, racePhase, weekPlan } from './plan'
-import { bestE1rm, history, knownMax, suggest } from './progress'
+import { knownMax, suggest } from './progress'
+import { forgeMax } from './forge'
 import { targetWeek } from './plan'
 import { LB_PER_KG, distUnitOf, paceLabel, paceNum, fmtLoad, kgToLb, loadNum, loadUnitOf, unitsOf } from './units'
 import type { AppState, PlannedSession, Profile, RaceKind, TargetKind } from './types'
@@ -324,7 +325,7 @@ export function projectedRows(p: Profile, logs: AppState['logs'], today: string,
   const out: DreamRow[] = []
   for (const panel of projection(q)) {
     if (panel.kind === 'lift' && panel.exId && !panel.held && panel.start > 0) {
-      const logged = bestE1rm(history(logs, panel.exId))
+      const logged = forgeMax(p, logs, panel.exId, today)?.v ?? 0
       const v0 = Math.max(panel.start, down2_5(logged))
       const v = down2_5(v0 * (rawAt(panel, t) / panel.start))
       if (v - v0 < Math.max(2.5, MIN_LIFT_GAIN * v0) - 1e-9) continue
