@@ -968,6 +968,40 @@ export function firstMove(p: Profile, to: string): Partial<Profile> {
     ...(p.retarget && fw !== was ? { retarget: { ...p.retarget, from: Math.max(fw, p.retarget.from + fw - was) } } : {}),
   }
 }
+/** Same muscle group 2 days in a row in the first 2 weeks, from her first session on (the Monday after them included). */
+function startClashes(p: Profile): number {
+  const f = firstIso(p)
+  if (!f) return 0
+  const fw = Math.max(0, weekIndexOf(p.startDate, parseIso(f)))
+  const cal: (SessionId | null)[] = []
+  for (const w of [fw, fw + 1, fw + 2]) {
+    const row: (SessionId | null)[] = Array(7).fill(null)
+    for (const x of weekPlan(p, w, undefined, [])) if (x.day != null) row[x.day] = x.id
+    cal.push(...row)
+  }
+  let n = 0
+  for (let i = 1; i <= 14; i++) if ((legLoad(cal[i - 1]) && legLoad(cal[i])) || (upperLoad(cal[i - 1]) && upperLoad(cal[i]))) n++
+  return n
+}
+/** Founder rule (Dec 13, 2026): the sign-up week never forces the same muscle group 2 days in a row. When the short first
+ *  week would (a session on the sign-up day, the most important ones on the days left), her first session moves to the
+ *  first of her training days that starts a clean plan: her week as it runs every week, from that day on. The sign-up day
+ *  then has no session. Nothing moves when no later start is cleaner (her days themselves force it, every week). */
+export function cleanStart(p: Profile): Partial<Profile> {
+  const s0 = signupIso(p)
+  if (!s0 || p.firstOn) return {}
+  const now = startClashes(p)
+  if (!now) return {}
+  let best: { to: string; n: number } | null = null
+  for (let i = 1; i <= 8; i++) {
+    const d = addDays(parseIso(s0), i)
+    if (!p.days.includes(weekday(d))) continue
+    const n = startClashes({ ...p, ...firstMove(p, iso(d)) })
+    if (n < (best?.n ?? now)) best = { to: iso(d), n }
+    if (n === 0) break
+  }
+  return best ? firstMove(p, best.to) : {}
+}
 /** How far "Start another day" reaches: 8 weeks from today. */
 export const FIRST_MAX_DAYS = 56
 /** The days "Start another day" offers as chips: tomorrow and the n - 1 days after it (ISO). A date field reaches further. */
@@ -982,7 +1016,8 @@ export function baseAssign(p: Profile, w = 1): Partial<Record<SessionId, number 
   const fd = fIso ? weekday(fIso) : p.firstDay
   if (p.firstDay != null && w < fw) return Object.fromEntries(ids.map((id) => [id, null]))
   // Week 1 can start mid-week: only days from sign-up (or the day she moved her first session to) onward, most important
-  // sessions first. That day always gets a session: members come to train, not to read "rest day"
+  // sessions first. That day gets a session (members come to train, not to read "rest day"), unless it would stack the
+  // same muscle group 2 days in a row: then onboarding starts her on her next clean day (cleanStart, founder Dec 13, 2026)
   if (w === fw && fd != null && (fd > 0 || !p.days.includes(fd))) {
     const later = p.days.filter((d) => d > fd)
     const days = [fd, ...later].slice(0, ids.length)

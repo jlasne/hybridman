@@ -10,7 +10,7 @@ import { Capacitor } from '@capacitor/core'
 import { useBack } from '../back'
 import { nudge, reducedMotion, useCountUp } from '../ui/fx'
 import { DAY_LONG, DAY_SHORT, addDays, ageAt, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndexOf, weekday, yearsAgo } from '../engine/dates'
-import { META, sessionsFor, weekPlan } from '../engine/plan'
+import { cleanStart, META, sessionsFor, weekPlan } from '../engine/plan'
 import { RACE_LABEL, RACE_TRAINS } from '../engine/coach'
 import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup } from '../data/exercises'
 import { APP_STORE, SOURCE_LABEL, inferExperience, sourceAsk, loadProjection, sourceSave, weeklyTime, weeksAway, type LoadProjection, type SourcePick } from '../engine/onboarding'
@@ -112,7 +112,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const kind = raceKind && raceKind !== 'none' ? raceKind : null
   const goal_ = goalDir === 'lose' || goalDir === 'gain' ? goalKg : null // "Keep my weight": no goal weight
   const body: BodyStats | undefined = sex && age && height && weight ? { sex, age, birth, heightCm: height, weightKg: weight, ...(goal_ != null ? { goalKg: goal_ } : {}) } : undefined
-  const draft: Profile = useMemo(() => ({
+  const draft: Profile = useMemo(() => withCleanStart({
     name: name.trim(), mode: hybrid ? 'hybrid' : 'strength', days: [...days].sort((a, b) => a - b), experience: inferred.experience,
     setup: setup ?? 'gym', fiveK: null, baselines: {}, startDate, firstDay: weekday(today), swaps: {},
     // Exactly one of: a dated competition, a competition with "No date yet", a target (only with no competition)
@@ -689,6 +689,8 @@ function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picke
 }
 
 // ---------------------------------------------------------------- Target (no competition)
+/** The sign-up week never forces the same muscle group 2 days in a row (plan.ts cleanStart, founder Dec 13, 2026). */
+const withCleanStart = (p: Profile): Profile => ({ ...p, ...cleanStart(p) })
 const TARGET_ICON: Record<TargetKind | 'none', IconName> = { none: 'spark', heavier: 'lift', faster: 'bolt', longer: 'run', muscle: 'fist', fat: 'flame', consistent: 'calendar' }
 const TARGET_ROW: Record<TargetKind | 'none', string> = { none: 'Become a hybrid athlete', heavier: 'Lift heavier', faster: 'Run faster (5K)', longer: 'Run longer', muscle: 'Build muscle', fat: 'Lose fat', consistent: 'Stay consistent' }
 

@@ -1,6 +1,6 @@
 // Scenario tests for the coaching engine. Run: npm run test:coach
 // Each test is one rule from docs/coaching-engine.md, checked with simulated history.
-import { weekPlan, runPlan, plannedExercises, sessionsFor, baseMins, deloadWeek, reconcile, program, weekFocus, sessionFocus, isDeload, blockNum, blockLen, block4From } from '../src/engine/plan'
+import { cleanStart, weekPlan, runPlan, plannedExercises, sessionsFor, baseMins, deloadWeek, reconcile, program, weekFocus, sessionFocus, isDeload, blockNum, blockLen, block4From } from '../src/engine/plan'
 import { migrateBlocks } from '../src/store'
 import { guessExercise } from '../src/engine/focus'
 import { suggest, warmupFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
@@ -1054,6 +1054,38 @@ import { addedStart, addedMax as addedMaxOf, bodyKg } from '../src/engine/progre
       }
     }
     ok('same muscle group 2 days in a row only when the days leave no other order (all day sets, all sign-up days)', fails.length === 0, fails.slice(0, 5))
+  }
+  // Founder (Dec 13, 2026): when the short sign-up week would force it, the plan starts on her next clean day instead
+  {
+    const legsG = (id: string | null) => !!id && ['lower', 'lower_b', 'full_a', 'full_b'].includes(id)
+    const upG = (id: string | null) => !!id && ['upper', 'upper_b', 'full_a', 'full_b'].includes(id)
+    const bad = (a: string | null, b: string | null) => (legsG(a) && legsG(b)) || (upG(a) && upG(b))
+    const startN = (q: Profile) => {
+      const fw = Math.max(0, weekIndexOf(q.startDate, parseIso(q.firstOn ?? dIsoOf(q))))
+      const cal = [fw, fw + 1, fw + 2].flatMap((w) => { const r: (string | null)[] = Array(7).fill(null); for (const x of on(q, w)) r[x.day!] = x.id; return r })
+      return cal.slice(1, 15).filter((x, i) => bad(cal[i], x)).length
+    }
+    const dIsoOf = (q: Profile) => iso(dateOf(q.startDate, 0, q.firstDay!))
+    let had = 0, left = 0, moved = 0, signupFree = true
+    for (let m = 0; m < 128; m++) {
+      const days = [0, 1, 2, 3, 4, 5, 6].filter((i) => m & (1 << i))
+      if (days.length < 2 || days.length > 6) continue
+      for (const v of [{ mode: 'strength' as const }, ...(['strength', 'balanced', 'run'] as const).map((priority) => ({ mode: 'hybrid' as const, priority }))]) for (const fd of [0, 1, 2, 3, 4, 5, 6]) {
+        const q: Profile = { ...base, ...v, startDate: S0, firstDay: fd, days, baselines: {} }
+        const steady = on({ ...q, firstDay: null }, 1).map((x) => x.id), sd = on({ ...q, firstDay: null }, 1)
+        const grid: (string | null)[] = Array(7).fill(null); for (const x of sd) grid[x.day!] = x.id
+        if (grid.some((x, d) => bad(grid[(d + 6) % 7], x)) || !steady.length) continue // her days force it every week
+        if (!startN(q)) continue
+        had++
+        const c = { ...q, ...cleanStart(q) }
+        if (c.firstOn) moved++
+        if (startN(c)) left++
+        if (c.firstOn && on(c, 0).some((x) => x.day === fd && c.firstOn! > dIsoOf(q))) signupFree = false
+      }
+    }
+    ok('clean start: a sign-up week that would stack the same muscle group starts on her next clean day instead', had > 100 && moved === had && left === 0, { had, moved, left })
+    ok('clean start: no session on the sign-up day then', signupFree)
+    ok('clean start: nothing moves when the sign-up week is already clean', Object.keys(cleanStart({ ...base, startDate: S0, firstDay: 1, days: [0, 2, 4, 5], baselines: {} })).length === 0)
   }
   // Across the week edge: a Sunday sign-up moved to Monday
   const sun: Profile = { ...tue, firstDay: 6 }
