@@ -14,9 +14,9 @@ import { currentWeek, useStore } from '../store'
 import { iso, todayLocal, weekday } from '../engine/dates'
 import { bodyPatch, checkInPatch, checkInStatus, fuelTarget, logPatch, tunePatch, weighInPatch } from '../engine/fuel'
 import type { WeighInCheck } from '../engine/nutrition'
-import { addFoodPatch, fmtN, foodGate, foodMode, journalPatch, loadFoods, recentLogLine, recentLogs, stamp, weighGate, type FoodEntry, type FoodItem, type FoodTemplate } from '../engine/food'
+import { addFoodPatch, fmtN, foodGate, foodMode, journalPatch, loadFoods, recentLogLine, recentLogs, stamp, weighGate, type FoodItem, type FoodTemplate } from '../engine/food'
 import {
-  actionOf, atGrams, bodyTiles, energyStatus, gramsOf, macroGoals, mealIdea, mealOf, pacePos, parseParts, verdictOf, weeksTxt,
+  actionOf, atGrams, bodyTiles, energyStatus, gramsOf, macroGoals, mealOf, pacePos, parseParts, verdictOf, weeksTxt,
   zoneStatus, zonesOf, type Macros, type MealPart, type Verdict, type Zone, type ZoneKey,
 } from '../engine/meal'
 import { lastWeight, weighedToday, weightSummary } from '../engine/weight'
@@ -35,19 +35,12 @@ const r5 = (x: number) => Math.max(0, Math.round(x / 5) * 5)
 const r10 = (x: number) => Math.max(0, Math.round(x / 10) * 10)
 const DAY = 86_400_000
 const dayIn = (w: number) => new Date(Date.now() + w * 7 * DAY).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-const hh = (h: number) => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`
 const mealName = (h: number) => (h < 10 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 18 ? 'Snack' : 'Dinner')
 const ls = { get: (k: string) => { try { return localStorage.getItem(k) } catch { return null } }, set: (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* private mode */ } } }
-const SKIP_KEY = 'hm.fuel.skipWeigh', IDEAS_KEY = 'hm.fuel.ideas', OK_KEY = 'hm.fuel.okSeen'
+const SKIP_KEY = 'hm.fuel.skipWeigh', OK_KEY = 'hm.fuel.okSeen'
 const tot = (xs: Pick<FoodTemplate, 'kcal' | 'proteinG' | 'carbsG' | 'fatG' | 'fiberG'>[]): Macros => xs.reduce((a, x) => ({ k: a.k + x.kcal, p: a.p + x.proteinG, c: a.c + (x.carbsG ?? 0), f: a.f + (x.fatG ?? 0), fib: a.fib + (x.fiberG ?? 0) }), { k: 0, p: 0, c: 0, f: 0, fib: 0 })
 const plus = (a: Macros, b: Macros): Macros => ({ k: a.k + b.k, p: a.p + b.p, c: a.c + b.c, f: a.f + b.f, fib: a.fib + b.fib })
 const DEMO = import.meta.env.VITE_DEMO === '1'
-/** One logged entry at a new weight: its numbers scale with the grams. */
-function scaleEntry(e: FoodEntry, g: number): FoodEntry {
-  const k = g / Math.max(1, gramsOf(e))
-  const r1 = (x: number) => Math.round(x * 10) / 10
-  return { ...e, portion: `${g} g`, grams: g, qty: 1, kcal: Math.round(e.kcal * k), proteinG: r1(e.proteinG * k), ...(e.carbsG != null ? { carbsG: r1(e.carbsG * k) } : {}), ...(e.fatG != null ? { fatG: r1(e.fatG * k) } : {}), ...(e.fiberG != null ? { fiberG: r1(e.fiberG * k) } : {}) }
-}
 const shortName = (t: Pick<FoodTemplate, 'name' | 'source'>) => (t.source === 'quick' ? t.name : t.name.split(',')[0])
 
 export default function Fuel({ onProfile }: { onProfile: () => void }) {
@@ -121,7 +114,6 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
         {weighFirst && weight}
         <Composer mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} onAdd={addMeal} onDraft={setDraft} />
         <TodayCard mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} todo={todo?.title ?? null} did={did?.title ?? null} kind={(todo ?? did)?.kind ?? null} grow={grow} draft={draft} />
-        <MealsCard entries={eatenEntries} mode={mode} onToast={setToast} />
         {!weighFirst && weight}
         <NutritionNote />
       </div>
@@ -318,9 +310,6 @@ function todaySay(o: { t: Macros; base: Macros; Z: Zs; kcal: number | null; draf
 }
 function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow, draft }: { mode: string; Z: Zs; kcal: number | null; eaten: Macros; hour: number; todo: string | null; did: string | null; kind: string | null; grow: { k: number; n: number } | null; draft: Macros | null }) {
   const [openMac, setOpenMac] = useState<ZoneKey | null>(null)
-  const [size, setSize] = useState<'snack' | 'meal' | null>(null)
-  const ideas = ls.get(IDEAS_KEY) !== 'off'
-  const [ideaOpen, setIdeaOpen] = useState(false) // the meal idea is a helper on demand, closed by default
   const [growing, setGrowing] = useState<number | null>(null)
   useEffect(() => {
     if (!grow) return
@@ -329,35 +318,18 @@ function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow, draft }:
   }, [grow])
   const proj = draft ? plus(eaten, draft) : eaten
   const kLeft = kcal != null ? kcal - proj.k : null
-  const idea = kcal != null && ideas && !draft ? mealIdea({ eaten, zones: Z, kcal, hour, size, trainToday: !!todo }) : null
   const ew = kLeft != null ? energyStatus(kLeft) : null
   const rows = (['p', 'c', 'f', 'fib'] as ZoneKey[]).filter((x) => Z[x])
   const pLeft = Z.p ? [r5(Z.p.z[0] - proj.p), r5(Z.p.z[1] - proj.p)] : null
-  const fillIdea = () => window.dispatchEvent(new CustomEvent('fz-type', { detail: idea?.list.join(', ') }))
+  const leftTxt = mode === 'protein' ? (pLeft && pLeft[1] > 0 ? `${pLeft[0]}–${pLeft[1]} g protein left` : 'Done for today') : kLeft != null && kLeft > 0 ? `≈ ${fmtN(r10(kLeft))} kcal left` : 'Done for today'
+  const energy = !!(Z.k && kLeft != null && ew)
   return (
     <section className={`card hero${growing ? ' grow' : ''}${draft ? ' drafting' : ''}`} aria-label="Today">
-      <div className="row"><span className="eyebrow">Today</span><span className="muted">{todo ? `Training: ${todo}` : did ? `Done: ${did} ✓` : 'Rest day'}</span></div>
       <p className="say">{todaySay({ t: proj, base: eaten, Z, kcal, drafting: !!draft, todo, did, kind, hour })}</p>
-      <div className="left">
-        <div className="left-h">
-          <span className="eyebrow">{draft ? 'Still to eat after this meal' : 'Still to eat today'}</span>
-          <b className="num">{mode === 'protein' ? (pLeft && pLeft[1] > 0 ? `${pLeft[0]}–${pLeft[1]} g protein` : 'Done for today') : kLeft != null && kLeft > 0 ? `≈ ${fmtN(r10(kLeft))} kcal` : 'Done for today'}</b>
-        </div>
-        {idea && !ideaOpen && <button className="ideaB" onClick={() => setIdeaOpen(true)}>💡 Suggest a meal</button>}
-        {idea && ideaOpen && (
-          <div className="idea">
-            <div className="idea-h"><span>{idea.name} · {hh(idea.h)}, like most days</span>
-              <span><span className="seg"><button className={idea.kind === 'snack' ? 'on' : ''} onClick={() => setSize('snack')}>Snack</button><button className={idea.kind === 'meal' ? 'on' : ''} onClick={() => setSize('meal')}>Meal</button></span>
-                <button className="ihide" aria-label="Close the idea" onClick={() => setIdeaOpen(false)}>×</button></span>
-            </div>
-            <b>{idea.list.join(' · ')}</b>
-            <div className="idea-f"><span>≈ {fmtN(idea.t.k)} kcal · {r0(idea.t.p)} g protein</span><button className="btn2" onClick={fillIdea}>Log it</button></div>
-          </div>
-        )}
-      </div>
-      {Z.k && kLeft != null && ew && (
+      {!energy && <div className="left-s num">{leftTxt}</div>}
+      {energy && Z.k && ew && (
         <div className="en">
-          <div className="row"><span className="mac-n">Energy{growing && grow && <em className="kplus" style={{ opacity: 1 }}>+{fmtN(grow.k)} kcal</em>}</span><span className={`pill p-${ew[1]}`}>{ew[0]}</span></div>
+          <div className="row"><span className="mac-n">Energy{growing && grow && <em className="kplus" style={{ opacity: 1 }}>+{fmtN(grow.k)} kcal</em>}</span><span className="en-r"><span className="left-s num">{leftTxt}</span><span className={`pill p-${ew[1]}`}>{ew[0]}</span></span></div>
           <Bar v={eaten.k} v1={proj.k} z={Z.k.z} max={Z.k.max} color="var(--lime)" big />
         </div>
       )}
@@ -374,54 +346,6 @@ function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow, draft }:
           )
         })}
       </div>
-    </section>
-  )
-}
-
-// ---------- Eaten today ----------
-function MealsCard({ entries, mode, onToast }: { entries: FoodEntry[]; mode: string; onToast: (t: string) => void }) {
-  const { s, d } = useStore()
-  const [open, setOpen] = useState(false)
-  const [edit, setEdit] = useState<string | null>(null)
-  const meals = [...entries.reduce((m, e) => m.set(e.at, [...(m.get(e.at) ?? []), e]), new Map<string, FoodEntry[]>()).entries()].sort(([a], [b]) => a.localeCompare(b))
-  const t = tot(entries)
-  const put = (fn: (log: FoodEntry[]) => FoodEntry[]) => d({ t: 'fuel', patch: { nutrition: { foodLog: fn(s.nutrition?.foodLog ?? []) } } })
-  const num = (xs: FoodEntry[]) => (mode === 'protein' ? `${r0(tot(xs).p)} g protein` : `${fmtN(tot(xs).k)} kcal`)
-  return (
-    <section className="card" aria-label="Eaten today">
-      <button className={`mhead${open ? ' open' : ''}`} onClick={() => setOpen(!open)}>
-        <span>Eaten today · {meals.length} {meals.length === 1 ? 'meal' : 'meals'}</span><span className="muted">{mode === 'protein' ? `${r0(t.p)} g protein` : `${fmtN(t.k)} kcal`} <i>⌄</i></span>
-      </button>
-      <div className={`more${open ? ' open' : ''}`}><div>
-        {!meals.length && <p className="note" style={{ padding: '10px 0' }}>Nothing yet. Type what you ate below.</p>}
-        {meals.map(([at, xs]) => {
-          const h = Number(at.slice(11, 13)) + Number(at.slice(14, 16)) / 60, ed = edit === at
-          return (
-            <div key={at} className={`meal-w${ed ? ' open' : ''}`}>
-              <button className="meal" onClick={() => setEdit(ed ? null : at)}>
-                <div><div className="meal-n">{mealName(h)} <span className="muted">{at.slice(11, 16)}</span></div><div className="meal-s">{xs.map(shortName).join(', ')}</div></div>
-                <span className="meal-k">{num(xs)}<i className="ed">{ed ? 'Done' : 'Edit'}</i></span>
-              </button>
-              {ed && (
-                <div className="med">
-                  {xs.map((e) => {
-                    const g = gramsOf(e), step = g >= 100 ? 10 : 5
-                    return (
-                      <div className="med-r" key={e.id}>
-                        <span className="med-n">{shortName(e)}</span>
-                        {g > 0 ? <span className="qty"><button aria-label="Less" onClick={() => put((l) => l.map((x) => (x.id === e.id ? scaleEntry(x, Math.max(step, g - step)) : x)))}>−</button><span className="num">{g} g</span><button aria-label="More" onClick={() => put((l) => l.map((x) => (x.id === e.id ? scaleEntry(x, g + step) : x)))}>+</button></span> : <span />}
-                        <span className="med-k num">{mode === 'protein' ? `${r0(e.proteinG)} g` : `${fmtN(e.kcal)} kcal`}</span>
-                        <button className="med-x" aria-label="Remove" onClick={() => { haptic.tap(); put((l) => l.filter((x) => x.id !== e.id)) }}>×</button>
-                      </div>
-                    )
-                  })}
-                  <button className="med-del" onClick={() => { haptic.tap(); put((l) => l.filter((x) => x.at !== at)); setEdit(null); onToast(`${mealName(h)} removed`) }}>Delete this meal</button>
-                </div>
-              )}
-            </div>
-          )
-        })}
-      </div></div>
     </section>
   )
 }

@@ -21,7 +21,6 @@ import { DoneActions, SessionPreview } from './SessionPreview'
 import { ExerciseList } from './Library'
 import { LogDetail, logSummary } from '../ui/LogDetail'
 import Programs from './Programs'
-import { programLabel } from '../engine/programs'
 import './program.css'
 import { distUnitOf, loadUnitOf, type LoadUnit } from '../engine/units'
 
@@ -37,8 +36,6 @@ function range(a: Date, b: Date): string {
 function Hours({ min }: { min: number }) {
   return min < 60 ? <Qty v={Math.round(min)} u="min" size="s" /> : <Qty v={fmtDur(min, 5)} size="s" />
 }
-/** The program's line, 2 sentences at most: the rest is in the weeks ahead and the rules. */
-const short = (line: string) => line.split(/(?<=\.)\s+/).slice(0, 2).join(' ')
 const planned = (xs: PlannedSession[]) => xs.filter((x) => x.day != null)
 const minutes = (xs: PlannedSession[]) => planned(xs).reduce((a, x) => a + x.durationMin, 0)
 
@@ -246,9 +243,11 @@ function PlanView({ p, cw, onWeek, onHistory, onPrograms }: { p: Profile; cw: nu
   const bw = blockWeek(p, cw), bl = blockLen(p, cw)
   const b0 = cw - bw // the block's first week
   const last = bw === bl - 1 // the block's last week: the next block shows, with its intro line
-  const anchor = anchorOf(p)
+  // Only a dated competition marks its week; a target stays out of the weeks (founder, Dec 13), as in the Plan view
+  const a0 = anchorOf(p)
+  const anchor = a0?.kind === 'race' ? a0 : null
   const rows = (from: number) => Array.from({ length: blockLen(p, from) }, (_, k) => from + k).map((x) => ({
-    x, deload: deloadWeek(p, x), name: program(p, x, s.logs).name,
+    x, deload: deloadWeek(p, x),
     n: planned(weekPlan(p, x, s.weeks[x], s.logs)).length,
     logged: new Set(s.logs.filter((l) => l.week === x).map((l) => l.key)).size,
   }))
@@ -258,18 +257,19 @@ function PlanView({ p, cw, onWeek, onHistory, onPrograms }: { p: Profile; cw: nu
 
   const list = (xs: typeof weeks) => (
     <div className="tile prog-weeks">
-      {xs.map(({ x, deload, name, n, logged }) => {
+      {xs.map(({ x, deload, n, logged }) => {
         const isAnchor = anchor != null && anchor.week === x
         const past = x < cw
         // A check only on a week whose sessions were all logged; this week's row keeps the "today" mark (one blue deload shape)
         const icon: IconName = isAnchor ? (anchor.kind === 'race' ? 'trophy' : 'target') : past ? (n > 0 && logged >= n ? 'check' : 'calendar') : x === cw ? 'today' : deload ? 'deload' : 'calendar'
-        const sub = isAnchor ? `${anchor.label} · ${fmtDay(anchor.date)}` : deload ? 'Deload week: half the sets' : name
+        // The icon says deload or this week; the card above names the block. A line only for her race or target week
+        const sub = isAnchor ? `${anchor.label} · ${fmtDay(anchor.date)}` : null
         return (
           <button key={x} className={`li ${deload && !isAnchor && x !== cw ? 'is-deload' : ''} ${isAnchor ? 'is-anchor' : ''} ${past ? 'is-past' : ''}`} onClick={() => onWeek(x)}>
             <span className="ico-circle sm"><Icon n={icon} s={18} /></span>
             <span className="grow stack">
               <span className="tile-title">{x === cw ? 'This week' : `Week ${blockWeek(p, x) + 1}`} · {fmtShort(dateOf(p.startDate, x, 0))}</span>
-              <span className="tile-sub">{sub}</span>
+              {sub && <span className="tile-sub">{sub}</span>}
             </span>
             {past ? <Qty v={logged} u="done" size="s" /> : <Qty v={n} u={n === 1 ? 'session' : 'sessions'} size="s" />}
             <Icon n="chevron" s={16} />
@@ -283,9 +283,7 @@ function PlanView({ p, cw, onWeek, onHistory, onPrograms }: { p: Profile; cw: nu
   return (
     <div className="stack gap-12">
       <div className="tile tile-photo prog-card" style={{ '--img': `url(${photo})` } as CSSProperties}>
-        <span className="eyebrow">Block {blockNum(p, cw) + 1} · week {bw + 1} of {bl}</span>
         <h2 className="display prog-name">{prog.name}</h2>
-        <p className="prog-line">{short(prog.line)}</p>
         <div className="block-bar">{Array.from({ length: bl }, (_, k) => <div key={k} className={`${k < bw ? 'past' : ''} ${k === bw ? 'cur' : ''} ${k === bl - 1 ? 'deload' : ''}`} />)}</div>
       </div>
 
@@ -303,7 +301,7 @@ function PlanView({ p, cw, onWeek, onHistory, onPrograms }: { p: Profile; cw: nu
       <div className="tile prog-links">
         <button className="li" onClick={() => onPrograms()}>
           <span className="ico-circle sm"><Icon n="plan" s={18} /></span>
-          <span className="grow stack"><span className="tile-title">Programs by goal</span><span className="tile-sub">{programLabel(p)}</span></span>
+          <span className="grow tile-title">Programs by goal</span>
           <Icon n="chevron" s={16} />
         </button>
         {/* Founder R2: Build your own, one tap from Plan */}
@@ -375,10 +373,11 @@ export function HowItWorks() {
 function MacroView({ p, cw }: { p: Profile; cw: number }) {
   const { s } = useStore()
   const anchor = anchorOf(p)
+  const race = anchor?.kind === 'race' && anchor.week >= cw ? anchor : null
   const blocks = useMemo(() => {
     const out: { start: number; len: number; n: number; title: string; goal: string; now: boolean; past: boolean; done: number; total: number; anchorIn: boolean }[] = []
     const cur = blockPos(p, cw)
-    const end = anchor && anchor.week >= cw ? Math.min(anchor.week, cw + 52) : cur.start + cur.len + 3 * 4 - 1
+    const end = race ? Math.min(race.week, cw + 52) : cur.start + cur.len + 3 * 4 - 1
     let w = blockPos(p, p.planFrom ?? 0).start
     while (w <= end && out.length < 20) {
       const b = blockPos(p, w)
@@ -389,23 +388,20 @@ function MacroView({ p, cw }: { p: Profile; cw: number }) {
         now: b.start === cur.start, past: b.start + b.len <= cw,
         done: s.logs.filter((l) => weeks.includes(l.week)).length,
         total: weeks.reduce((a, x) => a + planned(weekPlan(p, x, s.weeks[x], s.logs)).length, 0),
-        anchorIn: !!anchor && anchor.week >= b.start && anchor.week < b.start + b.len,
+        anchorIn: !!race && race.week >= b.start && race.week < b.start + b.len,
       })
       w = b.start + b.len
     }
     return out
-  }, [p, cw, s.logs, s.weeks, anchor?.week]) // eslint-disable-line react-hooks/exhaustive-deps
-  const lastEnd = blocks.length ? dateOf(p.startDate, blocks[blocks.length - 1].start + blocks[blocks.length - 1].len - 1, 6) : null
+  }, [p, cw, s.logs, s.weeks, race?.week]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="stack gap-12">
-      <div className="tile mc-head">
-        <span className="eyebrow">{anchor ? anchor.label : 'Your plan'}</span>
-        <h2 className="display mc-title">{anchor ? fmtDay(anchor.date) : `${blocks.length} blocks`}</h2>
-        <span className="small muted">{anchor ? `${Math.max(0, anchor.week - cw)} weeks away · ${blocks.filter((b) => !b.past).length} blocks to go` : lastEnd ? `Built week by week until ${fmtShort(iso(lastEnd))}, then the next blocks follow.` : ''}</span>
-      </div>
+      {/* Founder, Dec 13: a header only for a dated competition (its name and the weeks left). A target is no deadline
+          she set herself: it stays out of this view, and no date sits on top */}
+      {race && <div className="tile mc-head"><h2 className="display mc-title">{race.label} in {Math.max(0, race.week - cw)} weeks</h2></div>}
       <div className="mc-line">
-        {blocks.map((b) => (
+        {blocks.map((b, i) => (
           <div key={b.start} className={`mc-blk ${b.now ? 'now' : ''} ${b.past ? 'past' : ''}`}>
             <span className="mc-dot">{b.past ? <Icon n="check" s={12} w={2.6} /> : null}</span>
             <div className="tile mc-card">
@@ -414,9 +410,10 @@ function MacroView({ p, cw }: { p: Profile; cw: number }) {
                 <span className="mc-d">{fmtShort(iso(dateOf(p.startDate, b.start, 0)))} to {fmtShort(iso(dateOf(p.startDate, b.start + b.len - 1, 6)))}</span>
               </div>
               <span className="tile-title">{b.title}</span>
-              <span className="tile-sub">{b.goal}</span>
+              {/* The block's purpose once, where it changes: the same line on every block says nothing */}
+              {(i === 0 || blocks[i - 1].goal !== b.goal) && <span className="tile-sub">{b.goal}</span>}
               {b.past && b.total > 0 && <span className="mc-done">{b.done} of {b.total} sessions done</span>}
-              {b.anchorIn && anchor && <span className="mc-anchor"><Icon n={anchor.kind === 'race' ? 'trophy' : 'target'} s={14} /> {anchor.label} · {fmtDay(anchor.date)}</span>}
+              {b.anchorIn && race && <span className="mc-anchor"><Icon n="trophy" s={14} /> {race.label} · {fmtDay(race.date)}</span>}
             </div>
           </div>
         ))}

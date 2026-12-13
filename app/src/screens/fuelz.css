@@ -57,7 +57,7 @@
 .fz .kplus{font:800 13px var(--text);font-style:normal;color:var(--lime);margin-left:8px;display:inline-block;opacity:0}
 .fz .ghost{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--c) 70%,transparent) 0 5px,color-mix(in srgb,var(--c) 30%,transparent) 5px 10px);background-size:200% 100%;animation:fz-stripes 1.2s linear infinite;border-radius:0 6px 6px 0}
 @keyframes fz-stripes{to{background-position:-14px 0}}
-.fz .say{font:500 16px/1.4 var(--text);margin:12px 0 14px;transition:opacity .18s}
+.fz .say{font:500 15px/1.4 var(--text);margin:0 0 12px;transition:opacity .18s}
 .fz .say.fade{opacity:0}
 .fz .say b{color:var(--lime);font-weight:700}
 .fz .minis{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -236,9 +236,9 @@
 .fz .med-k{text-align:right;color:var(--muted);font-size:12.5px}
 .fz .med-x{width:28px;height:28px;border-radius:50%;background:var(--card3);color:var(--ink2);font-weight:800}
 .fz .med-del{margin-top:8px;font-size:13px;font-weight:700;color:var(--red)}
-.fz .left{background:var(--card2);border-radius:16px;padding:12px 14px;margin:0 0 14px}
-.fz .left-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.fz .left-h b{font:800 22px var(--display);font-stretch:80%;white-space:nowrap}
+.fz .en-r{display:flex;align-items:center;gap:8px}
+.fz .left-s{font-size:13px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.fz .hero>.left-s{margin:-6px 0 12px}
 .fz .rng{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
 .fz .rng div{display:flex;flex-direction:column;gap:2px}
 .fz .rng span{font-size:11px;color:var(--muted)}
