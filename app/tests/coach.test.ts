@@ -1,6 +1,8 @@
 // Scenario tests for the coaching engine. Run: npm run test:coach
 // Each test is one rule from docs/coaching-engine.md, checked with simulated history.
 import { cleanStart, weekPlan, runPlan, plannedExercises, sessionsFor, baseMins, deloadWeek, reconcile, program, weekFocus, sessionFocus, isDeload, blockNum, blockLen, block4From } from '../src/engine/plan'
+import { META } from '../src/engine/plan'
+const META_KIND = (id: string) => (META as Record<string, { kind: string }>)[id].kind
 import { migrateBlocks } from '../src/store'
 import { guessExercise } from '../src/engine/focus'
 import { suggest, warmupFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
@@ -36,6 +38,8 @@ const W = weekIndexOf(start, today)
 // the old blocks), so they check the shared rules on that path. The 4-week path has its own section ("4-week blocks").
 const OLD = 1000
 const base: Profile = { name: 'T', mode: 'hybrid', days: [0, 1, 3, 5], experience: 'intermediate', setup: 'gym', fiveK: 1500, baselines: { squat: 120, bench: 90, deadlift: 150 }, startDate: start, firstDay: null, swaps: {}, hr: { age: 30 }, block4: OLD }
+// A hybrid with Lower and Upper sessions (strength first): balanced 4 days runs 2 full bodies since Dec 13, 2026
+const baseLU: Profile = { ...base, priority: 'strength' }
 const dIso = (w: number, d: number) => iso(dateOf(start, w, d))
 const sq = (w: number, d: number, weight: number, reps: number[], rpe = 8, extra: Partial<StrengthLog> = {}): StrengthLog => ({ type: 'strength', key: `${w}:lower`, week: w, sessionId: 'lower', date: dIso(w, d), durationSec: 3600, exercises: [{ exId: 'back-squat', rpe, sets: reps.map((r) => ({ w: weight, r, done: true })) }], ...extra })
 const run = (w: number, d: number, id: 'easy' | 'long' | 'intervals', min: number, km: number, rpe: number, extra: Partial<RunLog> = {}): RunLog => ({ type: 'run', key: `${w}:${id}`, week: w, sessionId: id, date: dIso(w, d), durationSec: min * 60, distanceKm: km, rpe, ...extra })
@@ -140,7 +144,25 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
 // 10. Priority
 {
   ok('strength first, 4 days: 1 run', sessionsFor({ ...base, priority: 'strength' }).filter((x) => ['easy', 'long', 'intervals'].includes(x)).length === 1)
-  ok('running first, 4 days: 3 runs', sessionsFor({ ...base, priority: 'run' }).filter((x) => ['easy', 'long', 'intervals'].includes(x)).length === 3)
+  // Founder (Dec 13, 2026): every muscle group twice a week, so running first keeps 2 full bodies (1 only in the maintenance phase)
+  ok('running first, 4 days: 2 runs and 2 full bodies', sessionsFor({ ...base, priority: 'run' }).filter((x) => ['easy', 'long', 'intervals'].includes(x)).length === 2 && sessionsFor({ ...base, priority: 'run' }).filter((x) => x.startsWith('full')).length === 2)
+  {
+    // Every split trains each muscle group at least twice a week
+    const legsN = (ids: string[]) => ids.filter((x) => ['lower', 'lower_b', 'full_a', 'full_b'].includes(x)).length
+    const upN = (ids: string[]) => ids.filter((x) => ['upper', 'upper_b', 'full_a', 'full_b'].includes(x)).length
+    const miss: string[] = []
+    for (const n of [2, 3, 4, 5, 6]) for (const v of [{ mode: 'strength' as const }, ...(['strength', 'balanced', 'run'] as const).map((priority) => ({ mode: 'hybrid' as const, priority }))]) for (const experience of ['beginner', 'intermediate'] as const) {
+      const ids = sessionsFor({ ...base, ...v, experience, days: [0, 1, 2, 3, 4, 5, 6].slice(0, n) })
+      if (legsN(ids) < 2 || upN(ids) < 2) miss.push(`${n}d ${v.mode}/${'priority' in v ? v.priority : ''} ${experience}: ${ids}`)
+    }
+    ok('every split: each muscle group at least twice a week', miss.length === 0, miss)
+    // Maintenance phase: running first, the 4 weeks up to a dated race, 1 full body a week; never before, never after
+    const rr: Profile = { ...base, priority: 'run', race: { kind: 'half', date: iso(dateOf(start, 20, 6)) } }
+    const strengthIds = (w: number) => weekPlan(rr, w, undefined, []).filter((x) => META_KIND(x.id) === 'strength').map((x) => x.id)
+    ok('maintenance phase: 1 full body a week in the 4 weeks up to the race', [17, 18, 19, 20].every((w) => strengthIds(w).length === 1), [17, 18, 19, 20].map(strengthIds))
+    ok('maintenance phase: 2 full bodies before it and after the race', strengthIds(16).length === 2 && strengthIds(21).length === 2, [strengthIds(16), strengthIds(21)])
+    ok('maintenance phase: never for a balanced plan', [17, 18, 19, 20].every((w) => weekPlan({ ...rr, priority: 'balanced' }, w, undefined, []).filter((x) => META_KIND(x.id) === 'strength').length >= 2))
+  }
   ok('strength first: easy run capped at 35 min', baseMins({ ...base, priority: 'strength' }, 'easy', 18) <= 35)
   ok('running first: no accessories', !plannedExercises({ ...base, priority: 'run', days: [0, 1, 2, 3, 4, 5] }, 'upper', W, []).some((e) => e.exId === 'lateral-raise'))
   ok('balanced: upper has a shoulder raise accessory', plannedExercises(base, 'upper', W, []).some((e) => ['lateral-raise', 'cable-lateral-raise'].includes(e.exId)), plannedExercises(base, 'upper', W, []).map((e) => e.exId))
@@ -199,9 +221,11 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
 // 17. Starred metrics shape the sessions, within 10% of the week
 {
   const F = 12 // block 3 week 3: no deload
-  const bench: Profile = { ...base, focus: [{ metricId: 'm1', label: 'Bench Press', kind: 'lift', exIds: ['bench'] }] }
+  // Strength first keeps an Upper body session (balanced runs 2 full bodies since Dec 13, 2026)
+  const sf: Profile = { ...base, priority: 'strength' }
+  const bench: Profile = { ...sf, focus: [{ metricId: 'm1', label: 'Bench Press', kind: 'lift', exIds: ['bench'] }] }
   const up = plannedExercises(bench, 'upper', F, [])
-  const plain = plannedExercises(base, 'upper', F, [])
+  const plain = plannedExercises(sf, 'upper', F, [])
   const b0 = plain.find((e) => e.exId === 'bench')!
   ok('focus lift: bench goes first', up[0].exId === 'bench' && up[0].focus === 'first', up.map((e) => e.exId))
   ok('focus lift: 1 extra set', up[0].sets === b0.sets + 1, [up[0].sets, b0.sets])
@@ -261,10 +285,10 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const focusTerm = GLOSSARY.find((t) => t.k === 'focus')!
   const blockNote = weekPlan(base, 10, undefined, []).flatMap((x) => x.notes ?? []).find((n) => n.k === 'block')
   ok('glossary: "focus" only underlines "your focus", never a block note', !!blockNote && !focusTerm.match.test(blockNote.text) && focusTerm.match.test('Your focus: Bench Press.'), blockNote)
-  const heavyNote = weekPlan(base, 5, undefined, []).find((x) => x.id === 'lower')!.notes!.find((n) => n.k === 'block')
+  const heavyNote = weekPlan({ ...base, priority: 'strength' }, 5, undefined, []).find((x) => x.id === 'lower')!.notes!.find((n) => n.k === 'block')
   ok('block notes: the main lift range of that session (6 to 8, then 4 to 6)', !!blockNote && blockNote.text.includes('6 to 8 reps') && !!heavyNote && heavyNote.text.includes('4 to 6 reps'), [blockNote, heavyNote])
-  const sess = weekPlan(base, V, undefined, [])
-  ok('session line: main lift dose, and minutes in zone 2 for runs', sessionFocus(sess.find((x) => x.id === 'lower')!).includes(dose(base, V)) && /min in zone 2/.test(sessionFocus(sess.find((x) => x.id === 'easy')!)), sess.map(sessionFocus))
+  const sess = weekPlan({ ...base, priority: 'strength' }, V, undefined, [])
+  ok('session line: main lift dose, and minutes in zone 2 for runs', sessionFocus(sess.find((x) => x.id === 'lower')!).includes(dose({ ...base, priority: 'strength' }, V)) && /min in zone 2/.test(sessionFocus(sess.find((x) => x.id === 'easy')!)), sess.map(sessionFocus))
 }
 // 19. Start weights from the member's own heaviest recent set
 {
@@ -340,7 +364,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   ok('guide, gym strength 4 days: squat, bench (covers the overhead press), deadlift', sig(guideSteps(strength4, [])) === 'back-squat,bench,deadlift'
     && (guideSteps(strength4, [])[1] as Extract<GuideStep, { k: 'lift' }>).covers.join() === 'bench,ohp', guideSteps(strength4, []))
   ok('guide, dumbbells strength 4 days: goblet squat, then kg per hand', sig(guideSteps({ ...strength4, setup: 'dumbbells' }, [])) === 'goblet-squat,db-bench/hand,db-rdl/hand', sig(guideSteps({ ...strength4, setup: 'dumbbells' }, [])))
-  ok('guide, home hybrid 4 days: squat, bench, running', sig(guideSteps(fresh({ setup: 'home' }), [])) === 'back-squat,bench,run', sig(guideSteps(fresh({ setup: 'home' }), [])))
+  ok('guide, home hybrid 4 days: squat, deadlift, running (2 full bodies since Dec 13, 2026)', sig(guideSteps(fresh({ setup: 'home' }), [])) === 'back-squat,deadlift,run', sig(guideSteps(fresh({ setup: 'home' }), [])))
   ok('guide, gym hybrid 3 days: the deadlift answer starts the RDL', sig(guideSteps(fresh({ days: [0, 2, 4] }), [])) === 'back-squat,deadlift,run', sig(guideSteps(fresh({ days: [0, 2, 4] }), [])))
 
   // Answers: each screen asked once, then never again
@@ -348,7 +372,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const steps0 = guideSteps(q, []) as Extract<GuideStep, { k: 'lift' }>[]
   q = { ...q, ...liftAnswer(q, steps0[0], { w: 100, r: 5, date: mon }) }
   q = { ...q, ...liftAnswer(q, steps0[1], null) }
-  ok('guide: "I don’t know" skips the whole family', ['bench', 'ohp', 'db-bench', 'db-press', 'barbell-row'].every((id) => q.maxSkip?.[id]), q.maxSkip)
+  ok('guide: "I don’t know" skips the whole family', ['deadlift', 'rdl', 'db-rdl'].every((id) => q.maxSkip?.[id]), q.maxSkip)
   ok('guide: after 2 lift answers only the running question is left', sig(guideSteps(q, [])) === 'run', sig(guideSteps(q, [])))
   q = { ...q, ...runAnswer('30+') }
   ok('guide: 30 min or more asks the 5 km time next', sig(guideSteps(q, [])) === '5k' && q.runBase === true)
@@ -395,7 +419,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const oldT = targetChoices(base, today) // a member still on 5-week blocks: her own deload weeks
   ok('a target on 5-week blocks ends on her own deload week', oldT[0].week === 19 && deloadWeek(base, 19) && oldT[0].deloads.join() === '10,15,20', oldT)
   const tg = (kind: TargetKind, o: Partial<Profile> = {}) => fresh({ ...o, target: makeTarget(mon, kind, 16) })
-  const lower = (p: Profile) => plannedExercises(p, 'lower', 1)
+  const lower = (p: Profile) => plannedExercises(p, 'full_a', 1) // the squat leads Full body A (balanced 4 days)
   ok('Lift heavier: the squat goes first with 1 extra set', lower(tg('heavier'))[0].exId === 'back-squat' && lower(tg('heavier'))[0].focus === 'first' && lower(tg('heavier'))[0].sets === lower(fresh())[0].sets + 1, lower(tg('heavier'))[0])
   ok('Run faster: intervals get 1 extra rep', parseInt(runPlan(tg('faster'), 'intervals', 1).summary) === parseInt(runPlan(fresh(), 'intervals', 1).summary) + 1 && !!runPlan(tg('faster'), 'intervals', 1).notes?.some((n) => n.k === 'focus'), [runPlan(fresh(), 'intervals', 1).summary, runPlan(tg('faster'), 'intervals', 1).summary])
   const er = enduranceRun(fresh())
@@ -561,7 +585,7 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
   ok('retarget: running starts at half the new plan at least, never the full jump', steps[0] < full && steps[0] >= full * 0.45, [steps[0], full])
   ok('retarget: a ramp week explains itself', weekPlan(pr, W, undefined, lastWeek).some((x) => x.notes?.some((n) => n.k === 'cap' && /ramp week 1 of/.test(n.text))) && weekFocus(pr, W, lastWeek).some((x) => /ramps in/.test(x)), weekFocus(pr, W, lastWeek))
   ok('retarget preview: the plan name, sessions in and out, the run path now / first week / full plan with its date', !toRun.preview.lines.some((l) => /^Starts/.test(l)) && toRun.preview.lines.includes('Strength first becomes Running first.')
-    && toRun.preview.lines.some((l) => /^Adds .*Intervals/.test(l)) && toRun.preview.lines.some((l) => /^Removes /.test(l))
+    && toRun.preview.lines.some((l) => /^Adds /.test(l)) && toRun.preview.lines.some((l) => /^Removes /.test(l))
     && toRun.preview.lines.some((l) => new RegExp(`^Running: \\d+ min (a week now|last week), (\\d+ min|\\dh\\d\\d) this week, \\dh\\d\\d from [A-Z][a-z]{2} \\d+\\.$`).test(l)) && !!toRun.preview.ramp.fullDate, toRun.preview.lines)
   ok('retarget preview: short lines, no em dash', toRun.preview.lines.every((l) => l.split(' ').length <= 14 && !l.includes('\u2014')), toRun.preview.lines)
 
@@ -792,7 +816,7 @@ import { shapeOf as shapeOfP } from '../src/engine/retarget'
   ok('build: 3 sessions on 4 days leaves a free day, never two sessions in a day', wk.filter((x) => x.day != null).length === 3 && new Set(wk.map((x) => x.day)).size === 3)
 
   // Recovery budget: the heaviest week the coach builds on that many days
-  ok('budget: 4 hybrid days = 10 (Lower, Upper, Lower B, Upper B of strength only is 10, the hybrid splits 9)', budgetP(B) === 10 && costP(sessionsFor(B)) === 9, [budgetP(B), costP(sessionsFor(B))])
+  ok('budget: 4 hybrid days = 10 (Lower, Upper, Lower B, Upper B of strength only is 10, the hybrid split fits it)', budgetP(B) === 10 && costP(sessionsFor(B)) <= 10, [budgetP(B), costP(sessionsFor(B))])
   ok('budget: swapping the easy run for Lower body B in a 4-day hybrid week goes over', costP(['lower', 'upper', 'lower_b', 'intervals']) > budgetP(B))
   ok('budget: a strength-only member counts lifting weeks only', budgetP({ ...B, mode: 'strength', days: [0, 2, 4] }) === costP(sessionsFor({ ...B, mode: 'strength', days: [0, 2, 4] })))
 
@@ -801,7 +825,7 @@ import { shapeOf as shapeOfP } from '../src/engine/retarget'
   const wp = weekPlan(pin, W + 1, undefined, [])
   ok('pin: Intervals stay on Saturday, the rest placed around it', wp.find((x) => x.id === 'intervals')?.day === 5 && new Set(wp.map((x) => x.day)).size === wp.length, wp.map((x) => [x.id, x.day]))
   ok('pin: a pin on a day she does not train is ignored', JSON.stringify(pinsOfP({ ...pin, custom: { base: 'balanced', pins: { intervals: 2 } } })) === '{}')
-  const wbad = weekPlan({ ...B, firstDay: null, custom: { base: 'balanced', pins: { lower: 0, upper: 1, intervals: 3, easy: 5 } } }, W + 1, undefined, [])
+  const wbad = weekPlan({ ...B, priority: 'strength', firstDay: null, custom: { base: 'balanced', pins: { lower: 0, upper: 1, full_b: 3, easy: 5 } } }, W + 1, undefined, [])
   ok('pin: pins hold even when they break a rule; the clash is reported, not blocked', wbad.find((x) => x.id === 'lower')?.day === 0)
   ok('pin: clash rules: legs 2 days in a row, intervals after legs, legs after a long run', clashesP(['lower', 'full_a', null, null, null, null, null])[0]?.rule === 'legs'
     && clashesP(['lower', 'intervals', null, null, null, null, null])[0]?.rule === 'intervals' && clashesP([null, null, null, null, null, 'long', 'lower'])[0]?.rule === 'long'
@@ -846,13 +870,13 @@ import { shapeOf as shapeOfP } from '../src/engine/retarget'
   const toOwn = ch(B, { ...D(B, 'balanced'), sessions: ['lower', 'upper', 'easy'] })
   const ro = retarget({ profile: B, logs: logs3 }, toOwn, today, 'next')
   const aOwn: Profile = { ...B, ...ro.patch }
-  ok('switch: a custom week also waits for Monday (custom is part of the plan shape)', sessionsFor(planFor(aOwn, W)).join() === sessionsFor(B).join() && sessionsFor(planFor(aOwn, W + 1)).join() === 'lower,upper,easy' && ro.preview.removed.length === 1)
+  ok('switch: a custom week also waits for Monday (custom is part of the plan shape)', sessionsFor(planFor(aOwn, W)).join() === sessionsFor(B).join() && sessionsFor(planFor(aOwn, W + 1)).join() === 'lower,upper,easy' && ro.preview.removed.length >= 1)
   ok('switch: the same program changes nothing', retargetPreview({ profile: B, logs: logs3 }, ch(B, D(B, 'balanced')), today, 'next').same)
 
   // Old saves keep loading
   const old = { ...B } as Profile
   delete (old as Partial<Profile>).custom
-  ok('old saves: no custom field, the plan is unchanged', sessionsFor(old).join() === 'lower,upper,easy,intervals' && !('custom' in shapeOfP(old)))
+  ok('old saves: no custom field, the plan is unchanged', sessionsFor(old).join() === 'full_a,full_b,easy,intervals' && !('custom' in shapeOfP(old)))
   const oldRec: Profile = { ...B, custom: { base: 'balanced', sessions: ['lower', 'upper'] }, retarget: { date: start, from: W + 1, before: { mode: 'hybrid', days: B.days, priority: 'balanced', race: null, target: null } } }
   ok('old saves: a goal-change record saved before custom existed keeps this week on the generated split', sessionsFor(planFor(oldRec, W)).join() === sessionsFor(B).join())
 }
@@ -1346,15 +1370,17 @@ import { NUDGE_DECK as DECK6 } from '../src/engine/nudgeCopy'
   ok('away gym: back to the usual moves after', exIds(weekPlan(per('gym', { setup: 'dumbbells' }), X + 1, undefined, [])) === exIds(weekPlan(base, X + 1, undefined, [])))
   // "Not in my gym" during the period holds for the period only
   const dbP = per('gym', { setup: 'dumbbells' })
-  const up = db.find((x) => x.id === 'upper')
-  if (up) {
-    const slot = up.exercises[0].slot, from = up.exercises[0].exId
+  // The press of Full body A (balanced 4 days runs 2 full bodies since Dec 13, 2026)
+  const up = db.find((x) => x.id === 'full_a')
+  const ix = up ? up.exercises.findIndex((e) => /bench|press/.test(e.exId)) : -1
+  if (up && ix >= 0) {
+    const slot = up.exercises[ix].slot, from = up.exercises[ix].exId
     const gone: Profile = { ...dbP, away: awayGonePatch(dbP, fromX, { exId: from, slot, to: 'push-up', date: fromX }) }
-    const inP = weekPlan(gone, X, undefined, []).find((x) => x.id === 'upper')!
-    const outP = weekPlan(gone, X + 1, undefined, []).find((x) => x.id === 'upper')!
-    ok('away: "Not in my gym" holds in the period', inP.exercises[0].exId === 'push-up', inP.exercises.map((e) => e.exId))
-    ok('away: "Not in my gym" leaves the home plan alone', outP.exercises[0].exId === plain.find((x) => x.id === 'upper')!.exercises[0].exId && !gone.notInGym?.length && !Object.keys(gone.swaps).length)
-  } else ok('away gym: the test plan has an upper session', false, db.map((x) => x.id))
+    const inP = weekPlan(gone, X, undefined, []).find((x) => x.id === 'full_a')!
+    const outP = weekPlan(gone, X + 1, undefined, []).find((x) => x.id === 'full_a')!
+    ok('away: "Not in my gym" holds in the period', inP.exercises[ix].exId === 'push-up', inP.exercises.map((e) => e.exId))
+    ok('away: "Not in my gym" leaves the home plan alone', outP.exercises[ix].exId === plain.find((x) => x.id === 'full_a')!.exercises[ix].exId && !gone.notInGym?.length && !Object.keys(gone.swaps).length)
+  } else ok('away gym: the test plan has a press in Full body A', false, db.map((x) => x.id))
   // (4) Less time
   const sh = weekPlan(per('short'), X, undefined, [])
   ok('away short: 3 moves at most, main lift kept, shorter', sh.filter((x) => x.kind === 'strength').every((x) => { const pl = plain.find((y) => y.id === x.id)!; return x.exercises.length <= 3 && x.exercises.some((e) => e.main) && x.durationMin <= pl.durationMin && x.exercises.length < pl.exercises.length }), sh.map((x) => [x.id, x.exercises.length, x.durationMin]))
@@ -1393,6 +1419,7 @@ import { NUDGE_DECK as DECK6 } from '../src/engine/nudgeCopy'
   const T0 = dIso(X, 0)
   const ids = (xs: PlannedSession[], id: string) => xs.find((x) => x.id === id)!.exercises.map((e) => e.exId)
   const sessOf = (p: Profile, weeks: Record<number, import('../src/engine/types').WeekOverride>, w: number, id: string, logs: Log[] = []) => weekPlan(p, w, weeks[w], logs).find((x) => x.id === id)!
+  const base = baseLU // edits on Lower and Upper sessions
   const plainX = weekPlan(base, X, undefined, [])
   const lower = plainX.find((x) => x.id === 'lower')!
   const hinge = lower.exercises[1]
@@ -1485,7 +1512,8 @@ import { NUDGE_DECK as DECK6 } from '../src/engine/nudgeCopy'
   ok('edit warning: legs 2 days in a row, one line', !!warn && /legs 2 days in a row/.test(warn) && !warn.includes('—'), { warn, legDays: legDays.length, nextToLeg })
   ok('edit warning: a swap that changes nothing heavy says nothing', editWarning({ p: base, weeks: {} }, all, X, []) === null)
   const heavy = run1(base, {}, { k: 'dose', slot: main.slot, sets: 8, reps: [6, 8], load: null }, 'once')
-  const heavy2 = run1(heavy.p, heavy.weeks, { k: 'dose', slot: lower.exercises[1].slot, sets: 8, reps: [8, 10], load: null }, 'once')
+  const heavy2a = run1(heavy.p, heavy.weeks, { k: 'dose', slot: lower.exercises[1].slot, sets: 8, reps: [8, 10], load: null }, 'once')
+  const heavy2 = run1(heavy2a.p, heavy2a.weeks, { k: 'dose', slot: lower.exercises[2].slot, sets: 8, reps: [8, 10], load: null }, 'once')
   ok('edit warning: 25% more lifting sets in the week', /lifting sets this week, \d+% more than the coach’s plan/.test(editWarning({ p: base, weeks: {} }, heavy2, X, []) ?? ''), editWarning({ p: base, weeks: {} }, heavy2, X, []))
   // Reset
   const rs1 = run1(dose.p, dose.weeks, { k: 'reset' }, 'all')

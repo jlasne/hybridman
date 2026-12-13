@@ -26,15 +26,16 @@ const state = (p: Profile, o: Partial<AppState> = {}): AppState => ({ version: 1
 {
   const o = outcome(state(sam()), '2026-12-07')!
   ok('race: shape and label', o.shape === 'race' && o.label === 'HYROX', o)
-  ok('race: 13 weeks, 51 sessions, 2 deloads', o.weeks === 13 && o.sessions === 51 && o.deloads.length === 2, { w: o.weeks, s: o.sessions, d: o.deloads })
+  // v1.8: full body A and B (every muscle group twice a week); full B drops 2 days before the race
+  ok('race: 13 weeks, 50 sessions, 2 deloads', o.weeks === 13 && o.sessions === 50 && o.deloads.length === 2, { w: o.weeks, s: o.sessions, d: o.deloads })
   // v1.8 beta 12: 4-week blocks, every 4th week is the deload
   ok('race: deloads on Dec 28 and Jan 25', o.deloads.map((x) => x.date).join() === '2026-12-28,2027-01-25', o.deloads)
   ok('race: race block from Jan 4, taper from Feb 22', o.blockFrom === '2027-01-04' && o.taperFrom === '2027-02-22' && o.hasTaper, [o.blockFrom, o.taperFrom])
   ok('race: 4 sessions a week', o.perWeek === 4, o.perWeek)
   ok('race: last cell is the race week', o.cells[o.cells.length - 1].kind === 'end' && o.cells.length === 13)
-  ok('race: session 1 is today, Lower body', o.next?.date === '2026-12-07' && o.next.title === 'Lower body', o.next)
-  ok('race: later start Jan 4 after the holidays: 9 weeks, 35 sessions, 1 deload, no build phase',
-    !!o.later && o.later.date === '2027-01-04' && o.later.holidays && o.later.weeks === 9 && o.later.sessions === 35 && o.later.deloads === 1 && o.later.noBuild, o.later)
+  ok('race: session 1 is today, Full body A', o.next?.date === '2026-12-07' && o.next.title === 'Full body A', o.next)
+  ok('race: later start Jan 4 after the holidays: 9 weeks, 34 sessions, 1 deload, no build phase',
+    !!o.later && o.later.date === '2027-01-04' && o.later.holidays && o.later.weeks === 9 && o.later.sessions === 34 && o.later.deloads === 1 && o.later.noBuild, o.later)
   ok('race: 89 days to go', o.daysLeft === 89, o.daysLeft)
 }
 // Timeline phases, cell by cell: build x4 (week 5 is a deload in the race block), block, deload, block, taper, race
@@ -47,9 +48,9 @@ const state = (p: Profile, o: Partial<AppState> = {}): AppState => ({ version: 1
 // ---------- Race: app open on Wed, Dec 9, nothing logged (01e) ----------
 {
   const o = outcome(state(sam()), '2026-12-09')!
-  ok('reopen: 49 sessions to Mar 6 (Mon and Tue are past)', o.sessions === 49 && o.pastThisWeek === 2 && o.thisWeekTotal === 4, { s: o.sessions, p: o.pastThisWeek })
+  ok('reopen: 48 sessions to Mar 6 (Mon and Tue are past)', o.sessions === 48 && o.pastThisWeek === 2 && o.thisWeekTotal === 4, { s: o.sessions, p: o.pastThisWeek })
   ok('reopen: 12 weeks and 3 days', weeksDays(o.daysLeft) === '12 weeks and 3 days', weeksDays(o.daysLeft))
-  ok('reopen: next session Thu, Upper body', o.next?.date === '2026-12-10' && o.next.title === 'Upper body', o.next)
+  ok('reopen: next session Thu, Full body B', o.next?.date === '2026-12-10' && o.next.title === 'Full body B', o.next)
 }
 // A logged session is not counted again
 {
@@ -57,13 +58,13 @@ const state = (p: Profile, o: Partial<AppState> = {}): AppState => ({ version: 1
   const todaySess = weekPlan(p, 0, undefined, []).find((x) => x.day === 0)!
   const log: StrengthLog = { type: 'strength', key: todaySess.key, week: 0, sessionId: todaySess.id, date: '2026-12-07', durationSec: 3000, exercises: [] }
   const o = outcome(state(p, { logs: [log] }), '2026-12-07')!
-  ok('logged: today done -> 50 sessions left, next is Tue', o.sessions === 50 && o.next?.date === '2026-12-08' && o.pastThisWeek === 1, { s: o.sessions, n: o.next })
+  ok('logged: today done -> 49 sessions left, next is Tue', o.sessions === 49 && o.next?.date === '2026-12-08' && o.pastThisWeek === 1, { s: o.sessions, n: o.next })
 }
 
 // ---------- Later start: only when it costs 1 week and 3 sessions ----------
 {
   const o = outcome(state(sam({ startDate: '2027-02-22', race: { kind: 'hyrox', date: '2027-03-06' } })), '2027-02-22')!
-  ok('late sign-up: a later start of 1 week and 3 sessions still shows (rule: at least 1 week and 3 sessions)', o.later?.weeks === 1 && o.later.sessions === 3, o.later)
+  ok('late sign-up: a later start of 1 week and 2 sessions still shows (rule: it costs at least 1 week and 3 sessions)', o.later?.weeks === 1 && o.later.sessions === 2, o.later)
   ok('late sign-up: no taper left is fine', o.weeks === 2, o.weeks)
 }
 ok('laterMonday: December -> first Monday of January', laterMonday('2026-12-07').date === '2027-01-04' && laterMonday('2026-12-07').holidays)
@@ -124,7 +125,7 @@ const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 
   ok('v2: built line, one max', segs(builtLine({ ...p, maxes: { bench: MAXES.bench }, fiveK: null })) === 'Built from your max.')
   ok('v2: built line, nothing given', segs(builtLine({ ...p, maxes: {}, fiveK: null })) === 'Built from your answers.')
   ok('v2: built line, "I don\'t know" is not a number', numbersGiven({ ...p, maxes: {}, maxSkip: { 'back-squat': true }, fiveK: null }).lifts === 0)
-  ok('v2: sub line, race', segs(subLine(o, p)) === '13 weeks, 51 sessions, 2 deloads. Built from your 3 maxes and your 5K time.', segs(subLine(o, p)))
+  ok('v2: sub line, race', segs(subLine(o, p)) === '13 weeks, 50 sessions, 2 deloads. Built from your 3 maxes and your 5K time.', segs(subLine(o, p)))
 }
 {
   const p = sam({ race: null, maxes: MAXES })

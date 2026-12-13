@@ -4,7 +4,7 @@
 import { byId } from '../data/exercises'
 import { dateOf, fmtDur, fmtShort } from './dates'
 import { RACE_LABEL, WALK_STAGES, walkStage, weeksToRace } from './coach'
-import { blockKind, blockPos, deloadKind, maintenance, planFor, program, racePhase, rampNow, weekPlan } from './plan'
+import { blockKind, blockPos, deloadKind, maintenance, maintPhase, planFor, program, racePhase, rampNow, weekPlan } from './plan'
 import type { Log, PlannedSession, Profile } from './types'
 
 export interface StoryWeek {
@@ -105,6 +105,8 @@ export function blockStory(p0: Profile, w: number, logs: Log[] = []): BlockStory
 
   // ---------- What holds, and why
   const hold = hasRuns && lead === 'lift' && hybrid ? 'Running in maintenance: easy runs stay at 35 min or less, so your legs recover for heavy lifts.'
+    : hasLifts && maintPhase(p, w) ? `Lifting in maintenance until race day: 1 full body a week keeps your strength for 4 weeks at most. Twice a week per muscle group again after the race.`
+    : hybrid && hasLifts && !hasRuns && p.days.length === 2 && !p.custom?.sessions?.length ? '2 training days: 2 full bodies train every muscle group twice a week. A 3rd day adds your runs.'
     : hasLifts && maint ? `Lifting in maintenance: ${cur.sets} sets on main lifts, accessories out. About a third less work keeps the strength you have.`
     : null
 

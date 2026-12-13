@@ -42,6 +42,12 @@ const s = (name: string, p: Profile, w: number) => { const x = blockStory(p, w, 
   ok('balanced: both grow, nothing held', /stronger and fitter/.test(x.goal) && x.hold == null && x.grow.length >= 2, x)
 }
 {
+  const x = s('hybrid on 2 days', hy({ days: [0, 3], priority: 'balanced' }), 1)
+  ok('hybrid 2 days: 2 full bodies, a 3rd day adds runs', /2 full bodies/.test(x.hold ?? '') && /3rd day adds your runs/.test(x.hold ?? ''), x.hold)
+  const y = s('hybrid on 3 days', hy({ days: [0, 2, 4], priority: 'balanced' }), 1)
+  ok('hybrid 3 days: no 2-day line', !/2 full bodies/.test(y.hold ?? ''), y.hold)
+}
+{
   const race = { kind: 'half', date: '2026-11-22' } as Profile['race']
   const x = s('race block', hy({ priority: 'balanced', race }), 6)
   ok('race block: race in N weeks, lifting holds', /Get ready for your/.test(x.goal) && /Lifting in maintenance/.test(x.hold ?? ''), x)

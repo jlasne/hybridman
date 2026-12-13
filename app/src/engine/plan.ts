@@ -186,23 +186,43 @@ export function sessionsFor(p: Profile): SessionId[] {
   }
   const q: SessionId = p.experience === 'beginner' ? 'easy' : 'intervals'
   const m: Record<Priority, Record<number, SessionId[]>> = {
+    // Founder rule (Dec 13, 2026): every muscle group at least twice a week, all year. 2 days: 2 full bodies, no run
+    // (a 3rd day adds running). The one exception is the maintenance phase below (maintPhase).
     strength: {
-      1: ['full_a'], 2: ['full_a', 'easy'], 3: ['full_a', 'easy', 'full_b'],
+      1: ['full_a'], 2: ['full_a', 'full_b'], 3: ['full_a', 'easy', 'full_b'],
       4: ['lower', 'upper', 'easy', 'full_b'], 5: ['lower', 'upper', 'lower_b', 'upper_b', 'easy'],
       6: ['lower', 'upper', 'lower_b', 'upper_b', 'easy', 'intervals'],
     },
     balanced: {
-      1: ['full_a'], 2: ['full_a', 'easy'], 3: ['full_a', q, 'full_b'],
-      4: ['lower', 'upper', 'easy', 'intervals'], 5: ['lower', 'upper', 'easy', 'intervals', 'long'],
-      6: ['lower', 'upper', 'easy', 'intervals', 'long', 'upper_b'],
+      1: ['full_a'], 2: ['full_a', 'full_b'], 3: ['full_a', q, 'full_b'],
+      4: ['full_a', 'full_b', 'easy', 'intervals'], 5: ['full_a', 'full_b', 'easy', 'intervals', 'long'],
+      6: ['full_a', 'full_b', 'upper', 'easy', 'intervals', 'long'],
     },
     run: {
-      1: ['full_a'], 2: ['full_a', 'easy'], 3: ['full_a', q, 'long'],
-      4: ['full_a', 'easy', 'intervals', 'long'], 5: ['full_a', 'easy', 'intervals', 'long', 'full_b'],
+      1: ['full_a'], 2: ['full_a', 'full_b'], 3: ['full_a', 'full_b', 'long'],
+      4: ['full_a', 'full_b', 'easy', 'long'], 5: ['full_a', 'easy', 'intervals', 'long', 'full_b'],
       6: ['full_a', 'easy', 'intervals', 'long', 'full_b', 'upper'],
     },
   }
   return m[priorityOf(p)][n]
+}
+
+/** Maintenance phase (founder, Dec 13, 2026): running first with a dated race, the 4 weeks up to it (race week included).
+ *  Lifting drops to 1 full body a week to put the focus on the race. Never longer: 1 full body a week all year loses
+ *  muscle. After the race, every muscle group is back to twice a week. */
+export function maintPhase(p: Profile, w: number): boolean {
+  if (p.mode !== 'hybrid' || priorityOf(p) !== 'run' || customSessions(p)) return false
+  const wtr = weeksToRace(p, w)
+  return wtr != null && wtr >= 0 && wtr <= 3
+}
+/** Week w's sessions: her split, with 1 full body only in the maintenance phase (the other lifting sessions leave). */
+export function phaseSessions(p: Profile, w: number): SessionId[] {
+  const ids = sessionsFor(p)
+  if (!maintPhase(p, w)) return ids
+  const keep = ids.find((id) => META[id].focus === 'full')
+  const runs = ids.filter((id) => META[id].kind === 'run')
+  if (!keep) return ids
+  return [keep, ...(runs.length ? runs : ['easy' as SessionId])]
 }
 
 // ---------- Build your own (v1.8 Programs, engine/programs.ts) ----------
@@ -1009,7 +1029,7 @@ export const firstChoices = (today: string, n = 14): string[] => Array.from({ le
 
 // ---------- Week ----------
 export function baseAssign(p: Profile, w = 1): Partial<Record<SessionId, number | null>> {
-  const ids = sessionsFor(p)
+  const ids = phaseSessions(p, w)
   // Weeks before her first session are empty (a first session moved past the sign-up week)
   const fIso = p.firstOn && p.firstDay != null ? parseIso(p.firstOn) : null
   const fw = fIso ? weekIndexOf(p.startDate, fIso) : 0
@@ -1061,7 +1081,7 @@ function runCap(p: Profile, w: number, ids: SessionId[], logs: Log[]): { cap: nu
 
 export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, logs: Log[]): PlannedSession[] {
   const p = planFor(p0, w)
-  const ids = sessionsFor(p)
+  const ids = phaseSessions(p, w)
   // Her "All next ones" day moves (engine/edits.ts) sit on the coach's placement; this week's moves (assign) on top
   const a0 = baseAssign(p, w)
   applyDays(p, w, ids, a0)

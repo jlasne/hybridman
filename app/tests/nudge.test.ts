@@ -439,7 +439,7 @@ const SAM = baseProfile()
   const s = trained(ready(state(SAM), '2026-12-13T12:00'), 3)
   const l = planAt(s, '2026-12-13T12:00')
   const mon = onDay(l, '2026-12-14')[0]
-  ok('S2 first session day of a deload week: week_deload with the session', mon?.situation === 'week_deload' && /lower body/i.test(mon.title + mon.body), mon && [mon.title, mon.body])
+  ok('S2 first session day of a deload week: week_deload with the session', mon?.situation === 'week_deload' && /full body A/i.test(mon.title + mon.body), mon && [mon.title, mon.body])
   const l3 = planAt({ ...s, nudge: recordOpen(s.nudge, '2026-12-15T12:00') }, '2026-12-15T12:00')
   ok('S3 rest day (Wednesday): no message', onDay(l3, '2026-12-16').length === 0, brief(onDay(l3, '2026-12-16')))
 }
@@ -452,7 +452,7 @@ const SAM = baseProfile()
 // S5 ladder on a 4-day plan
 {
   const s = ready(state(SAM), '2026-12-07T18:00')
-  const sl = logWeeks(trained(s, 2), 3, 3, () => '18:00', (k) => k !== '3:lower')
+  const sl = logWeeks(trained(s, 2), 3, 3, () => '18:00', (k) => k !== '3:full_a')
   const l = planAt(sl, '2026-12-07T18:00')
   const got = l.map((x) => `${x.day} ${x.situation}${x.situation === 'missed_session' ? ' ' + /Tuesday/.test(x.title + x.body) : ''}`)
   const want = ['2026-12-08 session_easy', '2026-12-10 missed_session', '2026-12-11 ladder_lighter', '2026-12-14 ladder_fresh', '2026-12-21 ladder_final']
@@ -481,7 +481,7 @@ const SAM = baseProfile()
 }
 // S8 final step once per 60 days
 {
-  const s0 = logWeeks(trained(ready(state(SAM), '2026-12-07T18:00'), 2), 3, 3, () => '18:00', (k) => k !== '3:lower')
+  const s0 = logWeeks(trained(ready(state(SAM), '2026-12-07T18:00'), 2), 3, 3, () => '18:00', (k) => k !== '3:full_a')
   const s = { ...s0, nudge: { ...s0.nudge, finalAt: '2026-11-21' } }
   const l = planAt(s, '2026-12-07T18:00')
   ok('S8 finalAt 30 days before day 14: ladder ends after step 2', l.some((x) => x.situation === 'ladder_fresh') && !l.some((x) => x.situation === 'ladder_final'), brief(l))
@@ -731,7 +731,7 @@ const SAM = baseProfile()
 }
 // S29 a skipped session is never named as missed
 {
-  const s0 = logWeeks(trained(ready(state(SAM), '2026-12-08T09:00'), 2), 3, 3, () => '18:00', (k) => k !== '3:lower')
+  const s0 = logWeeks(trained(ready(state(SAM), '2026-12-08T09:00'), 2), 3, 3, () => '18:00', (k) => k !== '3:full_a')
   const s = { ...s0, skipped: { '3:easy': true as const } }
   const l = planAt(s, '2026-12-08T09:00')
   ok('S29 skipped Tuesday: no missed_session naming Tuesday', !l.some((x) => x.situation === 'missed_session' && /Tuesday/.test(x.title + x.body)), brief(l))
@@ -850,7 +850,7 @@ function copyProblems(l: { title: string; body: string; day: string }[]): string
 // C4 plural-safe slots
 {
   const r = pickTemplate(NUDGE_DECK.filter((t) => t.id === 'week_close_some.1'), 'week_close_some', { doneText: '1 session', doneNext: '2', Session: 'Intervals', min: '40' }, new Set(), {}, '2026-12-12')
-  const s = logWeeks(trained(ready(state(SAM), '2026-12-11T12:00'), 2), 3, 3, () => '18:00', (k) => k !== '3:lower')
+  const s = logWeeks(trained(ready(state(SAM), '2026-12-11T12:00'), 2), 3, 3, () => '18:00', (k) => k !== '3:full_a')
   const sat = onDay(planAt(s, '2026-12-11T12:00'), '2026-12-12')[0]
   ok('C4 done this week 1: "1 session"', r?.title === '1 session done this week' && !!sat && !/1 sessions/.test(sat.title + sat.body), [r?.title, sat?.title, sat?.body])
 }
@@ -875,8 +875,8 @@ function copyProblems(l: { title: string; body: string; day: string }[]): string
 }
 // C9 first session as an easy run: no "load" or "set"
 {
-  // v1.8 beta 12: 48 h between heavy legs and a hard run puts full A first on Tue, Thu, Sat. Tue, Thu, Fri, Sun opens on a run.
-  const p = baseProfile({ startDate: '2027-01-11', days: [1, 3, 4, 6], firstDay: 1, signup: { v: 3, at: '2027-01-11', coach: 'new', source: null, experienceFrom: 'default', weeklyMin: 180 }, guided: '2027-01-11', run: '30+', fiveKSkip: true, priority: 'run' })
+  // v1.8: running first on 4 days opens on full A (2 full bodies a week). 5 days (Tue, Thu, Fri, Sat, Sun) open on intervals.
+  const p = baseProfile({ startDate: '2027-01-11', days: [1, 3, 4, 5, 6], firstDay: 1, signup: { v: 3, at: '2027-01-11', coach: 'new', source: null, experienceFrom: 'default', weeklyMin: 180 }, guided: '2027-01-11', run: '30+', fiveKSkip: true, priority: 'run' })
   const l = planAt({ ...state(p), nudge: recordOpen(undefined, '2027-01-11T12:00') }, '2027-01-11T12:00')
   const first = l.filter((x) => x.situation === 'first_session')
   // v1.8 beta 5: a first session not done rolls to the next day (plan.ts firstRoll), so each message reads the plan of its day
@@ -987,6 +987,15 @@ const PREVIEW = process.env.NUDGE_PREVIEW ?? '/tmp/claude-0/-home-user-hybridman
     // v1.8 beta 12: 4 runs out of 5 easy (plan.ts hardWeek). Sam's week 3 sits on an easy week of the 5-week block, so the
     // Saturday intervals run as an easy run with strides.
     'Sam|2026-12-12': 'intervals become an easy run on an easy week',
+    // v1.8: every muscle group twice a week (founder rule). Lower and upper body become full body A and B, so the names,
+    // minutes and day order move: Sam (balanced, 4 days) and Max (balanced, 5 days, HYROX).
+    'Sam|2026-12-09': 'upper body becomes full body B',
+    'Sam|2026-12-13': 'the deload week starts with full body A',
+    'Sam|2026-12-16': 'upper body becomes full body B',
+    'Sam|2026-12-20': 'block 2 starts with full body A',
+    'Max|2026-12-07': 'the taper week starts with full body A',
+    'Max|2026-12-10': 'full body B sits on Thursday, intervals move',
+    'Max|2026-12-18': 'one session fewer in his log since the split changed',
   }
   const timeline = existsSync(PREVIEW) ? (JSON.parse(readFileSync(PREVIEW, 'utf8')).timeline as { persona: string; date: string; time: string; situation: string; title: string; body: string }[]) : []
   if (!timeline.length) console.log(`NOTE  preview.json not found at ${PREVIEW}: persona replays checked for the rules only`)
@@ -1236,7 +1245,7 @@ const schedOf = (x: { day: string; hm: string; sit: Situation; slot?: Nudge['slo
 {
   // U5: ladder step 1 at most once per 14 days
   const s = ready(state(SAM), '2026-12-07T18:00')
-  const sl = logWeeks(trained(s, 2), 3, 3, () => '18:00', (k) => k !== '3:lower')
+  const sl = logWeeks(trained(s, 2), 3, 3, () => '18:00', (k) => k !== '3:full_a')
   const n = { ...sl.nudge, sent: [sentOf({ day: '2026-12-01', at: msOf('2026-12-01T11:00'), sit: 'ladder_lighter', key: 'lad1:2026-11-28' })] }
   const l = planAt({ ...sl, nudge: n }, '2026-12-07T18:00')
   ok('R-U5 a ladder step 1 ten days ago: no new ladder_lighter, the later steps stay', !l.some((x) => x.situation === 'ladder_lighter') && l.some((x) => x.situation === 'ladder_fresh'), brief(l))
