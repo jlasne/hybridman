@@ -1,7 +1,7 @@
 # Article backlog
 
 Approved by Jeremy on 2026-12-03 for the daily autopilot (see docs/autopilot.md).
-When a topic is published, the autopilot adds "· published: /letters/<slug>" at the end of its line.
+When a topic is published, the autopilot adds "· published: <address>" at the end of its line. Since 2026-12-13 every new topic becomes a resource page: /resources/<category>/<slug>.
 Order of work: Science topics first (31 to 36), then 1 to 30 in order.
 
 Built from Google search suggestions (US, 2026-12-03). Keyword tools with volumes were unavailable (Semrush out of units, Ahrefs plan too small).
