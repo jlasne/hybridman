@@ -101,8 +101,10 @@ The system, to reuse for the header and search assets:
 - One background on every frame: light #F5F5F1 with a soft grey glow at the bottom.
 - Headline only, no subtitle. A full sentence, outcome first, no brand name. Archivo 800, width 78%,
   128 px at 1320 wide, left aligned, key words on a lime #E0FBAC marker.
-- A giant lime number taken from the screen (Archivo 900, width 70%), between the headline and the phone.
-- One realistic iPhone (titanium edge, side buttons) tilted in 3D, cropped by the bottom edge, showing one real
+- A giant black number taken from the screen (Archivo 900, width 70%), its unit on a lime marker, between the headline
+  and the phone. It sits on the side opposite the phone, or centred when the phone is centred.
+- One realistic iPhone (titanium edge, side buttons) cropped by the bottom edge, placed right, left, then centre
+  in turn (tilted in 3D right and left, slightly tipped back in the centre), showing one real
   app capture (web build, `VITE_DEMO=1 VITE_PAYWALL=off VITE_POSTHOG_KEY=`, Playwright 440 x 956 CSS, scale 3).
 
 ### Still to make
