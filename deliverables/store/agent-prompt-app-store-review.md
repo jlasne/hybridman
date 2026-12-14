@@ -107,7 +107,7 @@ The system, to reuse for the header and search assets:
 
 ### Still to make
 - App Store header asset ("Header" tab): 5244 x 2950 and 3840 x 1646. Headline "Get stronger and run faster in
-  the same week." on the dark photo background, one real phone (Today), text inside Apple's safe area.
+  the same week." in the same light system, one real phone (Today), text inside Apple's safe area.
 - Search results asset ("Search Results" tab): same system, headline and one phone, readable on a 360 pt wide card.
 - The photos in the app are 720 px wide. For the header, ask Jeremy for full-resolution photos from Diogo's Drive.
 - Show both to Jeremy before any upload.
