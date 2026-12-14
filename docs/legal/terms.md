@@ -2,11 +2,11 @@
 
 **Hybridman: muscles & miles**
 
-Last updated: December 7, 2026
+Last updated: December 14, 2026
 
 ## 1. Agreement
 
-These Terms of Use ("Terms") apply to the Hybridman: muscles & miles app ("the app") on iOS and Android. The app is published by **[ENTITY NAME]**, **[REGISTERED ADDRESS]** ("we", "us").
+These Terms of Use ("Terms") apply to the Hybridman: muscles & miles app ("the app") on iOS and Android. The app is published by **Jeremy Lasne**, sole trader (entrepreneur individuel), **231 Rue Saint-Honoré, 75001 Paris, France** ("we", "us").
 
 By downloading or using the app, you agree to these Terms and to our [Privacy Policy](https://hybridman.app/privacy). If you do not agree, do not use the app.
 
@@ -120,7 +120,7 @@ We may update these Terms. We will change the "Last updated" date at the top. If
 
 ## 15. Governing law
 
-These Terms are governed by the laws of **[GOVERNING LAW]**. Disputes go to the courts of **[COURTS / VENUE]**. If you are a consumer in the EU or the UK, you also keep the protection of the mandatory laws of your country, and you can bring a claim in your local courts.
+These Terms are governed by French law. Disputes go to the courts of Paris, France. If you are a consumer in the EU or the UK, you also keep the protection of the mandatory laws of your country, and you can bring a claim in your local courts.
 
 ## 16. Apple App Store terms
 
@@ -140,6 +140,6 @@ If you downloaded the app from Google Play, the Google Play Terms of Service als
 
 ## 18. Contact
 
-[ENTITY NAME]
-[REGISTERED ADDRESS]
+Jeremy Lasne
+231 Rue Saint-Honoré, 75001 Paris, France
 diogo@hybridman.app
