@@ -83,16 +83,20 @@ Work through every line. For each: OK, fixed (what you did), or blocked (what Je
 
 `deliverables/store/appstore-v18/` holds the 8 iPhone 6.9 in screenshots (1320 x 2868), in this order:
 
-| # | Headline | Giant number | Real app screen |
+| # | Headline (keyword on the marker) | Phone | Real app screen |
 |---|---|---|---|
-| 1 | Get stronger and run faster in the same week. | 4/4 sessions | Today |
-| 2 | Know the exact weight for every set. | 90 kg | Workout set (Back squat 90 kg x 6) |
-| 3 | Slept badly? Your session adapts in 1 tap. | 1 tap | Readiness check-in |
-| 4 | Every run tells you the pace to hold. | 6:04 /km | Easy run |
-| 5 | Watch your 5K time drop every block. | -2:31 | Progress |
-| 6 | Lose fat and keep your muscle. | 78.0 kg | Fuel |
-| 7 | Lift and run in the right order, every week. | A then run | Session detail |
-| 8 | Your next 4 months of training, already planned. | 4 months | Program plan |
+| 1 | Hybrid training: strength and running in one plan. | Right | Today |
+| 2 | Each gym workout gives you the weight for every set. | Left | Workout set |
+| 3 | A 1-tap check-in adapts your workout to your day. | Centre | Readiness check-in |
+| 4 | Every run gets a target pace and heart rate zone. | Right | Easy run |
+| 5 | Track your 5K time and your lifts, block after block. | Left | Progress |
+| 6 | Calorie and protein targets for every training day. | Centre | Fuel |
+| 7 | Gym and runs, planned in the right order. | Right | Session detail |
+| 8 | Your training program in 4-week blocks, with deloads. | Left | Program plan |
+
+Headlines explain how the method works and carry search keywords (Apple reads screenshot text). Keep the
+keywords field in App Store Connect consistent with them: hybrid training, strength, running, gym, workout,
+5K, heart rate, calorie, protein, training program. Never use the HYROX brand name.
 
 Do not change them. Apple scales the 6.9 in set to the smaller iPhones. If App Store Connect asks for 6.5 in
 (1284 x 2778), re-render from the same sources, never stretch.
@@ -101,10 +105,8 @@ The system, to reuse for the header and search assets:
 - One background on every frame: light #F5F5F1 with a soft grey glow at the bottom.
 - Headline only, no subtitle. A full sentence, outcome first, no brand name. Archivo 800, width 78%,
   128 px at 1320 wide, left aligned, key words on a lime #E0FBAC marker.
-- A giant black number taken from the screen (Archivo 900, width 70%), its unit on a lime marker, between the headline
-  and the phone. It sits on the side opposite the phone, or centred when the phone is centred.
 - One realistic iPhone (titanium edge, side buttons) cropped by the bottom edge, placed right, left, then centre
-  in turn (tilted in 3D right and left, slightly tipped back in the centre), showing one real
+  in turn (tilted in 3D right and left, slightly tipped back in the centre), placed under the headline, showing one real
   app capture (web build, `VITE_DEMO=1 VITE_PAYWALL=off VITE_POSTHOG_KEY=`, Playwright 440 x 956 CSS, scale 3).
 
 ### Still to make
