@@ -115,13 +115,24 @@ export default function Interactions() {
     });
 
     if (header) {
+      // Shown at the top of the page and when the reader scrolls up, hidden while scrolling down.
+      // Smooth scroll ends with tiny steps where the position barely moves: those must change nothing,
+      // so the state only flips after a real move of THRESHOLD px in one direction.
+      const THRESHOLD = 12;
       let lastY = window.scrollY;
+      let turnY = lastY; // where the current scroll direction started
+      let down = false;
       const onScroll = () => {
         const y = window.scrollY;
-        const goingDown = y > lastY && y > 200;
-        const keep = header.contains(document.activeElement) || !!navList?.classList.contains("is-open");
-        header.classList.toggle("is-hidden", goingDown && !keep);
+        if (Math.abs(y - lastY) < 1) return;
+        const goingDown = y > lastY;
+        if (goingDown !== down) { down = goingDown; turnY = lastY; }
         lastY = y;
+        const active = document.activeElement;
+        const keep = !!navList?.classList.contains("is-open") || (!!active && header.contains(active) && active.matches(":focus-visible"));
+        if (y <= header.offsetHeight || keep) header.classList.remove("is-hidden");
+        else if (down && y - turnY > THRESHOLD) header.classList.add("is-hidden");
+        else if (!down && turnY - y > THRESHOLD) header.classList.remove("is-hidden");
       };
       if (lenis) lenis.on("scroll", onScroll);
       else window.addEventListener("scroll", onScroll, { passive: true });
