@@ -15,23 +15,20 @@ Where it runs: the scheduled task fires into the main Hybridman session, which h
 
 ## 1. Pick the topic
 
+**Topics come from docs/seo-topics.md** (the SEO report of 2026-12-10, monthly Google searches). Jeremy, 2026-12-14: no new paid DataForSEO call.
+
 **Page 1 (6:47): the plan.**
-- First: the priority pages in content/PLAN.md section 4 (skip blocked ones and done ones), written as a resource page.
-- Then: open docs/article-backlog.md. Take the first line without "· published:".
-- Order: the Science section (31 to 36) first, then 1 to 30.
-- If every topic is published: take the top line of "## Autopilot suggestions".
+- First: the priority pages in content/PLAN.md section 4 that aren't blocked or done.
+- Then: the first line of "Write next" in docs/seo-topics.md without "· published:", the biggest search first.
+- When that list is done: docs/article-backlog.md in its order, then 10 new topics from Google search suggestions (US) appended to docs/seo-topics.md.
 
 **Page 2 (14:47): the news.** A topic people search this week because of something that just happened.
 - Read the official news first: hyrox.com (news, find-my-race, rulebook, World Championships), spartan.com/en/deka, athxgames.com. Note what changed in the last 14 days: a new race or city, a new season, rule or weight changes, championship qualification, ticket waves, results of a big race.
-- Turn 1 change into a question people type, written as a page that stays useful after the news ("HYROX World Championships 2027: how to qualify", not "HYROX announced X today").
+- Prefer a change that touches a line of docs/seo-topics.md (results, World Championships, 2027 season, a new city): write that line with the news in it.
+- Otherwise turn 1 change into a question people type, written as a page that stays useful after the news.
 - If no change in 14 days gives a topic, take the next page 1 topic.
 - Add the topic to docs/article-backlog.md under "## News topics" with the date and the source URL.
 
-**Search volumes (DataForSEO).** Jeremy, 2026-12-14: choose topics with DataForSEO data.
-- `node scripts/keywords.mjs volume "kw 1" "kw 2" ...` gives US monthly searches for the 3 to 10 ways people phrase the topic. Use the phrase with the most searches in the title, the slug and the keywords.
-- `node scripts/keywords.mjs ideas "seed"` gives 50 related searches. Once a week (Monday, page 1 run), run it on 2 seeds, then append the 10 best new topics with their volume under "## Autopilot suggestions".
-- The script stops itself when the balance is under $0.50 or after 2 paid calls in a day. Then pick the topic without volumes and say "DataForSEO: no balance" in the report.
-- Note the volume at the end of the backlog line: "· 210 searches/month (DataForSEO, <date>)".
 - If a page on the same subject already exists in content/journal or content/resources, take the next topic.
 - Category: stations for a station topic, side-by-side for an "X vs Y" topic, tools for a calculator or a table of numbers, plans for a week-by-week plan, made-for-you for everything else.
 

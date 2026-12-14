@@ -1,0 +1,54 @@
+# SEO topics, by monthly searches
+
+Source: the report "Suivi SEO : Healthclass et Hybridman" (DataForSEO, Google Ads volumes, US, read on 2026-12-10).
+Jeremy, 2026-12-14: pick the daily topics from this report. No new paid DataForSEO call.
+
+How the 2 daily runs use it (docs/autopilot.md section 1):
+- Page 1 (6:47) takes the first line of "Write next" without "· published:".
+- Page 2 (14:47) takes a news topic. When this week's official news touches a line below (results, World Championships, 2027 season, a new city), write that line.
+- Before writing, check content/ for a page on the same search. If one exists, improve it instead and take the next line.
+- After publishing, add "· published: <url>" at the end of the line.
+- Use the exact search words in the title, the slug and the keywords.
+
+## Write next (no page for this search yet)
+
+| # | Search (US, per month) | Page to write | Category |
+|---|---|---|---|
+| 1 | hyrox workout (60,500) | HYROX workouts: 8 sessions that train every part of the race | plans |
+| 2 | hyrox near me (14,800) | How to find a HYROX race or a HYROX gym near you | made-for-you |
+| 3 | hyrox results (12,100) | How to look up HYROX results and read your splits | made-for-you |
+| 4 | hyrox gym (5,400) | What is a HYROX gym (training club), and do you need one? | made-for-you |
+| 5 | hybrid athlete (4,400) | What is a hybrid athlete? The training, the body and the races | made-for-you |
+| 6 | hyrox doubles (3,600) | HYROX doubles: rules, weights and how to split the work | side-by-side |
+| 7 | fitness racing (3,600) | What is fitness racing? HYROX, DEKA and ATHX explained | side-by-side |
+| 8 | deka strong (2,400) | DEKA STRONG: the 10 zones, the rules and how to train | stations |
+| 9 | hyrox world championships (1,600) | HYROX World Championships: where, when and how to qualify | made-for-you |
+| 10 | hyrox wall balls (1,600) | HYROX wall balls: weight, target height, rules and pacing 100 reps | stations |
+| 11 | hyrox sled pull (1,300), hyrox sled push (1,000) | HYROX sled push and pull: weights, technique and gym options | stations |
+| 12 | protein for runners (880) | How much protein do runners need? | made-for-you |
+| 13 | hyrox age groups (720) | HYROX age groups and rankings explained | made-for-you |
+| 14 | hyrox burpee broad jumps (590) | HYROX burpee broad jumps: the standard and how to pace 80 m | stations |
+| 15 | hyrox farmers carry (480) | HYROX farmers carry: weights, grip and pacing | stations |
+| 16 | hyrox skierg (480), hyrox rowing (260) | HYROX SkiErg and row: damper settings and target times | stations |
+| 17 | roxzone (320) | What is the Roxzone in HYROX? | made-for-you |
+| 18 | hyrox 12 week training plan (260) | HYROX 12-week training plan, week by week | plans |
+| 19 | hyrox simulation workout (210) | HYROX simulation workout: a full race at home or in the gym | plans |
+| 20 | running and lifting same day (210) | Running and lifting on the same day: which order? | made-for-you |
+
+Blocked: hyrox times (1,300) and hyrox average time (390). No official finish-time bands yet (content/PLAN.md section 4, item 3).
+
+## Strengthen (a page exists, upgrade it in the daily upgrade step)
+
+| Search (US, per month) | Page |
+|---|---|
+| hyrox training plan (14,800), hyrox training (12,100) | /resources/made-for-you/hyrox-training-plan-for-beginners |
+| strength training for runners (14,800) | /letters/strength-training-for-runners |
+| hyrox shoes (8,100) | /letters/hyrox-shoes |
+| hyrox stations (6,600) | /resources/stations/the-8-hyrox-stations |
+| deka fit (6,600), athx (1,900), hyrox vs deka (110) | /resources/side-by-side/hyrox-vs-athx-vs-deka |
+| hyrox weights (4,400), hyrox pro weights (880), hyrox open weights (720) | /resources/tools/hyrox-weights |
+| hyrox 2027 (3,600), hyrox race calendar (170) | /races |
+| hybrid training (1,900), hybrid training program (1,000), concurrent training (390) | /letters/what-is-hybrid-training |
+| hyrox divisions (480), hyrox pro vs open (320) | /resources/side-by-side/hyrox-open-vs-pro |
+| hyrox pace calculator (210) | /resources/tools/hyrox-pace-calculator |
+| hyrox for beginners (210), first hyrox (50) | /resources/made-for-you/hyrox-training-plan-for-beginners |
