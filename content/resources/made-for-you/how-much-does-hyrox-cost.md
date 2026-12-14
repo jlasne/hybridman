@@ -104,3 +104,5 @@ Spectators pay £15 in Manchester and €10 in Amsterdam. Children under 12 get 
 What we could not check: booking fees at checkout and the next price wave. Neither page showed them before payment.
 
 Know the station loads before race day: [HYROX weights by division](/resources/tools/hyrox-weights).
+
+Ready to book? Follow [how to sign up for HYROX](/resources/made-for-you/how-to-sign-up-for-hyrox), with the refund and transfer rules.

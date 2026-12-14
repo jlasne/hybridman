@@ -13,7 +13,7 @@ Each topic: working title · level · searches it answers.
 3. What is a good HYROX time? Averages by age and gender · All levels · "hyrox average time by age", "hyrox what is a good time"
 4. HYROX vs CrossFit: which one fits you · New to hybrid · "hyrox vs crossfit"
 5. HYROX vs a marathon or an Ironman: how hard is it? · New to hybrid · "hyrox vs marathon", "hyrox vs ironman" · published: /letters/hyrox-vs-marathon-vs-ironman
-6. How to sign up for HYROX: divisions, prices and ticket transfers · New to hybrid · "hyrox how to sign up", "hyrox how to transfer ticket"
+6. How to sign up for HYROX: divisions, prices and ticket transfers · New to hybrid · "hyrox how to sign up", "hyrox how to transfer ticket" · published: /resources/made-for-you/how-to-sign-up-for-hyrox
 7. What is the Roxzone? · New to hybrid · "hyrox what is roxzone"
 8. The hybrid athlete physique: what builds it · New to hybrid · "hybrid athlete physique", "hybrid athlete build"
 

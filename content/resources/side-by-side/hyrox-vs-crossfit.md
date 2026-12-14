@@ -19,7 +19,7 @@ faq:
   - q: "Can a beginner do HYROX or the CrossFit Open?"
     a: "Yes, both. Over 98% of HYROX athletes finish, and the race has no time limit. HYROX has an Open division with lighter weights than Pro. The CrossFit Open has Foundations and Scaled versions of every workout."
   - q: "Do I need to travel for the CrossFit Open?"
-    a: "No. You do each workout at your gym, at home or in a park. Then you submit your score on the CrossFit Games website."
+    a: "No. You do each of the 3 workouts at your gym, at home or in a park. Then you submit your score on the CrossFit Games website."
   - q: "Can I do both?"
     a: "Yes. The CrossFit Open runs for 3 weeks a year. HYROX races run all season. Pick a HYROX date at least 12 weeks after the Open."
 sources:
