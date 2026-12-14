@@ -1451,3 +1451,18 @@ html.lenis, html.lenis body { height: auto; }
 .post__cover img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; filter: grayscale(1) contrast(1.12) brightness(.82); }
 .post__cover::after { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(0deg, rgba(16,123,204,.42) 0%, rgba(36,199,214,.12) 30%, rgba(0,0,0,0) 55%); }
+
+/* "Check your inbox" pop-up after a signup (src/components/InboxPopup.tsx) */
+.inbox-pop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgba(0,0,0,.72); backdrop-filter: blur(6px); animation: inbox-pop-in .25s var(--ease-out); }
+.inbox-pop__card { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--stroke); border-radius: 20px; padding: 32px 28px 28px; text-align: center; color: var(--white); font-family: var(--font-text); }
+.inbox-pop__card p { margin: 0 0 6px; font-size: 17px; line-height: 1.45; color: #d9d9d9; }
+.inbox-pop__icon { display: block; margin: 0 auto 18px; width: 56px; height: 56px; border-radius: 14px; }
+.inbox-pop__title { margin: 0 0 14px; font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: 32px; line-height: 1; letter-spacing: -.01em; }
+.inbox-pop__grad { background: linear-gradient(90deg, var(--lime), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.inbox-pop__card .inbox-pop__hint { margin-top: 12px; font-size: 14px; color: var(--gray); }
+.inbox-pop__actions { display: flex; gap: 10px; margin-top: 24px; }
+.inbox-pop__btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; height: 48px; border-radius: 999px; font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: 15px; letter-spacing: .02em; cursor: pointer; text-decoration: none; border: 1px solid transparent; }
+.inbox-pop__btn--lime { background: var(--lime); color: #000; }
+.inbox-pop__btn--dark { background: #000; color: var(--white); border-color: var(--stroke); }
+.inbox-pop__btn:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+@keyframes inbox-pop-in { from { opacity: 0; } to { opacity: 1; } }

@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { Roll } from "./Btn";
 import { EMAIL_RE, MAILCHEAP_FORM_URL } from "@/lib/waitlist";
 import { track } from "@/lib/analytics";
+import InboxPopup, { shouldShowInboxPopup } from "./InboxPopup";
 
 type Props = {
   label?: string;
@@ -20,6 +21,7 @@ export default function SignupForm({
   const [email, setEmail] = useState("");
   const [state, setState] = useState<"idle" | "loading" | "done" | "pending" | "error">("idle");
   const [error, setError] = useState("");
+  const [popup, setPopup] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -43,6 +45,7 @@ export default function SignupForm({
       if (data.ok) {
         setState(data.pending ? "pending" : "done");
         track("newsletter_signup");
+        if (shouldShowInboxPopup()) setPopup(true);
       } else {
         setState("error");
         setError(data.error || "Something went wrong. Try again.");
@@ -56,12 +59,15 @@ export default function SignupForm({
 
   if (state === "done" || state === "pending") {
     return (
+      <>
+      {popup && <InboxPopup onClose={() => setPopup(false)} />}
       <p className="signup__done" role="status">
         <span className="signup__check" aria-hidden="true">✓</span>
         {state === "pending"
           ? "Almost there. Check your inbox and confirm your email."
           : "You’re in. Your first newsletter lands in your inbox this week."}
       </p>
+      </>
     );
   }
 
