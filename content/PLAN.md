@@ -8,7 +8,7 @@ Read first: docs/voice.md (how we write) and docs/autopilot.md (how a page gets 
 
 1. Never change the landing page, the home redirect (/ goes to /letters), prices, the app status or store links.
 2. Never contact anyone: no emails, no messages, no posts, no outreach.
-3. Publish 1 new resource page in content/resources (/resources) every day, no more. An upgrade never replaces it. Since 2026-12-13 (Jeremy): no new page goes in content/journal. /letters keeps the letters already published, and new letters are only the newsletters sent through MailCheap.
+3. Publish 2 new resource pages in content/resources (/resources) every day, no more (Jeremy, 2026-12-14: 1 at 6:47, 1 at 14:47 Paris). An upgrade never replaces one. Since 2026-12-13 (Jeremy): no new letter is written for content/journal. /letters keeps the letters already published and adds each newsletter issue as "Hybridman Notes · No. N" (`node scripts/notes.mjs`, Jeremy, 2026-12-14: "comme healthclass").
 4. Never invent a claim, a number, a quote, a testimonial or an expert opinion. A gap goes to the founders' to-do list.
 5. Never write that Diogo wrote, reviewed or approved a page. The byline stays "Hybridman editorial team".
 6. No secrets and no personal data in the repo. No model names in commits.
@@ -72,7 +72,7 @@ After the list, continue with docs/article-backlog.md in its order.
 Every morning, in this order. Stop at the first blocker and report it.
 
 1. **Get up to date.** Pull the working branch. Read this file, docs/voice.md and docs/autopilot.md.
-2. **1 new resource page, every day.** It goes in content/resources/<category> and shows on /resources. Take the first priority page in section 4 that isn't blocked and isn't done. If none is left, take the next backlog item. Follow section 2. Never add a page to content/journal: the letters there stay as they are.
+2. **2 new resource pages, every day.** They go in content/resources/<category> and show on /resources. Page 1 (6:47): the first priority page in section 4 that isn't blocked and isn't done, else the next backlog item. Page 2 (14:47): a topic in the news this week (docs/autopilot.md section 1). Follow section 2. The only new pages in content/journal are newsletter issues, made by `node scripts/notes.mjs`.
 3. **Upgrade 1 older page.** First take the top line of the "To improve" list that `node scripts/check-content.mjs` prints: give the FAQ answer a sourced number, or add the next question people ask. If the list is empty, take the page with the oldest `updated` date. Add an official source it lacks, move it to the answer format if it answers a question in section 3, and set `updated` to today.
 4. **Keep pages fresh.** Every page is rechecked within 90 days: sources still live, numbers still true, links still working. Then set `updated` to today. `node scripts/check-content.mjs` lists the pages over 90 days.
 5. **In January.** Change "(2026)" to "(2027)" in titles, only on pages checked in the last 90 days. Recheck the others first.

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { formatDate, type PostMeta } from "@/lib/journal";
+import { formatDate, postLabel } from "@/lib/format";
+import type { PostMeta } from "@/lib/journal";
 
 export default function PostCard({ post, featured = false }: { post: PostMeta; featured?: boolean }) {
   return (
@@ -12,7 +13,7 @@ export default function PostCard({ post, featured = false }: { post: PostMeta; f
       </span>
       <span className="pcard__body">
         <span className="pcard__meta">
-          <span className="pcard__cat">{post.category}</span>
+          <span className="pcard__cat">{postLabel(post)}</span>
           {formatDate(post.date)} · {post.readMinutes} min
         </span>
         <span className="pcard__title">{post.title}</span>

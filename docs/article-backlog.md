@@ -55,3 +55,7 @@ Each topic: working title · level · searches it answers.
 - Race pages per city: people search "hyrox dallas 2026", "hyrox anaheim", "hyrox nashville", "hyrox tampa", "hyrox portland". Our calendar has 2 US HYROX races: it needs a US refresh.
 - New tools: zone 2 heart rate calculator, average HYROX time by age, doubles weights.
 - 8 station pages: each station gets "weight", "rules", "technique" and "average time" searches.
+
+## News topics
+
+Added by the 14:47 run (docs/autopilot.md section 1, page 2): date, topic, official source.

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Interactions from "@/components/Interactions";
 import PageFaq from "@/components/PageFaq";
-import PostCard from "@/components/PostCard";
+import LettersList from "@/components/LettersList";
 import ResourceCard from "@/components/ResourceCard";
 import SignupForm from "@/components/SignupForm";
 import SiteFooter from "@/components/SiteFooter";
@@ -15,13 +15,13 @@ import { breadcrumbLd } from "@/lib/seo";
 export const metadata: Metadata = {
   title: "HYROX and hybrid training letters, backed by science",
   description:
-    "1 letter a day on HYROX and hybrid training, built on official race data and peer-reviewed studies. Get the best 2 in your inbox each week. Free.",
+    "Hybridman Notes, the free HYROX and hybrid training newsletter, twice a week. Every issue and every letter, built on official race data and peer-reviewed studies.",
   alternates: { canonical: "/letters" },
 };
 
 const FAQ = [
   { q: "What is a Hybridman letter?", a: "A short, practical read on HYROX and hybrid training. Every number comes from official race data or a peer-reviewed study, listed at the bottom." },
-  { q: "Is the newsletter free?", a: "Yes. 2 emails a week, free, with a 1-click unsubscribe link in each one." },
+  { q: "Is the newsletter free?", a: "Yes. Hybridman Notes is 2 emails a week, on Wednesday and Sunday, free, with a 1-click unsubscribe link in each one. Every issue is also on this page." },
   { q: "What's in each email?", a: "The latest research in plain words, 1 program to try this week, race news and 1 story from the sport. About 3 minutes to read." },
   { q: "I'm new to hybrid training. Where do I start?", a: "Start with your first HYROX in 12 weeks, then the 8 HYROX stations. Both are free in Guides & tools." },
   { q: "Who writes the letters?", a: "The Hybridman editorial team. Hybridman was founded by hybrid coach Diogo, creator of the PHYSIQUE Hybrid Method®." },
@@ -66,15 +66,9 @@ export default function LettersIndex() {
         {posts.length > 0 && (
           <section className="jlist" aria-labelledby="all-title">
             <div className="rsec__head lhead">
-              <h2 className="rsec__title" id="all-title" data-reveal>All letters</h2>
+              <h2 className="rsec__title" id="all-title" data-reveal>Every issue and every letter</h2>
             </div>
-            <ul className="jgrid">
-              {posts.map((p) => (
-                <li key={p.slug} data-reveal>
-                  <PostCard post={p} />
-                </li>
-              ))}
-            </ul>
+            <LettersList posts={posts} />
           </section>
         )}
 

@@ -11,7 +11,7 @@ import { articleLd, breadcrumbLd, faqLd } from "@/lib/seo";
 import ReadNext, { NextLine } from "@/components/ReadNext";
 import { autoLink, related } from "@/lib/linker";
 import { allPages } from "@/lib/pool";
-import { formatDate, getPost, getPosts } from "@/lib/journal";
+import { formatDate, getPost, getPosts, postLabel } from "@/lib/journal";
 
 type Params = { slug: string };
 
@@ -60,7 +60,7 @@ export default async function PostPage({ params }: { params: Promise<Params> }) 
         <article className="post">
           <header className="post__head">
             <Link className="post__back link" href="/letters" data-hero-intro>← All letters</Link>
-            <p className="serif accent" data-hero-intro>{post.category}</p>
+            <p className="serif accent" data-hero-intro>{postLabel(post)}</p>
             {x.level && <span data-hero-intro><LevelTag level={x.level} /></span>}
             <h1 className="post__title" data-hero-intro>{post.title}</h1>
             <p className="post__desc" data-hero-intro>{post.description}</p>

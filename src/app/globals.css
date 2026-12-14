@@ -798,6 +798,9 @@ html.lenis, html.lenis body { height: auto; }
 .jgrid { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .jgrid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .jgrid > li { display: flex; }
+.jgrid > li.jgrid__wide { grid-column: 1 / -1; }
+.lfilters { max-width: 1280px; margin: 0 auto 20px; justify-content: flex-start; }
+.lfilters__count { opacity: .55; margin-left: 4px; }
 
 .pcard {
   position: relative; isolation: isolate; flex: 1;

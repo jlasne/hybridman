@@ -1,11 +1,11 @@
-# Daily resource page autopilot
+# Daily resource pages autopilot
 
-Runs once a day from a scheduled task. Approved by Jeremy on 2026-12-03: "programmer la rédaction de tout le content du site en automatique et push tout en ligne".
-Goal: 1 new resource page a day in content/resources/<category>, live on www.hybridman.app/resources, as good as /resources/made-for-you/how-much-does-hyrox-cost.
-Rule since 2026-12-13 (Jeremy): the daily page is a resource page. Never add a page to content/journal. The letters already there stay. New letters are only the newsletters sent through MailCheap.
-The new page is never skipped. An upgrade is extra work, never the page of the day.
-Guard: only a file in content/resources with `date:` set to today means today's page is done.
-Where it runs: the scheduled task fires into the main Hybridman session, which has push access. A fresh session per run was tried on 2026-12-12: GitHub refused its push (the repository is not in its sources). The 7:53 publish check writes the page if the 6:47 run left none.
+Runs twice a day from 2 scheduled tasks: 6:47 (page 1) and 14:47 (page 2), Paris time. Approved by Jeremy on 2026-12-03: "programmer la rédaction de tout le content du site en automatique et push tout en ligne".
+Goal: 2 new resource pages a day (Jeremy, 2026-12-14) in content/resources/<category>, live on www.hybridman.app/resources, as good as /resources/made-for-you/how-much-does-hyrox-cost.
+Rule since 2026-12-13 (Jeremy): the daily pages are resource pages. Never write a letter for content/journal. The letters already there stay. The only new pages in /letters are the newsletter issues ("Hybridman Notes · No. N"), added by the newsletter routine with `node scripts/notes.mjs`.
+A new page is never skipped. An upgrade is extra work, never a page of the day.
+Guard: count the files in content/resources with `date:` set to today (on the branch or on origin/main). The 6:47 run writes a page when the count is 0, the 14:47 run when it is under 2. Never 3 in a day.
+Where it runs: the scheduled task fires into the main Hybridman session, which has push access. A fresh session per run was tried on 2026-12-12: GitHub refused its push (the repository is not in its sources). The 7:53 publish check writes page 1 if the 6:47 run left none.
 
 ## 0. Setup
 
@@ -15,10 +15,23 @@ Where it runs: the scheduled task fires into the main Hybridman session, which h
 
 ## 1. Pick the topic
 
+**Page 1 (6:47): the plan.**
 - First: the priority pages in content/PLAN.md section 4 (skip blocked ones and done ones), written as a resource page.
 - Then: open docs/article-backlog.md. Take the first line without "· published:".
 - Order: the Science section (31 to 36) first, then 1 to 30.
-- If every topic is published: find 10 new topics from Google search suggestions (US), append them under "## Autopilot suggestions" with level and searches, then take the first one.
+- If every topic is published: take the top line of "## Autopilot suggestions".
+
+**Page 2 (14:47): the news.** A topic people search this week because of something that just happened.
+- Read the official news first: hyrox.com (news, find-my-race, rulebook, World Championships), spartan.com/en/deka, athxgames.com. Note what changed in the last 14 days: a new race or city, a new season, rule or weight changes, championship qualification, ticket waves, results of a big race.
+- Turn 1 change into a question people type, written as a page that stays useful after the news ("HYROX World Championships 2027: how to qualify", not "HYROX announced X today").
+- If no change in 14 days gives a topic, take the next page 1 topic.
+- Add the topic to docs/article-backlog.md under "## News topics" with the date and the source URL.
+
+**Search volumes (DataForSEO).** Jeremy, 2026-12-14: choose topics with DataForSEO data.
+- `node scripts/keywords.mjs volume "kw 1" "kw 2" ...` gives US monthly searches for the 3 to 10 ways people phrase the topic. Use the phrase with the most searches in the title, the slug and the keywords.
+- `node scripts/keywords.mjs ideas "seed"` gives 50 related searches. Once a week (Monday, page 1 run), run it on 2 seeds, then append the 10 best new topics with their volume under "## Autopilot suggestions".
+- The script stops itself when the balance is under $0.50 or after 2 paid calls in a day. Then pick the topic without volumes and say "DataForSEO: no balance" in the report.
+- Note the volume at the end of the backlog line: "· 210 searches/month (DataForSEO, <date>)".
 - If a page on the same subject already exists in content/journal or content/resources, take the next topic.
 - Category: stations for a station topic, side-by-side for an "X vs Y" topic, tools for a calculator or a table of numbers, plans for a week-by-week plan, made-for-you for everything else.
 

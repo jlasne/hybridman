@@ -16,6 +16,8 @@ export type PostMeta = {
   author: string;
   readMinutes: number;
   number: number;
+  /** "notes" for a newsletter issue (Hybridman Notes), null for a letter */
+  series: "notes" | null;
   cover: string | null;
   level: Extras["level"];
   updated: string | null;
@@ -37,6 +39,7 @@ function readFile(file: string): Post {
     author: String(data.author ?? "Hybridman editorial team"),
     readMinutes: Math.max(1, Math.round(words / 200)),
     number: Number(data.number ?? 0),
+    series: data.series === "notes" ? "notes" : null,
     cover: data.cover ? String(data.cover) : null,
     level: parseExtras(data).level,
     updated: data.updated ? String(data.updated) : null,
@@ -56,7 +59,7 @@ export function getPosts(): PostMeta[] {
       void _x;
       return meta;
     })
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => b.date.localeCompare(a.date) || (a.series === b.series ? 0 : a.series === "notes" ? -1 : 1));
 }
 
 export function getPost(slug: string): Post | null {
@@ -65,11 +68,4 @@ export function getPost(slug: string): Post | null {
   return readFile(file);
 }
 
-export function formatDate(iso: string) {
-  return new Date(iso + "T00:00:00Z").toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
+export { formatDate, postLabel } from "./format";
