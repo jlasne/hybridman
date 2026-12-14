@@ -2,13 +2,13 @@
 
 **Hybridman: muscles & miles**
 
-Last updated: December 7, 2026
+Last updated: December 14, 2026
 
 ## 1. Who we are
 
 Hybridman: muscles & miles ("the app", "we", "us") is a coaching app for strength training and running, with nutrition targets, by coach Diogo.
 
-The app is published by **[ENTITY NAME]**, **[REGISTERED ADDRESS]** ("we"). We are the data controller for the personal data described in this policy.
+The app is published by **Jeremy Lasne**, sole trader (entrepreneur individuel), **231 Rue Saint-Honoré, 75001 Paris, France** ("we"). We are the data controller for the personal data described in this policy.
 
 Contact for privacy questions and requests: **diogo@hybridman.app**
 
@@ -98,6 +98,7 @@ We share data only with the service providers in section 5. They process it on o
 - Superwall: paywall and subscriptions
 - PostHog: analytics
 - Apple and Google: app distribution and payments
+- Open Food Facts: barcode lookups. It is an independent public food database, not a provider under contract with us. Its own privacy policy applies.
 
 We may also disclose data if the law requires it, or to protect our rights in a legal dispute.
 
@@ -109,8 +110,8 @@ Our service providers may process data in the United States and other countries.
 
 ## 9. How long we keep data
 
-- **Support chat:** for as long as we need it to help you, and up to [24 months] after your last message. You can ask us to delete it sooner.
-- **Analytics and session replays:** up to [12 months], then deleted.
+- **Support chat:** for as long as we need it to help you, and up to 24 months after your last message. You can ask us to delete it sooner.
+- **Analytics and session replays:** up to 12 months, then deleted.
 - **Subscription status:** for as long as you have a subscription, and then as long as tax and accounting laws require.
 - **On-device data:** until you delete it or delete the app.
 
@@ -135,8 +136,6 @@ If you live in the European Economic Area or the United Kingdom, you also have t
 - Complain to your data protection authority. In the UK, this is the Information Commissioner's Office (ico.org.uk). In the EU, it is the authority in your country.
 
 Health data counts as special category data under the GDPR. The app keeps it on your phone. We never receive or process it.
-
-[EU REPRESENTATIVE / UK REPRESENTATIVE, if required]
 
 ## 12. California privacy rights (CCPA and CPRA)
 
@@ -174,6 +173,6 @@ We may update this policy. We will change the "Last updated" date at the top. If
 
 ## 16. Contact
 
-[ENTITY NAME]
-[REGISTERED ADDRESS]
+Jeremy Lasne
+231 Rue Saint-Honoré, 75001 Paris, France
 diogo@hybridman.app
