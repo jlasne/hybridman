@@ -83,31 +83,32 @@ Work through every line. For each: OK, fixed (what you did), or blocked (what Je
 
 `deliverables/store/appstore-v18/` holds the 8 iPhone 6.9 in screenshots (1320 x 2868), in this order:
 
-| # | Headline (keyword on the marker) | Phone | Real app screen |
-|---|---|---|---|
-| 1 | Hybrid training: strength and running in one plan. | Right | Today |
-| 2 | Each gym workout gives you the weight for every set. | Left | Workout set |
-| 3 | A 1-tap check-in adapts your workout to your day. | Centre | Readiness check-in |
-| 4 | Every run gets a target pace and heart rate zone. | Right | Easy run |
-| 5 | Track your 5K time and your lifts, block after block. | Left | Progress |
-| 6 | Calorie and protein targets for every training day. | Centre | Fuel |
-| 7 | Gym and runs, planned in the right order. | Right | Session detail |
-| 8 | Your training program in 4-week blocks, with deloads. | Left | Program plan |
+| # | Eyebrow (keyword) | Headline (accent word) | Phone | Lifted card |
+|---|---|---|---|---|
+| 1 | HYBRID TRAINING | Strength and running in *one plan.* | Right | Week strip (lift and run days) |
+| 2 | STRENGTH TRAINING | The exact *weight* for every set. | Left | Back squat 90 kg x 6 |
+| 3 | DAILY CHECK-IN | Your workout *adapts* in 1 tap. | Centre | "Tired" answer |
+| 4 | RUNNING PLAN | Every run gets its *target pace.* | Right | Pace and heart rate zone row |
+| 5 | PROGRESS TRACKER | Track your *5K time* and your lifts. | Left | 5K time row |
+| 6 | NUTRITION | *Calorie and protein* targets every day. | Centre | Fat going down, muscle protected |
+| 7 | WORKOUT SCHEDULE | Gym and runs in the *right order.* | Right | Coach note on the session order |
+| 8 | TRAINING PROGRAM | 4-week blocks with *deloads* built in. | Left | Current block |
 
-Headlines explain how the method works and carry search keywords (Apple reads screenshot text). Keep the
-keywords field in App Store Connect consistent with them: hybrid training, strength, running, gym, workout,
-5K, heart rate, calorie, protein, training program. Never use the HYROX brand name.
+Headlines explain how the method works; eyebrows and accent words carry search keywords (Apple reads screenshot
+text). Keep the keywords field in App Store Connect consistent with them. Never use the HYROX brand name.
 
 Do not change them. Apple scales the 6.9 in set to the smaller iPhones. If App Store Connect asks for 6.5 in
 (1284 x 2778), re-render from the same sources, never stretch.
 
-The system, to reuse for the header and search assets:
-- One background on every frame: light #F5F5F1 with a soft grey glow at the bottom.
-- Headline only, no subtitle. A full sentence on how the method works, no brand name. Archivo 800, width 78%,
-  128 px at 1320 wide, left aligned, the search keyword on a lime #E0FBAC marker.
-- One realistic iPhone (titanium edge, side buttons) cropped by the bottom edge, placed right, left, then centre
-  in turn (tilted in 3D right and left, slightly tipped back in the centre), placed under the headline, showing one real
-  app capture (web build, `VITE_DEMO=1 VITE_PAYWALL=off VITE_POSTHOG_KEY=`, Playwright 440 x 956 CSS, scale 3).
+The system, to reuse for the header and search assets (inspired by the Healthclass "Again" kit):
+- Flat background #F6F6F2 on every frame. No gradient, no line across frames.
+- Eyebrow: the logo's 3 slanted bars, then the keyword in Hanken Grotesk 700, 34 px, 0.16em tracking.
+- Headline: Archivo 800, width 78%, 132 px at 1320 wide, 2 lines. One accent word or phrase in blue #107BCC
+  with a cyan #24C7D6 bar under it. No subtitle.
+- One realistic iPhone (titanium edge, side buttons), straight, 1000 px wide, under the headline, cropped by the
+  bottom edge, placed right, left, then centre in turn.
+- One real card from the screen lifted at 1.2 to 1.35x over its own position, crossing the phone's edge.
+- Captures: web build, `VITE_DEMO=1 VITE_PAYWALL=off VITE_POSTHOG_KEY=`, Playwright 440 x 956 CSS, scale 3.
 
 ### Still to make
 - App Store header asset ("Header" tab): 5244 x 2950 and 3840 x 1646. Headline "Hybrid training: strength and
