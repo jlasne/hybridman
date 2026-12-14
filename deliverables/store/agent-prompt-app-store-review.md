@@ -103,15 +103,15 @@ Do not change them. Apple scales the 6.9 in set to the smaller iPhones. If App S
 
 The system, to reuse for the header and search assets:
 - One background on every frame: light #F5F5F1 with a soft grey glow at the bottom.
-- Headline only, no subtitle. A full sentence, outcome first, no brand name. Archivo 800, width 78%,
-  128 px at 1320 wide, left aligned, key words on a lime #E0FBAC marker.
+- Headline only, no subtitle. A full sentence on how the method works, no brand name. Archivo 800, width 78%,
+  128 px at 1320 wide, left aligned, the search keyword on a lime #E0FBAC marker.
 - One realistic iPhone (titanium edge, side buttons) cropped by the bottom edge, placed right, left, then centre
   in turn (tilted in 3D right and left, slightly tipped back in the centre), placed under the headline, showing one real
   app capture (web build, `VITE_DEMO=1 VITE_PAYWALL=off VITE_POSTHOG_KEY=`, Playwright 440 x 956 CSS, scale 3).
 
 ### Still to make
-- App Store header asset ("Header" tab): 5244 x 2950 and 3840 x 1646. Headline "Get stronger and run faster in
-  the same week." in the same light system, one real phone (Today), text inside Apple's safe area.
+- App Store header asset ("Header" tab): 5244 x 2950 and 3840 x 1646. Headline "Hybrid training: strength and
+  running in one plan." in the same light system, one real phone (Today), text inside Apple's safe area.
 - Search results asset ("Search Results" tab): same system, headline and one phone, readable on a 360 pt wide card.
 - The photos in the app are 720 px wide. For the header, ask Jeremy for full-resolution photos from Diogo's Drive.
 - Show both to Jeremy before any upload.
