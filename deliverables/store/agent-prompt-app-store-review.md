@@ -83,36 +83,33 @@ Work through every line. For each: OK, fixed (what you did), or blocked (what Je
 
 `deliverables/store/appstore-v18/` holds the 8 iPhone 6.9 in screenshots (1320 x 2868), in this order:
 
-| # | Eyebrow (keyword) | Headline (accent word) | Phone | Lifted card |
-|---|---|---|---|---|
-| 1 | HYBRID TRAINING | Strength and running in *one plan.* | Right | Week strip (lift and run days) |
-| 2 | STRENGTH TRAINING | The exact *weight* for every set. | Left | Back squat 90 kg x 6 |
-| 3 | DAILY CHECK-IN | Your workout *adapts* in 1 tap. | Centre | "Tired" answer |
-| 4 | RUNNING PLAN | Every run gets its *target pace.* | Right | Pace and heart rate zone row |
-| 5 | PROGRESS TRACKER | Track your *5K time* and your lifts. | Left | 5K time row |
-| 6 | NUTRITION | *Calorie and protein* targets every day. | Centre | Fat going down, muscle protected |
-| 7 | WORKOUT SCHEDULE | Gym and runs in the *right order.* | Right | Coach note on the session order |
-| 8 | TRAINING PROGRAM | 4-week blocks with *deloads* built in. | Left | Current block |
+| # | Headline (accent words in blue) | Layout |
+|---|---|---|
+| 1 | Strength and running in *one plan.* | Photo (sandbag lunge) + week card |
+| 2 | The exact *weight* for every set. | Phone + lifted 90 kg x 6 card |
+| 3 | Your workout *adapts* in 1 tap. | Cards only: the check-in question and its 3 answers, "Tired" picked |
+| 4 | Every run gets its *target pace.* | Photo (treadmill run) + pace and heart rate card |
+| 5 | Track your *5K time* and your lifts. | Cards only: goals card and easy runs card |
+| 6 | *Calorie and protein* targets every day. | Phone + lifted fat / muscle card |
+| 7 | Gym and runs in the *right order.* | Cards only: session note, exercise list, start button |
+| 8 | 4-week blocks with *deloads* built in. | Phone + lifted current block card |
 
-Headlines explain how the method works; eyebrows and accent words carry search keywords (Apple reads screenshot
-text). Keep the keywords field in App Store Connect consistent with them. Never use the HYROX brand name.
+Headlines explain how the method works and carry search keywords (Apple reads screenshot text). Keep the
+keywords field in App Store Connect consistent with them. Never use the HYROX brand name.
 
-Do not change them. Apple scales the 6.9 in set to the smaller iPhones. If App Store Connect asks for 6.5 in
-(1284 x 2778), re-render from the same sources, never stretch.
+Do not change them. If App Store Connect asks for 6.5 in (1284 x 2778), re-render from the same sources.
 
-The system, to reuse for the header and search assets (inspired by the Healthclass "Again" kit):
-- Flat background #F6F6F2 on every frame. No gradient, no line across frames.
-- Eyebrow: the logo's 3 slanted bars, then the keyword in Hanken Grotesk 700, 34 px, 0.16em tracking.
-- Headline: Archivo 800, width 78%, 132 px at 1320 wide, 2 lines. One accent word or phrase in blue #107BCC
-  with a cyan #24C7D6 bar under it. No subtitle.
-- One realistic iPhone (titanium edge, side buttons), straight, 1000 px wide, under the headline, cropped by the
-  bottom edge, placed right, left, then centre in turn.
-- One real card from the screen lifted at 1.2 to 1.35x over its own position, crossing the phone's edge.
+The system, to reuse for the header and search assets:
+- Flat background #F6F6F2. No gradient, no lines, no underline, no eyebrow, no subtitle.
+- Headline: Archivo 800, width 78%, 122 px at 1320 wide, 2 lines, accent words in blue #107BCC.
+- Three layouts in rotation: a photo in a rounded card with one real app card over its bottom edge; a straight
+  iPhone (titanium edge) with one real card lifted over its own place; real app cards alone, floating.
+- Photos come from the app (720 px wide). Ask Jeremy for full-resolution versions from Diogo's Drive before upload.
 - Captures: web build, `VITE_DEMO=1 VITE_PAYWALL=off VITE_POSTHOG_KEY=`, Playwright 440 x 956 CSS, scale 3.
 
 ### Still to make
 - App Store header asset ("Header" tab): 5244 x 2950 and 3840 x 1646. Headline "Hybrid training: strength and
-  running in one plan." in the same light system, one real phone (Today), text inside Apple's safe area.
+  running in one plan." in the same system, the lunge photo with the week card, text inside Apple's safe area.
 - Search results asset ("Search Results" tab): same system, headline and one phone, readable on a 360 pt wide card.
 - The photos in the app are 720 px wide. For the header, ask Jeremy for full-resolution photos from Diogo's Drive.
 - Show both to Jeremy before any upload.
