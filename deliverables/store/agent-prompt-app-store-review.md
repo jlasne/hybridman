@@ -83,27 +83,27 @@ Work through every line. For each: OK, fixed (what you did), or blocked (what Je
 
 `deliverables/store/appstore-v18/` holds the 8 iPhone 6.9 in screenshots (1320 x 2868), in this order:
 
-| # | Headline | Background | Real app screen |
+| # | Headline | Giant number | Real app screen |
 |---|---|---|---|
-| 1 | Get stronger and run faster in the same week. | Photo, dark | Today |
-| 2 | Know the exact weight for every set. | Lime | Workout set (Back squat 90 kg x 6) |
-| 3 | Slept badly? Your session adapts in 1 tap. | Light | Readiness check-in, "Tired" lifted |
-| 4 | Every run tells you the pace to hold. | Dark | Easy run, pace row lifted |
-| 5 | Watch your 5K time drop every block. | Lime | Progress, 5K row lifted |
-| 6 | Lose fat and keep your muscle. | Light | Fuel, Fat and Muscle lifted |
-| 7 | Lift and run in the right order, every week. | Photo, dark | Session detail, coach note lifted |
-| 8 | Your next 4 months of training, already planned. | Lime | Program plan, current block lifted |
+| 1 | Get stronger and run faster in the same week. | 4/4 sessions | Today |
+| 2 | Know the exact weight for every set. | 90 kg | Workout set (Back squat 90 kg x 6) |
+| 3 | Slept badly? Your session adapts in 1 tap. | 1 tap | Readiness check-in |
+| 4 | Every run tells you the pace to hold. | 6:04 /km | Easy run |
+| 5 | Watch your 5K time drop every block. | -2:31 | Progress |
+| 6 | Lose fat and keep your muscle. | 78.0 kg | Fuel |
+| 7 | Lift and run in the right order, every week. | A then run | Session detail |
+| 8 | Your next 4 months of training, already planned. | 4 months | Program plan |
 
 Do not change them. Apple scales the 6.9 in set to the smaller iPhones. If App Store Connect asks for 6.5 in
 (1284 x 2778), re-render from the same sources, never stretch.
 
 The system, to reuse for the header and search assets:
-- Headline only, no subtitle anywhere. A full sentence, outcome first, no brand name. Archivo 800, width 78%,
-  128 px at 1320 wide, left aligned, the key words on a marker (lime on dark and light, black on lime).
-- Backgrounds rotate: dark (photo or glows), lime #E0FBAC with the 3 logo lanes, light #F4F4F0.
-- One real app capture per phone (web build, `VITE_DEMO=1 VITE_PAYWALL=off VITE_POSTHOG_KEY=`, Playwright at
-  440 x 956 CSS, scale 3, the Fuel demo bar `.demo` hidden). One real card lifted 1.15x over its own position.
-- Sources of the render: ask Jeremy for the scratch kit if you need it, or rebuild it from this description.
+- One background on every frame: light #F5F5F1 with a soft grey glow at the bottom.
+- Headline only, no subtitle. A full sentence, outcome first, no brand name. Archivo 800, width 78%,
+  128 px at 1320 wide, left aligned, key words on a lime #E0FBAC marker.
+- A giant lime number taken from the screen (Archivo 900, width 70%), between the headline and the phone.
+- One realistic iPhone (titanium edge, side buttons) tilted in 3D, cropped by the bottom edge, showing one real
+  app capture (web build, `VITE_DEMO=1 VITE_PAYWALL=off VITE_POSTHOG_KEY=`, Playwright 440 x 956 CSS, scale 3).
 
 ### Still to make
 - App Store header asset ("Header" tab): 5244 x 2950 and 3840 x 1646. Headline "Get stronger and run faster in
