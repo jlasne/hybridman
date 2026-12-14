@@ -79,50 +79,39 @@ Work through every line. For each: OK, fixed (what you did), or blocked (what Je
 
 ## Job B: screenshots and Apple header assets
 
-### The frame (validated by Jeremy on frame 1, do not change the system)
+### Screenshots: done and validated by Jeremy, upload them as they are
 
-Reference image: `deliverables/store/sample-frame-1.png` (1320 x 2868). Reproduce it exactly as a system:
-- **Canvas:** 1320 x 2868 (iPhone 6.9 in, the master). Background #0C0D0E with 3 soft glows: cyan #24C7D6 top
-  right, lime #E0FBAC bottom left, blue #0099FF center.
-- **Eyebrow:** the 3 lanes glyph (3 small rounded bars lime, cyan, blue) + Hanken Grotesk 700, 34 px, 0.18em
-  tracking, color #7FE3EC, uppercase, 1 to 4 words naming who it is for. Top at 236 px, left at 104 px.
-- **Headline:** Archivo 800, width 72%, 178 px, line height 0.9, uppercase, white, 2 lines max, left at 96 px.
-  One accent word in lime #E0FBAC with the lanes bar under it (16 px, rounded, gradient lime, cyan, blue).
-- **Phone:** real app capture only. Capture the web build (branch `app`, `VITE_DEMO=1 VITE_PAYWALL=off
-  VITE_POSTHOG_KEY=` vite build) with Playwright at 440 x 956 CSS, deviceScaleFactor 3. iPhone frame 1000 px wide,
-  radius 150, Dynamic Island, a 9:41 status bar, bleeding off the bottom.
-- **Lifted card:** one real card from the same capture, at about 1.18x, placed over its real position and crossing
-  one phone edge, with a lime hairline and a deep shadow. It shows the proof of the headline.
-- **Lanes stripe:** the 3 lanes from the logo cross behind the phone at -14 degrees.
-- Fonts: the app's own (Archivo variable, Hanken Grotesk), embedded. Output flattened RGB PNG, no alpha.
+`deliverables/store/appstore-v18/` holds the 8 iPhone 6.9 in screenshots (1320 x 2868), in this order:
 
-### The 8 frames (frame 1 is fixed; propose copy for 2 to 8 to Jeremy before rendering them)
+| # | Headline | Background | Real app screen |
+|---|---|---|---|
+| 1 | Get stronger and run faster in the same week. | Photo, dark | Today |
+| 2 | Know the exact weight for every set. | Lime | Workout set (Back squat 90 kg x 6) |
+| 3 | Slept badly? Your session adapts in 1 tap. | Light | Readiness check-in, "Tired" lifted |
+| 4 | Every run tells you the pace to hold. | Dark | Easy run, pace row lifted |
+| 5 | Watch your 5K time drop every block. | Lime | Progress, 5K row lifted |
+| 6 | Lose fat and keep your muscle. | Light | Fuel, Fat and Muscle lifted |
+| 7 | Lift and run in the right order, every week. | Photo, dark | Session detail, coach note lifted |
+| 8 | Your next 4 months of training, already planned. | Lime | Program plan, current block lifted |
 
-| # | Eyebrow | Headline (accent in *stars*) | App screen | Lifted card |
-|---|---|---|---|---|
-| 1 | FOR HYBRID ATHLETES | Get stronger. Run *further.* | Today, Full body A | The week strip |
-| 2 | EVERY SET | Loads that *adjust.* | Workout, main lift set | Load x reps |
-| 3 | EVERY RUN | Your *pace*, your heart rate | Guided run | Target pace line |
-| 4 | TIRED OR SORE? | The session *adapts.* | Readiness check-in | The 3 answers |
-| 5 | YOUR PROGRESS | Watch your max *grow.* | Progress, estimated max (Forge) | The lift trend |
-| 6 | FUEL | Calories and protein, *set.* | Fuel, Today card | Calories and protein |
-| 7 | RACE DAY | Peak on *race day.* | Plan, race block and taper | The race week |
-| 8 | BY DIOGO | Built by *Diogo.* | Diogo's presence in the app | His message |
+Do not change them. Apple scales the 6.9 in set to the smaller iPhones. If App Store Connect asks for 6.5 in
+(1284 x 2778), re-render from the same sources, never stretch.
 
-Frames 1 to 3 show side by side in search: they must tell what it is, who it is for, and why to believe it.
-Every number on a screen must be a real value of the demo profile. Check each frame at 25% scale: headline and the
-lifted card must read.
+The system, to reuse for the header and search assets:
+- Headline only, no subtitle anywhere. A full sentence, outcome first, no brand name. Archivo 800, width 78%,
+  128 px at 1320 wide, left aligned, the key words on a marker (lime on dark and light, black on lime).
+- Backgrounds rotate: dark (photo or glows), lime #E0FBAC with the 3 logo lanes, light #F4F4F0.
+- One real app capture per phone (web build, `VITE_DEMO=1 VITE_PAYWALL=off VITE_POSTHOG_KEY=`, Playwright at
+  440 x 956 CSS, scale 3, the Fuel demo bar `.demo` hidden). One real card lifted 1.15x over its own position.
+- Sources of the render: ask Jeremy for the scratch kit if you need it, or rebuild it from this description.
 
-### Sizes to deliver
-- iPhone 6.9 in: 1320 x 2868 (master). iPhone 6.5 in: 1284 x 2778 (re-render, do not stretch).
-- App Store header asset (the "Header" tab in App Store Connect): 5244 x 2950 and 3840 x 1646. Same system:
-  eyebrow, headline "Get stronger. Run *further.*", one real phone, lanes stripe, logo icon. Keep text inside
-  Apple's safe area for the template.
-- Search results asset (the "Search Results" tab): same system, purpose readable on a 360 pt wide card.
-- Put the files in `deliverables/store/appstore-v18/` with a contact sheet. Commit on branch `app`.
+### Still to make
+- App Store header asset ("Header" tab): 5244 x 2950 and 3840 x 1646. Headline "Get stronger and run faster in
+  the same week." on the dark photo background, one real phone (Today), text inside Apple's safe area.
+- Search results asset ("Search Results" tab): same system, headline and one phone, readable on a 360 pt wide card.
+- The photos in the app are 720 px wide. For the header, ask Jeremy for full-resolution photos from Diogo's Drive.
+- Show both to Jeremy before any upload.
 
 ### Order of work
-1. Show Jeremy the copy for frames 2 to 8 in a table. Wait for his OK.
-2. Render frames 2 and 3, show them with frame 1 side by side. Wait for his OK.
-3. Render the rest, both sizes, the header and the search assets. Show the contact sheet.
-4. Upload to App Store Connect only after his OK.
+1. Make the header and search assets, show them to Jeremy, wait for his OK.
+2. Upload the 8 screenshots, the header and the search assets only after his OK.
