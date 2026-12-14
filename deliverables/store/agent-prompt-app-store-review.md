@@ -79,39 +79,39 @@ Work through every line. For each: OK, fixed (what you did), or blocked (what Je
 
 ## Job B: screenshots and Apple header assets
 
-### Screenshots: done and validated by Jeremy, upload them as they are
+### Screenshots: new set, wait for Jeremy's OK before any upload
 
 `deliverables/store/appstore-v18/` holds the 8 iPhone 6.9 in screenshots (1320 x 2868), in this order:
 
-| # | Headline (accent words in blue) | Layout |
-|---|---|---|
-| 1 | Strength and running in *one plan.* | Photo (sandbag lunge) + week card |
-| 2 | The exact *weight* for every set. | Phone + lifted 90 kg x 6 card |
-| 3 | Your workout *adapts* in 1 tap. | Cards only: the check-in question and its 3 answers, "Tired" picked |
-| 4 | Every run gets its *target pace.* | Photo (treadmill run) + pace and heart rate card |
-| 5 | Track your *5K time* and your lifts. | Cards only: goals card and easy runs card |
-| 6 | *Calorie and protein* targets every day. | Phone + lifted fat / muscle card |
-| 7 | Gym and runs in the *right order.* | Cards only: session note, exercise list, start button |
-| 8 | 4-week blocks with *deloads* built in. | Phone + lifted current block card |
+| # | Headline (accent words in lime) | Background photo | Foreground |
+|---|---|---|---|
+| 1 | Smart training for *hybrid athletes.* | Sandbag lunge | Phone: Today in a HYROX race block |
+| 2 | Build *strength and cardio* in one plan. | Rower | Week card (lift and run days) + session note |
+| 3 | The exact *weight* for every set. | Barbell plate | 90 kg x 6 set card |
+| 4 | Every run at *your pace.* | Treadmill run | Pace and heart rate card |
+| 5 | *Lose fat* or *gain muscle.* | Rower | Phone: Fuel, "Losing at the right pace" |
+| 6 | *Calories and protein,* tracked. | Dumbbell press | Food log + calorie and macro card |
+| 7 | Get ready for *HYROX* race day. | Sandbag lunge | HYROX race countdown card + race block card |
+| 8 | Programmed by *Coach Diogo.* | Diogo curl | Phone: Program, HYROX race block |
 
-Headlines explain how the method works and carry search keywords (Apple reads screenshot text). Keep the
-keywords field in App Store Connect consistent with them. Never use the HYROX brand name.
-
-Do not change them. If App Store Connect asks for 6.5 in (1284 x 2778), re-render from the same sources.
-
-The system, to reuse for the header and search assets:
-- Flat background #F6F6F2. No gradient, no lines, no underline, no eyebrow, no subtitle.
-- Headline: Archivo 800, width 78%, 122 px at 1320 wide, 2 lines, accent words in blue #107BCC.
-- Three layouts in rotation: a photo in a rounded card with one real app card over its bottom edge; a straight
-  iPhone (titanium edge) with one real card lifted over its own place; real app cards alone, floating.
-- Photos come from the app (720 px wide). Ask Jeremy for full-resolution versions from Diogo's Drive before upload.
+The system, to reuse for the header and search assets (the old light system with eyebrow, underline and
+blue accent is retired, do not use it):
+- Full-bleed exercise photo, darkened. The top is solid #0C0D0E and fades into the photo under the headline.
+- Headline: Archivo 800, width 78%, uppercase, 150 px at 1320 wide, white, 3 lines max, accent words in lime #E0FBAC.
+  No eyebrow, no subtitle, no underline, no logo bars.
+- Foreground: one straight iPhone (titanium edge) OR 1 to 2 real dark app cards. Never both.
+- Photos: frames from the app's exercise videos (1080 px) and Diogo's video (540 px). Frames 3, 6 and 8 use
+  the 540 px source and look soft at full size: ask Jeremy for full-resolution Diogo footage before upload.
+- HYROX is a registered trademark. It is used as a descriptive race name (the app supports HYROX races).
+  If Apple flags 5.2.1, replace "HYROX" by "hybrid race" in frame 7 and re-render.
 - Captures: web build, `VITE_DEMO=1 VITE_PAYWALL=off VITE_POSTHOG_KEY=`, Playwright 440 x 956 CSS, scale 3.
+  Race screens: demo profile with a HYROX race dated 5 weeks ahead.
 
 ### Still to make
-- App Store header asset ("Header" tab): 5244 x 2950 and 3840 x 1646. Headline "Hybrid training: strength and
-  running in one plan." in the same system, the lunge photo with the week card, text inside Apple's safe area.
-- Search results asset ("Search Results" tab): same system, headline and one phone, readable on a 360 pt wide card.
-- The photos in the app are 720 px wide. For the header, ask Jeremy for full-resolution photos from Diogo's Drive.
+- App Store header asset ("Header" tab): 3840 x 1646 (send this one) and 5244 x 2950 (keep in reserve).
+  Redo it in the new system: lunge photo, headline "Smart training for *hybrid athletes.*", phone on Today,
+  text inside Apple's safe area. The light version with "Strength and running coach" is retired.
+- Search results asset ("Search Results" tab): 3840 x 2560, same system, headline and one phone, readable on a 360 pt card.
 - Show both to Jeremy before any upload.
 
 ### Order of work
