@@ -2,11 +2,11 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { POSTHOG_KEY, isTrackedPath, track } from "@/lib/analytics";
+import { POSTHOG_KEY, isTrackedPath } from "@/lib/analytics";
 
 let started = false;
 
-/** Loads PostHog the first time a visitor is on a main page. Visitors who only read articles never load it. */
+/** Loads PostHog the first time a visitor is on a main page. Visitors who only read letters or resources never load it. */
 export default function Analytics() {
   const pathname = usePathname();
 
@@ -25,30 +25,11 @@ export default function Analytics() {
         disable_session_recording: true,
         disable_surveys: true,
         person_profiles: "identified_only",
-        // Drop anything sent while the visitor is on an article or a long guide
+        // Drop anything sent once the visitor is on a letter or a resource page
         before_send: (event) => (event && isTrackedPath(window.location.pathname) ? event : null),
       });
       (window as unknown as { __ph?: typeof posthog }).__ph = posthog;
     });
-  }, [pathname]);
-
-  // Tool use: 1 event per tool page view, on the first input or click inside the tool
-  useEffect(() => {
-    const m = pathname.match(/^\/resources\/tools\/([^/]+)/);
-    if (!m) return;
-    const tool = m[1];
-    let sent = false;
-    const onUse = (e: Event) => {
-      if (sent || !(e.target instanceof Element) || !e.target.closest("[data-tool]")) return;
-      sent = true;
-      track("tool_used", { tool });
-    };
-    document.addEventListener("input", onUse, true);
-    document.addEventListener("click", onUse, true);
-    return () => {
-      document.removeEventListener("input", onUse, true);
-      document.removeEventListener("click", onUse, true);
-    };
   }, [pathname]);
 
   return null;

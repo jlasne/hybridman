@@ -72,7 +72,7 @@ No body, health or nutrition values are sent to PostHog.
 
 You can turn analytics and session replay off at any time in **Settings** in the app.
 
-**On this website (hybridman.app)**, PostHog counts visits to the main pages: the home page, the guides and tools hub, the 3 tools and the race calendar. It receives the page address, the site you came from, clicks on those pages, your browser type and your IP address, which PostHog may use to estimate your country. It sets no cookies and stores nothing on your device. Article and guide pages send nothing to PostHog. The data is hosted in PostHog's EU cloud.
+**On this website (hybridman.app)**, PostHog counts visits to 3 main pages: the letters page, the resources page and the race calendar. It receives the page address, the site you came from, clicks on those pages, your browser type and your IP address, which PostHog may use to estimate your country. It sets no cookies and stores nothing on your device. Each letter, each resource category and each resource page sends nothing to PostHog. The data is hosted in PostHog's EU cloud.
 
 ### 5.4 Food search (Open Food Facts)
 
