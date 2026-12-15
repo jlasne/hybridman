@@ -41,6 +41,8 @@ That's station 1 of 8. Here is every station, in the order you'll meet them. You
 
 Racing Pro or Doubles? See every load in [HYROX weights by division](/resources/tools/hyrox-weights).
 
+To train all 8 in one week, use these [8 HYROX workouts](/resources/plans/hyrox-workouts).
+
 ## 1. SkiErg, 1,000 m
 
 Drive with your hips, then your arms. Arms alone burn out by 500 m.

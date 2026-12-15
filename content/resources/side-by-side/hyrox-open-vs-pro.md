@@ -1,13 +1,13 @@
 ---
 title: "HYROX Open vs Pro: which division should I race? (2026)"
 description: "Race Open first to get a baseline time. Move to Pro when your sleds are a steady walk and your wall balls go in sets of 15 or more."
-updated: "2026-12-09"
+updated: "2026-12-15"
 cover: "/covers/hyrox-open-vs-pro.jpg"
 order: 3
 format: "answer"
 level: "Intermediate"
 next: "/resources/tools/hyrox-pace-calculator"
-keywords: ["hyrox pro vs open", "hyrox pro weights", "hyrox pro women weights", "hyrox pro men weights", "hyrox open weights"]
+keywords: ["hyrox pro vs open", "hyrox divisions", "hyrox pro weights", "hyrox pro women weights", "hyrox pro men weights", "hyrox open weights"]
 takeaways:
   - "Pro adds weight on 5 stations: sled push, sled pull, farmers carry, sandbag lunges and wall balls."
   - "Women Pro uses the Men Open loads. Men Pro pushes a 202 kg sled."
@@ -19,10 +19,16 @@ faq:
   - q: "What are the HYROX Pro weights for women?"
     a: "Sled push 152 kg, sled pull 103 kg, farmers carry 2 × 24 kg, sandbag 20 kg and a 6 kg wall ball. Sled weights include the sled."
   - q: "Should my first HYROX be Pro?"
-    a: "Start in Open. It gives you a baseline time and shows you which stations cost you the most."
+    a: "Start in Open. Your first 8 km and 8 stations give you a baseline time and show which stations cost you the most. Move up when your wall balls go in sets of 15 or more."
+  - q: "What are the HYROX Pro weights for men?"
+    a: "Sled push 202 kg, sled pull 153 kg, farmers carry 2 × 32 kg, sandbag 30 kg and a 9 kg wall ball to a 3.00 m target. Sled weights include the sled."
+  - q: "Is HYROX Pro more expensive than Open?"
+    a: "No. On the official Manchester ticket page, Pro and Open Singles both cost £125 (read on 12 Dec 2026)."
 sources:
   - title: "HYROX: The fitness race (weights by division)"
     url: "https://hyrox.com/the-fitness-race/"
+  - title: "HYROX Manchester, season 26/27, official ticket page (read 12 Dec 2026)"
+    url: "https://gb.hyrox.com/event/hyrox-manchester-season-26-27-mn4iut"
   - title: "HYROX rulebook"
     url: "https://hyrox.com/rulebook/"
   - title: "Brandt et al. 2025. Acute physiological responses and performance determinants in HYROX. Frontiers in Physiology"

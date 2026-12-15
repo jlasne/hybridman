@@ -8,6 +8,7 @@ const TERMS: Term[] = [
   { href: "/resources/tools/how-long-to-train-for-hyrox", phrases: ["race countdown", "weeks you have left", "12 weeks to prepare", "12-week prep", "12 weeks"] },
   { href: "/resources/tools/hyrox-weights", phrases: ["HYROX weights", "weights by division", "station weights", "heavier loads", "heavier weights"] },
   { href: "/races", phrases: ["race calendar", "official calendars", "next 6 months"] },
+  { href: "/resources/plans/hyrox-workouts", phrases: ["HYROX workouts", "HYROX workout", "race-order session"] },
   { href: "/resources/stations/the-8-hyrox-stations", phrases: ["8 HYROX stations", "the 8 stations", "8 stations", "each station"] },
   { href: "/resources/side-by-side/hyrox-open-vs-pro", phrases: ["Open vs Pro", "Pro division", "Open and Pro", "Open or Pro"] },
   { href: "/resources/side-by-side/hyrox-vs-athx-vs-deka", phrases: ["HYROX vs ATHX vs DEKA", "HYROX, ATHX and DEKA", "HYROX, ATHX or DEKA", "DEKA STRONG", "DEKA FIT"] },
