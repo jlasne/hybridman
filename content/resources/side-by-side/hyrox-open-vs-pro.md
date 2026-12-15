@@ -51,6 +51,7 @@ The official HYROX site calls Pro the division for the experienced racer, with h
 
 - **Open does better:** a first race, a baseline time and a clear view of the stations that cost you most.
 - **Pro does better:** a harder strength test. Heavier sleds slow your push and pull, and the load follows you into the next 1 km run.
+- **Pro also leads to Worlds:** under age 60, World Championships spots come from Pro and Doubles Mixed. See [how to qualify for the HYROX World Championships](/resources/made-for-you/hyrox-world-championships-2027).
 
 Running still decides most of your time in both. In the first HYROX study (2025, 11 Open athletes), the runs took 51 of 87 minutes. The sled push took about 2 minutes.
 

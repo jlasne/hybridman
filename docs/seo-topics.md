@@ -22,7 +22,7 @@ How the 2 daily runs use it (docs/autopilot.md section 1):
 | 6 | hyrox doubles (3,600) | HYROX doubles: rules, weights and how to split the work | side-by-side |
 | 7 | fitness racing (3,600) | What is fitness racing? HYROX, DEKA and ATHX explained | side-by-side |
 | 8 | deka strong (2,400) | DEKA STRONG: the 10 zones, the rules and how to train | stations |
-| 9 | hyrox world championships (1,600) | HYROX World Championships: where, when and how to qualify | made-for-you |
+| 9 | hyrox world championships (1,600) | HYROX World Championships: where, when and how to qualify | made-for-you · published: /resources/made-for-you/hyrox-world-championships-2027 |
 | 10 | hyrox wall balls (1,600) | HYROX wall balls: weight, target height, rules and pacing 100 reps | stations |
 | 11 | hyrox sled pull (1,300), hyrox sled push (1,000) | HYROX sled push and pull: weights, technique and gym options | stations |
 | 12 | protein for runners (880) | How much protein do runners need? | made-for-you |

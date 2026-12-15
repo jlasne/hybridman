@@ -59,3 +59,5 @@ Each topic: working title · level · searches it answers.
 ## News topics
 
 Added by the 14:47 run (docs/autopilot.md section 1, page 2): date, topic, official source.
+
+- 2026-12-15 · HYROX World Championships 2027, Hong Kong, June 10 to 13, qualification rules · https://hyrox.com/event/puma-hyrox-world-championships-hong-kong/ · /resources/made-for-you/hyrox-world-championships-2027
