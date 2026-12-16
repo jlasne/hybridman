@@ -57,6 +57,8 @@ Sold out? Join the event's notification list. Returned tickets don't go back on 
 
 > **Do this:** Open Find My Race and write down 2 events within reach, with their dates.
 
+No gym yet? [How to find a HYROX race or gym near you](/resources/made-for-you/hyrox-near-me) covers the official Gym Finder.
+
 ## Pick your division
 
 HYROX has 4 divisions. The course is the same: 8 runs of 1 km, each followed by 1 station.

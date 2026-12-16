@@ -1,13 +1,13 @@
 ---
 title: "HYROX vs ATHX vs DEKA: which hybrid race should I do? (2026)"
 description: "Runners fit HYROX or DEKA FIT. Lifters pick DEKA STRONG or DEKA MILE, and ATHX fits athletes who train both evenly."
-updated: "2026-12-09"
+updated: "2026-12-16"
 cover: "/covers/hyrox-vs-athx-vs-deka.jpg"
 order: 1
 format: "answer"
 level: "New to hybrid"
 next: "/resources/made-for-you/hyrox-training-plan-for-beginners"
-keywords: ["hyrox vs deka", "hyrox vs athx", "deka fit vs deka strong", "hybrid fitness races", "best hybrid race for beginners"]
+keywords: ["hyrox vs deka", "hyrox vs athx", "deka fit vs deka strong", "hybrid fitness races", "best hybrid race for beginners", "hyrox vs deka fit"]
 takeaways:
   - "HYROX: 8 × 1 km of running and 8 stations. Suits runners and all-rounders."
   - "DEKA: 10 zones. FIT has 5 km of running, MILE has 1.6 km and STRONG has none."
@@ -17,7 +17,9 @@ faq:
   - q: "Which is harder, HYROX or DEKA?"
     a: "They test different things. HYROX has 8 km of running between 8 stations. DEKA FIT has 5 km between 10 zones. DEKA STRONG has no running at all."
   - q: "Who runs DEKA?"
-    a: "DEKA is run by Spartan, the obstacle race company."
+    a: "Spartan, the obstacle race company. Every DEKA format has 10 zones: FIT adds 10 × 500 m of running, MILE adds 10 × 160 m and STRONG has none."
+  - q: "How much running is in HYROX vs DEKA FIT?"
+    a: "HYROX has 8 × 1 km, so 8 km. DEKA FIT has 10 × 500 m, so 5 km. DEKA MILE has 10 × 160 m, about 1.6 km."
   - q: "Which hybrid race is best for beginners?"
     a: "Runners: HYROX or DEKA FIT. Lifters: DEKA STRONG or DEKA MILE. All-rounders: any of the 3. Leave 12 weeks to prepare."
 sources:
