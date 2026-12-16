@@ -20,4 +20,4 @@ Every issue, sent or scheduled. Never repeat a topic in this list.
 Sample: 3 sent issues, 16 recipients in all. Issue 3 is the latest, so it is skipped. Issues 1 and 2 went to 1 reader each: they tie (100% opens, 0% clicks). The lessons below are provisional until 4 issues with 8 or more readers each can be ranked.
 
 - **Keep:** a subject with a number and a result ("8 runners", "111 more minutes", "5% cheaper" in the preview). Both ranked issues used one and both were opened (2 of 2).
-- **Stop:** links only at the bottom. Issues 1 to 3 had 0 clicks out of 14 delivered, with every site link in the last section. Put 1 link to the matching page in the first section.
+- **Stop:** plain link lists with no reason to click. Issues 1 to 3 got 0 clicks out of 14 delivered, from both the end list and the mid-text link. Each link now says what the reader gets ("the 8 sessions", "your splits").
