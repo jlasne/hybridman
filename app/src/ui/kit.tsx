@@ -12,6 +12,7 @@ import {
   UserCircleIcon, UserIcon, UsersThreeIcon, VideoCameraIcon, WarningIcon, XIcon, YoutubeLogoIcon,
 } from '@phosphor-icons/react'
 import { PencilSimpleIcon, PlantIcon, PushPinIcon } from '@phosphor-icons/react' // v1.8 Programs
+import { CornersOutIcon } from '@phosphor-icons/react' // the session's focus view (Workout)
 import { MicrophoneIcon } from '@phosphor-icons/react' // v1.9 Fuel: dictate a meal
 import { FunnelSimpleIcon } from '@phosphor-icons/react' // v1.10 Library filter
 import { ArrowSquareOutIcon, CopyIcon, SealPercentIcon } from '@phosphor-icons/react' // Exclusive offers tab
@@ -39,7 +40,7 @@ export const haptic = {
 export type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | 'dumbbell' | 'run' | 'check' | 'close' | 'back' | 'info' | 'swap' | 'play' | 'pause' | 'plus' | 'minus' | 'chevron' | 'bolt' | 'trophy' | 'clock' | 'flame' | 'search' | 'link' | 'moon' | 'warn' | 'video' | 'skip' | 'calendar' | 'heart' | 'spark' | 'home' | 'star' | 'share' | 'chat' | 'camera' | 'download' | 'upload'
   | 'list' | 'flag' | 'physique' | 'fist'
   // v1.7: the 3 tabs, the source answers (brand glyphs, one color), the body questions, targets and dashboard tiles
-  | 'program' | 'dashboard' | 'filter' | 'offers' | 'copy' | 'external'
+  | 'program' | 'dashboard' | 'filter' | 'offers' | 'copy' | 'external' | 'focus'
   | 'instagram' | 'tiktok' | 'youtube' | 'googleplay' | 'appstore' | 'newsletter' | 'site' | 'friend' | 'gym' | 'diogo' | 'other'
   | 'sex' | 'male' | 'female' | 'age' | 'height' | 'weight' | 'goalweight'
   | 'target' | 'protein' | 'scale' | 'lift' | 'deload' | 'lock'
@@ -63,7 +64,7 @@ const P: Record<IconName, [PhIcon, IconWeight]> = {
   heart: [HeartbeatIcon, 'fill'], spark: [SparkleIcon, 'fill'], home: [HouseIcon, 'fill'], star: [StarIcon, 'bold'],
   share: [ShareNetworkIcon, 'bold'], chat: [ChatCircleIcon, 'bold'], camera: [CameraIcon, 'bold'],
   download: [DownloadSimpleIcon, 'bold'], upload: [UploadSimpleIcon, 'bold'],
-  list: [ListBulletsIcon, 'bold'], flag: [FlagCheckeredIcon, 'fill'], physique: [MedalIcon, 'fill'], fist: [HandGrabbingIcon, 'fill'], // a medal for a show; a grip on the bar for streetlifting
+  focus: [CornersOutIcon, 'bold'], list: [ListBulletsIcon, 'bold'], flag: [FlagCheckeredIcon, 'fill'], physique: [MedalIcon, 'fill'], fist: [HandGrabbingIcon, 'fill'], // a medal for a show; a grip on the bar for streetlifting
   program: [StackIcon, 'fill'], dashboard: [SquaresFourIcon, 'fill'],
   // Source: official brand glyphs, drawn in one color (white or ink-2), never in the brand's own colors
   instagram: [InstagramLogoIcon, 'fill'], tiktok: [TiktokLogoIcon, 'fill'], youtube: [YoutubeLogoIcon, 'fill'], googleplay: [GooglePlayLogoIcon, 'fill'], appstore: [AppStoreLogoIcon, 'fill'],

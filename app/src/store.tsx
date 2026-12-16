@@ -29,7 +29,7 @@ export type Action =
   | { t: 'entry'; e: MetricEntry }
   | { t: 'entryDel'; id: string }
   | { t: 'dismiss'; key: string }
-  | { t: 'set'; patch: Partial<Pick<AppState, 'reminders' | 'lastBackup' | 'paywall'>> }
+  | { t: 'set'; patch: Partial<Pick<AppState, 'reminders' | 'lastBackup' | 'paywall' | 'sessionView'>> }
   | { t: 'fuel'; patch: FuelPatch } // body and nutrition: every patch helper of engine/fuel.ts returns one
   | { t: 'reset' }
   // Coach messages (engine/nudge.ts): the local usage log. Nothing leaves the phone.

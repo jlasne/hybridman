@@ -63,8 +63,11 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const [plates, setPlates] = useState<number | null>(null)
   const [confirmExit, setConfirmExit] = useState(false)
   const [done, setDone] = useState<StrengthLog | null>(null)
-  // v1.7 set screen: one screen per set. The whole session (the v1.6 list) opens in a sheet.
-  const [listOpen, setListOpen] = useState(false)
+  // Two views (founder Dec 16, 2026): focus, one screen per set (v1.7), or list, the whole workout on one screen (the
+  // v1.6 list). Asked at the first session, kept in AppState.sessionView; the top right button switches and keeps it.
+  const [listOpen, setListOpen] = useState(() => s.sessionView === 'list')
+  const [askView, setAskView] = useState(() => s.sessionView == null)
+  const setView = (v: 'focus' | 'list') => { setEdit(null); setListOpen(v === 'list'); if (s.sessionView !== v) d({ t: 'set', patch: { sessionView: v } }) }
   const [focusEx, setFocusEx] = useState(0) // the exercise the set screen starts looking from ("Go to it" in the list)
   const [effortFor, setEffortFor] = useState<number | null>(null) // the exercise whose effort question shows
   const [edit, setEdit] = useState<Field | null>(null) // the number whose stepper is open
@@ -92,10 +95,10 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   // The note shows on the first set of such a move, once per move ever (AppState.startSeen)
   useEffect(() => {
     const x = phase === 'set' && cj === 0 ? items[ci] : null
-    if (!x || !calib(x) || x.rows.some((r) => r.done) || noted.current.has(x.pe.exId) || s.startSeen?.includes(x.pe.exId)) return
+    if (askView || !x || !calib(x) || x.rows.some((r) => r.done) || noted.current.has(x.pe.exId) || s.startSeen?.includes(x.pe.exId)) return // after the view question
     noted.current.add(x.pe.exId)
     setStartNote(ci)
-  }, [phase, ci, cj]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phase, ci, cj, askView]) // eslint-disable-line react-hooks/exhaustive-deps
   /** "Got it" (or the sheet closed): seen for good. A set with no weight yet takes the coach's light start. */
   const closeNote = () => {
     if (startNote == null) return
@@ -151,7 +154,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     if (!row.done && ex.loadType === 'weight' && (row.w == null || row.w <= 0)) {
       haptic.warn()
       // a move with no weight yet: the coach's note, not a bare warning (founder R3)
-      if (calib(x)) { setListOpen(false); setStartNote(i) } else setToast({ msg: 'Enter a weight first', icon: 'warn' })
+      if (calib(x)) setStartNote(i); else setToast({ msg: 'Enter a weight first', icon: 'warn' })
       return 'blocked'
     }
     const first = calib(x) && !x.rows.some((r) => r.done) && x.rows.length > 1
@@ -188,9 +191,10 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   }
   const setW = (i: number, j: number, v: number | null) => update(i, (y) => ({ ...y, rows: y.rows.map((rr, k) => (k >= j && !rr.done ? { ...rr, w: v } : rr)) }))
   const setR = (i: number, j: number, v: number | null) => update(i, (y) => ({ ...y, rows: y.rows.map((rr, k) => (k === j ? { ...rr, r: v ?? 0 } : rr)) }))
-  const openList = () => { haptic.tap(); setEdit(null); setListOpen(true) }
-  /** From the list: a sheet on top of the list would hide it, so the list closes first. */
-  const fromList = (f: () => void) => { haptic.tap(); setListOpen(false); f() }
+  const openList = () => { haptic.tap(); setView('list') }
+  const openFocus = () => { haptic.tap(); setView('focus') }
+  /** From the list: the sheet opens over it. */
+  const fromList = (f: () => void) => { haptic.tap(); f() }
 
   // ---------- The in-workout alternative: one tap from the set screen, never blocked ----------
   const altFor = alt ? items[alt.i] : null
@@ -290,7 +294,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
           })}
         </button>
         <span className="set-clock">{fmtClock((now - started) / 1000)}</span>
-        <button className="glass-btn" onClick={openList} aria-label="The whole session"><Icon n="list" s={20} /></button>
+        <button className="glass-btn" onClick={openList} aria-label="See the whole workout"><Icon n="list" s={20} /></button>
       </div>
 
       {phase === 'set' && <SetView key={`set-${ci}-${cj}-${items[ci].pe.exId}`} x={items[ci]} j={cj} lu={lu} edit={edit}
@@ -369,9 +373,17 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
 
       {toast && <div className="wk-toast"><Toast msg={toast.msg} icon={toast.icon} onDone={() => setToast(null)} /></div>}
 
-      {/* The whole session: the v1.6 list (every set, its steppers and check, swap, add a set, effort), now in a sheet */}
-      <Sheet open={listOpen} onClose={() => setListOpen(false)}>
-        <div className="set-sheet stack gap-12">
+      {/* The whole workout (list view): the v1.6 list (every set, its steppers and check, swap, add a set, effort) on its
+          own full screen over the set screen. The rest and the first-set question show in its foot. */}
+      {listOpen && (
+      <div className="wk-list">
+        <div className="player-top">
+          <button className="icon-btn" onClick={() => { haptic.tap(); leave() }} aria-label="Close"><Icon n="close" s={20} /></button>
+          <span className="grow" />
+          <span className="set-clock">{fmtClock((now - started) / 1000)}</span>
+          <button className="icon-btn" onClick={openFocus} aria-label="One set at a time"><Icon n="focus" s={20} /></button>
+        </div>
+        <div className="wk-list-body stack gap-12">
           <div className="row between gap-12">
             <span className="display d-m">{session.title}</span>
             <span className="qty q-s"><span className="num">{doneSets}</span><span className="u">of {totalSets} sets</span></span>
@@ -400,7 +412,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                   <div className="row gap-8" style={{ marginBottom: 8 }}>
                     <span className={`chip ${x.sg.tag === 'up' ? 'lime-o' : x.sg.tag === 'down' ? 'red' : x.sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{tagLabel(x.sg.tag, ex)}</span>
                     {ex.loadType === 'weight' && ex.equipment.includes('barbell') && x.rows[0].w ? <button className="chip" onClick={() => fromList(() => setPlates(x.rows[0].w))}>Plates</button> : null}
-                    {!allDone && i !== ci && <button className="chip" onClick={() => { haptic.tap(); setFocusEx(i); setEffortFor(null); setListOpen(false) }}>Go to it</button>}
+                    {!allDone && i !== ci && <button className="chip" onClick={() => { haptic.tap(); setFocusEx(i); setEffortFor(null); setView('focus') }}>Go to it</button>}
                     {(ex.loadType === 'weight' || addsLoad(ex.id)) && <span className="grow" />}
                     {(ex.loadType === 'weight' || addsLoad(ex.id)) && <UnitChip dim="load" />}
                   </div>
@@ -436,14 +448,47 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
               </div>
             )
           })}
-          <div className="set-sheet-foot">
-            {doneSets === totalSets
-              ? <button className="btn lime" onClick={finish}>Finish session</button>
-              : <>
-                <button className="btn lime" onClick={() => { haptic.tap(); setListOpen(false) }}>Back to set {cj + 1}</button>
-                {doneSets > 0 && <button className="btn ghost" onClick={finish}>Finish early</button>}
-              </>}
-          </div>
+        </div>
+        <div className="wk-list-foot">
+          {phase === 'start' && startAsk != null && !startSaid && (
+            <div className="wk-list-ask">
+              <span className="small">{byId(items[startAsk].pe.exId).name}: reps left in the tank?</span>
+              <div className="rpe-row rpe-six">
+                {START_OPTS.map(([v, l]) => <button key={v} className="rpe" aria-label={`${l} reps left`} onClick={() => pickStart(startAsk, v)}>{l}</button>)}
+              </div>
+            </div>
+          )}
+          {phase === 'start' && startSaid && <p className="wk-list-said"><b>{startSaid.word === 'up' ? 'Up' : startSaid.word === 'keep' ? 'Keep' : 'Down'}.</b> {startSaid.word === 'keep' ? `Stay at ${fmtLoad(startSaid.w, lu)}.` : `Next set: ${fmtLoad(startSaid.w, lu)}.`}</p>}
+          {resting && phase !== 'start' && (
+            <div className="wk-list-rest">
+              <span className="rest-lbl">Rest</span>
+              <span className="qty q-m"><span className="num">{fmtClock(restLeft)}</span></span>
+              <span className="grow" />
+              <button className="chip" onClick={() => { haptic.pick(); setRest({ ...rest!, until: rest!.until + 15000, total: rest!.total + 15 }) }}>+15 sec</button>
+              <button className="chip" onClick={() => { haptic.pick(); setRest(null) }}>Skip</button>
+            </div>
+          )}
+          {doneSets === totalSets
+            ? <button className="btn lime" onClick={finish}>{reopen ? 'Save session' : 'Finish session'}</button>
+            : doneSets > 0 && <button className="btn ghost" onClick={finish}>Finish early</button>}
+        </div>
+      </div>
+      )}
+
+      {/* The first session: how to see it. Kept for every session; the top right button switches any time. */}
+      <Sheet open={askView} onClose={() => { setAskView(false); if (s.sessionView == null) setView(listOpen ? 'list' : 'focus') }}>
+        <div className="stack gap-12 view-ask">
+          <span className="eyebrow">Your session view</span>
+          <h3 className="display d-m">How do you want to train?</h3>
+          {([['focus', 'focus', 'One set at a time', 'Full screen: the set, the rest timer, then the next set.'],
+            ['list', 'list', 'The whole workout', 'Every exercise and every set on one screen.']] as const).map(([v, icon, t, sub]) => (
+            <button key={v} className="tile row gap-12 view-opt" onClick={() => { haptic.pick(); setView(v); setAskView(false) }}>
+              <span className="ico-circle sm"><Icon n={icon} s={18} /></span>
+              <span className="grow stack gap-4"><b>{t}</b><span className="small muted">{sub}</span></span>
+              <Icon n="chevron" s={16} />
+            </button>
+          ))}
+          <p className="small muted">Switch any time with the button at the top right.</p>
         </div>
       </Sheet>
 

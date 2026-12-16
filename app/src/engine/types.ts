@@ -334,6 +334,9 @@ export interface AppState {
   dismissed?: Record<string, true> // cards the member closed (weekly recap...)
   unitsNote?: true // v1.8 beta 10: an old save was given lb loads or miles (engine/units.ts migrateUnits): Today shows one notice until dismissed['units-note']
   reminders?: Reminders
+  /** How a strength session shows (founder Dec 16, 2026): 'focus' one set at a time full screen, 'list' the whole
+   *  workout on one screen. Asked at the first session; the top right button switches and keeps the choice. */
+  sessionView?: 'focus' | 'list'
   lastBackup?: string // ISO date of the last saved backup file
   nutrition?: NutritionData // v1.7: the calorie and protein target (engine/fuel.ts). Old saves without it load unchanged
   nudge?: NudgeState // v1.8: coach messages, the local usage log (engine/nudge.ts). Every field optional; old saves load unchanged
