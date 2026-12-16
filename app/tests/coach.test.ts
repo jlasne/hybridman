@@ -16,6 +16,7 @@ import { guideSteps, needsSetup, liftAnswer, runAnswer, fiveKAnswer, volAnswer, 
 import { targetDate, targetChoices, targetEffect, makeTarget, anchorOf, countdown, pendingRace, SAME } from '../src/engine/target'
 import { targetFocus, enduranceRun } from '../src/engine/plan'
 import * as LD from '../src/engine/load'
+import * as PL from '../src/engine/plan'
 import type { Profile, Log, StrengthLog, RunLog, RaceKind, Signup, TargetKind } from '../src/engine/types'
 import { kgToLb, lbToKg, cmToIn, inToCm, defaultUnits, unitsOf, fmtHeight, fmtWeight } from '../src/engine/units'
 import { goalPace } from '../src/engine/nutrition'
@@ -873,6 +874,27 @@ import { shapeOf as shapeOfP } from '../src/engine/retarget'
     const half = follow(lp, 8, 0.5) // she ran half of each run for 8 weeks
     const w8 = wk(lp, 8, half)
     ok('load: under her history the runs shorten, with the reason', w8.some((s) => s.kind === 'run' && s.notes.some((n) => n.k === 'cap')), w8.flatMap((s) => s.notes.map((n) => n.text)))
+    // Added runs: the coach asks first (founder, Dec 16, 2026)
+    const firstOffer = (q: Profile, l: Log[], upTo: number) => { for (let w = 0; w < upTo; w++) { const o = PL.extraRunOffer(q, w, l.filter((x) => x.week < w)); if (o) return { w, o } } return null }
+    const L30 = follow(lp, 30)
+    const fo = firstOffer(lp, L30, 30)
+    ok('extra run: offered once her runs are at their longest, past block 1', fo != null && fo.o.n === 1 && fo.w >= 4, fo)
+    ok('extra run: never offered before she has run every planned run for 2 weeks', PL.extraRunOffer(lp, 12, L30.filter((l) => l.week < 12 && l.week !== 10)) === null)
+    if (fo) {
+      const yes: Profile = { ...lp, extraRuns: { n: 1, from: fo.w + 1 } }
+      const Ly = L30.filter((l) => l.week < fo.w + 1)
+      const nxt = weekPlan(yes, fo.w + 1, undefined, Ly)
+      const eb = nxt.find((x) => x.id === 'easy_b')
+      ok('extra run: after a yes, a 30-min easy run joins the next week', eb?.run?.type === 'easy' && eb.day != null && eb.run.totalMin <= 35, eb?.run?.totalMin)
+      ok('extra run: not in the week of the yes', !weekPlan(yes, fo.w, undefined, L30.filter((l) => l.week < fo.w)).some((x) => x.id === 'easy_b'))
+      ok('extra run: placed on a free day or after a lifting session, never with another run', eb?.day != null && !nxt.some((x) => x.id !== 'easy_b' && x.day === eb.day && x.kind === 'run'))
+      ok('extra run: the offer names its day and the lift before it', fo.o.day === eb?.day)
+      const no1: Profile = { ...lp, extraNo: { w: fo.w, n: 1 } }
+      ok('extra run: after a no, asked again 6 weeks later, not before', PL.extraRunOffer(no1, fo.w + 5, L30.filter((l) => l.week < fo.w + 5)) === null)
+      const no2: Profile = { ...lp, extraNo: { w: fo.w, n: 2 } }
+      ok('extra run: never asked after 2 no\'s', [6, 8, 10].every((k) => PL.extraRunOffer(no2, fo.w + k, L30.filter((l) => l.week < fo.w + k)) === null))
+    }
+    ok('extra run: never offered to strength first or a beginner', firstOffer({ ...lp, priority: 'strength' }, follow({ ...lp, priority: 'strength' }, 20), 20) === null && firstOffer({ ...lp, experience: 'beginner' }, follow({ ...lp, experience: 'beginner' }, 20), 20) === null)
     const sfL = follow({ ...lp, priority: 'strength' }, 16)
     ok('load: strength first keeps its short easy runs (no growth)', (wk({ ...lp, priority: 'strength' }, 16, sfL).find((s) => s.id === 'easy')?.run?.totalMin ?? 0) <= 35)
   }

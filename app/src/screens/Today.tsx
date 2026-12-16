@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
 import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
 import { awayOn, isOff } from '../engine/away'
-import { blockWeek, deloadWeek, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
+import { blockWeek, deloadWeek, EXTRA_ASK_AGAIN, EXTRA_NO_MAX, extraRunOffer, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, META, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
 import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import { countdown, makeTarget, pendingRace } from '../engine/target'
 import { blockStory, type BlockStory } from '../engine/blockStory'
@@ -48,7 +48,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   const [later, setLater] = useState<string | null>(null)
   const [progOpen, setProgOpen] = useState<'program' | null>(null)
   const [demoChat, setDemoChat] = useState(false)
-  const [noteOpen, setNoteOpen] = useState<'adjusted' | 'physio' | 'review' | 'remind' | null>(null)
+  const [noteOpen, setNoteOpen] = useState<'adjusted' | 'physio' | 'review' | 'remind' | 'extra' | null>(null)
   // Coach messages on, but Android reset the permission to "ask" (an app unused for months): the prompt comes back
   const [perm, setPerm] = useState<string | null>(null)
   useEffect(() => { if (s.reminders?.on) notifPermission().then(setPerm) }, [s.reminders?.on])
@@ -145,8 +145,15 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   // v1.8 beta 10: an old save given lb loads or miles (engine/units.ts migrateUnits) says so once, first, until closed
   const unitsLine = s.unitsNote && !s.dismissed?.[UNITS_NOTE] ? unitsNoteText(unitsOf(p), p.mode) : null
   const closeUnits = () => { haptic.tap(); d({ t: 'dismiss', key: UNITS_NOTE }) }
+  // Founder, Dec 16, 2026: her runs at their longest, the coach asks before adding a run (plan.ts extraRunOffer)
+  const offer = useMemo(() => extraRunOffer(p, w, s.logs), [p, w, s.logs])
+  const runsNow = offer ? offer.n + 2 : 3
+  const nth = offer?.n === 2 ? '5th' : '4th'
+  const lastAsk = (p.extraNo?.n ?? 0) + 1 >= EXTRA_NO_MAX
+  const addRun = () => { if (!offer) return; haptic.win(); track('extra_run_answered', { answer: 'yes', run: offer.n === 2 ? 'fifth' : 'fourth' }); d({ t: 'patch', p: { extraRuns: { n: offer.n, from: w + 1 } } }); setNoteOpen(null) }
+  const keepRuns = () => { if (!offer) return; haptic.tap(); track('extra_run_answered', { answer: 'no', run: offer.n === 2 ? 'fifth' : 'fourth' }); d({ t: 'patch', p: { extraNo: { w, n: (p.extraNo?.n ?? 0) + 1 } } }); setNoteOpen(null) }
   // One message at a time, most important first
-  const prompt = unitsLine ? 'units' : ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
+  const prompt = unitsLine ? 'units' : ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : offer ? 'extra' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
   /** "Today", "Tomorrow", else "Thu, Dec 10". */
   const when = (x: PlannedSession) => (x.day == null ? '' : x.week === w && x.day === tIdx ? 'Today' : x.week * 7 + x.day === w * 7 + tIdx + 1 ? 'Tomorrow' : fmtDay(dateOf(p.startDate, x.week, x.day)))
   const open = (x: PlannedSession) => { haptic.tap(); setPreview(x) }
@@ -240,6 +247,11 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
         )}
         {prompt === 'physio' && (
           <Banner tone="warn" icon="warn" t="Book a physical therapist" sub={`Your ${zones} came up in 3 sessions or more.`} onOpen={() => { haptic.tap(); setNoteOpen('physio') }} />
+        )}
+        {prompt === 'extra' && offer && (
+          <Banner icon="run" t={`Ready for a ${nth} run?`} sub={`Your ${runsNow} runs are at their longest.`}
+            onOpen={() => { haptic.tap(); setNoteOpen('extra') }}
+            act={{ label: 'Add it', go: addRun }} onClose={() => { haptic.tap(); setNoteOpen('extra') }} closeLabel="Not now" />
         )}
         {prompt === 'review' && review && (
           <Banner icon="trophy" t={`Last week: ${review.done} of ${review.planned} sessions`} sub={review.headline} onOpen={() => { haptic.tap(); setNoteOpen('review') }}
@@ -355,6 +367,17 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
               : 'It learns when you usually start and lands 45 min before. Rest days stay quiet. You can change the timing in Profile.'}</p>
             <button className="btn lime" onClick={turnOn}>Turn on</button>
             <button className="btn ghost" onClick={() => { haptic.tap(); closeRemind(); setNoteOpen(null) }}>Not now</button>
+          </div>
+        )}
+        {noteOpen === 'extra' && offer && (
+          <div className="stack gap-12">
+            <span className="eyebrow">Your running</span>
+            <h3 className="display d-m">A {nth} run to keep <em>growing</em></h3>
+            <p className="lead">Your {runsNow} runs are at their longest. From here, more running comes safely from one more run, not longer ones.</p>
+            <p className="lead">From next week{offer.day != null ? `, ${DAY_LONG[offer.day]}` : ''}: 30 min easy{offer.after ? `, after your ${META[offer.after].title.toLowerCase()}` : ''}. It grows with you from there.</p>
+            <p className="lead">Without it, your running stops growing. {lastAsk ? 'The coach will not ask again.' : `The coach asks again in ${EXTRA_ASK_AGAIN} weeks.`}</p>
+            <button className="btn lime" onClick={addRun}>Add the run</button>
+            <button className="btn ghost" onClick={keepRuns}>Keep {runsNow} runs</button>
           </div>
         )}
         {noteOpen === 'review' && review && (

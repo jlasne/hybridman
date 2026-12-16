@@ -5,7 +5,8 @@ import type { FoodEntry, FoodMemory, JournalDay, JournalSettings, OffProduct, St
 
 export type Mode = 'strength' | 'hybrid'
 export type Experience = 'beginner' | 'intermediate' | 'advanced'
-export type SessionId = 'lower' | 'lower_b' | 'upper' | 'upper_b' | 'full_a' | 'full_b' | 'easy' | 'intervals' | 'long'
+// easy_b, easy_c: the 4th and 5th runs, added only once the member said yes (Profile.extraRuns, plan.ts extraRunOffer)
+export type SessionId = 'lower' | 'lower_b' | 'upper' | 'upper_b' | 'full_a' | 'full_b' | 'easy' | 'intervals' | 'long' | 'easy_b' | 'easy_c'
 
 export interface Profile {
   name: string
@@ -20,6 +21,11 @@ export interface Profile {
   swaps: Record<string, string> // slot key -> exercise id
   hr?: HrSetup
   priority?: Priority // hybrid only: which quality the plan grows first
+  // Founder, Dec 16, 2026: her runs at their longest, the coach asks before adding a run. extraRuns: the runs she said yes
+  // to (easy_b, then easy_c), from plan week `from`. extraNo: her last no (plan week w) and how many: asked again 6 weeks
+  // later, never after 2 no's.
+  extraRuns?: { n: 1 | 2; from: number }
+  extraNo?: { w: number; n: number }
   race?: Race | null // optional target race
   runBase?: boolean // false = cannot run 30 min non-stop yet: run-walk until graduation
   block4?: number // first plan week of 4-week blocks (plan.ts blockPos); unset: 5-week blocks, as before v1.8 beta 12

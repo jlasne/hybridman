@@ -64,6 +64,8 @@ export const EVENTS: Record<string, Record<string, Values>> = {
   offer_claimed: { partner: PARTNERS },
   /** The share button in the share studio sent an image to the system. Which frame only; no number, no photo. */
   session_shared: { frame: ['scan', 'session', 'best'] },
+  /** The coach offered a 4th or 5th run (plan.ts extraRunOffer): her answer. */
+  extra_run_answered: { answer: ['yes', 'no'], run: ['fourth', 'fifth'] },
 }
 export type EventName = keyof typeof EVENTS
 /** PostHog's own screen event (posthog-js has no screen() on the web: a $screen capture is what the native SDKs send). */
