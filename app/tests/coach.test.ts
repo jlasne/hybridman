@@ -15,6 +15,7 @@ import { iso, addDays, mondayOf, todayLocal, weekIndexOf, dateOf, parseIso, week
 import { guideSteps, needsSetup, liftAnswer, runAnswer, fiveKAnswer, volAnswer, guidePatch, liftPreview, type GuideStep } from '../src/engine/guide'
 import { targetDate, targetChoices, targetEffect, makeTarget, anchorOf, countdown, pendingRace, SAME } from '../src/engine/target'
 import { targetFocus, enduranceRun } from '../src/engine/plan'
+import * as LD from '../src/engine/load'
 import type { Profile, Log, StrengthLog, RunLog, RaceKind, Signup, TargetKind } from '../src/engine/types'
 import { kgToLb, lbToKg, cmToIn, inToCm, defaultUnits, unitsOf, fmtHeight, fmtWeight } from '../src/engine/units'
 import { goalPace } from '../src/engine/nutrition'
@@ -842,6 +843,39 @@ import { shapeOf as shapeOfP } from '../src/engine/retarget'
   ok('budget: 4 strength-first days = 10', budgetP({ ...B, priority: 'strength' }) === 10)
   ok('budget: swapping the easy run for Lower body B in a 4-day balanced week goes over', costP(['lower', 'upper', 'lower_b', 'intervals']) > budgetP(B))
   ok('budget: 3 leg sessions and intervals in a 4-day running-first week goes over', costP(['lower', 'lower_b', 'full_a', 'intervals']) > budgetP({ ...B, priority: 'run' }))
+
+  // Training load (load.ts, founder Dec 16, 2026): effort x minutes, history x 1.10, invisible growth
+  {
+    const lp: Profile = { ...B, priority: 'run', days: [0, 1, 2, 4, 5, 6], fiveK: 1320, runWeek: 25, race: null, startDate: iso(mondayOf(addDays(today, -7 * 30))), firstDay: null }
+    const follow = (q: Profile, weeks: number, k = 1) => {
+      const L: Log[] = []
+      for (let w = 0; w < weeks; w++) for (const s of weekPlan(q, w, undefined, L)) {
+        if (s.day == null) continue
+        const date = iso(dateOf(q.startDate, w, s.day))
+        if (s.kind === 'run' && s.run) L.push({ type: 'run', key: `${w}${s.id}`, week: w, sessionId: s.id, date, durationSec: Math.round(s.run.totalMin * 60 * k), distanceKm: (s.run.distanceKm ?? 0) * k, rpe: s.run.type === 'intervals' ? 8 : s.run.type === 'long' ? 4 : 3 })
+        if (s.kind === 'strength') L.push({ type: 'strength', key: `${w}${s.id}`, week: w, sessionId: s.id, date, durationSec: (s.durationMin ?? 50) * 60, exercises: s.exercises.map((e) => ({ exId: e.exId, rpe: 8, sets: [] })) })
+      }
+      return L
+    }
+    const L = follow(lp, 16)
+    const wk = (q: Profile, w: number, l: Log[]) => weekPlan(q, w, undefined, l)
+    const longOf = (x: PlannedSession[]) => x.find((s) => s.id === 'long')?.run?.totalMin ?? 0
+    const free = wk(lp, 16, []) // the tables, no history
+    ok('load: a run logs effort x minutes (40 min at 3/10 = 120 units)', LD.sessionLoad({ type: 'run', key: 'x', week: 0, sessionId: 'easy', date: '2026-01-01', durationSec: 2400, distanceKm: 6, rpe: 3 }) === 120)
+    ok('load: a lift logs (mean RPE - 1) x minutes (RPE 8, 60 min = 420)', LD.sessionLoad({ type: 'strength', key: 'x', week: 0, sessionId: 'upper', date: '2026-01-01', durationSec: 3600, exercises: [{ exId: 'bench', rpe: 8, sets: [] }] }) === 420)
+    ok('load: no history before 2 logged weeks', LD.loadHistory(L.filter((l) => l.week === 0), 1, () => false) === null)
+    ok('load: a planned light week leaves the history as it is', LD.loadHistory([...L.filter((l) => l.week < 3)], 4, (k) => k === 3) === LD.loadHistory(L.filter((l) => l.week < 3), 3, () => false))
+    ok('load: a week with no training lowers the history', (LD.loadHistory(L.filter((l) => l.week < 3), 4, () => false) ?? 0) < (LD.loadHistory(L.filter((l) => l.week < 3), 3, () => false) ?? 0))
+    ok('load: the cap never passes 24 points', (LD.loadCap(L.map((l) => ({ ...l, durationSec: l.durationSec * 20 })), 16, () => false)?.cap ?? 0) === 24 * 150)
+    ok('load: a member who follows the plan for 16 weeks runs a longer long run than the table', longOf(wk(lp, 16, L)) > longOf(free), [longOf(wk(lp, 16, L)), longOf(free)])
+    ok('load: growth stops at 90 min for the long run with no race', longOf(wk(lp, 16, L)) <= 90)
+    ok('load: growth adds no note (invisible)', !wk(lp, 16, L).some((s) => s.notes.some((n) => n.text.includes('grows about 10%'))))
+    const half = follow(lp, 8, 0.5) // she ran half of each run for 8 weeks
+    const w8 = wk(lp, 8, half)
+    ok('load: under her history the runs shorten, with the reason', w8.some((s) => s.kind === 'run' && s.notes.some((n) => n.k === 'cap')), w8.flatMap((s) => s.notes.map((n) => n.text)))
+    const sfL = follow({ ...lp, priority: 'strength' }, 16)
+    ok('load: strength first keeps its short easy runs (no growth)', (wk({ ...lp, priority: 'strength' }, 16, sfL).find((s) => s.id === 'easy')?.run?.totalMin ?? 0) <= 35)
+  }
 
   // Strength first with a race (founder, Dec 16, 2026): strength leads, the easy run grows, legs 1 set lighter 4 to 2 weeks out
   {

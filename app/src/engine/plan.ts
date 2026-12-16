@@ -7,6 +7,7 @@ import { hardRoom, qGoal, qSpec, RACE_K, RACE_Q, repWorkSec, ROTATION, type QKin
 import { AWAY_BACK, KIT_TEXT, awayDays, awayOn, awayProfile, awayRange, awaySetup, awayWeekLine, backFrom } from './away'
 import { applyDays, applyEdit, editOf, editSwaps, hasEdit } from './edits'
 import { distUnitOf, pacePer } from './units'
+import { EFFORT, loadCap, weekLoad } from './load'
 import type { BodyZone, CoachNote, FocusTarget, Log, PlannedExercise, PlannedSession, Priority, Profile, RunLog, RunPlan, RunStep, SessionId, WeekOverride } from './types'
 
 // ---------- Goal change (v1.8): which settings shape week w ----------
@@ -684,7 +685,7 @@ export function baseMins(p: Profile, id: 'easy' | 'long', w: number): number {
 
 /** scale: easy and long run time (weekly caps). reps and repsWhy: interval reps, the goal-change ramp only.
  *  easy: intervals become an easy run of `max` minutes at most, for the reason `why` (48 h from heavy legs, weekPlan). */
-export interface RunOpts { scale?: number; scaleWhy?: string; reps?: number; repsWhy?: string; easy?: { why: string; max: number } }
+export interface RunOpts { scale?: number; scaleWhy?: string; grow?: number; reps?: number; repsWhy?: string; easy?: { why: string; max: number } }
 
 /** A quality run every week (letters: zone-2-vs-intervals, "Keep 1 hard session"; founder, Dec 16, 2026: 80/20 counted
  *  in time, quality.ts). Beginners run easy only in their first block (letter: "New to running? Easy runs only for 4
@@ -977,6 +978,12 @@ function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deloa
     mins = r5(mins * DELOAD.after)
     notes.push({ k: 'hold', text: 'First week after your early deload: runs 10% shorter. Your full volume returns next week.' })
   }
+  // Load growth (load.ts, weekPlan): her history leaves room, so the easy and long runs grow, invisibly. A hold, a
+  // race week or a comeback keep the minutes; the run-time cap and the single-run guard below still bound them.
+  if (o.grow && o.grow > 1 && !deload && !cb && !pain.length && wtr !== 0 && wtr !== 1 && wtr !== -1 && !notes.some((n) => n.k === 'hold')) {
+    const top = isLong ? Math.max(GROW_MAX.long, p.race && RACE_LONG_CAP[p.race.kind] !== Infinity ? RACE_LONG_CAP[p.race.kind] : 0) : GROW_MAX.easy
+    mins = Math.max(mins, Math.min(top, f5(mins * o.grow)))
+  }
   if (focus) { mins = r5(mins * 1.1); notes.push({ k: 'focus', text: focusNote(p, focus, 'this run is 10% longer.') }) }
   if (wtr === 1) { mins = r5(mins * 0.7); notes.push({ k: 'taper', text: 'Race next week: run time cut by 30%, effort unchanged. You keep your fitness and arrive fresh.' }) }
   else if (wtr === 0) { mins = isLong ? 20 : r5(mins * 0.5); notes.push({ k: 'taper', text: isLong ? 'Race week: the long run becomes a 20-min shakeout. Legs stay fresh for race day.' : 'Race week: half your usual time, all easy.' }) }
@@ -1219,6 +1226,12 @@ function runCap(p: Profile, w: number, ids: SessionId[], logs: Log[]): { cap: nu
   return { cap: Math.max(floor, ref * runRate(p, ref)), ref }
 }
 
+/** Load growth bounds: the most an easy run grows to (min), the long run with no race or a short race (a race's own long
+ *  run cap when longer: 105 half, 150 marathon), and the largest step over the table in a week. Volume grows through more
+ *  runs before ever-longer ones. LOAD_CUT_MIN: the most the load cap shortens the easy runs (40% at most). */
+export const GROW_MAX = { easy: 75, long: 90, k: 2.5 }
+const LOAD_CUT_MIN = 0.6
+
 export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, logs: Log[]): PlannedSession[] {
   const p = planFor(p0, w)
   const ids = phaseSessions(p, w)
@@ -1283,6 +1296,32 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
         : cap.ref > 0
         ? `Run time capped at ${fmtDur(cap.cap, 5)} this week: ${up}% above the ${fmtDur(cap.ref, 5)} you ran in a recent week. Sudden jumps in running are the top cause of running injuries.`
         : 'Your recent runs were missed: run time restarts at base level and builds again from there.' }
+    }
+  }
+
+  // Training load (load.ts, founder Dec 16, 2026): the week's load, lifting and running in one unit, stays under her
+  // history x 1.10. Over it: the easy and long runs shorten. Under it, with a run-time cap in place: they grow, with no
+  // note (the member just progresses). Strength first keeps its short runs. A light week, a comeback or run-walk skip it.
+  const lightW = (k: number) => deloadWeek(p, k) || [0, 1, -1].includes(weeksToRace(p, k) ?? 9)
+  const lc = !deload && wtr !== 0 && wtr !== 1 && wtr !== -1 && !comeback(p, logs, w) && walkStage(p, logs) == null ? loadCap(logs, w, lightW) : null
+  if (lc) {
+    const open = ids.filter((id) => !doneIds.has(id) && !raceDrop[id] && !paused.has(id))
+    const runs = open.filter((id) => META[id].kind === 'run').map((id) => ({ id, r: runPlan(p, id, w, logs) }))
+    const eff = (t: RunPlan['type']) => (t === 'intervals' ? EFFORT.intervals : t === 'long' ? EFFORT.long : EFFORT.easy)
+    const easyMin = runs.filter((x) => x.r.type !== 'intervals').reduce((a, x) => a + x.r.totalMin, 0) * (opts.scale ?? 1)
+    const easyLoad = runs.filter((x) => x.r.type !== 'intervals').reduce((a, x) => a + x.r.totalMin * eff(x.r.type), 0) * (opts.scale ?? 1)
+    const hardLoad = runs.filter((x) => x.r.type === 'intervals').reduce((a, x) => a + x.r.totalMin * EFFORT.intervals, 0)
+    const liftLoad = open.filter((id) => META[id].kind === 'strength')
+      .reduce((a, id) => a + strengthMinutes(plannedExercises(p, id, w, logs, setup), p.experience === 'beginner') * EFFORT.strength, 0)
+    const room = lc.cap - (weekLoad(logs, w) + easyLoad + hardLoad + liftLoad)
+    if (room < 0 && easyLoad > 0) {
+      const k = Math.max(LOAD_CUT_MIN, (easyLoad + room) / easyLoad)
+      opts = { ...opts, scale: Math.max(0.4, (opts.scale ?? 1) * k), scaleWhy: opts.scaleWhy ?? 'Lighter runs this week: your training grows about 10% a week at most, from what you really did in the last 4 weeks. Steady growth keeps you injury-free.' }
+    } else if (room > 0 && easyMin > 0 && cap && !opts.scale && priorityOf(p) !== 'strength') {
+      const doneMin = logs.filter((l) => l.type === 'run' && l.week === w).reduce((a, l) => a + l.durationSec / 60, 0)
+      const fixed = runs.filter((x) => x.r.type === 'intervals').reduce((a, x) => a + x.r.totalMin, 0)
+      const g = Math.min(GROW_MAX.k, 1 + room / easyLoad, (cap.cap - doneMin - fixed) / easyMin)
+      if (g > 1.05) opts = { ...opts, grow: g }
     }
   }
 
