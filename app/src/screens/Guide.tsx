@@ -151,7 +151,7 @@ export default function Guide({ onDone, onExit, next = 'today' }: { onDone: () =
   }
   if (step.k === 'bw') {
     const am = cur != null ? addedMax(p, step.exId) : null
-    const saved: BwDraft | null = am ? { mode: 'added', w: am.w, r: am.r, reps: null } : cur != null && bwMax(p, step.exId) != null ? { mode: 'reps', w: null, r: 5, reps: bwMax(p, step.exId) } : null
+    const saved: BwDraft | null = am ? { mode: 'added', w: am.w, r: am.r, reps: null } : cur != null && bwMax(p, step.exId) != null ? { mode: 'reps', w: null, r: 1, reps: bwMax(p, step.exId) } : null
     const prev = draft && 'mode' in draft ? draft : saved
     return <BwScreen key={key} {...frame} p={base} logs={s.logs} step={step} prev={prev} onDraft={keep} onAnswer={(a) => answer(step, (b) => bwAnswer(b, step.exId, a))} />
   }
@@ -208,7 +208,7 @@ function LiftScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameP
   const ex = byId(step.exId)
   const lu = loadUnitOf(p)
   const [w, setW] = useState<number | null>(prev?.w ?? null)
-  const [r, setR] = useState(prev?.r ?? 5)
+  const [r, setR] = useState(prev?.r ?? 1)
   const entry: MaxEntry | null = w ? { w, r, date: iso(todayLocal()) } : null
   const pv = useMemo(() => liftPreview(p, logs, step, entry), [p, logs, step, w, r]) // eslint-disable-line react-hooks/exhaustive-deps
   const pay = pv?.sg.weight != null ? (() => {
@@ -275,7 +275,7 @@ const ADD_FIRST = { kg: 10, lb: 20 }
 function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameProps & { p: Profile; logs: Log[]; step: BwStep; prev: BwDraft | null; onDraft: (d: Draft) => void; onAnswer: (a: BwAns) => void }) {
   const pull = step.exId === 'pull-up'
   const u = loadUnitOf(p)
-  const [d, setD] = useState<BwDraft>(prev ?? { mode: 'added', w: null, r: 5, reps: null })
+  const [d, setD] = useState<BwDraft>(prev ?? { mode: 'added', w: null, r: 1, reps: null })
   const put = (x: Partial<BwDraft>) => { const nd = { ...d, ...x }; setD(nd); onDraft(nd) }
   const added = d.mode === 'added'
   const ans: BwAns = added ? (d.w ? { w: d.w, r: d.r } : null) : d.reps

@@ -1,8 +1,8 @@
 /* Date wheel: 3 rolling columns, the middle row is the pick (a cyan band), the rows fade to the edges */
-.dw { position: relative; flex: none; display: grid; grid-template-columns: 1fr .8fr 1.3fr; gap: 6px; height: 200px; margin-top: 16px; padding: 0 6px; border-radius: 18px; background: var(--o-card, #17181a); box-shadow: inset 0 0 0 1px var(--o-card-ring, rgba(255, 255, 255, .06)); overflow: hidden; }
-.dw-band { position: absolute; left: 8px; right: 8px; top: 80px; height: 40px; border-radius: 12px; background: var(--cyan-tint, rgba(36, 199, 214, .12)); box-shadow: inset 0 0 0 1px rgba(36, 199, 214, .5); pointer-events: none; }
+.dw { position: relative; flex: none; display: grid; grid-template-columns: 1fr .8fr 1.3fr; gap: 6px; --dw-h: calc(var(--dw-rows, 5) * 40px); --dw-pad: calc((var(--dw-rows, 5) - 1) * 20px); height: var(--dw-h); margin-top: 16px; padding: 0 6px; border-radius: 18px; background: var(--o-card, #17181a); box-shadow: inset 0 0 0 1px var(--o-card-ring, rgba(255, 255, 255, .06)); overflow: hidden; }
+.dw-band { position: absolute; left: 8px; right: 8px; top: var(--dw-pad); height: 40px; border-radius: 12px; background: var(--cyan-tint, rgba(36, 199, 214, .12)); box-shadow: inset 0 0 0 1px rgba(36, 199, 214, .5); pointer-events: none; }
 .dw-col { position: relative; min-width: 0; }
-.dw-scroll { height: 200px; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; padding: 80px 0; scrollbar-width: none;
+.dw-scroll { height: var(--dw-h); overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; padding: var(--dw-pad) 0; scrollbar-width: none;
   -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 34%, #000 66%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 34%, #000 66%, transparent 100%); }
 .dw-scroll::-webkit-scrollbar { display: none; }
 .dw-row { display: block; width: 100%; height: 40px; scroll-snap-align: center; color: var(--o-muted, #959595); font: 600 19px/40px var(--text); font-variant-numeric: tabular-nums; text-align: center; transition: color 120ms linear; }

@@ -693,7 +693,7 @@ function RaceDateStep({ leaving, dir, goal, fam, kind, date, today, startDate, p
       {F.kinds && (
         <section className="obx-rd-sec in" style={I(2)}>
           <span className="lbl">Which {word}?</span>
-          <div ref={chipsRef} className="obx-chips">
+          <div ref={chipsRef} className="obx-chips one">
             {F.kinds.map(([x, l]) => <button key={x} className={`obx-chip ${k === x ? 'on' : ''}`} aria-pressed={k === x} onClick={() => onKind(x)}>{l}</button>)}
           </div>
         </section>
@@ -709,7 +709,7 @@ function RaceDateStep({ leaving, dir, goal, fam, kind, date, today, startDate, p
         </label>
         {date && !okDate && <p className="obx-note warn">Pick a date between tomorrow and {fmtDay(max)}.</p>}
         {okDate && <p className="obx-note"><b>{dAway === 1 ? 'Tomorrow.' : `${dAway} days away.`}</b>{taper ? (N <= 2 ? ' Your plan starts with the 2 lighter weeks.' : ` From ${fmtDay(dateOf(startDate, N - 2, 0))}, 2 lighter weeks.`) : ' Your training stays the same.'}</p>}
-        <DateWheel value={date} min={min} max={max} anchor={iso(addDays(today, 84))} onChange={onDate} />
+        <DateWheel value={date} min={min} max={max} anchor={iso(addDays(today, 84))} rows={3} onChange={onDate} />
       </section>
       <button className={`obx-textlink in ${picked === 'nodate' ? 'on' : ''}`} style={I(4)} onClick={() => (k ? onNoDate() : blocked())}>No date yet</button>
     </Frame>

@@ -6,7 +6,7 @@ import './datewheel.css'
 // the widest (a birthday is mostly the year). The field above stays as it is; both write the same ISO date. Before any
 // date is set, the wheels rest on `anchor` and the first roll sets the date. Every date stays within min and max.
 
-const ROW = 40 // px a row; 5 rows show, the middle one is the pick
+const ROW = 40 // px a row; `rows` rows show (5, or 3 where the screen is full), the middle one is the pick
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const daysIn = (y: number, m: number) => new Date(y, m + 1, 0).getDate()
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -44,7 +44,7 @@ function Wheel({ items, index, label, wide, onPick }: { items: string[]; index: 
   )
 }
 
-export function DateWheel({ value, min, max, anchor, onChange }: { value: string; min: string; max: string; anchor: string; onChange: (iso: string) => void }) {
+export function DateWheel({ value, min, max, anchor, rows = 5, onChange }: { value: string; min: string; max: string; anchor: string; rows?: 3 | 5; onChange: (iso: string) => void }) {
   const cur = parts(value && value >= min && value <= max ? value : anchor)
   const lo = parts(min), hi = parts(max)
   const years = Array.from({ length: hi.y - lo.y + 1 }, (_, i) => lo.y + i)
@@ -56,7 +56,7 @@ export function DateWheel({ value, min, max, anchor, onChange }: { value: string
     if (s !== value) onChange(s)
   }
   return (
-    <div className="dw" aria-label="Roll to pick the date">
+    <div className="dw" aria-label="Roll to pick the date" style={{ ['--dw-rows' as string]: rows }}>
       <span className="dw-band" aria-hidden="true" />
       <Wheel label="Month" items={MONTHS} index={cur.m} onPick={(i) => set(cur.y, i, cur.d)} />
       <Wheel label="Day" items={Array.from({ length: dn }, (_, i) => String(i + 1))} index={Math.min(cur.d, dn) - 1} onPick={(i) => set(cur.y, cur.m, i + 1)} />
