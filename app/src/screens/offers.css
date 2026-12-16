@@ -1,0 +1,13 @@
+/* Exclusive offers: one dark card per partner brand. The discount is the lime number; the code is a tap-to-copy row. */
+.of .of-card{padding:18px}
+.of .of-hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.of .of-name{font:800 26px/1 var(--display);font-stretch:78%;text-transform:uppercase;letter-spacing:.01em}
+.of .of-off{font:800 30px/1 var(--display);font-stretch:78%;color:var(--lime);white-space:nowrap}
+.of .of-line{margin:8px 0 0;color:var(--ink2);font-size:14px}
+.of .of-code{display:flex;align-items:center;gap:10px;width:100%;margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--card2);box-shadow:inset 0 0 0 1px var(--ring);color:var(--ink);text-align:left}
+.of .of-code .lbl{font:700 11px/1 var(--text);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.of .of-code b{flex:1;min-width:0;font:700 16px/1.2 var(--text);letter-spacing:.04em;overflow-wrap:anywhere}
+.of .of-code svg{color:var(--cyan-ink);flex:none}
+.of .of-code:active{scale:.98}
+.of .of-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:48px;margin-top:10px;text-transform:uppercase;letter-spacing:.04em}
+.of .of-note{margin:4px 4px 0;color:var(--muted);font-size:12.5px;line-height:1.4}

@@ -1,6 +1,7 @@
 // Analytics tests (docs/analytics.md): the allowlist keeps every body, health, food, weight, check-in and training number
 // on the phone, screen names stay stable, and the opt-out stops sending at once. Run: npm run test:analytics
 import { ARMS, EVENTS, MASK, ONBOARDING_STEPS, stepOf, SCREENS, SCREEN_EVENT, clean, gate, isScreen, superProps, maskAttribute, posthogConfig, topOf, type ScreenName } from '../src/engine/analytics'
+import { parsePartners, partnerTag, BUNDLED, KNOWN_PARTNERS } from '../src/data/partners'
 import { OFF_KEY, makeAnalytics, type AnalyticsClient, type KeyStore } from '../src/analytics'
 
 let pass = 0, fail = 0
@@ -82,7 +83,7 @@ const ok = (name: string, cond: boolean, info: unknown = '') => { if (cond) pass
 // ---------- Screen names: stable ----------
 {
   // A rename breaks the PostHog charts: this list changes only on purpose (and docs/analytics.md with it)
-  const expected = 'onboarding,guide,paywall,today,program,dashboard,fuel,profile,exercise,session_preview,program_library,program_detail,food,weight,performance,workout,run_session,session_summary,sheet_checkin,sheet_max_ask,sheet_plan_rules,sheet_glossary,sheet_start_over,sheet_demo,sheet_hr_setup,sheet_restore,sheet_health,sheet_delete_body,sheet_coach,sheet_goal,sheet_weigh_day,sheet_weigh_check,sheet_weigh_tune,sheet_fuel_why,sheet_fuel_history,sheet_goals_edit,sheet_progress_guide,sheet_fuel_health,sheet_fuel_check,sheet_session_type,sheet_locked'
+  const expected = 'onboarding,guide,paywall,today,program,dashboard,fuel,offers,profile,exercise,session_preview,program_library,program_detail,food,weight,performance,workout,run_session,session_summary,sheet_checkin,sheet_max_ask,sheet_plan_rules,sheet_glossary,sheet_start_over,sheet_demo,sheet_hr_setup,sheet_restore,sheet_health,sheet_delete_body,sheet_coach,sheet_goal,sheet_weigh_day,sheet_weigh_check,sheet_weigh_tune,sheet_fuel_why,sheet_fuel_history,sheet_goals_edit,sheet_progress_guide,sheet_fuel_health,sheet_fuel_check,sheet_session_type,sheet_locked'
   ok('screen names are the documented list', SCREENS.join() === expected, SCREENS.join())
   ok('screen names are unique snake_case', new Set(SCREENS).size === SCREENS.length && SCREENS.every((s) => /^[a-z_]+$/.test(s)))
   ok('the 3 tabs match App.tsx tab keys', (['today', 'program', 'dashboard'] as const).every((t) => isScreen(t)))
@@ -209,6 +210,19 @@ async function clientTests() {
     await a.init()
     ok('a failed load never throws', true)
   }
+}
+
+// ---------- Partners tab: the claim event and the remote list ----------
+{
+  ok('partners: a known brand passes the allowlist', clean('offer_claimed', { partner: partnerTag('wolaco') })?.partner === 'wolaco')
+  ok('partners: a brand added later reads other', partnerTag('new_brand') === 'other' && clean('offer_claimed', { partner: partnerTag('new_brand') }) !== null)
+  ok('partners: the analytics list matches the app list', EVENTS.offer_claimed.partner.join() === KNOWN_PARTNERS.join())
+  ok('partners: every bundled brand is known', BUNDLED.every((p) => partnerTag(p.id) === p.id))
+  ok('partners: the bundled list parses', parsePartners({ partners: BUNDLED })?.length === BUNDLED.length)
+  ok('partners: a plain http link rejects the list', parsePartners({ partners: [{ ...BUNDLED[0], url: 'http://x.com' }] }) === null)
+  ok('partners: a missing code rejects the list', parsePartners({ partners: [{ ...BUNDLED[0], code: '' }] }) === null)
+  ok('partners: a bad id rejects the list', parsePartners({ partners: [{ ...BUNDLED[0], id: 'Liquid Energy' }] }) === null)
+  ok('partners: no list is null', parsePartners({}) === null && parsePartners(null) === null)
 }
 
 clientTests().then(() => {

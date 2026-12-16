@@ -14,6 +14,7 @@ import {
 import { PencilSimpleIcon, PlantIcon, PushPinIcon } from '@phosphor-icons/react' // v1.8 Programs
 import { MicrophoneIcon } from '@phosphor-icons/react' // v1.9 Fuel: dictate a meal
 import { FunnelSimpleIcon } from '@phosphor-icons/react' // v1.10 Library filter
+import { ArrowSquareOutIcon, CopyIcon, SealPercentIcon } from '@phosphor-icons/react' // Exclusive offers tab
 import { useBack } from '../back'
 import { useScreen } from '../analytics'
 import type { ScreenName } from '../engine/analytics'
@@ -38,7 +39,7 @@ export const haptic = {
 export type IconName = 'today' | 'plan' | 'progress' | 'library' | 'profile' | 'dumbbell' | 'run' | 'check' | 'close' | 'back' | 'info' | 'swap' | 'play' | 'pause' | 'plus' | 'minus' | 'chevron' | 'bolt' | 'trophy' | 'clock' | 'flame' | 'search' | 'link' | 'moon' | 'warn' | 'video' | 'skip' | 'calendar' | 'heart' | 'spark' | 'home' | 'star' | 'share' | 'chat' | 'camera' | 'download' | 'upload'
   | 'list' | 'flag' | 'physique' | 'fist'
   // v1.7: the 3 tabs, the source answers (brand glyphs, one color), the body questions, targets and dashboard tiles
-  | 'program' | 'dashboard' | 'filter'
+  | 'program' | 'dashboard' | 'filter' | 'offers' | 'copy' | 'external'
   | 'instagram' | 'tiktok' | 'youtube' | 'googleplay' | 'appstore' | 'newsletter' | 'site' | 'friend' | 'gym' | 'diogo' | 'other'
   | 'sex' | 'male' | 'female' | 'age' | 'height' | 'weight' | 'goalweight'
   | 'target' | 'protein' | 'scale' | 'lift' | 'deload' | 'lock'
@@ -77,6 +78,7 @@ const P: Record<IconName, [PhIcon, IconWeight]> = {
   food: [ForkKnifeIcon, 'fill'], repeat: [ArrowCounterClockwiseIcon, 'bold'], barcode: [BarcodeIcon, 'bold'], trash: [TrashIcon, 'bold'],
   sprout: [PlantIcon, 'fill'], pin: [PushPinIcon, 'fill'], pencil: [PencilSimpleIcon, 'bold'],
   mic: [MicrophoneIcon, 'fill'], filter: [FunnelSimpleIcon, 'bold'],
+  offers: [SealPercentIcon, 'fill'], copy: [CopyIcon, 'bold'], external: [ArrowSquareOutIcon, 'bold'],
 }
 
 /** `w` (the old stroke width) is accepted and ignored, so every call site keeps compiling; `weight` overrides the default. */

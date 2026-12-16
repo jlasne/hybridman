@@ -69,7 +69,7 @@ the one opened last is on top, so closing a layer sends the screen under it agai
 | `onboarding` | First run questions (steps below) |
 | `guide` | The numbers guide |
 | `paywall` | Our paywall, or Superwall's (StoreWall) |
-| `today`, `program`, `fuel`, `dashboard` | The 4 tabs (`fuel` since v1.9) |
+| `today`, `program`, `fuel`, `dashboard`, `offers` | The 5 tabs (`fuel` since v1.9, `offers` the Partners tab since v1.10) |
 | `profile` | Profile, from the avatar |
 | `exercise` | Exercise detail |
 | `session_preview` | A session's preview |
@@ -106,6 +106,7 @@ Every value is one of the listed words. Nothing else is accepted.
 | `run_logged` | none | A run is logged. No distance, time or pace |
 | `support_opened` | `from`: `today`, `paywall` or `locked` | The Support button |
 | `backup_exported` | `from`: `profile`, `today` or `paywall` | A backup file was saved |
+| `offer_claimed` | `partner`: `liquid_energy`, `equip`, `wolaco`, or `other` for a brand added later | A claim button on the Partners tab. No code, no link |
 | `app_opened` | none | The app opens, and each return from the background (native only) |
 
 Every event also carries 2 properties, registered once at load (`SUPER` in `engine/analytics.ts`): `platform` (`ios`,

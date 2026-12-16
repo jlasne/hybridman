@@ -9,7 +9,7 @@ export const SCREENS = [
   // The first run
   'onboarding', 'guide', 'paywall',
   // The 3 tabs and the layers over them
-  'today', 'program', 'dashboard', 'fuel', 'profile', 'exercise',
+  'today', 'program', 'dashboard', 'fuel', 'offers', 'profile', 'exercise',
   'session_preview', 'program_library', 'program_detail', 'food', 'weight', 'performance',
   // A session
   'workout', 'run_session', 'session_summary',
@@ -40,6 +40,7 @@ const VIA = ['superwall', 'app'] as const
 const SESSION_TYPES = ['strength', 'run'] as const
 const MODES = ['hybrid', 'strength'] as const
 const FROM = ['today', 'profile', 'paywall', 'locked'] as const
+const PARTNERS = ['liquid_energy', 'equip', 'wolaco', 'other'] as const // data/partners.ts KNOWN_PARTNERS
 
 type Values = readonly string[]
 /** Event name -> allowed property keys -> allowed values. Keys are optional; a value must be one of the listed words. */
@@ -59,6 +60,8 @@ export const EVENTS: Record<string, Record<string, Values>> = {
   app_opened: {},
   support_opened: { from: FROM },
   backup_exported: { from: FROM },
+  /** A claim button on the Partners tab: which brand, by its id (any brand added later reads "other"). No code, no link. */
+  offer_claimed: { partner: PARTNERS },
 }
 export type EventName = keyof typeof EVENTS
 /** PostHog's own screen event (posthog-js has no screen() on the web: a $screen capture is what the native SDKs send). */

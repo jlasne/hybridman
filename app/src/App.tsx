@@ -11,6 +11,7 @@ import Onboarding from './screens/Onboarding'
 import Today from './screens/Today'
 import Plan from './screens/Plan'
 import Progress from './screens/Progress'
+import { Offers } from './screens/Offers'
 import Fuel from './screens/Fuel'
 import { ExerciseDetail } from './screens/Library'
 import Profile from './screens/Profile'
@@ -32,14 +33,15 @@ import { track, useScreen } from './analytics'
 import { PAYWALL_SKIPPABLE, hasAccess, paywallHidden, paywallPreview, refreshAccess } from './billing'
 import { afterReveal, freshSignup, launchWall, openDue, sessionLocked, signupOwed } from './engine/paywallCopy'
 
-// v1.7: 3 tabs in a floating pill. Today is today's session, Program holds the week, the plan and the exercises,
-// Progress holds the goals, easy runs, recovery and the countdown. Profile stays behind the avatar on Today.
-type Tab = 'today' | 'program' | 'fuel' | 'dashboard'
+// Dec 16, 2026 (founder): 5 tabs in the floating pill, Today in the middle. Program and Fuel on the left, Progress and
+// the exclusive offers (Diogo's partner brands) on the right. Profile stays behind the avatar on Today.
+type Tab = 'today' | 'program' | 'fuel' | 'dashboard' | 'offers'
 const TABS: { k: Tab; label: string; icon: IconName }[] = [
-  { k: 'today', label: 'Today', icon: 'today' },
   { k: 'program', label: 'Program', icon: 'program' },
   { k: 'fuel', label: 'Fuel', icon: 'food' }, // v1.9: weight and food on one tab (screens/Fuel.tsx)
+  { k: 'today', label: 'Today', icon: 'today' },
   { k: 'dashboard', label: 'Progress', icon: 'dashboard' },
+  { k: 'offers', label: 'Partners', icon: 'offers' },
 ]
 /** The ground (styles.css --bg): the status bar matches it. */
 const GROUND = '#0C0D0E'
@@ -274,6 +276,7 @@ function Shell() {
         {tab === 'program' && <Plan onStart={start} onOpen={openEx} />}
         {tab === 'fuel' && <Fuel onProfile={openBody} />}
         {tab === 'dashboard' && <Progress />}
+        {tab === 'offers' && <Offers />}
       </div>
       <nav className="pill-tabbar" aria-label="Main">
         {TABS.map(({ k, label, icon }) => (
