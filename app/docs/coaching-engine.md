@@ -204,7 +204,7 @@ Races shape hybrid plans only. A strength-only member keeps the date for the cou
 
 | Weeks to race | Running | Lifting |
 |---|---|---|
-| 8 to 2 (race block) | Long run grows toward the race: up to +5 min (10 km), +15 (half), +30 (marathon), capped at 75, 105 and 150 min | Maintenance, unless priority is strength first |
+| 8 to 2 (race block) | The endurance run grows toward the race: up to +5 min (10 km), +15 (half), +30 (marathon), capped at 75, 105 and 150 min. The endurance run is the long run, or the easy run in a plan without one (balanced on 3 or 4 days, since 16 Dec 2026). Strength first: no race build | Maintenance, unless priority is strength first |
 | 1 | Easy and long runs −30%. Intervals: 1 rep less, same pace | 1 set less, no load increase |
 | 0 (race week) | Easy runs −50%. Long run → 20-min shakeout. Intervals: half the reps, 400 m max | 1 set less. No leg session in the 3 days before the race. Nothing on race day or after |
 | −1 (week after) | No intervals, runs −40%, all easy | Normal plan |

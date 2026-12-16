@@ -876,14 +876,20 @@ function copyProblems(l: { title: string; body: string; day: string }[]): string
 // C9 first session as an easy run: no "load" or "set"
 {
   // v1.8: running first on 4 days opens on full A (2 full bodies a week). 5 days (Tue, Thu, Fri, Sat, Sun) open on intervals.
-  const p = baseProfile({ startDate: '2027-01-11', days: [1, 3, 4, 5, 6], firstDay: 1, signup: { v: 3, at: '2027-01-11', coach: 'new', source: null, experienceFrom: 'default', weeklyMin: 180 }, guided: '2027-01-11', run: '30+', fiveKSkip: true, priority: 'run' })
-  const l = planAt({ ...state(p), nudge: recordOpen(undefined, '2027-01-11T12:00') }, '2027-01-11T12:00')
-  const first = l.filter((x) => x.situation === 'first_session')
-  // v1.8 beta 5: a first session not done rolls to the next day (plan.ts firstRoll), so each message reads the plan of its day
-  const kindOn = (d: string) => { const r = firstRoll(p, [], d); const q = r ? { ...p, ...firstMove(p, r) } : p; return weekPlan(q, weekIndexOf(q.startDate, parseIso(d)), undefined, []).find((x) => x.day === weekday(parseIso(d)))?.kind }
-  const runFirst = first.map((x) => `${x.day}:${kindOn(x.day)}`)
+  // The day set whose first-session messages land on a run day (the scheduler decides which session opens the week)
+  const at = (days: number[]) => {
+    const p = baseProfile({ startDate: '2027-01-11', days, firstDay: 1, signup: { v: 3, at: '2027-01-11', coach: 'new', source: null, experienceFrom: 'default', weeklyMin: 180 }, guided: '2027-01-11', run: '30+', fiveKSkip: true, priority: 'run' })
+    const l = planAt({ ...state(p), nudge: recordOpen(undefined, '2027-01-11T12:00') }, '2027-01-11T12:00')
+    const first = l.filter((x) => x.situation === 'first_session')
+    // v1.8 beta 5: a first session not done rolls to the next day (plan.ts firstRoll), so each message reads the plan of its day
+    const kindOn = (d: string) => { const r = firstRoll(p, [], d); const q = r ? { ...p, ...firstMove(p, r) } : p; return weekPlan(q, weekIndexOf(q.startDate, parseIso(d)), undefined, []).find((x) => x.day === weekday(parseIso(d)))?.kind }
+    return { first, runFirst: first.map((x) => `${x.day}:${kindOn(x.day)}`), runMsgs: first.filter((x) => kindOn(x.day) === 'run') }
+  }
+  const subsets = Array.from({ length: 128 }, (_, m) => [0, 1, 2, 3, 4, 5, 6].filter((d) => m & (1 << d))).filter((x) => x.length >= 4 && x.length <= 6)
+  let found: ReturnType<typeof at> | undefined
+  for (const ds of subsets) { const r = at(ds); if (r.runMsgs.length) { found = r; break } }
+  const { first, runFirst, runMsgs } = found ?? at([1, 3, 4, 5, 6])
   // "set up" (first_session.4, spec copy) is a phrasal verb, not strength sets
-  const runMsgs = first.filter((x) => kindOn(x.day) === 'run')
   ok('C9 first_session text on a run day has no "load" or "set"', runMsgs.length > 0 && runMsgs.every((x) => !/\bloads?\b|\bsets?\b(?! up)/i.test(x.title + x.body)), [runFirst, first.map((x) => x.body)])
 }
 

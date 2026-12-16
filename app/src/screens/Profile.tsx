@@ -8,7 +8,7 @@ import { SETUP_LABEL, byId, type EquipmentSetup } from '../data/exercises'
 import { undoNotInGymPatch } from '../engine/swap'
 import { DAY_SHORT, dateOf, fmtClock, fmtDay } from '../engine/dates'
 import type { AppState, BodyStats, Experience, Profile as P, Units } from '../engine/types'
-import { RACE_LABEL, TARGET_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
+import { RACE_LABEL, raceLabelOf, TARGET_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
 import { planFor, rampNow, sessionsFor } from '../engine/plan'
 import { ageAt, iso, todayLocal, yearsAgo } from '../engine/dates'
 import { buildDemo, currentWeek, devMode, useStore } from '../store'
@@ -147,7 +147,7 @@ export default function Profile() {
           {goalNote && <p className="pf-line pf-ink pf-goal-note" role="status"><Icon n="calendar" s={16} />{goalNote}</p>}
           <GoalRow icon="program" t="Focus" v={focusLabel(p)} onOpen={() => openGoal('focus')} />
           <GoalRow icon="calendar" t="Training days" v={`${dayList(p.days)} · ${p.days.length} days`} onOpen={() => openGoal('days')} />
-          <GoalRow icon="flag" t="Competition" v={raceKind ? `${RACE_LABEL[raceKind]} · ${race ? fmtDay(race.date) : 'no date yet'}` : 'None'} onOpen={() => openGoal('race')} />
+          <GoalRow icon="flag" t="Competition" v={raceKind ? `${race ? raceLabelOf(race) : RACE_LABEL[raceKind]} · ${race ? fmtDay(race.date) : 'no date yet'}` : 'None'} onOpen={() => openGoal('race')} />
           <GoalRow icon="target" t="Target" v={tg ? `${TARGET_LABEL[tg.kind]} · by ${fmtDay(tg.date)}` : 'None'} onOpen={() => openGoal('target')} />
           {!noGoalAge && !noGoal && (
             <GoalRow icon="goalweight" t="Body goal"

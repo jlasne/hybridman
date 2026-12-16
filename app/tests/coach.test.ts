@@ -7,6 +7,7 @@ import { migrateBlocks } from '../src/store'
 import { guessExercise } from '../src/engine/focus'
 import { suggest, warmupFor, feelerFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
 import { rampAt, rampKind, jointArea } from '../src/engine/warmup'
+import { runKindOf, raceLabelOf } from '../src/engine/coach'
 import { GLOSSARY } from '../src/data/glossary'
 import { comeback, fatigue, FATIGUE_THRESHOLD, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain, weeksToRace } from '../src/engine/coach'
 import { projection, inferExperience, rateLevel, loadProjection, graphLift } from '../src/engine/onboarding'
@@ -186,6 +187,8 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   ok('one lighter set: a load too small to go lighter stays', feelerFor(2, 12, 2, false).w === 2)
   const dips = [pe('back-squat', true), pe('hip-thrust'), pe('bench', true), pe('dip'), pe('plank')]
   ok('ramp kinds: squat full, hip thrust one, bench full, dips one, plank none', dips.map((_, i) => rampKind(dips, i)).join() === 'full,one,full,one,', dips.map((_, i) => rampKind(dips, i)))
+  ok('other run distance: 15 km trains as a half, 8 km as a 10K, 30 km as a marathon, 3 km as a 5K', runKindOf(15) === 'half' && runKindOf(8) === '10k' && runKindOf(30) === 'marathon' && runKindOf(3) === '5k')
+  ok('race names: 15K, Trail 15K, Trail half marathon, Trail 10K, HYROX', raceLabelOf({ kind: 'half', km: 15 }) === '15K' && raceLabelOf({ kind: 'half', km: 15, trail: true }) === 'Trail 15K' && raceLabelOf({ kind: 'half', trail: true }) === 'Trail half marathon' && raceLabelOf({ kind: '10k', trail: true }) === 'Trail 10K' && raceLabelOf({ kind: 'hyrox' }) === 'HYROX')
   ok('joint warm-up: leg day legs, upper day upper, both full', jointArea(legs) === 'legs' && jointArea([pe('bench', true), pe('db-row')]) === 'upper' && jointArea(mix) === 'full')
 }
 // 12. Blocks

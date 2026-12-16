@@ -4,7 +4,7 @@
 // A target adds no new rule: heavier, faster and longer reuse the focus rules (plan.ts targetFocus). Build muscle,
 // Lose fat and Stay consistent change no training until Diogo sets their rules, and the screens say so.
 import { byId } from '../data/exercises'
-import { RACE_LABEL, TARGET_LABEL, TARGET_TRAINS, daysBetween, weeksToRace } from './coach'
+import { raceLabelOf, TARGET_LABEL, TARGET_TRAINS, daysBetween, weeksToRace } from './coach'
 import { addDays, fmtDay, fmtDur, iso, lc, parseIso, todayLocal, weekIndexOf } from './dates'
 import { META, isDeload, PHASE_LABEL, deloadWeek, enduranceRun, plannedExercises, racePhase, runPlan, sessionsFor, targetLift, targetWeek, type RacePhase } from './plan'
 import type { Mode, Profile, RaceKind, Target, TargetKind, TargetWeeks } from './types'
@@ -97,7 +97,7 @@ export type Anchor =
 
 export function anchorOf(p: Profile): Anchor | null {
   if (p.race?.date) {
-    return { kind: 'race', race: p.race.kind, label: RACE_LABEL[p.race.kind], date: p.race.date, week: weekIndexOf(p.startDate, parseIso(p.race.date)), trains: weeksToRace(p, 0) != null }
+    return { kind: 'race', race: p.race.kind, label: raceLabelOf(p.race), date: p.race.date, week: weekIndexOf(p.startDate, parseIso(p.race.date)), trains: weeksToRace(p, 0) != null }
   }
   if (p.target) return { kind: 'target', target: p.target.kind, label: TARGET_LABEL[p.target.kind], date: p.target.date, week: targetWeek(p)! }
   return null

@@ -6,7 +6,7 @@
 // A switch goes through the goal-change flow (engine/retarget.ts): the change summary, then a smooth ramp.
 // Honest cards: HYROX prep has no station work yet; Build muscle and Lose fat change no training (TARGET_TRAINS).
 // Safety gate: "Lose fat, keep strength" is refused for members the nutrition engine excludes, here and on screen.
-import { RACE_LABEL, RACE_TRAINS, weeksToRace } from './coach'
+import { RACE_LABEL, raceLabelOf, RACE_TRAINS, weeksToRace } from './coach'
 import { fmtDay, iso, todayLocal, weekIndexOf } from './dates'
 import { HYBRID_RACES, ADULT_AGE, bmiFloor, type HealthFlag } from './nutrition'
 import { META, sessionsFor, weekCost } from './plan'
@@ -224,7 +224,7 @@ export function presetLine(p: Profile, d: ProgramDraft, today = todayLocal()): s
     }
     case 'balanced': return 'Lift and run in 4-week blocks. No race.'
     case 'strength-first': return 'Lifts lead. Easy runs stay at 35 min or less.'
-    case 'run-first': return race?.date && isRunRace(race.kind) ? `Runs lead, to your ${RACE_LABEL[race.kind]} on ${fmtDay(race.date)}. Lifting holds.` : 'Runs lead. Lifting holds at about a third less.'
+    case 'run-first': return race?.date && isRunRace(race.kind) ? `Runs lead, to your ${raceLabelOf(race)} on ${fmtDay(race.date)}. Lifting holds.` : 'Runs lead. Lifting holds at about a third less.'
     case 'pure-strength': return 'Lifting only. A volume block, then a strength block.'
     case 'muscle': return `Your training follows ${strengthOnly ? 'Pure strength' : 'Strength first'}. The surplus comes from food.`
     case 'fat': return `Your training follows ${strengthOnly ? 'Pure strength' : 'Strength first'}. The deficit comes from food, not extra cardio.`

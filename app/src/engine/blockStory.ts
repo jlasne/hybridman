@@ -3,7 +3,7 @@
 // Every number comes from the plan itself (weekPlan), so the story always matches the sessions the member sees.
 import { byId } from '../data/exercises'
 import { dateOf, fmtDur, fmtShort } from './dates'
-import { RACE_LABEL, WALK_STAGES, walkStage, weeksToRace } from './coach'
+import { raceLabelOf, WALK_STAGES, walkStage, weeksToRace } from './coach'
 import { blockKind, blockPos, deloadKind, maintenance, maintPhase, planFor, program, racePhase, rampNow, weekPlan } from './plan'
 import type { Log, PlannedSession, Profile } from './types'
 
@@ -57,7 +57,7 @@ export function blockStory(p0: Profile, w: number, logs: Log[] = []): BlockStory
   const heavy = blockKind(p, w) === 'strength'
   const pr = hybrid ? p.priority ?? 'balanced' : 'strength'
   const wtr = weeksToRace(p, w)
-  const race = hybrid && p.race ? RACE_LABEL[p.race.kind] : null
+  const race = hybrid && p.race ? raceLabelOf(p.race) : null
   const raceBlock = race != null && pr !== 'strength' && wtr != null && wtr >= 2 && wtr <= 8
   const walk = walkStage(p, logs)
   const maint = maintenance(p, w)

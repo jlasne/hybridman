@@ -3,7 +3,7 @@
 // goal and projections, each labeled "projected", "on plan" or "about".
 // Three shapes: a race the plan trains for, a target (8, 12 or 16 weeks), or neither (the current 4-week block).
 import { byId, isPerHand } from '../data/exercises'
-import { RACE_LABEL, RACE_TRAINS, TARGET_LABEL, weeksToRace } from './coach'
+import { RACE_LABEL, raceLabelOf, RACE_TRAINS, TARGET_LABEL, weeksToRace } from './coach'
 import { addDays, dateOf, fmtClock, fmtShort, iso, mondayOf, parseIso, weekIndexOf } from './dates'
 import { fuelTarget } from './fuel'
 import { goalPace, projectKg } from './nutrition'
@@ -426,7 +426,7 @@ export function dream(s: AppState, o: Outcome, today: string): Dream {
       sub: taper > 1 ? [{ t: 'Every week builds to race day. The last ' }, { t: `${taper} weeks`, b: true }, { t: ' taper so you start rested.' }]
         : taper === 1 ? [{ t: 'Every week builds to race day. The last week tapers so you start rested.' }]
         : [{ t: 'Every week builds to race day.' }],
-      goal: RACE_LABEL[race.kind], icon: 'trophy', dir: 'up', rows: withWeight(order(rowsAt(o.end), RUN_FIRST.includes(race.kind)), o.end),
+      goal: raceLabelOf(race), icon: 'trophy', dir: 'up', rows: withWeight(order(rowsAt(o.end), RUN_FIRST.includes(race.kind)), o.end),
     })
   }
   if (meet) {

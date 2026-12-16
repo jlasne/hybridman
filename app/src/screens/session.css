@@ -87,3 +87,13 @@
 .ramp-row.work .ramp-pct { color: var(--cyan); font-weight: 700; }
 .ramp-list.two { display: grid; grid-template-columns: 1fr 1fr; }
 .ramp-row .ramp-joint { font-size: 17px; font-weight: 700; }
+
+/* List view warm-up (founder Dec 16, 2026): the joint card and the warm-up rows, as in the set view */
+.wk-joints { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-color: var(--cyan); }
+.wk-joint-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.wk-joint-chips .chip.on { background: var(--cyan); color: #04161a; border-color: var(--cyan); }
+.wk-wu-lbl { display: block; padding: 6px 14px 2px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); }
+.set-row.wu .set-n { font-size: 12px; color: var(--cyan); border-color: rgba(36, 199, 214, .35); }
+.set-row.wu .wu-v { text-align: center; font-size: 17px; font-weight: 600; color: var(--ink-2); }
+.set-row.wu .check { opacity: .85; }
+.set-row.wu.done .wu-v { color: var(--muted); }

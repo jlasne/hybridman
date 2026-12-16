@@ -201,7 +201,9 @@ export type Priority = 'strength' | 'balanced' | 'run'
 // for a countdown only, until Diogo defines peaking (RACE_TRAINS in coach.ts).
 export type RaceKind = '5k' | '10k' | 'half' | 'marathon' | 'hyrox' | 'athx' | 'deka-fit' | 'deka-mile' | 'deka-strong'
   | 'powerlifting' | 'streetlifting' | 'physique'
-export interface Race { kind: RaceKind; date: string }
+/** km: a running race off the 4 standard distances ("Other", founder Dec 16, 2026), its kind the nearest standard
+ *  distance (coach.ts runKindOf), which the plan trains for. trail: a trail race; the plan trains it by distance. */
+export interface Race { kind: RaceKind; date: string; km?: number; trail?: true }
 
 export type BodyZone = 'knee' | 'back' | 'shoulder' | 'ankle' | 'hip' | 'elbow'
 

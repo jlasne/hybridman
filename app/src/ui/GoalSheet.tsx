@@ -57,7 +57,7 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
   const change: Partial<Profile> = useMemo(() => {
     if (kind === 'focus') { const f = FOCUS.find((x) => x.k === focus)!; return f.mode === 'strength' ? { mode: 'strength' } : { mode: 'hybrid', priority: f.priority } }
     if (kind === 'days') return { days }
-    if (kind === 'race') return raceKind && raceDate ? { race: { kind: raceKind, date: raceDate }, plannedRace: undefined } : { race: null, plannedRace: raceKind ?? undefined }
+    if (kind === 'race') return raceKind && raceDate ? { race: { ...(raceNow?.kind === raceKind ? { km: raceNow.km, trail: raceNow.trail } : {}), kind: raceKind, date: raceDate }, plannedRace: undefined } : { race: null, plannedRace: raceKind ?? undefined }
     if (kind === 'target') return { target }
     return {}
   }, [kind, focus, days, raceKind, raceDate, target])

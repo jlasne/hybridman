@@ -11,14 +11,14 @@ import { useBack } from '../back'
 import { nudge, reducedMotion, useCountUp } from '../ui/fx'
 import { DAY_LONG, DAY_SHORT, addDays, ageAt, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndexOf, weekday, yearsAgo } from '../engine/dates'
 import { cleanStart, META, sessionsFor, weekPlan } from '../engine/plan'
-import { RACE_LABEL, RACE_TRAINS } from '../engine/coach'
+import { RACE_LABEL, RACE_TRAINS, runKindOf } from '../engine/coach'
 import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup } from '../data/exercises'
 import { APP_STORE, SOURCE_LABEL, inferExperience, sourceAsk, loadProjection, sourceSave, weeklyTime, weeksAway, type LoadProjection, type SourcePick } from '../engine/onboarding'
 import { anchorOf, TARGET_DEFAULT_WEEKS, makeTarget, targetKinds } from '../engine/target'
 import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, TargetKind, TargetWeeks } from '../engine/types'
 import { LB_PER_KG, cmToIn, defaultUnits, inToCm, kgToLb, lbToKg, presetUnits, systemOf, withUnit, type AllUnits, type UnitDim } from '../engine/units'
 import { UnitChip } from '../ui/UnitChip'
-import { applyFuel, checkInPatch, fuelTarget, healthStart, makeWeightPatch, startNutrition, type CheckInResult, type HealthPick } from '../engine/fuel'
+import { applyFuel, checkInPatch, healthStart, makeWeightPatch, startNutrition, type CheckInResult, type HealthPick } from '../engine/fuel'
 import { ADULT_AGE, MODE_BAND, goalAllowed, goalPace, meetLineOf, meetPreview, meetRace } from '../engine/nutrition'
 import { HealthChoices, NutritionNote } from '../ui/HealthForm'
 import { CheckInForm } from '../ui/CheckInForm'
@@ -86,6 +86,8 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [raceFam, setRaceFam] = useState<RaceFam | null>(null) // the family picked on the competition question
   const [raceKind, setRaceKind] = useState<RaceKind | 'none' | null>(null)
   const [raceDate, setRaceDate] = useState('')
+  const [raceKm, setRaceKm] = useState<number | null>(null) // a running race off the 4 distances ("Other")
+  const [trail, setTrail] = useState(false)
   const [noDate, setNoDate] = useState(false) // "No date yet": Profile.plannedRace
   const [tKind, setTKind] = useState<TargetKind | null>(null)
   const [tWeeks, setTWeeks] = useState<TargetWeeks | null>(null)
@@ -128,26 +130,17 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     name: name.trim(), mode: hybrid ? 'hybrid' : 'strength', days: [...days].sort((a, b) => a - b), experience: inferred.experience,
     setup: setup ?? 'gym', fiveK: null, baselines: {}, startDate, firstDay: weekday(today), swaps: {},
     // Exactly one of: a dated competition, a competition with "No date yet", a target (only with no competition)
-    race: kind && !noDate && raceDate ? { kind, date: raceDate } : null,
+    race: kind && !noDate && raceDate ? { kind, date: raceDate, ...(raceKm && famOf(kind) === 'run' ? { km: raceKm } : {}), ...(trail && famOf(kind) === 'run' ? { trail: true as const } : {}) } : null,
     ...(kind && noDate ? { plannedRace: kind } : {}),
     ...(raceKind === 'none' && tKind && tWeeks ? { target: makeTarget(startDate, tKind, tWeeks, today) } : {}),
     ...(hybrid ? { priority: PRIORITY[goal as Exclude<Goal, 'only'>] } : {}),
     ...(body ? { body } : {}),
     units,
-  }), [units, name, hybrid, days, inferred.experience, setup, startDate, today, kind, noDate, raceDate, raceKind, tKind, tWeeks, goal, body?.sex, body?.age, body?.birth, body?.heightCm, body?.weightKg, body?.goalKg]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // The check-in step: only when the engine, given the answers so far, holds a cut back for it (target.needs has 'check-in').
-  // Before the health answer it reads "None of these", so the progress already counts the step for a loss goal.
-  const asksCheckIn = useMemo(() => {
-    if (!adult || !draft.body || draft.body.goalKg == null) return false
-    const n = startNutrition(draft.body, healthStart(health, draft.body.sex) ?? [], today)
-    const s0: AppState = { version: 1, profile: draft, logs: [], weeks: {}, skipped: {}, ...(n ? { nutrition: n } : {}) }
-    return fuelTarget(s0, today)?.target.needs.includes('check-in') ?? false
-  }, [adult, draft, health, today])
+  }), [units, name, hybrid, days, inferred.experience, setup, startDate, today, kind, noDate, raceDate, raceKind, tKind, tWeeks, raceKm, trail, goal, body?.sex, body?.age, body?.birth, body?.heightCm, body?.weightKg, body?.goalKg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const questions: Scr[] = ['goal', 'race', ...(noRace ? [] : ['racedate' as Scr]), 'coach', 'setup', 'days', 'graph', // no target question: the goal already says it (founder test, Dec 16, 2026)
     'sex', 'age', 'height', 'weight',
-    ...(adult ? ['goaldir', ...(goalDir !== 'keep' ? ['goalkg'] : [])] as Scr[] : []), 'health', ...(asksCheckIn ? ['checkin' as Scr] : []), 'source']
+    ...(adult ? ['goaldir', ...(goalDir !== 'keep' ? ['goalkg'] : [])] as Scr[] : []), 'health', 'source'] // no check-in here (founder Dec 16, 2026): a cut waits for it on Fuel
   const flow: Scr[] = ['welcome', ...questions, 'build'] // founder test, Dec 16, 2026: no week screen, the build leads to the numbers guide
   const qi = questions.indexOf(scr)
   // A stable denominator, so the bar never moves back while she answers: a step that may still be asked counts until the
@@ -157,7 +150,6 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const pending = (decider: Scr) => pos >= 0 && pos <= ORDER.indexOf(decider)
   const total = questions.length
     + (!adult ? (pending('age') ? 2 : 0) : goalDir === 'keep' && pending('goaldir') ? 1 : 0)
-    + (!asksCheckIn && pending(adult ? 'health' : 'age') ? 1 : 0)
     + (noRace && pending('race') ? 1 : 0) // the race date screen, until the competition answer
   const k = qi < 0 ? (scr === 'welcome' ? 0 : 1) : (qi + 1) / total
 
@@ -276,13 +268,15 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     case 'days': body_ = <DaysStep {...common} draft={draft} days={days} setDays={setDays} onNext={() => { if (!locked()) { haptic.hit(); next() } }} />; break
     case 'race': body_ = <RaceStep {...common} goal={goal!} fam={raceFam} picked={picked}
       onFam={(f) => choose(f, () => {
-        setRaceFam(f); setNoDate(false)
+        setRaceFam(f); setNoDate(false); if (f !== 'run') { setRaceKm(null); setTrail(false) }
         if (f === 'none') { setRaceKind('none'); setRaceDate(''); return }
         const one = RACE_FAMS.find((x) => x.f === f)!.kind
         setRaceKind((kk) => one ?? (kk && kk !== 'none' && famOf(kk) === f ? kk : null)) // hybrid races and running: the chip picks the kind
       })} />; break
     case 'racedate': body_ = <RaceDateStep {...common} goal={goal!} fam={raceFam!} kind={raceKind} date={raceDate} today={today} startDate={startDate} picked={picked}
-      onKind={(x) => { if (locked()) return; haptic.pick(); setRaceKind(x); setNoDate(false) }}
+      km={raceKm} trail={trail} onTrail={(t) => { haptic.pick(); setTrail(t) }}
+      onKm={(km) => { if (locked()) return; haptic.pick(); setRaceKm(km); if (km) setRaceKind(runKindOf(km)); setNoDate(false) }}
+      onKind={(x) => { if (locked()) return; haptic.pick(); setRaceKind(x); setRaceKm(null); setNoDate(false) }}
       onDate={(v) => { setRaceDate(v); setNoDate(false) }}
       onNoDate={() => choose('nodate', () => { setNoDate(true); setRaceDate('') })}
       onChange={back} onNext={cta(next)} />; break
@@ -665,8 +659,9 @@ function RaceStep({ leaving, dir, goal, fam, picked, onFam }: Common & {
 }
 
 /** The competition's own screen: its photo, which race (the chips), the date, then the plan's answer under it. */
-function RaceDateStep({ leaving, dir, goal, fam, kind, date, today, startDate, picked, onKind, onDate, onNoDate, onChange, onNext }: Common & {
+function RaceDateStep({ leaving, dir, goal, fam, kind, date, today, startDate, picked, km, trail, onTrail, onKm, onKind, onDate, onNoDate, onChange, onNext }: Common & {
   goal: Goal; fam: RaceFam; kind: RaceKind | 'none' | null; date: string; today: Date; startDate: string; picked: string | null
+  km: number | null; trail: boolean; onTrail: (t: boolean) => void; onKm: (km: number | null) => void
   onKind: (k: RaceKind) => void; onDate: (s: string) => void; onNoDate: () => void; onChange: () => void; onNext: () => void
 }) {
   const F = RACE_FAMS.find((x) => x.f === fam) ?? RACE_FAMS[0]
@@ -682,6 +677,7 @@ function RaceDateStep({ leaving, dir, goal, fam, kind, date, today, startDate, p
   const taper = !!k && goal !== 'only' && RACE_TRAINS[k]
   const blocked = () => { haptic.warn(); nudge(!k ? chipsRef.current : dateRef.current) }
   const word = fam === 'physique' ? 'show' : 'race'
+  const run = fam === 'run'
   return (
     <Frame leaving={leaving} dir={dir} className="obx-rd" title={<>When is your <em>{word}</em>?</>}
       foot={<button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={() => (valid ? onNext() : blocked())}>Continue</button>}>
@@ -694,8 +690,25 @@ function RaceDateStep({ leaving, dir, goal, fam, kind, date, today, startDate, p
         <section className="obx-rd-sec in" style={I(2)}>
           <span className="lbl">Which {word}?</span>
           <div ref={chipsRef} className="obx-chips one">
-            {F.kinds.map(([x, l]) => <button key={x} className={`obx-chip ${k === x ? 'on' : ''}`} aria-pressed={k === x} onClick={() => onKind(x)}>{l}</button>)}
+            {F.kinds.map(([x, l]) => <button key={x} className={`obx-chip ${k === x && !km ? 'on' : ''}`} aria-pressed={k === x && !km} onClick={() => onKind(x)}>{l}</button>)}
+            {run && <button className={`obx-chip ${km ? 'on' : ''}`} aria-pressed={!!km} onClick={() => onKm(km ?? 15)}>Other</button>}
           </div>
+          {/* Running: road or trail, and the distance for "Other" (it trains as the nearest of the 4, coach.ts runKindOf) */}
+          {run && (
+            <div className="obx-rd-run">
+              <div className="obx-seg" role="group" aria-label="Road or trail">
+                <button className={trail ? '' : 'on'} aria-pressed={!trail} onClick={() => onTrail(false)}>Road</button>
+                <button className={trail ? 'on' : ''} aria-pressed={trail} onClick={() => onTrail(true)}>Trail</button>
+              </div>
+              {km != null && (
+                <div className="obx-rd-km" role="group" aria-label="Distance">
+                  <button aria-label="Shorter" onClick={() => onKm(Math.max(3, km - 1))}><Icon n="minus" s={16} /></button>
+                  <span><b>{km}</b> km</span>
+                  <button aria-label="Longer" onClick={() => onKm(Math.min(100, km + 1))}><Icon n="plus" s={16} /></button>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       )}
       <section className="obx-rd-sec in" style={I(3)}>

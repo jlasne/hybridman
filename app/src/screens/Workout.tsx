@@ -82,7 +82,9 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   // (engine/warmup.ts rampKind)
   const [jointOpen, setJointOpen] = useState(() => !draft0)
   const [rampFor, setRampFor] = useState<number | null>(null)
-  const [rampDone, setRampDone] = useState<number[]>([])
+  const [wuDone, setWuDone] = useState<Record<string, number[]>>({}) // warm-up sets ticked, by exercise slot (both views)
+  const wuTick = (slot: string, k: number) => { haptic.pick(); setWuDone((m) => { const d = m[slot] ?? []; return { ...m, [slot]: d.includes(k) ? d.filter((v) => v !== k) : [...d, k] } }) }
+  const jointTick = (j: string) => { haptic.pick(); setJointsDone((d) => (d.includes(j) ? d.filter((v) => v !== j) : [...d, j])) }
   const [jointsDone, setJointsDone] = useState<string[]>([])
   const ramped = useRef<Set<string>>(new Set())
   const bests = useMemo(() => Object.fromEntries(items.map((x) => [x.pe.exId, bestE1rm(history(prior, x.pe.exId))])), []) // eslint-disable-line
@@ -115,7 +117,6 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     if (askView || jointOpen || startNote != null || listOpen || !x || x.rows.some((r) => r.done) || ramped.current.has(x.pe.slot)) return
     if (!rampOf(ci).length) return
     ramped.current.add(x.pe.slot)
-    setRampDone([])
     setRampFor(ci)
   }, [phase, ci, cj, askView, jointOpen, startNote, listOpen]) // eslint-disable-line react-hooks/exhaustive-deps
   /** A move with no weight of her own yet: its first session finds the starting point. */
@@ -333,7 +334,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       {/* A new session: the joints first, the ones today's moves load (engine/warmup.ts jointArea), checked off */}
       {phase === 'joints' && (() => {
         const a = jointArea(items.map((x) => x.pe))
-        const tick = (j: string) => { haptic.pick(); setJointsDone((d) => (d.includes(j) ? d.filter((v) => v !== j) : [...d, j])) }
+        const tick = jointTick
         return (
           <div className="set-body ramp-body" key="joints">
             <span className="set-eyebrow">{a === 'legs' ? 'Legs today' : a === 'upper' ? 'Upper body today' : 'Full body today'}</span>
@@ -356,7 +357,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       {phase === 'ramp' && (() => {
         const x = items[ci], ex = byId(x.pe.exId), steps = rampOf(ci), w = ex.loadType === 'weight' ? x.rows[cj].w ?? x.sg.weight ?? 0 : 0
         const each = isPerHand(ex) ? ` ${lu} each` : ` ${lu}`
-        const tick = (k: number) => { haptic.pick(); setRampDone((d) => (d.includes(k) ? d.filter((v) => v !== k) : [...d, k])) }
+        const rampDone = wuDone[x.pe.slot] ?? [], tick = (k: number) => wuTick(x.pe.slot, k)
         return (
           <div className="set-body ramp-body" key={`ramp-${ci}`}>
             <span className="set-eyebrow">{steps.length > 1 ? 'Ramp up' : 'One lighter set'} · not logged</span>
@@ -469,6 +470,21 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
             <span className="display d-m">{session.title}</span>
             <span className="qty q-s"><span className="num">{doneSets}</span><span className="u">of {totalSets} sets</span></span>
           </div>
+          {/* The joint warm-up, as in the set view: the joints today's moves load, checked off, then gone */}
+          {jointOpen && !askView && (() => {
+            const a = jointArea(items.map((x) => x.pe))
+            return (
+              <div className="ex-card wk-joints">
+                <span className="small muted">{a === 'legs' ? 'Legs today' : a === 'upper' ? 'Upper body today' : 'Full body today'}</span>
+                <span className="display d-s">Joints warmed up?</span>
+                <div className="wk-joint-chips">
+                  {JOINTS[a].map((j) => <button key={j} className={`chip ${jointsDone.includes(j) ? 'on' : ''}`} aria-pressed={jointsDone.includes(j)} onClick={() => jointTick(j)}>{jointsDone.includes(j) && <Icon n="check" s={12} w={2.6} />} {j}</button>)}
+                </div>
+                <p className="small muted">It matters: a joint warm-up helps prevent injuries.</p>
+                <button className="btn lime sm" onClick={() => { haptic.tap(); setJointOpen(false) }}>Yes, let’s go</button>
+              </div>
+            )
+          })()}
 
           {items.map((x, i) => {
             const ex = byId(x.pe.exId)
@@ -495,9 +511,26 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                     {(ex.loadType === 'weight' || addsLoad(ex.id)) && <UnitChip dim="load" />}
                   </div>
                   <p className="small ex-why"><Gloss text={x.sg.why} /></p>
-                  {!x.rows.some((r) => r.done) && rampOf(i).length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>{rampOf(i).length > 1 ? 'Ramp up' : 'One lighter set'}, not logged:</span> <span className="muted">{rampOf(i).map((u) => `${u.w > 0 ? fmtLoad(u.w, lu) : 'body weight'} × ${u.r}`).join(' · ')}</span></p> : null}
                 </div>
                 <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? loadLabel(lu, isPerHand(ex)) : addsLoad(ex.id) ? `+${lu}` : ''}</span><span>{unit}</span><span /></div>
+                {/* Warm-up sets (engine/warmup.ts rampKind): ticked here or on the ramp screen, never logged */}
+                {(() => {
+                  const wu = rampOf(i), dn = wuDone[x.pe.slot] ?? []
+                  if (!wu.length) return null
+                  return (
+                    <>
+                      <span className="wk-wu-lbl">{wu.length > 1 ? 'Ramp up' : 'One lighter set'} · not logged</span>
+                      {wu.map((u, k) => (
+                        <div key={`wu${k}`} className={`set-grid set-row wu ${dn.includes(k) ? 'done' : ''}`}>
+                          <span className="set-n">W{wu.length > 1 ? k + 1 : ''}</span>
+                          <span className="wu-v">{u.w > 0 ? kg(u.w, lu) : 'body'}</span>
+                          <span className="wu-v">{u.r}</span>
+                          <button className={`check ${dn.includes(k) ? 'on' : ''}`} onClick={() => wuTick(x.pe.slot, k)} aria-label="Warm-up set done"><Icon n="check" s={18} w={2.6} /></button>
+                        </div>
+                      ))}
+                    </>
+                  )
+                })()}
                 {x.rows.map((r, j) => (
                   <div key={j} className={`set-grid set-row ${r.done ? 'done' : ''}`}>
                     <span className="set-n">{j + 1}</span>

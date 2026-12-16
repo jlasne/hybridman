@@ -1,7 +1,7 @@
 // Plan engine. Every rule here is a default suggestion that Diogo validates.
 import { alternatives, available, byId, candidatesFor, pickFor, SETUP_EQUIPMENT, type EquipmentSetup, type Exercise, type Pattern } from '../data/exercises'
 import { addDays, DAY_LONG, dateOf, fmtDur, fmtShort, iso, lc, parseIso, weekday, weekIndexOf } from './dates'
-import { activePain, comeback, intervalTune, learnedEasyPace, RACE_LABEL, RACE_LONG_BONUS, RACE_LONG_CAP, raceDay, refDate, RUN_STRESS, stressOf, TARGET_LABEL, TARGET_TRAINS, WALK_STAGES, walkStage, weeksToRace, zoneLabel, type Comeback } from './coach'
+import { activePain, comeback, intervalTune, learnedEasyPace, raceLabelOf, RACE_LONG_BONUS, RACE_LONG_CAP, raceDay, refDate, RUN_STRESS, stressOf, TARGET_LABEL, TARGET_TRAINS, WALK_STAGES, walkStage, weeksToRace, zoneLabel, type Comeback } from './coach'
 import { zones } from './hr'
 import { AWAY_BACK, KIT_TEXT, awayDays, awayOn, awayProfile, awayRange, awaySetup, awayWeekLine, backFrom } from './away'
 import { applyDays, applyEdit, editOf, editSwaps, hasEdit } from './edits'
@@ -316,6 +316,11 @@ function weekScore(week: (SessionId | null)[], after?: SessionId | null): number
   for (let d = 0; d < 7; d++) s += pairPenalty(week[d], d === 6 && after !== undefined ? after : week[(d + 1) % 7])
   week.forEach((id, d) => {
     if (id === 'long' && d >= 5) s -= 2 // long runs fit the weekend
+    // 72 h over 48 h between 2 sessions of the same muscle group when the week allows it (founder, Dec 16, 2026):
+    // Upper, Lower, Run, Upper, Lower, Run beats Lower, Upper, Lower on 6 days
+    const two = week[(d + 2) % 7]
+    if (legLoad(id) && legLoad(two)) s += 1
+    if (upperLoad(id) && upperLoad(two)) s += 1
   })
   return s
 }
@@ -621,8 +626,10 @@ export function baseMins(p: Profile, id: 'easy' | 'long', w: number): number {
   if (pr === 'strength') m = isLong ? Math.min(60, r5(m * 0.85)) : Math.min(35, m - 5)
   if (pr === 'run') m += isLong ? 10 : 5
   const wtr = weeksToRace(p, w)
-  if (isLong && p.race && wtr != null && wtr >= 2 && wtr <= 10 && pr !== 'strength') {
-    const ramp = Math.min(1, (11 - wtr) / 6) // the long run grows as the race gets closer
+  // The race build lands on the endurance run: the long run, or the easy run in a plan without one (balanced on 3 or 4
+  // days), so a race always grows the running (founder check, Dec 16, 2026)
+  if ((isLong || id === enduranceRun(p)) && p.race && wtr != null && wtr >= 2 && wtr <= 10 && pr !== 'strength') {
+    const ramp = Math.min(1, (11 - wtr) / 6) // the endurance run grows as the race gets closer
     m = Math.min(RACE_LONG_CAP[p.race.kind], m + Math.round((RACE_LONG_BONUS[p.race.kind] * ramp) / 5) * 5) // 5 km: no bonus; r5's 10-min floor would add 10
   }
   return m
@@ -1254,7 +1261,7 @@ export function program(p0: Profile, w: number, logs: Log[] = []): Program {
   const p = planFor(p0, w)
   const hybrid = p.mode === 'hybrid', beg = p.experience === 'beginner', heavy = blockKind(p, w) === 'strength'
   const pr = priorityOf(p), wtr = weeksToRace(p, w)
-  const race = hybrid && p.race ? RACE_LABEL[p.race.kind] : null
+  const race = hybrid && p.race ? raceLabelOf(p.race) : null
   const runs = sessionsFor(p).filter((id) => META[id].kind === 'run')
   // every main lift of the week: the deadlift on Lower body B runs 1 rep lower than the squat
   const ranges = strengthIds(p).flatMap((id) => (TEMPLATES[id] ?? []).filter((s) => s.main)).map((s) => weightRange(p, w, s))
@@ -1293,8 +1300,9 @@ export function program(p0: Profile, w: number, logs: Log[] = []): Program {
     }
   }
   if (raceBlock) {
-    const long = runs.includes('long') && !walk ? runMin('long') : 0
-    return { name, line: `Race in ${wtr} weeks.${long ? ` Long run this week: ${fmtDur(long)}.` : ''} ${holds}` }
+    const er = runs.includes('long') ? 'long' : runs.includes('easy') ? 'easy' : null
+    const long = er && !walk ? runMin(er) : 0
+    return { name, line: `Race in ${wtr} weeks.${long ? ` ${er === 'long' ? 'Long' : 'Easy'} run this week: ${fmtDur(long)}.` : ''} ${holds}` }
   }
   const walkLine = walk ? 'Your runs are run-walk until you run 30 min non-stop.' : null
   if (pr === 'strength') return { name, line: `Main lifts: ${lifts}.${runs.length ? ` ${walkLine ?? 'Easy runs stay at 35 min or less, so your legs recover for heavy lifts.'}` : ''}` }
@@ -1350,7 +1358,7 @@ export function weekFocus(p0: Profile, w: number, logs: Log[]): string[] {
   if (early) out.push(`Deload brought forward: ${early.why} in the last 10 days. A lighter week now protects the next 4.${sessionsFor(p).some((id) => META[id].kind === 'run') ? ' Easy runs only.' : ''}`)
   // Race week, taper and race block are in the program's name: only the countdown and the week after show here
   if (p.mode === 'hybrid' && p.race && wtr != null) {
-    const race = RACE_LABEL[p.race.kind]
+    const race = raceLabelOf(p.race)
     if (wtr === -1) out.push('Week after your race: 40% less running, all easy, no intervals. Normal training returns next week.')
     else if (wtr >= 2 && priorityOf(p) === 'strength') out.push(`${race} in ${wtr} weeks. Your plan stays strength first until the 2-week taper.`)
     else if (wtr > 8) out.push(`${race} in ${wtr} weeks. The race block starts in ${wtr - 8} week${wtr - 8 > 1 ? 's' : ''}.`)

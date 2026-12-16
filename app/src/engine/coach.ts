@@ -156,6 +156,17 @@ export const RACE_LABEL: Record<RaceKind, string> = {
   'deka-fit': 'DEKA FIT', 'deka-mile': 'DEKA MILE', 'deka-strong': 'DEKA STRONG',
   powerlifting: 'Powerlifting meet', streetlifting: 'Streetlifting meet', physique: 'Physique show',
 }
+/** A running race of any distance trains as the nearest standard one (5K, 10K, half, marathon), nearest by ratio:
+ *  15 km trains as a half marathon, 7 km as a 10K, 30 km as a marathon. */
+export function runKindOf(km: number): RaceKind {
+  const std: [RaceKind, number][] = [['5k', 5], ['10k', 10], ['half', 21.1], ['marathon', 42.2]]
+  return std.reduce((a, b) => (Math.abs(Math.log(km / b[1])) < Math.abs(Math.log(km / a[1])) ? b : a))[0]
+}
+/** A race's name as she entered it: "15K", "Trail 15K", "Trail half marathon", else the kind's label. */
+export function raceLabelOf(r: { kind: RaceKind; km?: number; trail?: true }): string {
+  const base = r.km ? `${r.km}K` : RACE_LABEL[r.kind]
+  return r.trail ? `Trail ${r.km || r.kind === '5k' || r.kind === '10k' ? base : base.toLowerCase()}` : base
+}
 /** Every kind, in the order the race question and Profile list them. */
 export const RACE_KINDS: RaceKind[] = ['hyrox', 'athx', 'deka-fit', 'deka-mile', 'deka-strong', '5k', '10k', 'half', 'marathon', 'powerlifting', 'streetlifting', 'physique']
 /** Kinds the plan trains for (race block, 2-week taper, race week). The others keep their date for a countdown only:
