@@ -686,14 +686,15 @@ const SAM = baseProfile()
 }
 // S25 long run maps to session_easy
 {
-  const p = baseProfile({ days: [0, 1, 3, 5], priority: 'run' })
+  // Dec 16, 2026: running first on 4 days runs a quality run and the long run; these days put the long run on Saturday
+  const p = baseProfile({ days: [1, 2, 4, 5], priority: 'run' })
   const s = trained(ready(state(p), '2026-12-11T12:00'), 2)
   const sat = onDay(planAt(s, '2026-12-11T12:00'), '2026-12-12')[0]
   const ses = weekPlan(p, 3, undefined, []).find((x) => x.day === 5)!
   ok('S25 long run on Saturday: session_easy (or weekend close)', ses.id === 'long' && (sat?.situation === 'session_easy' || sat?.situation.startsWith('week_close')), [ses.id, sat?.situation])
   // a day set where the long run is not the week's last session (so no weekend close takes the day)
   const w3Of = (q: Profile) => { const t = trained(ready(state(q), '2026-12-07T05:00'), 2); return { t, w3: weekPlan(q, 3, t.weeks[3], t.logs, parseIso('2026-12-07')) } }
-  const p2 = [[0, 1, 3, 5, 6], [0, 2, 5, 6], [1, 3, 5, 6], [0, 1, 2, 4, 5, 6], [0, 2, 4, 6]].map((days) => ({ ...p, days })).find((q) => { const { w3 } = w3Of(q); const lg = w3.find((x) => x.id === 'long'); return lg && lg.day! < Math.max(...w3.map((x) => x.day ?? -1)) })
+  const p2 = [[0, 2, 3, 5], [1, 3, 4, 6], [0, 1, 3, 5, 6], [0, 2, 5, 6], [1, 3, 5, 6], [0, 1, 2, 4, 5, 6], [0, 2, 4, 6]].map((days) => ({ ...p, days })).find((q) => { const { w3 } = w3Of(q); const lg = w3.find((x) => x.id === 'long'); return lg && lg.day! < Math.max(...w3.map((x) => x.day ?? -1)) })
   const lgDay = p2 && w3Of(p2).w3.find((x) => x.id === 'long')!.day!
   // the days before are logged, so the planner's what-if reconcile does not move them onto the long-run day
   const l2 = p2 ? planAt(logWeeks(w3Of(p2).t, 3, 3, () => '18:00', (k) => w3Of(p2).w3.find((x) => x.key === k)!.day! >= lgDay!), plus('2026-12-07', lgDay! - 1) + 'T12:00') : []
@@ -1002,6 +1003,8 @@ const PREVIEW = process.env.NUDGE_PREVIEW ?? '/tmp/claude-0/-home-user-hybridman
     'Max|2026-12-07': 'the taper week starts with full body A',
     'Max|2026-12-10': 'full body B sits on Thursday, intervals move',
     'Max|2026-12-18': 'one session fewer in his log since the split changed',
+    // Dec 16, 2026: quality runs carry their own name (quality.ts); the deload's short reps read "Short reps"
+    'Sam|2026-12-19': 'the deload quality run is named Short reps',
   }
   const timeline = existsSync(PREVIEW) ? (JSON.parse(readFileSync(PREVIEW, 'utf8')).timeline as { persona: string; date: string; time: string; situation: string; title: string; body: string }[]) : []
   if (!timeline.length) console.log(`NOTE  preview.json not found at ${PREVIEW}: persona replays checked for the rules only`)

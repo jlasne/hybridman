@@ -35,6 +35,7 @@ export interface Profile {
   body?: BodyStats // sex, age, height, weight, goal weight: for the calorie and protein target. Stays on the phone, never sent to support
   run?: RunAnswer // the numbers guide: how long she can run non-stop. Mapped onto runBase and fiveK (guide.ts runAnswer)
   fiveKSkip?: true // the numbers guide: "I don't know" on the 5 km time. Runs by feel, never asked again
+  runWeek?: number | null // the numbers guide (Dec 16, 2026): km she runs a week now (her starting point). null: "I don't know"
   guided?: string // ISO date the numbers guide was finished (guide.ts guidePatch): never asked again, even when the week changes
   // ---------- v1.8 (optional: older saves load unchanged) ----------
   retarget?: Retarget // the last goal change made in Profile: when it starts and how the plan ramps (engine/retarget.ts)
@@ -256,6 +257,7 @@ export interface RunPlan {
   zone: number // main heart-rate zone target
   goal: string // the coach's goal for this run
   walk?: number // run-walk stage (0-based) when the member is building up to 30 min
+  name?: string // the quality run's name: "4 × 4 min intervals", "Threshold run" (quality.ts, Dec 16, 2026)
   stations?: true // HYROX run + stations: the intervals of a race-specific week (v1.8 beta 13)
   notes?: CoachNote[] // run-level adjustments, merged into the session notes
 }
@@ -311,7 +313,7 @@ export interface RunLog {
   readiness?: Readiness
   pain?: BodyZone[]
   stage?: number // run-walk stage of this run
-  easy?: true // an intervals session run as an easy run (4 runs out of 5 easy, 48 h from legs, comeback, pain): never tunes intervals
+  easy?: true // an intervals session run as an easy run (first block, 80/20, 48 h from legs, comeback, pain): never tunes intervals
 }
 
 export type Log = StrengthLog | RunLog

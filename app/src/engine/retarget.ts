@@ -148,7 +148,7 @@ export function retarget(s: { profile: Profile; logs: Log[] }, change: Partial<P
     const refRun = oldRun != null ? Math.min(ref.runMin, oldRun) : ref.runMin
     const refSets = oldSets != null ? Math.min(ref.sets, oldSets) : ref.sets
     // a ramp when the change raises the week by more than 20%, or an earlier ramp is not done; then from what she really did
-    // Intervals run every other week (plan.ts hardWeek) and runs grow inside a block, so build weeks differ: the ramp
+    // The quality run rotates every week (quality.ts) and runs grow inside a block, so build weeks differ: the ramp
     // aims at the longest build week it can reach (the ramp, then the full plan), so the full plan never jumps more than a step
     const ws = [w]
     while (ws.length < RAMP_MAX_WEEKS + 1) ws.push(compareWeek(nowP, next, ws[ws.length - 1] + 1))

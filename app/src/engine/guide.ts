@@ -22,10 +22,12 @@ const KEYS: LiftKey[] = ['squat', 'bench', 'deadlift']
 /** One guide screen.
  *  lift: "Your best squat set?" exId is the lift asked (GUIDE_LIFT, or the main lift itself when no family maps to it:
  *  key null). covers: the main lifts of her week this answer starts. perHand: dumbbells, kg per hand.
- *  run: "How long can you run non-stop?" (hybrid). 5k: the 5 km time, only after '30+'. */
+ *  run: "How long can you run non-stop?" (hybrid). vol: "How much do you run a week?" and 5k: the 5 km time, only
+ *  after '30+'. */
 export type GuideStep =
   | { k: 'lift'; key: LiftKey | null; exId: string; covers: string[]; perHand: boolean }
   | { k: 'run' }
+  | { k: 'vol' }
   | { k: '5k' }
   | { k: 'bw'; exId: BwMove }
 export type LiftStep = Extract<GuideStep, { k: 'lift' }>
@@ -76,7 +78,10 @@ export function guideSteps(p: Profile, logs: Log[], today = todayLocal()): Guide
   if (p.mode === 'hybrid') {
     // v1.6 hybrids answered "Can you run 30 min non-stop?" in onboarding (runBase): they are not asked again
     if (p.run == null && (p.signup?.v === 3 || p.runBase == null)) steps.push({ k: 'run' })
-    else if (p.run === '30+' && p.fiveK == null && !p.fiveKSkip) steps.push({ k: '5k' })
+    else if (p.run === '30+') {
+      if (p.runWeek === undefined) steps.push({ k: 'vol' })
+      if (p.fiveK == null && !p.fiveKSkip) steps.push({ k: '5k' })
+    }
   }
   return steps
 }
@@ -110,7 +115,7 @@ export function guideFlow(p: Profile, logs: Log[], today = todayLocal()): GuideS
   const core = guideSteps(p, logs, today)
   const bw = bwSteps(p, logs, today)
   if (!bw.length) return core
-  const i = core.findIndex((x) => x.k === 'run' || x.k === '5k')
+  const i = core.findIndex((x) => x.k === 'run' || x.k === 'vol' || x.k === '5k')
   return i < 0 ? [...core, ...bw] : [...core.slice(0, i), ...bw, ...core.slice(i)]
 }
 
@@ -121,12 +126,13 @@ export function guideCount(p: Profile, logs: Log[], today = todayLocal()): { tot
   const v3 = p.signup?.v === 3
   const blank: Profile = {
     ...p, maxes: v3 ? {} : p.maxes, maxSkip: v3 ? {} : p.maxSkip, addedMax: v3 ? {} : p.addedMax, guided: undefined, fiveKSkip: undefined,
-    run: undefined, runBase: p.run != null ? undefined : p.runBase, fiveK: p.run != null ? null : p.fiveK,
+    run: undefined, runBase: p.run != null ? undefined : p.runBase, fiveK: p.run != null ? null : p.fiveK, runWeek: undefined,
   }
   const all = guideFlow(blank, logs, today)
-  const fiveK = all.some((x) => x.k === 'run') && (p.run == null || p.run === '30+') ? 1 : 0
+  // the weekly volume and the 5 km time: 2 more screens whenever her run answer may still lead to them
+  const more = all.some((x) => x.k === 'run') && (p.run == null || p.run === '30+') ? 2 : 0
   const steps = guideFlow(p, logs, today)
-  return { total: all.filter((x) => x.k !== '5k').length + fiveK, left: steps.length + (fiveK && steps.some((x) => x.k === 'run') ? 1 : 0) }
+  return { total: all.filter((x) => x.k !== '5k' && x.k !== 'vol').length + more, left: steps.length + (more && steps.some((x) => x.k === 'run') ? more : 0) }
 }
 
 /** Slots of her strength sessions where a matching move is planned, over 2 blocks (accessories rotate every block). */
@@ -217,6 +223,16 @@ export function runAnswer(ans: RunAnswer): Partial<Profile> {
   if (ans === 'unknown') return { run: ans, runBase: true, fiveK: null }
   return { run: ans, runBase: false, fiveK: null }
 }
+
+/** "How much do you run a week?": the km of each answer (the middle of its range), null for "I don't know". */
+export type VolAnswer = 0 | 7 | 15 | 25 | 35 | null
+export const VOL_ANSWERS: VolAnswer[] = [0, 7, 15, 25, 35, null]
+/** The answer labels, in km or miles (10 km is about 6 mi). */
+export const volLabel = (a: VolAnswer, mi: boolean): string => a == null ? 'I don’t know' : a === 0 ? 'Not running now'
+  : mi ? ({ 7: 'Under 6 mi', 15: '6 to 12 mi', 25: '12 to 18 mi', 35: '18 mi or more' } as Record<number, string>)[a]
+  : ({ 7: 'Under 10 km', 15: '10 to 20 km', 25: '20 to 30 km', 35: '30 km or more' } as Record<number, string>)[a]
+/** The patch the weekly volume answer writes: her starting point for the running volume (plan.ts runStart). */
+export const volAnswer = (a: VolAnswer): Partial<Profile> => ({ runWeek: a })
 
 /** The patch the 5 km answer writes: the time in seconds, or "I don't know" (runs by feel, never asked again). */
 export const fiveKAnswer = (sec: number | null): Partial<Profile> => (sec != null && sec > 0 ? { fiveK: Math.round(sec) } : { fiveKSkip: true })

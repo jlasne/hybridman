@@ -16,7 +16,7 @@ import { DAY_LONG, dateOf, fmtClock, fmtDay, iso, lc, todayLocal } from '../engi
 import { BASE_MAP, addedMax, addedText, bwMax, knownMax, suggest } from '../engine/progress'
 import { distNum, distUnitOf, fmtPaceU, loadFrom, loadIn, loadLabel, loadNum, loadUnitOf, type DistUnit, type LoadUnit } from '../engine/units'
 import {
-  DIP_SLOT_MIN, FIVEK_ANCHOR, RUN_ANSWERS, RUN_ANSWER_LABEL, bwAnswer, bwPreview, bwUndo, fiveKAnswer, fiveKPaces, firstSession,
+  DIP_SLOT_MIN, FIVEK_ANCHOR, RUN_ANSWERS, RUN_ANSWER_LABEL, VOL_ANSWERS, volAnswer, volLabel, type VolAnswer, bwAnswer, bwPreview, bwUndo, fiveKAnswer, fiveKPaces, firstSession,
   guideCount, guideFlow, guidePatch, liftAnswer, liftPreview, runAnswer, type BwAns, type BwStep, type GuideStep, type LiftStep,
 } from '../engine/guide'
 import type { Log, MaxEntry, PlannedSession, Profile, RunAnswer, RunPlan } from '../engine/types'
@@ -75,7 +75,8 @@ function undo(p: Profile, st: GuideStep): Partial<Profile> {
     return { maxes: keep(p.maxes), maxSkip: keep(p.maxSkip) as Profile['maxSkip'], guided: undefined }
   }
   if (st.k === 'bw') return { ...bwUndo(p, st.exId), guided: undefined }
-  if (st.k === 'run') return { run: undefined, runBase: undefined, fiveK: null, fiveKSkip: undefined, guided: undefined }
+  if (st.k === 'run') return { run: undefined, runBase: undefined, fiveK: null, fiveKSkip: undefined, runWeek: undefined, guided: undefined }
+  if (st.k === 'vol') return { runWeek: undefined, guided: undefined }
   return { fiveK: null, fiveKSkip: undefined, guided: undefined }
 }
 
@@ -127,7 +128,7 @@ export default function Guide({ onDone, onExit, next = 'today' }: { onDone: () =
     setDir(1)
     if (cur == null) { setTrail([...trail, st]); return }
     let rest = trail.slice(cur + 1)
-    if (st.k === 'run' && a.run !== '30+') rest = rest.filter((x) => x.k !== '5k') // no 5 km question any more
+    if (st.k === 'run' && a.run !== '30+') rest = rest.filter((x) => x.k !== '5k' && x.k !== 'vol') // no volume or 5 km question any more
     const next = [...trail.slice(0, cur + 1), ...rest]
     setTrail(next)
     setCur(cur + 1 < next.length ? cur + 1 : null)
@@ -156,6 +157,7 @@ export default function Guide({ onDone, onExit, next = 'today' }: { onDone: () =
     return <BwScreen key={key} {...frame} p={base} logs={s.logs} step={step} prev={prev} onDraft={keep} onAnswer={(a) => answer(step, (b) => bwAnswer(b, step.exId, a))} />
   }
   if (step.k === 'run') return <RunScreen key={key} {...frame} prev={cur != null ? p.run ?? null : null} onAnswer={(a) => answer(step, () => runAnswer(a))} />
+  if (step.k === 'vol') return <VolScreen key={key} {...frame} mi={distUnitOf(p) === 'mi'} prev={cur != null && p.runWeek !== undefined ? p.runWeek as VolAnswer : undefined} onAnswer={(a) => answer(step, () => volAnswer(a))} />
   const prev = draft && 'sec' in draft ? draft.sec : cur != null ? p.fiveK : null
   return <FiveKScreen key={key} {...frame} du={distUnitOf(p)} prev={prev} onDraft={keep} onAnswer={(sec) => answer(step, () => fiveKAnswer(sec))} />
 }
@@ -255,6 +257,34 @@ function RunScreen({ prev, onAnswer, ...frame }: FrameProps & { prev: RunAnswer 
           <button key={a} className={`answer-card gd-in ${on === a ? 'on' : ''}`} style={I(2 + i)} aria-pressed={on === a} onClick={() => pick(a)}>
             <span className="ico"><Icon n={RUN_ICON[a]} s={22} /></span>
             <span className="t">{RUN_ANSWER_LABEL[a]}</span>
+            <span className="tick"><Icon n="check" s={14} /></span>
+          </button>
+        ))}
+      </div>
+    </Frame>
+  )
+}
+
+/** "How much do you run a week?": her starting point. The plan's running starts from it and grows 10% a week at most
+ *  (20% under 10 km). prev undefined: not answered yet (null is "I don't know"). */
+const VOL_ICON = (a: VolAnswer): IconName => (a == null ? 'other' : a === 0 ? 'heart' : 'run')
+function VolScreen({ prev, mi, onAnswer, ...frame }: FrameProps & { prev: VolAnswer | undefined; mi: boolean; onAnswer: (a: VolAnswer) => void }) {
+  const [on, setOn] = useState<VolAnswer | undefined>(prev)
+  const picked = useRef(false)
+  const pick = (a: VolAnswer) => {
+    if (picked.current) return
+    picked.current = true
+    haptic.pick()
+    setOn(a)
+    window.setTimeout(() => onAnswer(a), 380)
+  }
+  return (
+    <Frame {...frame} photo={RUN_PHOTO} py="30%" title={<>How much do you run <em>a week</em>?</>}>
+      <div className={`answer-list gd-answers compact ${prev !== undefined && on === prev ? 'prev' : ''}`}>
+        {VOL_ANSWERS.map((a, i) => (
+          <button key={String(a)} className={`answer-card gd-in ${on === a ? 'on' : ''}`} style={I(2 + i)} aria-pressed={on === a} onClick={() => pick(a)}>
+            <span className="ico"><Icon n={VOL_ICON(a)} s={22} /></span>
+            <span className="t">{volLabel(a, mi)}</span>
             <span className="tick"><Icon n="check" s={14} /></span>
           </button>
         ))}

@@ -12,7 +12,7 @@ import { GLOSSARY } from '../src/data/glossary'
 import { comeback, fatigue, FATIGUE_THRESHOLD, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain, weeksToRace } from '../src/engine/coach'
 import { projection, inferExperience, rateLevel, loadProjection, graphLift } from '../src/engine/onboarding'
 import { iso, addDays, mondayOf, todayLocal, weekIndexOf, dateOf, parseIso, weekday, fmtDur as fmtDurT } from '../src/engine/dates'
-import { guideSteps, needsSetup, liftAnswer, runAnswer, fiveKAnswer, guidePatch, liftPreview, type GuideStep } from '../src/engine/guide'
+import { guideSteps, needsSetup, liftAnswer, runAnswer, fiveKAnswer, volAnswer, guidePatch, liftPreview, type GuideStep } from '../src/engine/guide'
 import { targetDate, targetChoices, targetEffect, makeTarget, anchorOf, countdown, pendingRace, SAME } from '../src/engine/target'
 import { targetFocus, enduranceRun } from '../src/engine/plan'
 import type { Profile, Log, StrengthLog, RunLog, RaceKind, Signup, TargetKind } from '../src/engine/types'
@@ -22,7 +22,8 @@ import { SOURCE_ASK, sourceSave } from '../src/engine/onboarding'
 import { programChange as pgChange, draftFor as pgDraft, currentProgram as pgCurrent } from '../src/engine/programs'
 import { altSuggest, rankAlternatives, swapPlanned, notInGymPatch, undoNotInGymPatch } from '../src/engine/swap'
 import { firstChoices, firstMove, firstPending, firstRoll, signupIso } from '../src/engine/plan'
-import { hyroxOf, stationsWeek, HYROX_PACE } from '../src/engine/plan'
+import { hyroxOf, stationsWeek, HYROX_PACE, qualityKind as qualityKindT, runRate as runRateT } from '../src/engine/plan'
+import { qGoal as qGoalT, thrK as thrKT } from '../src/engine/quality'
 import { adapt as adaptSession } from '../src/engine/adapt'
 import { byId as exById, SETUP_EQUIPMENT as SETUP_EQ, available as exAvailable } from '../src/data/exercises'
 import { putDraft, dropDraft, draftOf, draftSets, removeLog, reopenStrength, reopenRun, strengthLogOf, startWord, startNext, DRAFT_DAYS, type StrengthDraft } from '../src/engine/draft'
@@ -393,7 +394,9 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   ok('guide: "I don’t know" skips the whole family', ['deadlift', 'rdl', 'db-rdl'].every((id) => q.maxSkip?.[id]), q.maxSkip)
   ok('guide: after 2 lift answers only the running question is left', sig(guideSteps(q, [])) === 'run', sig(guideSteps(q, [])))
   q = { ...q, ...runAnswer('30+') }
-  ok('guide: 30 min or more asks the 5 km time next', sig(guideSteps(q, [])) === '5k' && q.runBase === true)
+  ok('guide: 30 min or more asks the weekly volume, then the 5 km time', sig(guideSteps(q, [])) === 'vol,5k' && q.runBase === true, sig(guideSteps(q, [])))
+  q = { ...q, ...guidePatch(q, [], volAnswer(15)) }
+  ok('guide: the weekly volume is saved in km, the 5 km time is next', q.runWeek === 15 && sig(guideSteps(q, [])) === '5k' && !q.guided)
   const last = guidePatch(q, [], fiveKAnswer(null))
   q = { ...q, ...last }
   ok('guide: the last answer marks the guide done, no screen left', !!last.guided && q.fiveKSkip === true && !needsSetup(q, []), last)
@@ -519,10 +522,10 @@ import { bwMax, bwStart } from '../src/engine/progress'
   const h0 = { ...h, ...bwAnswer(h, 'pull-up', 0) }
   const neg = allEx(h0).find((e) => e.exId === 'negative-pull-up')
   ok('v1.8 pull-ups 0, home: slow negatives, 3 per set', easierPull(h) === 'negative-pull-up' && !!neg && suggest(h0, [], neg!, 0).reps === 3 && !allEx(h0).some((e) => e.exId === 'pull-up'), neg)
-  ok('v1.8 guide count: the 5 km step counts from the start for a hybrid, and leaves when the run answer drops it (U9)', (() => {
+  ok('v1.8 guide count: the weekly volume and 5 km steps count from the start for a hybrid, and leave when the run answer drops them (U9)', (() => {
     const h0: Profile = { ...base, signup: { v: 3, at: iso(today), coach: 'self', source: null, experienceFrom: 'default', weeklyMin: 200 }, maxes: {}, run: undefined, fiveK: null, baselines: {}, guided: undefined }
     const a = guideCount(h0, []), b = guideCount({ ...h0, run: '30+' }, []), c = guideCount({ ...h0, run: '10-30' }, [])
-    return a.total === b.total && a.left === a.total && c.total === a.total - 1 && b.left === a.left - 1
+    return a.total === b.total && a.left === a.total && c.total === a.total - 2 && b.left === a.left - 1
   })())
   ok('v1.8 Back: bwUndo takes the answer and its swaps out', Object.keys({ ...p0, ...bwUndo(p0, 'pull-up') }.swaps ?? {}).length === 0 && bwMax({ ...p0, ...bwUndo(p0, 'pull-up') }, 'pull-up') === null)
 
@@ -834,8 +837,8 @@ import { shapeOf as shapeOfP } from '../src/engine/retarget'
   ok('build: 3 sessions on 4 days leaves a free day, never two sessions in a day', wk.filter((x) => x.day != null).length === 3 && new Set(wk.map((x) => x.day)).size === 3)
 
   // Recovery budget: the heaviest week the coach builds on that many days
-  ok('budget: 4 hybrid days = 10 (Lower, Upper, Lower B, Upper B of strength only is 10, the hybrid split fits it)', budgetP(B) === 10 && costP(sessionsFor(B)) <= 10, [budgetP(B), costP(sessionsFor(B))])
-  ok('budget: swapping the easy run for Lower body B in a 4-day hybrid week goes over', costP(['lower', 'upper', 'lower_b', 'intervals']) > budgetP(B))
+  ok('budget: 4 hybrid days = 11 (running first: 2 full bodies, a quality run and the long run, Dec 16, 2026)', budgetP(B) === 11 && costP(sessionsFor(B)) <= 11, [budgetP(B), costP(sessionsFor(B))])
+  ok('budget: 3 leg sessions and intervals in a 4-day hybrid week goes over', costP(['lower', 'lower_b', 'full_a', 'intervals']) > budgetP(B))
   ok('budget: a strength-only member counts lifting weeks only', budgetP({ ...B, mode: 'strength', days: [0, 2, 4] }) === costP(sessionsFor({ ...B, mode: 'strength', days: [0, 2, 4] })))
 
   // Pins
@@ -1685,8 +1688,8 @@ import { fmtPace as fPace } from '../src/engine/dates'
   const ez = runPlan(imp, 'easy', 1, []), ezk = runPlan(base, 'easy', 1, [])
   ok('plan copy: an imperial easy run reads per mile on 5 s steps, never per km', /\d+:\d[05] per mile/.test(ez.paceWhy) && !/per km|\/km/.test(ez.paceWhy) && ez.paceWhy.includes('your 5K pace is 8:05 per mile'), ez.paceWhy)
   ok('plan copy: metric easy run unchanged in km', /per km/.test(ezk.paceWhy) && !/mile/.test(ezk.paceWhy) && ez.distanceKm === ezk.distanceKm, ezk.paceWhy)
-  const ivi = runPlan(imp, 'intervals', 2, []) // a hard week: 4 runs out of 5 stay easy
-  ok('plan copy: imperial intervals at 8:05 per mile, reps still in meters', ivi.paceWhy.startsWith('Reps at 8:05 per mile') && /× \d+ m$/.test(ivi.summary) && ivi.steps.filter((x) => x.kind === 'run').every((x) => x.distanceM && x.distanceM >= 400), [ivi.paceWhy, ivi.summary])
+  const ivi = runPlan({ ...imp, block4: 0, race: { kind: '5k', date: iso(dateOf(start, 30, 5)) } }, 'intervals', 2, []) // 5K goal, build week 3: 1 km reps at 5K pace
+  ok('plan copy: imperial intervals at 8:05 per mile, reps still in meters or km', ivi.paceWhy.startsWith('Reps at 8:05 per mile') && /× \d+ k?m$/.test(ivi.summary) && ivi.steps.filter((x) => x.kind === 'run').every((x) => x.distanceM && x.distanceM >= 400), [ivi.paceWhy, ivi.summary])
   ok('plan copy: no 5K time reads "No 5K time yet" in both units', runPlan({ ...imp, fiveK: null }, 'easy', 1, []).paceWhy.startsWith('No 5K time yet'))
   // Metrics: race pace, z2 pace and a custom distance in her unit
   const z2 = { id: 'z2', kind: 'z2pace' as const, label: 'Zone 2 pace' }
@@ -1889,11 +1892,14 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   const mig = (startW: number) => migrateBlocks({ profile: { ...base, block4: undefined, startDate: iso(addDays(mondayOf(today), -7 * startW)) } } as AppState).profile!.block4
   ok('4-week migration: week 0 -> 0, week 3 -> 5, week 5 -> 5, week 8 -> 10', [0, 3, 5, 8].map(mig).join() === '0,5,5,10', [0, 3, 5, 8].map(mig))
   ok('4-week migration: a profile with block4 keeps it', migrateBlocks({ profile: { ...base, block4: 7 } } as AppState).profile!.block4 === 7)
-  // 4 runs out of 5 easy: intervals only on block weeks 2 and 4 (the deload keeps short, relaxed reps)
+  // A quality run every week (Dec 16, 2026); a beginner runs easy with strides in her first block
   const iv = Array.from({ length: 8 }, (_, w) => weekPlan(nw, w, undefined, []).find((x) => x.id === 'intervals')!.run!.type)
-  ok('4-week: intervals on weeks 2 and 4 of each block, easy run with strides on 1 and 3', iv.join() === 'easy,intervals,easy,intervals,easy,intervals,easy,intervals', iv)
-  const wk0 = weekPlan(nw, 0, undefined, []).find((x) => x.id === 'intervals')!
-  ok('4-week: a converted week reads "Easy run" with 4 strides and a reason', wk0.title === 'Easy run' && wk0.run!.steps.filter((x) => x.label.startsWith('Stride')).length === 4 && wk0.notes!.some((n) => n.k === 'mix' && n.text.includes('4 runs out of 5')), wk0)
+  ok('quality: a quality run every week, the deload keeps short relaxed reps', iv.every((t) => t === 'intervals'), iv)
+  const nb: Profile = { ...nw, experience: 'beginner', days: [0, 2, 4, 5] }
+  const ivb = Array.from({ length: 8 }, (_, w) => weekPlan(nb, w, undefined, []).find((x) => x.id === 'intervals')?.run?.type ?? '-')
+  ok('quality: a beginner runs easy in block 1, quality runs from block 2', ivb.slice(0, 4).every((t) => t === 'easy') && ivb.slice(4).every((t) => t === 'intervals'), ivb)
+  const wk0 = weekPlan(nb, 0, undefined, []).find((x) => x.id === 'intervals')!
+  ok('quality: a converted week reads "Easy run" with 4 strides and a reason', wk0.title === 'Easy run' && wk0.run!.steps.filter((x) => x.label.startsWith('Stride')).length === 4 && wk0.notes!.some((n) => n.k === 'mix' && n.text.includes('first block')), wk0)
   // 48 h between heavy legs and a hard run: 3 days in a row leave no room, so the intervals run easy, 30 min at most
   const tight = weekPlan({ ...nw, days: [0, 1, 2] }, 1, undefined, [])
   const tiv = tight.find((x) => x.id === 'intervals')!
@@ -1917,7 +1923,7 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   const ivOf = (p: Profile, w: number) => weekPlan(p, w, undefined, []).find((x) => x.id === 'intervals')!
   const kinds = Array.from({ length: 14 }, (_, w) => { const x = ivOf(hx, w).run!; return x.stations ? 'S' : x.type === 'intervals' ? 'I' : 'e' }).join('')
   // weeks 5 and 9 are the hard build weeks within 8 weeks of the race; deloads (3, 7), taper (11), race week (12) keep their own runs
-  ok('HYROX: stations replace intervals on the hard weeks of the last 8 before the race only', kinds === 'eIeIeSeIeSeIIe', kinds)
+  ok('HYROX: stations replace the quality run in the last 8 weeks, except the 4 x 4 weeks (Dec 16, 2026)', kinds === 'IIIISSIIISSIIe', kinds)
   ok('HYROX: a 5K or a plain hybrid plan never gets stations', !hyroxOf({ ...hx, race: { kind: '10k', date: hx.race!.date } }) && !hyroxOf({ ...base, block4: 0 }) && !stationsWeek({ ...base, block4: 0 }, 5))
   ok('HYROX: a strength-only member with a HYROX date gets none', !hyroxOf({ ...hx, mode: 'strength' }))
   const nd: Profile = { ...base, block4: 0, race: undefined, plannedRace: 'hyrox' }
@@ -1941,6 +1947,53 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   ok('HYROX, first block: 4 rounds', runPlan({ ...hx, race: { kind: 'hyrox', date: iso(dateOf(start, 6, 5)) } }, 'intervals', 1, []).steps.filter((x) => x.kind === 'run').length === 4)
   const tired = adaptSession(hx, s5, 'tired', [])
   ok('HYROX, tired check-in: becomes an easy run, the note names the stations', tired.run!.type === 'easy' && tired.adjustNote!.startsWith('Run + stations swapped'), tired.adjustNote)
+}
+
+
+// ============ Running coaching v2 (founder request, Dec 16, 2026): quality runs by goal, 80/20 in time, starting point ============
+{
+  const q0: Profile = { ...base, block4: 0, days: [0, 1, 2, 3, 4], priority: 'balanced', startDate: iso(mondayOf(today)) }
+  const race = (kind: RaceKind) => ({ kind, date: iso(dateOf(q0.startDate, 30, 5)) })
+  const names = (p: Profile, n = 8) => Array.from({ length: n }, (_, w) => qualityKindT(p, w))
+  ok('quality: 5K rotation, sub-threshold, 4 x 4, 1 km reps, then threshold, hills, 4 x 4 (deload weeks aside)', names({ ...q0, race: race('5k') }, 7).filter((_, i) => i !== 3).join() === 'sub,vo2,k5,thr,hills,vo2', names({ ...q0, race: race('5k') }, 7))
+  const mar = names({ ...q0, priority: 'run', race: race('marathon') }, 8).filter((_, i) => i % 4 !== 3)
+  ok('quality: marathon rotation has no VO2max intervals', !mar.includes('vo2') && mar.includes('steady') && mar.includes('sub10'), mar)
+  ok('quality: no race trains general fitness: 4 x 4, threshold, hills', names(q0, 3).join() === 'vo2,thr,hills', names(q0, 3))
+  ok('quality: the taper week runs the race-specific session', qualityKindT({ ...q0, race: { kind: '10k', date: iso(dateOf(q0.startDate, 9, 5)) } }, 8) === 'k10')
+  ok('quality: ATHX and DEKA train on the HYROX rotation, strength meets on general', qGoalT({ ...q0, race: race('athx') }) === 'hyrox' && qGoalT({ ...q0, race: race('powerlifting') }) === 'general')
+  // 80/20 in time: quality work 20% of the week's run time at most, on 2-run weeks too
+  const hardShare = (p: Profile, w: number) => {
+    const runs = weekPlan(p, w, undefined, []).filter((x) => x.kind === 'run' && x.run)
+    const tot = runs.reduce((a, x) => a + x.run!.totalMin, 0)
+    const q = runs.find((x) => x.id === 'intervals' && x.run!.type === 'intervals')
+    const hard = q ? q.run!.steps.filter((x) => x.kind === 'run').reduce((a, x) => a + (x.durationSec ?? ((x.distanceM ?? 0) / 1000) * (x.pace ?? 330)), 0) / 60 : 0
+    return hard / tot
+  }
+  const sf6: Profile = { ...q0, priority: 'strength', days: [0, 1, 2, 3, 4, 5] }
+  const shares = Array.from({ length: 8 }, (_, w) => hardShare(sf6, w))
+  ok('80/20: strength first on 6 days (2 runs), quality work 21% of run time at most every week', shares.every((x) => x <= 0.21), shares.map((x) => Math.round(x * 100)))
+  const iv0 = runPlan(sf6, 'intervals', 0, [])
+  ok('80/20: a capped session says so, with fewer reps', iv0.summary === '3 × 4 min' && !!iv0.notes?.some((n) => n.text.includes('20% of your run time')), [iv0.summary, iv0.notes])
+  ok('quality: a quality run is named in the week ("4 × 4 min intervals")', weekPlan(sf6, 0, undefined, []).find((x) => x.id === 'intervals')!.title === '4 × 4 min intervals')
+  ok('quality: running first on 4 days runs a quality run and the long run', sessionsFor({ ...q0, priority: 'run', days: [0, 2, 4, 5] }).join() === 'full_a,full_b,intervals,long' && sessionsFor({ ...q0, priority: 'run', days: [0, 2, 4, 5], experience: 'beginner' }).includes('easy'))
+  ok('quality: threshold pace follows the 5K time (1.07 at 20 min, 1.04 at 35 min)', thrKT(1200) === 1.07 && thrKT(2100) === 1.04 && thrKT(null) === 1.06)
+  // Starting point: the guide's weekly km
+  const low: Profile = { ...q0, runWeek: 7 }
+  ok('start: under 10 km a week, +20% a week; from 10 km, +10%', runRateT(low, 40) === 1.2 && runRateT(low, 80) === 1.1)
+  ok('start: under 10 km, the first block runs easy with strides', weekPlan(low, 0, undefined, []).find((x) => x.id === 'intervals')!.run!.type === 'easy' && weekPlan(low, 4, undefined, []).find((x) => x.id === 'intervals')!.run!.type === 'intervals')
+  const lowRuns = (w: number) => weekPlan(low, w, undefined, []).filter((x) => x.kind === 'run').reduce((a, x) => a + x.durationMin, 0)
+  const capNote = weekPlan(low, 0, undefined, []).flatMap((x) => x.notes ?? []).find((n) => n.k === 'cap')
+  ok('start: 7 km a week caps week 1 below the coach table, with the reason', lowRuns(0) < weekPlan(q0, 0, undefined, []).filter((x) => x.kind === 'run').reduce((a, x) => a + x.durationMin, 0) && !!capNote?.text.includes('you run about'), [lowRuns(0), capNote?.text])
+  ok('start: the cap grows each week from her starting point', lowRuns(2) > lowRuns(0), [lowRuns(0), lowRuns(1), lowRuns(2)])
+  const big: Profile = { ...q0, runWeek: 35 }
+  ok('start: 35 km a week scales easy and long runs up, 1.5 times the table at most', baseMins(big, 'long', 0) > baseMins(q0, 'long', 0) && baseMins(big, 'long', 0) <= baseMins(q0, 'long', 0) * 1.5 + 5 && baseMins(big, 'easy', 0) > baseMins(q0, 'easy', 0), [baseMins(q0, 'long', 0), baseMins(big, 'long', 0)])
+  ok('start: "I don\'t know" keeps the coach table', baseMins({ ...q0, runWeek: null }, 'long', 0) === baseMins(q0, 'long', 0))
+  // Single-run spike guard (Frandsen 2025)
+  const wk = 2, mon2 = iso(dateOf(q0.startDate, wk, 0))
+  const last30: RunLog = { type: 'run', key: '1:easy', week: 1, sessionId: 'easy', date: iso(addDays(parseIso(mon2), -5)), durationSec: 30 * 60, distanceKm: 5, rpe: 4 }
+  const lg = runPlan(q0, 'long', wk, [last30])
+  ok('spike: a long run stays within 10% of the longest run of the last 30 days (30 min: 33 min)', lg.totalMin === 33 && !!lg.notes?.some((n) => n.text.includes('longest run of the last 30 days')), [lg.totalMin, lg.notes])
+  ok('spike: with no recent run, the plan keeps its minutes', runPlan(q0, 'long', wk, []).totalMin === baseMins(q0, 'long', wk))
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

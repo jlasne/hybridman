@@ -25,7 +25,7 @@ import './fuelz.css'
 const fmtD = (d: string) => new Date(`${d}T12:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const FOCUS: [Priority, string, string][] = [
   ['strength', 'Strength', 'Your lifts first for 8 to 12 weeks. 2 easy runs a week keep your engine.'],
-  ['balanced', 'Both', 'Both progress. Hard runs stay 48 h from leg day, 4 runs out of 5 easy.'],
+  ['balanced', 'Both', 'Both progress. Hard runs stay 48 h from leg day, 80% of run time easy.'],
   ['run', 'Running', 'Your runs first. 2 lifts a week keep your strength: same weights, fewer sets.'],
 ]
 
@@ -234,7 +234,7 @@ function Chart({ g, fv, fd }: { g: GoalView; fv: Fmt; fd: Fmt }) {
 
 // ---------------------------------------------------------------- Running and strength
 const CH: [Priority, string, string][] = [
-  ['balanced', 'Space them out', 'Recommended. Hard runs 48 h from leg day, 4 runs out of 5 easy.'],
+  ['balanced', 'Space them out', 'Recommended. Hard runs 48 h from leg day, 80% of run time easy.'],
   ['run', 'Focus on running', 'Your runs first. Your lift is held: same weights, fewer sets.'],
   ['strength', 'Focus on strength', 'Your lifts first for 8 to 12 weeks. 2 easy runs a week keep your engine.'],
 ]
@@ -414,7 +414,7 @@ function EditGoals({ metrics, views, fv, onSave, onMore, onDone }: { metrics: Tr
 const PG_GUIDE: [string, string, string, string, string][] = [
   ['max', '🏋️', 'Your max, without testing it', 'Every hard set gives an estimated max: the load (with your body weight on pull-ups and dips) and the reps. Your best of the last 3 weeks is your max today.', 'Epley 1985; Helms 2016'],
   ['run', '🏃', 'Your race times, without racing', 'Your race results count first. Between races, each run of half the distance or more gives an estimate, scaled to the race distance.', 'Riegel 1981; Daniels, Running Formula'],
-  ['easy', '🫁', 'Easy runs', 'Easy means you can talk in full sentences. Keep 4 runs out of 5 easy: in the studies, runners with more medium-pace runs gained less. Faster at the same heart rate means a bigger engine.', 'Seiler 2006; Esteve-Lanao 2007; Stöggl and Sperlich 2014'],
+  ['easy', '🫁', 'Easy runs', 'Easy means you can talk in full sentences. Keep 80% of your run time easy: in the studies, runners with more medium-pace runs gained less. Faster at the same heart rate means a bigger engine.', 'Seiler 2006; Esteve-Lanao 2007; Stöggl and Sperlich 2014'],
   ['fat', '🔋', 'Fatigue', 'Lifting sessions at effort 9.5 or more, easy runs that felt hard, intervals at max effort, tired or sore mornings. One alone is noise. 3 in 10 days bring your easy week forward, on their own.', 'Foster 2001; Saw 2016'],
   ['int', '⚖️', 'Running and strength', 'Running does not cost you muscle or max strength in 43 studies. Power suffers most. The cost grows with running volume and with hard runs close to leg day. So: 48 h between hard legs and hard runs, 4 runs out of 5 easy, 1 priority per block.', 'Schumann 2022; Wilson 2012; Robineau 2016'],
   ['goal', '🏁', 'Your goals', 'Each goal starts 8% above your lift max, or 5% under your race time. Tap Edit to change it, reorder your goals or add others. The date is where your pace of the last 6 weeks lands.', 'Coaching practice'],
