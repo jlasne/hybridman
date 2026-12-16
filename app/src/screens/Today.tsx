@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
 import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
 import { awayOn, isOff } from '../engine/away'
-import { blockWeek, deloadWeek, EXTRA_ASK_AGAIN, EXTRA_NO_MAX, extraRunOffer, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, META, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
+import { blockWeek, deloadWeek, EXTRA_ASK_AGAIN, EXTRA_NO_MAX, extraRunOffer, extraRunsPatch, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, META, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
 import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import { countdown, makeTarget, pendingRace } from '../engine/target'
 import { blockStory, type BlockStory } from '../engine/blockStory'
@@ -150,7 +150,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   const runsNow = offer ? offer.n + 2 : 3
   const nth = offer?.n === 2 ? '5th' : '4th'
   const lastAsk = (p.extraNo?.n ?? 0) + 1 >= EXTRA_NO_MAX
-  const addRun = () => { if (!offer) return; haptic.win(); track('extra_run_answered', { answer: 'yes', run: offer.n === 2 ? 'fifth' : 'fourth' }); d({ t: 'patch', p: { extraRuns: { n: offer.n, from: w + 1 } } }); setNoteOpen(null) }
+  const addRun = () => { if (!offer) return; haptic.win(); track('extra_run_answered', { answer: 'yes', run: offer.n === 2 ? 'fifth' : 'fourth' }); d({ t: 'patch', p: extraRunsPatch(p, offer.n, w) }); setNoteOpen(null) }
   const keepRuns = () => { if (!offer) return; haptic.tap(); track('extra_run_answered', { answer: 'no', run: offer.n === 2 ? 'fifth' : 'fourth' }); d({ t: 'patch', p: { extraNo: { w, n: (p.extraNo?.n ?? 0) + 1 } } }); setNoteOpen(null) }
   // One message at a time, most important first
   const prompt = unitsLine ? 'units' : ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : offer ? 'extra' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
@@ -375,7 +375,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
             <h3 className="display d-m">A {nth} run to keep <em>growing</em></h3>
             <p className="lead">Your {runsNow} runs are at their longest. From here, more running comes safely from one more run, not longer ones.</p>
             <p className="lead">From next week{offer.day != null ? `, ${DAY_LONG[offer.day]}` : ''}: 30 min easy{offer.after ? `, after your ${META[offer.after].title.toLowerCase()}` : ''}. It grows with you from there.</p>
-            <p className="lead">Without it, your running stops growing. {lastAsk ? 'The coach will not ask again.' : `The coach asks again in ${EXTRA_ASK_AGAIN} weeks.`}</p>
+            <p className="lead">Without it, your running stops growing. {lastAsk ? 'You can add it later in Profile.' : `The coach asks again in ${EXTRA_ASK_AGAIN} weeks, or add it in Profile.`}</p>
             <button className="btn lime" onClick={addRun}>Add the run</button>
             <button className="btn ghost" onClick={keepRuns}>Keep {runsNow} runs</button>
           </div>

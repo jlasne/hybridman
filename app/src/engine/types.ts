@@ -24,7 +24,7 @@ export interface Profile {
   // Founder, Dec 16, 2026: her runs at their longest, the coach asks before adding a run. extraRuns: the runs she said yes
   // to (easy_b, then easy_c), from plan week `from`. extraNo: her last no (plan week w) and how many: asked again 6 weeks
   // later, never after 2 no's.
-  extraRuns?: { n: 1 | 2; from: number }
+  extraRuns?: { n: 1 | 2; from: number; from2?: number } // from: the 4th run's first week, from2: the 5th's
   extraNo?: { w: number; n: number }
   race?: Race | null // optional target race
   runBase?: boolean // false = cannot run 30 min non-stop yet: run-walk until graduation

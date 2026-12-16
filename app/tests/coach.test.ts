@@ -894,6 +894,20 @@ import { shapeOf as shapeOfP } from '../src/engine/retarget'
       const no2: Profile = { ...lp, extraNo: { w: fo.w, n: 2 } }
       ok('extra run: never asked after 2 no\'s', [6, 8, 10].every((k) => PL.extraRunOffer(no2, fo.w + k, L30.filter((l) => l.week < fo.w + k)) === null))
     }
+    // Step 3 (founder, Dec 16, 2026): longer runs for big runners, runs a week set by hand
+    const runLogs = (min: number) => [1, 2, 3, 4].map((k) => ({ type: 'run' as const, key: `b${k}`, week: 20 - k, sessionId: 'easy' as const, date: '2026-01-01', durationSec: min * 60, distanceKm: 10, rpe: 3 }))
+    ok('big runner: 300 min a week or more over 4 weeks', PL.bigRunner(runLogs(300), 20) && !PL.bigRunner(runLogs(290), 20))
+    ok('big runner: easy runs grow to 90 min, the long run to 120', PL.growTop(lp, false, true) === 90 && PL.growTop(lp, true, true) === 120 && PL.growTop(lp, false) === 75 && PL.growTop(lp, true) === 90)
+    ok('big runner: a marathon keeps its 150-min long run', PL.growTop({ ...lp, race: { kind: 'marathon', date: '2027-06-01' } }, true, true) === 150)
+    const p1 = PL.extraRunsPatch(lp, 1, 10)
+    ok('runs a week: a 4th run starts next week', p1.extraRuns?.n === 1 && p1.extraRuns.from === 11 && p1.extraNo === undefined)
+    const p2 = PL.extraRunsPatch({ ...lp, ...p1 }, 2, 14)
+    ok('runs a week: a 5th run starts next week, the 4th keeps its first week', p2.extraRuns?.n === 2 && p2.extraRuns.from === 11 && p2.extraRuns.from2 === 15)
+    ok('runs a week: back to the coach plan clears both', PL.extraRunsPatch({ ...lp, ...p2 }, 0, 20).extraRuns === undefined)
+    ok('runs a week: choosing them clears the coach\'s no\'s', PL.extraRunsPatch({ ...lp, extraNo: { w: 3, n: 2 } }, 1, 10).extraNo === undefined)
+    ok('runs a week: 3 coach runs on 6 running-first days', PL.baseRunCount(lp) === 3 && PL.baseRunCount({ ...lp, ...p2 }) === 3)
+    const ph = PL.phaseSessions({ ...lp, ...p2 }, 14)
+    ok('runs a week: the 5th run is not in the week before its first week', ph.includes('easy_b') && !ph.includes('easy_c') && PL.phaseSessions({ ...lp, ...p2 }, 15).includes('easy_c'))
     ok('extra run: never offered to strength first or a beginner', firstOffer({ ...lp, priority: 'strength' }, follow({ ...lp, priority: 'strength' }, 20), 20) === null && firstOffer({ ...lp, experience: 'beginner' }, follow({ ...lp, experience: 'beginner' }, 20), 20) === null)
     const sfL = follow({ ...lp, priority: 'strength' }, 16)
     ok('load: strength first keeps its short easy runs (no growth)', (wk({ ...lp, priority: 'strength' }, 16, sfL).find((s) => s.id === 'easy')?.run?.totalMin ?? 0) <= 35)

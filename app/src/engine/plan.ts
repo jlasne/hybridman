@@ -240,7 +240,7 @@ export function maintPhase(p: Profile, w: number): boolean {
 /** Week w's sessions: her split, with 1 full body only in the maintenance phase (the other lifting sessions leave). */
 export function phaseSessions(p: Profile, w: number): SessionId[] {
   // Her added runs join from the week after her yes
-  const ids = sessionsFor(p).filter((id) => !isExtra(id) || (p.extraRuns != null && w >= p.extraRuns.from))
+  const ids = sessionsFor(p).filter((id) => !isExtra(id) || (p.extraRuns != null && w >= (id === 'easy_c' ? p.extraRuns.from2 ?? p.extraRuns.from : p.extraRuns.from)))
   if (!maintPhase(p, w)) return ids
   const keep = ids.find((id) => META[id].focus === 'full')
   const runs = ids.filter((id) => META[id].kind === 'run')
@@ -991,7 +991,7 @@ function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deloa
   // Load growth (load.ts, weekPlan): her history leaves room, so the easy and long runs grow, invisibly. A hold, a
   // race week or a comeback keep the minutes; the run-time cap and the single-run guard below still bound them.
   if (o.grow && o.grow > 1 && !deload && !cb && !pain.length && wtr !== 0 && wtr !== 1 && wtr !== -1 && !notes.some((n) => n.k === 'hold')) {
-    mins = Math.max(mins, Math.min(growTop(p, isLong), f5(mins * o.grow)))
+    mins = Math.max(mins, Math.min(growTop(p, isLong, bigRunner(logs, w)), f5(mins * o.grow)))
   }
   if (focus) { mins = r5(mins * 1.1); notes.push({ k: 'focus', text: focusNote(p, focus, 'this run is 10% longer.') }) }
   if (wtr === 1) { mins = r5(mins * 0.7); notes.push({ k: 'taper', text: 'Race next week: run time cut by 30%, effort unchanged. You keep your fitness and arrive fresh.' }) }
@@ -1266,9 +1266,19 @@ function runCap(p: Profile, w: number, ids: SessionId[], logs: Log[]): { cap: nu
 /** Load growth bounds: the most an easy run grows to (min), the long run with no race or a short race (a race's own long
  *  run cap when longer: 105 half, 150 marathon), and the largest step over the table in a week. Volume grows through more
  *  runs before ever-longer ones. LOAD_CUT_MIN: the most the load cap shortens the easy runs (40% at most). */
-export const GROW_MAX = { easy: 75, long: 90, k: 2.5 }
-/** The most a run grows to: 75 min easy; the long run 90, or its race's long-run cap when longer. */
-export const growTop = (p: Profile, isLong: boolean) => (isLong ? Math.max(GROW_MAX.long, p.race && RACE_LONG_CAP[p.race.kind] !== Infinity ? RACE_LONG_CAP[p.race.kind] : 0) : GROW_MAX.easy)
+export const GROW_MAX = { easy: 75, long: 90, k: 3 }
+/** Founder, Dec 16, 2026 (step 3): a member who already runs 300 min a week or more on average over her last 4 weeks
+ *  (about 60 km) earns longer runs: 90 min easy, 120 min long. With 5 runs that is about 440 min, 80 to 100 km. The
+ *  single-run guard (10% over her longest run of 30 days) still sets the pace of each step. A reasoned threshold. */
+export const GROW_BIG = { min: 300, easy: 90, long: 120 }
+export function bigRunner(logs: Log[], w: number): boolean {
+  const wk = [1, 2, 3, 4].map((k) => logs.filter((l) => l.type === 'run' && l.week === w - k).reduce((a, l) => a + l.durationSec / 60, 0))
+  return wk.reduce((a, x) => a + x, 0) / 4 >= GROW_BIG.min
+}
+/** The most a run grows to: 75 min easy, the long run 90 (90 and 120 for a big runner), or its race's long-run cap when longer. */
+export const growTop = (p: Profile, isLong: boolean, big = false) => (isLong
+  ? Math.max(big ? GROW_BIG.long : GROW_MAX.long, p.race && RACE_LONG_CAP[p.race.kind] !== Infinity ? RACE_LONG_CAP[p.race.kind] : 0)
+  : big ? GROW_BIG.easy : GROW_MAX.easy)
 const LOAD_CUT_MIN = 0.6
 
 export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, logs: Log[]): PlannedSession[] {
@@ -1361,7 +1371,8 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
       const fixed = runs.filter((x) => x.r.type === 'intervals').reduce((a, x) => a + x.r.totalMin, 0)
       // One growth factor for every easy and long run, each stopping at its top: the factor is solved so the room in
       // load and in run time is used by the runs that can still grow (a long run at its top leaves its share to the others)
-      const easyRuns = runs.filter((x) => x.r.type !== 'intervals').map((x) => ({ m: x.r.totalMin, top: Math.max(x.r.totalMin, growTop(p, x.r.type === 'long')), e: eff(x.r.type) }))
+      const big = bigRunner(logs, w)
+      const easyRuns = runs.filter((x) => x.r.type !== 'intervals').map((x) => ({ m: x.r.totalMin, top: Math.max(x.r.totalMin, growTop(p, x.r.type === 'long', big)), e: eff(x.r.type) }))
       const at = (g: number) => easyRuns.reduce((a, x) => ({ min: a.min + Math.min(x.top, x.m * g), load: a.load + x.e * Math.min(x.top, x.m * g) }), { min: 0, load: 0 })
       const fits = (g: number) => { const t = at(g); return t.load <= easyLoad + room && t.min <= cap.cap - doneMin - fixed }
       let lo = 1, hi = GROW_MAX.k
@@ -1680,10 +1691,11 @@ export function extraRunOffer(p0: Profile, w: number, logs: Log[]): { n: 1 | 2; 
   const did = (k: number) => logs.filter((l) => l.type === 'run' && l.week === k).length >= runIds.length
   if (!did(w - 1) || !did(w - 2)) return null
   const wk = weekPlan(p, w, undefined, logs).filter((s) => s.kind === 'run' && s.run)
-  const top = growTop(p, true)
+  const big = bigRunner(logs, w)
+  const top = growTop(p, true, big)
   const long = wk.find((s) => s.id === 'long')
   const easy = wk.filter((s) => s.run!.type === 'easy' && s.id !== 'long')
-  const full = long ? long.run!.totalMin >= top - 5 : easy.length > 0 && easy.every((s) => s.run!.totalMin >= GROW_MAX.easy - 5)
+  const full = long ? long.run!.totalMin >= top - 5 : easy.length > 0 && easy.every((s) => s.run!.totalMin >= growTop(p, false, big) - 5)
   if (!full || !easy.every((s) => s.run!.totalMin >= (cur ? 45 : 50))) return null
   const n = (cur + 1) as 1 | 2
   const q: Profile = { ...p0, extraRuns: { n, from: w + 1 } }
@@ -1692,3 +1704,16 @@ export function extraRunOffer(p0: Profile, w: number, logs: Log[]): { n: 1 | 2; 
   const after = day == null ? null : (Object.keys(a) as SessionId[]).find((x) => x !== id && a[x] === day && META[x].kind === 'strength') ?? null
   return { n, day, after }
 }
+
+/** Her runs a week, set by hand in Profile (founder, Dec 16, 2026, step 3): extra 0, 1 or 2 added runs. An added run starts
+ *  the week after w, at 30 min easy; a run she keeps keeps its first week. Choosing her runs answers the coach's question,
+ *  so its no's are cleared. */
+export function extraRunsPatch(p: Profile, extra: 0 | 1 | 2, w: number): Pick<Profile, 'extraRuns' | 'extraNo'> {
+  if (extra === 0) return { extraRuns: undefined, extraNo: undefined }
+  const cur = p.extraRuns
+  const from = cur ? cur.from : w + 1
+  const from2 = extra === 2 ? (cur?.n === 2 ? cur.from2 ?? cur.from : w + 1) : undefined
+  return { extraRuns: { n: extra, from, ...(from2 != null ? { from2 } : {}) }, extraNo: undefined }
+}
+/** Her coach-built runs a week, before any added run. */
+export const baseRunCount = (p: Profile) => sessionsFor({ ...p, extraRuns: undefined }).filter((id) => META[id].kind === 'run').length

@@ -9,7 +9,7 @@ import { undoNotInGymPatch } from '../engine/swap'
 import { DAY_SHORT, dateOf, fmtClock, fmtDay } from '../engine/dates'
 import type { AppState, BodyStats, Experience, Profile as P, Units } from '../engine/types'
 import { RACE_LABEL, raceLabelOf, TARGET_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
-import { planFor, rampNow, sessionsFor } from '../engine/plan'
+import { baseRunCount, customSessions, extraRunsPatch, planFor, rampNow, sessionsFor } from '../engine/plan'
 import { ageAt, iso, todayLocal, yearsAgo } from '../engine/dates'
 import { buildDemo, currentWeek, devMode, useStore } from '../store'
 import { HrSetupForm, ZoneTable } from '../ui/HrZones'
@@ -191,6 +191,22 @@ export default function Profile() {
                 </div>
               </div>
               {p.runBase === false && <span className="pf-line">{walkStage(p, s.logs) == null ? 'Run-walk complete: you now run continuously.' : `Run-walk stage ${walkStage(p, s.logs)! + 1} of ${WALK_STAGES.length}.`}</span>}
+              {/* Founder, Dec 16, 2026 (step 3): her runs a week. The coach offers a 4th and 5th run on Today; here she
+                  sets them herself. Running first and balanced, on a coach-built plan */}
+              {(p.priority ?? 'balanced') !== 'strength' && !customSessions(p) && (() => {
+                const base = baseRunCount(p), extra = p.extraRuns?.n ?? 0
+                return (
+                  <>
+                    <div className="row between mt-8">
+                      <span className="pf-lbl">Runs a week</span>
+                      <div className="seg" style={{ width: 170 }}>
+                        {([0, 1, 2] as const).map((k) => <button key={k} className={extra === k ? 'on' : ''} aria-pressed={extra === k} onClick={() => { if (k === extra) return; track('extra_run_answered', { answer: k > extra ? 'yes' : 'no', run: (k || extra) === 2 ? 'fifth' : 'fourth' }); patch(extraRunsPatch(p, k, currentWeek(p))) }}>{base + k}</button>)}
+                      </div>
+                    </div>
+                    {extra > 0 && <span className="pf-line">{extra === 1 ? 'Your added run starts at 30 min easy, then grows' : 'Your added runs start at 30 min easy, then grow'} with your training.</span>}
+                  </>
+                )
+              })()}
               <div className="row between mt-8">
                 <span className="pf-lbl">Recent 5K time</span>
                 {p.fiveK != null
