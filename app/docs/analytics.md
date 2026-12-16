@@ -76,6 +76,7 @@ the one opened last is on top, so closing a layer sends the screen under it agai
 | `program_library`, `program_detail` | Programs: the library, one program |
 | `food`, `weight`, `performance` | Dashboard and Today layers |
 | `workout`, `run_session`, `session_summary` | A session, its summary |
+| `share` | The share studio, from the session summary |
 | `sheet_checkin`, `sheet_max_ask` | Before a session: how do you feel, a missing max |
 | `sheet_plan_rules`, `sheet_glossary`, `sheet_start_over`, `sheet_demo`, `sheet_hr_setup`, `sheet_restore`, `sheet_health`, `sheet_delete_body`, `sheet_coach`, `sheet_goal` | Profile sheets |
 | `sheet_weigh_day`, `sheet_weigh_check`, `sheet_weigh_tune` | Weight sheets |
@@ -107,6 +108,7 @@ Every value is one of the listed words. Nothing else is accepted.
 | `support_opened` | `from`: `today`, `paywall` or `locked` | The Support button |
 | `backup_exported` | `from`: `profile`, `today` or `paywall` | A backup file was saved |
 | `offer_claimed` | `partner`: `liquid_energy`, `equip`, `wolaco`, or `other` for a brand added later | A claim button on the Partners tab. No code, no link |
+| `session_shared` | `frame`: `session` or `best` | The Share button in the share studio. No number, no photo |
 | `app_opened` | none | The app opens, and each return from the background (native only) |
 
 Every event also carries 2 properties, registered once at load (`SUPER` in `engine/analytics.ts`): `platform` (`ios`,

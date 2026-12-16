@@ -12,7 +12,7 @@ export const SCREENS = [
   'today', 'program', 'dashboard', 'fuel', 'offers', 'profile', 'exercise',
   'session_preview', 'program_library', 'program_detail', 'food', 'weight', 'performance',
   // A session
-  'workout', 'run_session', 'session_summary',
+  'workout', 'run_session', 'session_summary', 'share',
   // Sheets (ui/kit.tsx Sheet name)
   'sheet_checkin', 'sheet_max_ask',
   'sheet_plan_rules', 'sheet_glossary', 'sheet_start_over', 'sheet_demo', 'sheet_hr_setup', 'sheet_restore',
@@ -62,6 +62,8 @@ export const EVENTS: Record<string, Record<string, Values>> = {
   backup_exported: { from: FROM },
   /** A claim button on the Partners tab: which brand, by its id (any brand added later reads "other"). No code, no link. */
   offer_claimed: { partner: PARTNERS },
+  /** The share button in the share studio sent an image to the system. Which frame only; no number, no photo. */
+  session_shared: { frame: ['session', 'best'] },
 }
 export type EventName = keyof typeof EVENTS
 /** PostHog's own screen event (posthog-js has no screen() on the web: a $screen capture is what the native SDKs send). */

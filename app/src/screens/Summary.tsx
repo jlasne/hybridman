@@ -3,7 +3,8 @@ import { Icon, Qty, haptic, Gloss, type IconName } from '../ui/kit'
 import { useCountUp } from '../ui/fx'
 import { byId } from '../data/exercises'
 import { suggest, tagLabel } from '../engine/progress'
-import { blockLen, blockWeek, deloadWeek, planFor, sessionsFor, weekPlan } from '../engine/plan'
+import { blockLen, blockWeek, deloadWeek, planFor, program, sessionsFor, weekPlan } from '../engine/plan'
+import { ShareStudio, type ShareFrame, type ShareStat } from '../ui/ShareStudio'
 import { ZONES } from '../engine/coach'
 import { dateOf, fmtClock, fmtDay, lc } from '../engine/dates'
 import type { BodyZone, Log, PlannedSession } from '../engine/types'
@@ -12,6 +13,10 @@ import { better, defaultMetrics, fmtDelta, fmtValue, series } from '../engine/me
 import './summary.css'
 import { distIn, distNum, distUnitOf, loadNum, loadUnitOf, paceLabel, paceNum } from '../engine/units'
 import { useScreen } from '../analytics'
+
+/** "126.6 kg" -> 126.6 and kg: the number big, the unit small on the share image. */
+const stat = (s: string, l: string): ShareStat => { const i = s.lastIndexOf(' '); return i > 0 ? { v: s.slice(0, i), u: s.slice(i + 1).replace(/^\//, '/'), l } : { v: s, l } }
+const lastWord = (s: string) => s.trim().split(' ').pop()
 
 const GYM = '/media/gym.jpg'
 const RUN = '/media/run.jpg'
@@ -51,6 +56,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
   const lu = loadUnitOf(p)
   const du = distUnitOf(p)
   const [pain, setPain] = useState<BodyZone[]>(log.pain ?? [])
+  const [sharing, setSharing] = useState(false)
   const cur = { ...log, ...(pain.length ? { pain } : { pain: undefined }) } as Log
   const logs = [...s.logs.filter((l) => l.key !== log.key), cur]
   const togglePain = (z: BodyZone | null) => {
@@ -93,6 +99,23 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
   const eyebrow = blockDone ? `Block complete · ${bl} of ${bl} weeks`
     : weekDone ? `Week complete · ${planned} of ${planned}`
     : null // founder 2026-12-12: "1 of 4 this week" said nothing here; only a finished week or block is worth a line
+
+  // Share (founder Dec 16, 2026): the session frame, and a "New best" frame when a lift max went up today
+  const context = [fmtDay(log.date), program(p, session.week, logs).name]
+  const top = gains[0] ?? shown[0]
+  const frames: ShareFrame[] = [{
+    k: 'session', chip: 'Session', eyebrow: eyebrow ?? 'Session done', title: session.title, accent: lastWord(session.title), context,
+    stats: log.type === 'run'
+      ? [stat(`${distIn(log.distanceKm, du).toFixed(1)} ${du}`, 'Distance'),
+        ...(log.distanceKm > 0 ? [stat(`${paceNum(log.durationSec / log.distanceKm, du)} ${paceLabel(du)}`, 'Average\npace')] : []),
+        log.avgHr ? stat(`${log.avgHr} bpm`, 'Average\nheart rate') : stat(`${log.rpe} /10`, 'Effort')]
+      : [...(top ? [stat(fmtValue(top.m, top.value, lu, du), top.m.kind === 'z2pace' ? 'Easy\npace' : `${top.m.label}\nestimated max`)] : []),
+        ...(gains[0] ? [stat(fmtDelta(gains[0].m, gains[0].delta!, lu, du), 'Since last\nsession')] : []),
+        { v: `${doneThisWeek}/${planned}`, l: 'Sessions\nthis week' }],
+  }]
+  const best = gains.find((g) => g.m.kind === 'lift')
+  if (best) frames.push({ k: 'best', chip: 'New best', eyebrow: 'New best', title: best.m.label, accent: lastWord(best.m.label), context: [fmtDay(log.date)],
+    stats: [stat(fmtValue(best.m, best.value, lu, du), 'Estimated\nmax'), stat(fmtDelta(best.m, best.delta!, lu, du), 'Since last\ntime')] })
 
   return (
     <div className="player sm-screen ph-no-capture">
@@ -201,7 +224,11 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
           </div>
         </div>
       </div>
-      <div className="player-foot"><button className="btn lime" onClick={() => { haptic.hit(); onClose() }}>Done</button></div>
+      <div className="player-foot sm-foot">
+        <button className="btn sm-share" onClick={() => { haptic.tap(); setSharing(true) }} aria-label="Share"><Icon n="share" s={20} /></button>
+        <button className="btn lime" onClick={() => { haptic.hit(); onClose() }}>Done</button>
+      </div>
+      {sharing && <ShareStudio frames={frames} photo={heroOf(log, session)} onClose={() => setSharing(false)} />}
     </div>
   )
 }
