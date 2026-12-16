@@ -416,7 +416,7 @@ const PG_GUIDE: [string, string, string, string, string][] = [
   ['run', '🏃', 'Your race times, without racing', 'Your race results count first. Between races, each run of half the distance or more gives an estimate, scaled to the race distance.', 'Riegel 1981; Daniels, Running Formula'],
   ['easy', '🫁', 'Easy runs', 'Easy means you can talk in full sentences. Keep 80% of your run time easy: in the studies, runners with more medium-pace runs gained less. Faster at the same heart rate means a bigger engine.', 'Seiler 2006; Esteve-Lanao 2007; Stöggl and Sperlich 2014'],
   ['fat', '🔋', 'Fatigue', 'Lifting sessions at effort 9.5 or more, easy runs that felt hard, intervals at max effort, tired or sore mornings. One alone is noise. 3 in 10 days bring your easy week forward, on their own.', 'Foster 2001; Saw 2016'],
-  ['int', '⚖️', 'Running and strength', 'Running does not cost you muscle or max strength in 43 studies. Power suffers most. The cost grows with running volume and with hard runs close to leg day. So: 48 h between hard legs and hard runs, 4 runs out of 5 easy, 1 priority per block.', 'Schumann 2022; Wilson 2012; Robineau 2016'],
+  ['int', '⚖️', 'Running and strength', 'Running does not cost you muscle or max strength in 43 studies. Power suffers most. The cost grows with running volume and with hard runs close to leg day. So: 48 h between hard legs and hard runs, 80% of run time easy, 1 priority per block.', 'Schumann 2022; Wilson 2012; Robineau 2016'],
   ['goal', '🏁', 'Your goals', 'Each goal starts 8% above your lift max, or 5% under your race time. Tap Edit to change it, reorder your goals or add others. The date is where your pace of the last 6 weeks lands.', 'Coaching practice'],
 ]
 function Guide() {

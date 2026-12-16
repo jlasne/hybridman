@@ -89,6 +89,9 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [raceKm, setRaceKm] = useState<number | null>(null) // a running race off the 4 distances ("Other")
   const [trail, setTrail] = useState(false)
   const [noDate, setNoDate] = useState(false) // "No date yet": Profile.plannedRace
+  // Strength first with a race the plan trains for (founder, Dec 16, 2026): keep strength first (light race prep) or
+  // let the race lead (balanced plan, lifting in maintenance during the race block)
+  const [raceLead, setRaceLead] = useState(false)
   const [tKind, setTKind] = useState<TargetKind | null>(null)
   const [tWeeks, setTWeeks] = useState<TargetWeeks | null>(null)
   const [sex, setSex] = useState<BodyStats['sex'] | null>(null)
@@ -133,10 +136,10 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     race: kind && !noDate && raceDate ? { kind, date: raceDate, ...(raceKm && famOf(kind) === 'run' ? { km: raceKm } : {}), ...(trail && famOf(kind) === 'run' ? { trail: true as const } : {}) } : null,
     ...(kind && noDate ? { plannedRace: kind } : {}),
     ...(raceKind === 'none' && tKind && tWeeks ? { target: makeTarget(startDate, tKind, tWeeks, today) } : {}),
-    ...(hybrid ? { priority: PRIORITY[goal as Exclude<Goal, 'only'>] } : {}),
+    ...(hybrid ? { priority: goal === 'sfirst' && raceLead && kind && RACE_TRAINS[kind] ? 'balanced' as const : PRIORITY[goal as Exclude<Goal, 'only'>] } : {}),
     ...(body ? { body } : {}),
     units,
-  }), [units, name, hybrid, days, inferred.experience, setup, startDate, today, kind, noDate, raceDate, raceKind, tKind, tWeeks, raceKm, trail, goal, body?.sex, body?.age, body?.birth, body?.heightCm, body?.weightKg, body?.goalKg]) // eslint-disable-line react-hooks/exhaustive-deps
+  }), [units, name, hybrid, days, inferred.experience, setup, startDate, today, kind, noDate, raceDate, raceKind, tKind, tWeeks, raceKm, trail, goal, raceLead, body?.sex, body?.age, body?.birth, body?.heightCm, body?.weightKg, body?.goalKg]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const questions: Scr[] = ['goal', 'race', ...(noRace ? [] : ['racedate' as Scr]), 'coach', 'setup', 'days', 'graph', // no target question: the goal already says it (founder test, Dec 16, 2026)
     'sex', 'age', 'height', 'weight',
@@ -274,7 +277,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
         setRaceKind((kk) => one ?? (kk && kk !== 'none' && famOf(kk) === f ? kk : null)) // hybrid races and running: the chip picks the kind
       })} />; break
     case 'racedate': body_ = <RaceDateStep {...common} goal={goal!} fam={raceFam!} kind={raceKind} date={raceDate} today={today} startDate={startDate} picked={picked}
-      km={raceKm} trail={trail} onTrail={(t) => { haptic.pick(); setTrail(t) }}
+      km={raceKm} trail={trail} onTrail={(t) => { haptic.pick(); setTrail(t) }} lead={raceLead} onLead={(v) => { haptic.pick(); setRaceLead(v) }}
       onKm={(km) => { if (locked()) return; haptic.pick(); setRaceKm(km); if (km) setRaceKind(runKindOf(km)); setNoDate(false) }}
       onKind={(x) => { if (locked()) return; haptic.pick(); setRaceKind(x); setRaceKm(null); setNoDate(false) }}
       onDate={(v) => { setRaceDate(v); setNoDate(false) }}
@@ -659,9 +662,9 @@ function RaceStep({ leaving, dir, goal, fam, picked, onFam }: Common & {
 }
 
 /** The competition's own screen: its photo, which race (the chips), the date, then the plan's answer under it. */
-function RaceDateStep({ leaving, dir, goal, fam, kind, date, today, startDate, picked, km, trail, onTrail, onKm, onKind, onDate, onNoDate, onChange, onNext }: Common & {
+function RaceDateStep({ leaving, dir, goal, fam, kind, date, today, startDate, picked, km, trail, onTrail, lead, onLead, onKm, onKind, onDate, onNoDate, onChange, onNext }: Common & {
   goal: Goal; fam: RaceFam; kind: RaceKind | 'none' | null; date: string; today: Date; startDate: string; picked: string | null
-  km: number | null; trail: boolean; onTrail: (t: boolean) => void; onKm: (km: number | null) => void
+  km: number | null; trail: boolean; onTrail: (t: boolean) => void; lead: boolean; onLead: (v: boolean) => void; onKm: (km: number | null) => void
   onKind: (k: RaceKind) => void; onDate: (s: string) => void; onNoDate: () => void; onChange: () => void; onNext: () => void
 }) {
   const F = RACE_FAMS.find((x) => x.f === fam) ?? RACE_FAMS[0]
@@ -724,7 +727,18 @@ function RaceDateStep({ leaving, dir, goal, fam, kind, date, today, startDate, p
         {okDate && <p className="obx-note"><b>{dAway === 1 ? 'Tomorrow.' : `${dAway} days away.`}</b>{taper ? (N <= 2 ? ' Your plan starts with the 2 lighter weeks.' : ` From ${fmtDay(dateOf(startDate, N - 2, 0))}, 2 lighter weeks.`) : ' Your training stays the same.'}</p>}
         <DateWheel value={date} min={min} max={max} anchor={iso(addDays(today, 84))} rows={3} onChange={onDate} />
       </section>
-      <button className={`obx-textlink in ${picked === 'nodate' ? 'on' : ''}`} style={I(4)} onClick={() => (k ? onNoDate() : blocked())}>No date yet</button>
+      {/* Strength first: the member picks what leads until race day (founder, Dec 16, 2026) */}
+      {goal === 'sfirst' && taper && (
+        <section className="obx-rd-sec in" style={I(4)}>
+          <span className="lbl">Until race day</span>
+          <div className="obx-seg obx-rd-lead" role="group" aria-label="What leads until race day">
+            <button className={lead ? '' : 'on'} aria-pressed={!lead} onClick={() => onLead(false)}>Strength first</button>
+            <button className={lead ? 'on' : ''} aria-pressed={lead} onClick={() => onLead(true)}>Race first</button>
+          </div>
+          <p className="obx-note">{lead ? 'Runs build up. Lifting eases off 8 weeks out.' : 'Easy run grows. Legs lighter 4 weeks out.'}</p>
+        </section>
+      )}
+      <button className={`obx-textlink in ${picked === 'nodate' ? 'on' : ''}`} style={I(5)} onClick={() => (k ? onNoDate() : blocked())}>No date yet</button>
     </Frame>
   )
 }

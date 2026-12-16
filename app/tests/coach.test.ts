@@ -837,8 +837,25 @@ import { shapeOf as shapeOfP } from '../src/engine/retarget'
   ok('build: 3 sessions on 4 days leaves a free day, never two sessions in a day', wk.filter((x) => x.day != null).length === 3 && new Set(wk.map((x) => x.day)).size === 3)
 
   // Recovery budget: the heaviest week the coach builds on that many days
-  ok('budget: 4 hybrid days = 11 (running first: 2 full bodies, a quality run and the long run, Dec 16, 2026)', budgetP(B) === 11 && costP(sessionsFor(B)) <= 11, [budgetP(B), costP(sessionsFor(B))])
-  ok('budget: 3 leg sessions and intervals in a 4-day hybrid week goes over', costP(['lower', 'lower_b', 'full_a', 'intervals']) > budgetP(B))
+  ok('budget: 4 balanced days = 10, her own priority only (founder, Dec 16, 2026)', budgetP(B) === 10 && costP(sessionsFor(B)) <= 10, [budgetP(B), costP(sessionsFor(B))])
+  ok('budget: 4 running-first days = 11 (2 full bodies, a quality run and the long run)', budgetP({ ...B, priority: 'run' }) === 11 && costP(sessionsFor({ ...B, priority: 'run' })) === 11)
+  ok('budget: 4 strength-first days = 10', budgetP({ ...B, priority: 'strength' }) === 10)
+  ok('budget: swapping the easy run for Lower body B in a 4-day balanced week goes over', costP(['lower', 'upper', 'lower_b', 'intervals']) > budgetP(B))
+  ok('budget: 3 leg sessions and intervals in a 4-day running-first week goes over', costP(['lower', 'lower_b', 'full_a', 'intervals']) > budgetP({ ...B, priority: 'run' }))
+
+  // Strength first with a race (founder, Dec 16, 2026): strength leads, the easy run grows, legs 1 set lighter 4 to 2 weeks out
+  {
+    const sf: Profile = { ...B, priority: 'strength', experience: 'intermediate', days: [0, 2, 4, 5], race: { kind: 'half', date: dIso(W + 6, 6) } }
+    const noRace: Profile = { ...sf, race: null }
+    const sets = (q: Profile, w: number, id: 'lower' | 'upper') => plannedExercises(q, id, w).map((e) => e.sets)
+    const legW = W + 3 // 3 weeks out: leg prep (a deload week keeps its own cut)
+    const isDl = deloadWeek(sf, legW)
+    ok('strength first + race: the easy run passes its 35-min cap in the race build', baseMins(sf, 'easy', W + 2) > 35 && baseMins(noRace, 'easy', W + 2) <= 35, [baseMins(sf, 'easy', W + 2), baseMins(noRace, 'easy', W + 2)])
+    ok('strength first + race: squat, hinge and lunge 1 set lighter 3 weeks out, core and upper body unchanged', isDl || (sets(sf, legW, 'lower').join() === sets(noRace, legW, 'lower').map((x, i) => (i < 3 ? x - 1 : x)).join() && sets(sf, legW, 'upper').join() === sets(noRace, legW, 'upper').join()), [sets(sf, legW, 'lower'), sets(noRace, legW, 'lower')])
+    ok('strength first + race: 6 weeks out, legs keep every set', deloadWeek(sf, W) || sets(sf, W, 'lower').join() === sets(noRace, W, 'lower').join())
+    ok('strength first + race: the plan stays strength first (same sessions)', sessionsFor(sf).join() === sessionsFor(noRace).join())
+    ok('balanced + race: no leg prep cut (maintenance already applies)', plannedExercises({ ...sf, priority: 'balanced' }, 'full_a', legW).every((e) => e.sets >= 2))
+  }
   ok('budget: a strength-only member counts lifting weeks only', budgetP({ ...B, mode: 'strength', days: [0, 2, 4] }) === costP(sessionsFor({ ...B, mode: 'strength', days: [0, 2, 4] })))
 
   // Pins

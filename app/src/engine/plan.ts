@@ -97,6 +97,16 @@ export const blockKind = (p: Profile, w: number): 'volume' | 'strength' => (p.ex
 
 const priorityOf = (p: Profile): Priority => (p.mode === 'hybrid' ? p.priority ?? 'balanced' : 'strength')
 
+/** Strength first with a race it trains for (founder, Dec 16, 2026): strength stays first, the endurance run grows for the
+ *  race like in the balanced plan, and the 3 weeks before the taper (4 to 2 weeks out) leg moves drop 1 set (2 at least),
+ *  so the legs arrive fresher for the race. Upper body is unchanged. A deload week keeps its own cut. */
+export const LEG_PREP = { from: 4, to: 2 }
+export function legPrep(p: Profile, w: number): boolean {
+  if (p.mode !== 'hybrid' || priorityOf(p) !== 'strength' || deloadWeek(p, w)) return false
+  const wtr = weeksToRace(p, w)
+  return wtr != null && wtr >= LEG_PREP.to && wtr <= LEG_PREP.from
+}
+
 /** Lifting in maintenance: running leads (priority or race block). About a third less volume keeps strength. */
 export function maintenance(p: Profile, w: number): boolean {
   if (p.mode !== 'hybrid') return false
@@ -266,11 +276,12 @@ export const SESSION_COST: Record<SessionId, number> = { lower: 3, lower_b: 3, f
 export const weekCost = (ids: SessionId[]) => ids.reduce((a, id) => a + SESSION_COST[id], 0)
 
 /** The recovery budget on n training days: the heaviest week the coach itself builds on n days at her level, across
- *  strength only and, for a hybrid member, the 3 hybrid priorities. A week she builds may add or change sessions up to it, never past it. */
+ *  strength only and, for a hybrid member, her own priority (founder, Dec 16, 2026: running first on 4 days costs 11 with
+ *  its quality run; the other priorities keep 10). A week she builds may add or change sessions up to it, never past it. */
 export function recoveryBudget(p: Profile, n = p.days.length): number {
   const days = [0, 1, 2, 3, 4, 5, 6].slice(0, Math.min(6, Math.max(1, n)))
   const q = (x: Partial<Profile>): Profile => ({ ...p, ...x, days, custom: undefined })
-  const opts = [q({ mode: 'strength' }), ...(p.mode === 'hybrid' ? (['strength', 'balanced', 'run'] as Priority[]).map((pr) => q({ mode: 'hybrid', priority: pr })) : [])]
+  const opts = [q({ mode: 'strength' }), ...(p.mode === 'hybrid' ? [q({ mode: 'hybrid', priority: priorityOf(p) })] : [])]
   return Math.max(...opts.map((x) => weekCost(sessionsFor(x))))
 }
 
@@ -461,7 +472,7 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
     }
     used.add(ex.id)
     const range: [number, number] = ex.loadType === 'weight' ? weightRange(p, w, s) : OWN_RANGE[ex.id] ?? [8, 15]
-    const sets = setsFor(p, w, !!s.main, cb?.week === 0)
+    const sets = setsFor(p, w, !!s.main, cb?.week === 0) - (legPrep(p, w) && LOWER.includes(s.pattern) && !cb ? 1 : 0)
     const rest = s.main ? (heavy ? 180 : 150) : ex.compound ? 120 : 60
     return {
       slot, exId: ex.id, sets, repMin: range[0], repMax: range[1], rest, main: !!s.main, deload,
@@ -657,12 +668,14 @@ export function baseMins(p: Profile, id: 'easy' | 'long', w: number): number {
   const k = volK(p)
   if (k > 1) m = Math.min(isLong ? 120 : 60, r5(m * k))
   const pr = priorityOf(p)
-  if (pr === 'strength') m = isLong ? Math.min(60, r5(m * 0.85)) : Math.min(35, m - 5)
-  if (pr === 'run') m += isLong ? 10 : 5
   const wtr = weeksToRace(p, w)
   // The race build lands on the endurance run: the long run, or the easy run in a plan without one (balanced on 3 or 4
-  // days), so a race always grows the running (founder check, Dec 16, 2026)
-  if ((isLong || id === enduranceRun(p)) && p.race && wtr != null && wtr >= 2 && wtr <= 10 && pr !== 'strength') {
+  // days, strength first), so a race always grows the running (founder check, Dec 16, 2026). Strength first: that run
+  // leaves its 35-min cap during the build (founder, Dec 16, 2026: "on rajoute un peu de running").
+  const build = (isLong || id === enduranceRun(p)) && !!p.race && wtr != null && wtr >= 2 && wtr <= 10
+  if (pr === 'strength' && !build) m = isLong ? Math.min(60, r5(m * 0.85)) : Math.min(35, m - 5)
+  if (pr === 'run') m += isLong ? 10 : 5
+  if (build && p.race && wtr != null) {
     const ramp = Math.min(1, (11 - wtr) / 6) // the endurance run grows as the race gets closer
     m = Math.min(RACE_LONG_CAP[p.race.kind], m + Math.round((RACE_LONG_BONUS[p.race.kind] * ramp) / 5) * 5) // 5 km: no bonus; r5's 10-min floor would add 10
   }
@@ -1428,6 +1441,11 @@ export function program(p0: Profile, w: number, logs: Log[] = []): Program {
     const long = er && !walk ? runMin(er) : 0
     return { name, line: `Race in ${wtr} weeks.${long ? ` ${er === 'long' ? 'Long' : 'Easy'} run this week: ${fmtDur(long)}.` : ''} ${holds}` }
   }
+  if (race && pr === 'strength' && wtr != null && wtr >= 2 && wtr <= 10 && runs.length) {
+    const er = runs.includes('long') ? 'long' : 'easy'
+    const long = walk ? 0 : runMin(er)
+    return { name, line: `Race in ${wtr} weeks.${long ? ` ${er === 'long' ? 'Long' : 'Easy'} run this week: ${fmtDur(long)}.` : ''} ${legPrep(p, w) ? 'Leg moves 1 set lighter, so you run fresher. Upper body unchanged.' : `Main lifts: ${lifts}.`}` }
+  }
   const walkLine = walk ? 'Your runs are run-walk until you run 30 min non-stop.' : null
   if (pr === 'strength') return { name, line: `Main lifts: ${lifts}.${runs.length ? ` ${walkLine ?? 'Easy runs stay at 35 min or less, so your legs recover for heavy lifts.'}` : ''}` }
   const more = [runs.includes('easy') ? 'easy runs 5 min longer' : '', runs.includes('long') ? 'long runs 10 min longer' : ''].filter(Boolean).join(', ')
@@ -1484,7 +1502,7 @@ export function weekFocus(p0: Profile, w: number, logs: Log[]): string[] {
   if (p.mode === 'hybrid' && p.race && wtr != null) {
     const race = raceLabelOf(p.race)
     if (wtr === -1) out.push('Week after your race: 40% less running, all easy, no intervals. Normal training returns next week.')
-    else if (wtr >= 2 && priorityOf(p) === 'strength') out.push(`${race} in ${wtr} weeks. Your plan stays strength first until the 2-week taper.`)
+    else if (wtr >= 2 && priorityOf(p) === 'strength') out.push(`${race} in ${wtr} weeks. Strength stays first. ${wtr <= 10 ? 'Your easy run grows for the race' : 'Your easy run starts growing 10 weeks out'}, and leg moves drop 1 set from 4 weeks out.`)
     else if (wtr > 8) out.push(`${race} in ${wtr} weeks. The race block starts in ${wtr - 8} week${wtr - 8 > 1 ? 's' : ''}.`)
   }
   if (cb) out.push(`Comeback week ${cb.week + 1} of ${cb.weeks}: ${cb.gap} days off, so loads and run time restart lower and climb back fast.`)
