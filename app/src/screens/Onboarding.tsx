@@ -35,7 +35,7 @@ type Scr = 'welcome' | 'goal' | 'coach' | 'setup' | 'days' | 'race' | 'racedate'
 type Goal = 'only' | 'sfirst' | 'balanced' | 'rfirst' | 'race'
 type GoalDir = 'lose' | 'gain' | 'keep'
 /** Every question in flow order: the progress bar counts a step that may still be asked (see `total`). */
-const ORDER: Scr[] = ['goal', 'race', 'racedate', 'coach', 'setup', 'days', 'target', 'graph', 'sex', 'age', 'height', 'weight', 'goaldir', 'goalkg', 'health', 'checkin', 'source', 'name']
+const ORDER: Scr[] = ['goal', 'race', 'racedate', 'coach', 'setup', 'days', 'graph', 'sex', 'age', 'height', 'weight', 'goaldir', 'goalkg', 'health', 'checkin', 'source', 'name']
 /** The most a gain goal can add: 20 kg (44 lb). */
 const GAIN_MAX_KG = 20
 
@@ -112,7 +112,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [remind, setRemind] = useState(native) // coach messages on by default (founder): permission asked at the end
 
   const hybrid = goal != null && goal !== 'only'
-  // The target is asked only with no competition ("No competition for now"); before the answer it counts in the progress
+  // The race date screen is asked only for a competition; before the answer it counts in the progress
   const noRace = raceFam == null || raceFam === 'none'
   // Under 18: no goal weight, no check-in (docs/nutrition.md R1). Before the age answer they count. The health screen is for
   // everyone (founder decision): a teen's protein target comes after it.
@@ -145,7 +145,8 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     return fuelTarget(s0, today)?.target.needs.includes('check-in') ?? false
   }, [adult, draft, health, today])
 
-  const questions: Scr[] = ['goal', 'race', ...(noRace ? [] : ['racedate' as Scr]), 'coach', 'setup', 'days', ...(noRace ? ['target' as Scr] : []), 'graph', 'sex', 'age', 'height', 'weight',
+  const questions: Scr[] = ['goal', 'race', ...(noRace ? [] : ['racedate' as Scr]), 'coach', 'setup', 'days', 'graph', // no target question: the goal already says it (founder test, Dec 16, 2026)
+    'sex', 'age', 'height', 'weight',
     ...(adult ? ['goaldir', ...(goalDir !== 'keep' ? ['goalkg'] : [])] as Scr[] : []), 'health', ...(asksCheckIn ? ['checkin' as Scr] : []), 'source']
   const flow: Scr[] = ['welcome', ...questions, 'build', 'reveal']
   const qi = questions.indexOf(scr)
@@ -157,6 +158,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const total = questions.length
     + (!adult ? (pending('age') ? 2 : 0) : goalDir === 'keep' && pending('goaldir') ? 1 : 0)
     + (!asksCheckIn && pending(adult ? 'health' : 'age') ? 1 : 0)
+    + (noRace && pending('race') ? 1 : 0) // the race date screen, until the competition answer
   const k = qi < 0 ? (scr === 'welcome' ? 0 : 1) : (qi + 1) / total
 
   // Timeouts read the latest answers through refs: a pick changes the flow before the next step comes.
