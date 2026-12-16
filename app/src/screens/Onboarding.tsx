@@ -28,17 +28,19 @@ import { needsSetup } from '../engine/guide'
 import './onboarding.css'
 import { track, useScreen } from '../analytics'
 import { stepOf } from '../engine/analytics'
+import { DateWheel } from '../ui/DateWheel'
 
-type Scr = 'welcome' | 'goal' | 'coach' | 'setup' | 'days' | 'race' | 'target' | 'graph'
+type Scr = 'welcome' | 'goal' | 'coach' | 'setup' | 'days' | 'race' | 'racedate' | 'target' | 'graph'
   | 'sex' | 'age' | 'height' | 'weight' | 'goaldir' | 'goalkg' | 'health' | 'checkin' | 'source' | 'name' | 'build' | 'reveal'
 type Goal = 'only' | 'sfirst' | 'balanced' | 'rfirst' | 'race'
 type GoalDir = 'lose' | 'gain' | 'keep'
 /** Every question in flow order: the progress bar counts a step that may still be asked (see `total`). */
-const ORDER: Scr[] = ['goal', 'race', 'coach', 'setup', 'days', 'target', 'graph', 'sex', 'age', 'height', 'weight', 'goaldir', 'goalkg', 'health', 'checkin', 'source', 'name']
+const ORDER: Scr[] = ['goal', 'race', 'racedate', 'coach', 'setup', 'days', 'target', 'graph', 'sex', 'age', 'height', 'weight', 'goaldir', 'goalkg', 'health', 'checkin', 'source', 'name']
 /** The most a gain goal can add: 20 kg (44 lb). */
 const GAIN_MAX_KG = 20
 
-// Hybrid racing trains like Balanced; the race question opens on hybrid races (founder Dec 16, 2026)
+// Hybrid racing trains like Balanced (founder Dec 16, 2026). The competition question always opens on its 4 tiles: the
+// member picks the family herself (founder test, Dec 16)
 const PRIORITY: Record<Exclude<Goal, 'only'>, Priority> = { sfirst: 'strength', balanced: 'balanced', rfirst: 'run', race: 'balanced' }
 const GOAL_LABEL: Record<Goal, string> = { only: 'Strength only', sfirst: 'Strength first', balanced: 'Balanced', rfirst: 'Running first', race: 'Hybrid racing' }
 /** The goal cards (founder Dec 16, 2026): an accent line, then what the plan does, from the engine's rules
@@ -81,7 +83,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const [coach, setCoach] = useState<CoachHistory | null>(null)
   const [setup, setSetup] = useState<EquipmentSetup | null>(null)
   const [days, setDays] = useState<number[]>([0, 1, 3, 5])
-  const [raceFam, setRaceFam] = useState<RaceFam | null>(null) // the open card on the competition question
+  const [raceFam, setRaceFam] = useState<RaceFam | null>(null) // the family picked on the competition question
   const [raceKind, setRaceKind] = useState<RaceKind | 'none' | null>(null)
   const [raceDate, setRaceDate] = useState('')
   const [noDate, setNoDate] = useState(false) // "No date yet": Profile.plannedRace
@@ -143,7 +145,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     return fuelTarget(s0, today)?.target.needs.includes('check-in') ?? false
   }, [adult, draft, health, today])
 
-  const questions: Scr[] = ['goal', 'race', 'coach', 'setup', 'days', ...(noRace ? ['target' as Scr] : []), 'graph', 'sex', 'age', 'height', 'weight',
+  const questions: Scr[] = ['goal', 'race', ...(noRace ? [] : ['racedate' as Scr]), 'coach', 'setup', 'days', ...(noRace ? ['target' as Scr] : []), 'graph', 'sex', 'age', 'height', 'weight',
     ...(adult ? ['goaldir', ...(goalDir !== 'keep' ? ['goalkg'] : [])] as Scr[] : []), 'health', ...(asksCheckIn ? ['checkin' as Scr] : []), 'source']
   const flow: Scr[] = ['welcome', ...questions, 'build', 'reveal']
   const qi = questions.indexOf(scr)
@@ -248,8 +250,6 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
             // strength only: hybrid and running races leave the list (a strength meet or a physique show stays)
             if (g === 'only' && raceFam && !STRENGTH_FAMS.includes(raceFam)) { setRaceFam(null); setRaceKind(null); setRaceDate(''); setNoDate(false) }
             if (tKind && !targetKinds(g === 'only' ? 'strength' : 'hybrid').includes(tKind)) { setTKind(null); setTWeeks(null) }
-            // Hybrid racing: the competition question, next, opens on hybrid races
-            if (g === 'race' && !raceFam) setRaceFam('hybrid')
           })} items={GOAL_CARDS.map((x) => ({ ...x, t: GOAL_LABEL[x.k] }))} />
         </Frame>
       )
@@ -272,18 +272,18 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       </Frame>
     ); break
     case 'days': body_ = <DaysStep {...common} draft={draft} days={days} setDays={setDays} onNext={() => { if (!locked()) { haptic.hit(); next() } }} />; break
-    case 'race': body_ = <RaceStep {...common} goal={goal!} fam={raceFam} kind={raceKind} date={raceDate} today={today} startDate={startDate} picked={picked}
+    case 'race': body_ = <RaceStep {...common} goal={goal!} fam={raceFam} picked={picked}
       onFam={(f) => choose(f, () => {
         setRaceFam(f); setNoDate(false)
         if (f === 'none') { setRaceKind('none'); setRaceDate(''); return }
         const one = RACE_FAMS.find((x) => x.f === f)!.kind
         setRaceKind((kk) => one ?? (kk && kk !== 'none' && famOf(kk) === f ? kk : null)) // hybrid races and running: the chip picks the kind
-      }, f === 'none')}
+      })} />; break
+    case 'racedate': body_ = <RaceDateStep {...common} goal={goal!} fam={raceFam!} kind={raceKind} date={raceDate} today={today} startDate={startDate} picked={picked}
       onKind={(x) => { if (locked()) return; haptic.pick(); setRaceKind(x); setNoDate(false) }}
       onDate={(v) => { setRaceDate(v); setNoDate(false) }}
       onNoDate={() => choose('nodate', () => { setNoDate(true); setRaceDate('') })}
-      onClose={() => { if (locked()) return; haptic.tap(); setRaceFam(null); setRaceKind(null); setRaceDate(''); setNoDate(false) }}
-      onNext={cta(next)} />; break
+      onChange={back} onNext={cta(next)} />; break
     case 'target': body_ = <TargetStep {...common} p={draft} kind={tKind} weeks={tWeeks} today={today} startDate={startDate}
       onKind={(x) => { if (locked()) return; haptic.pick(); setTKind(x === 'none' ? null : x); setTWeeks(x === 'none' ? null : TARGET_DEFAULT_WEEKS); setDropT(null) }} onWeeks={(w) => { haptic.pick(); setTWeeks(w) }} onNext={cta(next)} />; break
     case 'graph': body_ = <GraphStep {...common} p={draft} today={today} onNext={cta(next)} />; break
@@ -303,6 +303,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
             <Icon n="calendar" s={20} />
             <input type="date" aria-label="Birth date" value={birth} min={yearsAgo(80, iso(today))} max={yearsAgo(16, iso(today))} onChange={(e) => setBirth(e.target.value)} />
           </label>
+          <DateWheel value={birth} min={yearsAgo(80, iso(today))} max={yearsAgo(16, iso(today))} anchor={yearsAgo(30, iso(today))} onChange={setBirth} />
           <p className="obx-age" aria-live="polite">{age != null ? (age < 16 || age > 80 ? 'Hybridman is for 16 to 80.' : `${age} years`) : 'Your age updates on its own.'}</p>
         </div>
       </Frame>
@@ -617,8 +618,10 @@ function DaysStep({ leaving, dir, draft, days, setDays, onNext }: Common & { dra
 }
 
 // ---------------------------------------------------------------- Competition
-// One card per event family. A tap opens the card: its kind chips (HYROX, ATHX, DEKA, running), then the date. The event saves on
-// every plan; only RACE_TRAINS kinds shape the training (race block, taper, race week). "No date yet" saves plannedRace.
+// Two screens (founder test, Dec 16, 2026): the 4 photo tiles (a tap is the answer), then, for a competition, its own full
+// screen: the kind chips (HYROX, ATHX, DEKA, running) and the date. "No competition for now" goes straight on (the target
+// question). The event saves on every plan; only RACE_TRAINS kinds shape the training (race block, taper, race week).
+// "No date yet" saves plannedRace.
 type RaceFam = 'hybrid' | 'run' | 'powerlifting' | 'streetlifting' | 'physique' | 'none'
 /** img: Diogo's poster on the photo tiles. The 4 families of Hybridman's positioning (founder Dec 16, 2026): strength
  *  meets leave the question (a meet set before stays on the profile, Profile can still set one). */
@@ -632,67 +635,81 @@ const RACE_FAMS: { f: RaceFam; icon: IconName; t: string; s?: string; kind?: Rac
 const STRENGTH_FAMS: RaceFam[] = ['powerlifting', 'streetlifting', 'physique', 'none']
 const famOf = (k: RaceKind): RaceFam => RACE_FAMS.find((x) => x.kind === k || x.kinds?.some(([y]) => y === k))?.f ?? 'none'
 
-function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picked, onFam, onKind, onDate, onNoDate, onClose, onNext }: Common & {
-  goal: Goal; fam: RaceFam | null; kind: RaceKind | 'none' | null; date: string; today: Date; startDate: string; picked: string | null
-  onFam: (f: RaceFam) => void; onKind: (k: RaceKind) => void; onDate: (s: string) => void; onNoDate: () => void; onClose: () => void; onNext: () => void
+function RaceStep({ leaving, dir, goal, fam, picked, onFam }: Common & {
+  goal: Goal; fam: RaceFam | null; picked: string | null; onFam: (f: RaceFam) => void
 }) {
-  const min = iso(addDays(today, 1)), max = iso(addDays(today, 365))
-  const open = fam && fam !== 'none' ? fam : null
-  const k = kind && kind !== 'none' && famOf(kind) === open ? kind : null
-  const valid = !!k && !!date && date >= min && date <= max
-  const moreRef = useRef<HTMLDivElement>(null)
-  const chipsRef = useRef<HTMLDivElement>(null)
-  const dateRef = useRef<HTMLLabelElement>(null)
-  useEffect(() => { if (open) moreRef.current?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' }) }, [open])
-  const okDate = !!date && date >= min && date <= max
-  const away = okDate ? weeksAway(date, today) : 0
-  // N = the plan week of the event (week 1 = this week); the plan lightens weeks N - 1 and N for a race it trains for
-  const N = okDate ? weekIndexOf(startDate, parseIso(date)) + 1 : 0
-  const taper = !!k && goal !== 'only' && RACE_TRAINS[k]
-  const blocked = () => { haptic.warn(); nudge(!k ? chipsRef.current : dateRef.current) }
-  // An open card stands alone (its chips, date and note fit with no scroll); its header closes it back to the list
   const all = RACE_FAMS.filter((x) => goal !== 'only' || STRENGTH_FAMS.includes(x.f))
-  const list = open ? all.filter((x) => x.f === open) : all
   const tiles = all.length <= 4 // 2 columns of photo tiles (STNDR's program cards) fill the screen; more answers stay rows
   return (
-    <Frame leaving={leaving} dir={dir} title={<>Any <em>competition</em> coming up?</>}
-      foot={open ? <button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={() => (valid ? onNext() : blocked())}>Continue</button> : null}>
-      <div className={`obx-cards ${tiles ? 'tiles' : 'fill'} ${picked === 'none' || picked === 'nodate' ? 'is-picked' : ''}`}>
-        {list.map(({ f, icon, t, s, kinds, img }, n) => {
+    <Frame leaving={leaving} dir={dir} title={<>Any <em>competition</em> coming up?</>}>
+      <div className={`obx-cards ${tiles ? 'tiles' : 'fill'} ${picked ? 'is-picked' : ''}`}>
+        {all.map(({ f, icon, t, s, img }, n) => {
           const on = fam === f
           const ph = tiles && !!img
           return (
-            <div key={f} className={`obx-card in ${on ? 'on' : ''} ${on && f !== 'none' ? 'open' : ''} ${picked === f ? 'picked' : ''} ${ph ? 'ph' : ''}`}
+            <div key={f} className={`obx-card in ${on ? 'on' : ''} ${picked === f ? 'picked' : ''} ${ph ? 'ph' : ''}`}
               style={I(2 + n, ph ? { ['--img' as string]: `url(${img})` } : undefined)}>
-              <button className="hd" aria-pressed={on} aria-expanded={f === 'none' ? undefined : on} onClick={() => (on && f !== 'none' ? onClose() : onFam(f))}>
+              <button className="hd" aria-pressed={on} onClick={() => onFam(f)}>
                 <span className="ico"><Icon n={icon} s={22} /></span>
-                <span className="t">{t}{s && !on && <span className="s">{s}</span>}</span>
-                {on && f !== 'none' ? <span className="chg">Change</span> : <span className="tick"><Icon n="check" s={14} /></span>}
+                <span className="t">{t}{s && <span className="s">{s}</span>}</span>
+                <span className="tick"><Icon n="check" s={14} /></span>
               </button>
-              {on && f !== 'none' && (
-                <div ref={moreRef} className="more">
-                  {kinds && (
-                    <div ref={chipsRef} className="obx-chips">
-                      {kinds.map(([x, l]) => <button key={x} className={`obx-chip sm ${k === x ? 'on' : ''}`} aria-pressed={k === x} onClick={() => onKind(x)}>{l}</button>)}
-                    </div>
-                  )}
-                  <label ref={dateRef} className="obx-field">
-                    <span className="lbl">Date</span>
-                    <input type="date" min={min} max={max} value={date} aria-label={`${k ? RACE_LABEL[k] : t} date`} onChange={(e) => {
-                      const v = e.target.value
-                      if (v && (v < min || v > max)) { haptic.warn(); nudge(dateRef.current) }
-                      onDate(v)
-                    }} />
-                  </label>
-                  {date && !okDate && <p className="obx-note warn">Pick a date between tomorrow and {fmtDay(max)}.</p>}
-                  {okDate && <p className="obx-note"><b>{away <= 1 ? (away === 0 ? 'This week.' : '1 week away.') : `${away} weeks away.`}</b>{taper ? (N <= 2 ? ' Your plan starts with the 2 lighter weeks.' : ` From ${fmtDay(dateOf(startDate, N - 2, 0))}, 2 lighter weeks.`) : ' Your training stays the same.'}</p>}
-                  <button className="obx-textlink" onClick={() => (k ? onNoDate() : blocked())}>No date yet</button>
-                </div>
-              )}
             </div>
           )
         })}
       </div>
+    </Frame>
+  )
+}
+
+/** The competition's own screen: its photo, which race (the chips), the date, then the plan's answer under it. */
+function RaceDateStep({ leaving, dir, goal, fam, kind, date, today, startDate, picked, onKind, onDate, onNoDate, onChange, onNext }: Common & {
+  goal: Goal; fam: RaceFam; kind: RaceKind | 'none' | null; date: string; today: Date; startDate: string; picked: string | null
+  onKind: (k: RaceKind) => void; onDate: (s: string) => void; onNoDate: () => void; onChange: () => void; onNext: () => void
+}) {
+  const F = RACE_FAMS.find((x) => x.f === fam) ?? RACE_FAMS[0]
+  const min = iso(addDays(today, 1)), max = iso(addDays(today, 365))
+  const k = kind && kind !== 'none' && famOf(kind) === fam ? kind : null
+  const okDate = !!date && date >= min && date <= max
+  const valid = !!k && okDate
+  const chipsRef = useRef<HTMLDivElement>(null)
+  const dateRef = useRef<HTMLLabelElement>(null)
+  const dAway = okDate ? Math.round((parseIso(date).getTime() - parseIso(iso(today)).getTime()) / 864e5) : 0 // in days, as on Today
+  // N = the plan week of the event (week 1 = this week); the plan lightens weeks N - 1 and N for a race it trains for
+  const N = okDate ? weekIndexOf(startDate, parseIso(date)) + 1 : 0
+  const taper = !!k && goal !== 'only' && RACE_TRAINS[k]
+  const blocked = () => { haptic.warn(); nudge(!k ? chipsRef.current : dateRef.current) }
+  const word = fam === 'physique' ? 'show' : 'race'
+  return (
+    <Frame leaving={leaving} dir={dir} className="obx-rd" title={<>When is your <em>{word}</em>?</>}
+      foot={<button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={() => (valid ? onNext() : blocked())}>Continue</button>}>
+      <div className="obx-rd-hero in" style={I(1, F.img ? { ['--img' as string]: `url(${F.img})` } : undefined)}>
+        <span className="ico"><Icon n={F.icon} s={22} /></span>
+        <span className="t">{F.t}</span>
+        <button className="chg" onClick={onChange}>Change</button>
+      </div>
+      {F.kinds && (
+        <section className="obx-rd-sec in" style={I(2)}>
+          <span className="lbl">Which {word}?</span>
+          <div ref={chipsRef} className="obx-chips">
+            {F.kinds.map(([x, l]) => <button key={x} className={`obx-chip ${k === x ? 'on' : ''}`} aria-pressed={k === x} onClick={() => onKind(x)}>{l}</button>)}
+          </div>
+        </section>
+      )}
+      <section className="obx-rd-sec in" style={I(3)}>
+        <label ref={dateRef} className="obx-rd-date">
+          <span className="lbl">{word === 'show' ? 'Show day' : 'Race day'}</span>
+          <input type="date" min={min} max={max} value={date} aria-label={`${k ? RACE_LABEL[k] : F.t} date`} onChange={(e) => {
+            const v = e.target.value
+            if (v && (v < min || v > max)) { haptic.warn(); nudge(dateRef.current) }
+            onDate(v)
+          }} />
+        </label>
+        {date && !okDate && <p className="obx-note warn">Pick a date between tomorrow and {fmtDay(max)}.</p>}
+        {okDate && <p className="obx-note"><b>{dAway === 1 ? 'Tomorrow.' : `${dAway} days away.`}</b>{taper ? (N <= 2 ? ' Your plan starts with the 2 lighter weeks.' : ` From ${fmtDay(dateOf(startDate, N - 2, 0))}, 2 lighter weeks.`) : ' Your training stays the same.'}</p>}
+        <DateWheel value={date} min={min} max={max} anchor={iso(addDays(today, 84))} onChange={onDate} />
+      </section>
+      <button className={`obx-textlink in ${picked === 'nodate' ? 'on' : ''}`} style={I(4)} onClick={() => (k ? onNoDate() : blocked())}>No date yet</button>
     </Frame>
   )
 }

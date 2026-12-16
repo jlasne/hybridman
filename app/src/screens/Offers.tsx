@@ -41,7 +41,7 @@ export function Offers() {
           <button className="btn1 of-cta" onClick={() => claim(p)}>{p.cta}<Icon n="external" s={16} /></button>
         </section>
       ))}
-      <p className="of-note">Diogo's partner brands. Hybridman may earn a commission when you buy with these codes.</p>
+      <p className="of-note">Diogo's partner brands. Diogo earns a commission when you buy with these codes.</p>
       {toast && <Toast icon="check" msg={toast} onDone={() => setToast(null)} />}
     </div>
   )

@@ -32,7 +32,8 @@ export type DashCard = 'countdown' | 'fuel'
 
 const raceIcon = (k: RaceKind): IconName => (RACE_FAMILY[k] === 'hybrid' ? 'flag' : RACE_FAMILY[k] === 'run' ? 'run' : RACE_FAMILY[k] === 'physique' ? 'physique' : k === 'streetlifting' ? 'fist' : 'lift')
 /** "12 weeks", "9 days", "1 day": weeks from 14 days out, as the Dashboard counts them. */
-const away = (days: number, weeks: number) => (days >= 14 ? `${weeks} weeks` : `${days} day${days === 1 ? '' : 's'}`)
+/** The countdown in days, at every distance (founder test, Dec 16, 2026: "65 days" reads closer than "9 weeks"). */
+const away = (days: number) => `${days} day${days === 1 ? '' : 's'}`
 /** "2,650": en-US grouping, as the fuel card. */
 
 export default function Today({ onStart, onProfile, onUnits, onDashboard }: { onStart: (s: PlannedSession, resume?: boolean) => void; onProfile: () => void; onUnits?: () => void; onDashboard?: (card: DashCard) => void }) {
@@ -122,7 +123,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   const pend = pendingRace(p)
   const cdRow = cd && cd.days >= 0
     ? cd.anchor.kind === 'race'
-      ? { icon: raceIcon(cd.anchor.race), t: cd.days === 0 ? `${cd.anchor.label} today` : `${cd.anchor.label} in ${away(cd.days, cd.weeks)}`, s: fmtShort(cd.anchor.date) }
+      ? { icon: raceIcon(cd.anchor.race), t: cd.days === 0 ? `${cd.anchor.label} today` : `${cd.anchor.label} in ${away(cd.days)}`, s: fmtShort(cd.anchor.date) }
       : null // founder 2026-12-12: a target's "20 weeks left" said nothing, only a competition counts down here
     : pend ? { icon: raceIcon(pend), t: `Add your ${RACE_LABEL[pend]} date`, s: '' } : null
 

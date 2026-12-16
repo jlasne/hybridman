@@ -4,7 +4,7 @@ Diogo's partner brands and their discount codes, on the 5th tab. Added Dec 16, 2
 
 ## What the member sees
 One card per brand: name, discount ("30% OFF"), the code (tap to copy), the claim button. The claim copies the code
-and opens the partner's link in the browser. A line under the list says Hybridman may earn a commission (FTC disclosure).
+and opens the partner's link in the browser. A line under the list says Diogo earns a commission (FTC disclosure, founder Dec 16, 2026).
 
 ## Change a code or add a brand without an app update
 The app reads `https://www.hybridman.app/partners.json` each time the tab opens (4 s at most), keeps the last good copy on

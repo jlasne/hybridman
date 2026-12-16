@@ -200,6 +200,22 @@
 .obx-input::placeholder { color: var(--o-dim); font-weight: 400; }
 .obx-src + .obx-input { margin-top: 12px; }
 
+/* ---------- Competition: its own screen (founder test, Dec 16, 2026): the photo, the chips, a big date field */
+.obx-rd-hero { position: relative; flex: none; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; height: 128px; margin-top: 18px; padding: 16px; border-radius: 20px; overflow: hidden; color: #fff;
+  background: linear-gradient(180deg, rgba(12, 13, 14, .05) 30%, rgba(12, 13, 14, .85)), var(--img, none) 50% 22% / cover no-repeat, var(--o-card); box-shadow: inset 0 0 0 2px var(--ln-cyan); }
+.obx-rd-hero .ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ln-cyan); color: #000; }
+.obx-rd-hero .t { font: 700 22px/1.2 var(--text); text-shadow: 0 1px 10px rgba(12, 13, 14, .5); }
+.obx-rd-hero .chg { position: absolute; top: 12px; right: 12px; height: 36px; padding: 0 14px; border-radius: 18px; background: rgba(12, 13, 14, .6); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: var(--ln-cyan); font: 700 14px/36px var(--text); }
+.obx-rd-hero .chg::after { content: ""; position: absolute; inset: -4px; }
+.obx-rd-sec { flex: none; margin-top: 20px; }
+.obx-rd-sec .lbl { display: block; font: 700 15px/1.2 var(--text); color: var(--o-ink2); }
+.obx-rd-sec .obx-chip { background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring); }
+.obx-rd-sec .obx-chip.on { background: var(--ln-cyan); color: #000; box-shadow: none; }
+.obx-rd-date { display: flex; flex-direction: column; gap: 10px; }
+.obx-rd-date input { width: 100%; height: 56px; padding: 0 18px; border: 0; border-radius: 16px; outline: none; background: var(--o-card); box-shadow: inset 0 0 0 1px var(--o-card-ring); color: #fff; font: 600 20px/1 var(--text); color-scheme: dark; }
+.obx-rd-date input:focus { box-shadow: inset 0 0 0 1.5px var(--ln-cyan); }
+.obx-rd .obx-textlink { margin-top: 14px; }
+
 /* ---------- Competition date */
 .obx-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .obx-field .lbl { font: 700 17px/1.2 var(--text); }

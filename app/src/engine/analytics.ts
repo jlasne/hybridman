@@ -26,7 +26,7 @@ export type ScreenName = (typeof SCREENS)[number]
 /** Onboarding step ids (screens/Onboarding.tsx Scr): only the id of the screen, never its answer. The body steps (sex to
  *  check-in) are one step, 'body': which of them are asked depends on the answers (the goal weight steps only for an
  *  adult with a lose or gain goal, the check-in only when the engine plans a cut), so their ids would tell. */
-export const ONBOARDING_STEPS = ['welcome', 'goal', 'coach', 'setup', 'days', 'race', 'target', 'graph', 'body',
+export const ONBOARDING_STEPS = ['welcome', 'goal', 'coach', 'setup', 'days', 'race', 'racedate', 'target', 'graph', 'body',
   'source', 'name', 'build', 'reveal'] as const
 const BODY_STEPS = new Set(['sex', 'age', 'height', 'weight', 'goaldir', 'goalkg', 'health', 'checkin'])
 /** The step id as sent: a body step reads 'body'. */

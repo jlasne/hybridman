@@ -49,7 +49,7 @@ const ok = (name: string, cond: boolean, info: unknown = '') => { if (cond) pass
   const bad = /weight|kg|lb|body|fat|height|age|kcal|calor|protein|food|meal|check|load|rep|set|pace|distance|time|hr|heart|name|date|max|goal|label|week/i
   ok('no allowed key names a sensitive value', !keys.some((k) => bad.test(k)), keys.filter((k) => bad.test(k)))
   ok('the 3 price arms and in_app', ARMS.join() === 'control,annual_higher,monthly_higher,in_app')
-  ok('onboarding steps are ids, 13 of them', ONBOARDING_STEPS.length === 13 && ONBOARDING_STEPS.every((s) => /^[a-z]+$/.test(s)))
+  ok('onboarding steps are ids, 14 of them', ONBOARDING_STEPS.length === 14 && ONBOARDING_STEPS.every((s) => /^[a-z]+$/.test(s)))
   // Which body steps are asked depends on the answers (age, a lose or gain goal, a planned cut): they all send 'body'
   const body = ['sex', 'age', 'height', 'weight', 'goaldir', 'goalkg', 'health', 'checkin']
   ok('onboarding: every body step sends body', body.every((x) => stepOf(x) === 'body'))
