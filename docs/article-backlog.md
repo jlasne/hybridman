@@ -61,3 +61,4 @@ Each topic: working title · level · searches it answers.
 Added by the 14:47 run (docs/autopilot.md section 1, page 2): date, topic, official source.
 
 - 2026-12-15 · HYROX World Championships 2027, Hong Kong, June 10 to 13, qualification rules · https://hyrox.com/event/puma-hyrox-world-championships-hong-kong/ · /resources/made-for-you/hyrox-world-championships-2027
+- 2026-12-16 · HYROX Paris second race period (December 16 to 20) and live results on results.hyrox.com · https://hyrox.com/event/hyrox-paris-s26-27/ · /resources/made-for-you/hyrox-results
