@@ -1,0 +1,28 @@
+{
+  "partners": [
+    {
+      "id": "liquid_energy",
+      "name": "Liquid Energy",
+      "discount": "30% OFF",
+      "code": "PHYSIQUE",
+      "cta": "Claim my 30% off",
+      "url": "https://getliquidtheory.com/diogo"
+    },
+    {
+      "id": "equip",
+      "name": "Equip",
+      "discount": "17% OFF",
+      "code": "PHYSIQUE",
+      "cta": "Claim my 17% off",
+      "url": "https://www.equipfoods.com/PHYSIQUE"
+    },
+    {
+      "id": "wolaco",
+      "name": "Wolaco",
+      "discount": "20% OFF",
+      "code": "PHYSIQUEBYDIOGO20",
+      "cta": "Claim my 20% off",
+      "url": "https://www.wolaco.com/?ref=physiquebydiogo&utm_source=saral&utm_medium=instagram&utm_campaign=physiquebydiogo"
+    }
+  ]
+}
