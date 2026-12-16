@@ -6,7 +6,8 @@
       "discount": "30% OFF",
       "code": "PHYSIQUE",
       "cta": "Claim my 30% off",
-      "url": "https://getliquidtheory.com/diogo"
+      "url": "https://getliquidtheory.com/diogo",
+      "line": "Liposomal NAD+ and NMN pouches by Liquid Theory."
     },
     {
       "id": "equip",
@@ -14,7 +15,8 @@
       "discount": "17% OFF",
       "code": "PHYSIQUE",
       "cta": "Claim my 17% off",
-      "url": "https://www.equipfoods.com/PHYSIQUE"
+      "url": "https://www.equipfoods.com/PHYSIQUE",
+      "line": "Protein powder and bars made from grass-fed beef."
     },
     {
       "id": "wolaco",
@@ -22,7 +24,8 @@
       "discount": "20% OFF",
       "code": "PHYSIQUEBYDIOGO20",
       "cta": "Claim my 20% off",
-      "url": "https://www.wolaco.com/?ref=physiquebydiogo&utm_source=saral&utm_medium=instagram&utm_campaign=physiquebydiogo"
+      "url": "https://www.wolaco.com/?ref=physiquebydiogo&utm_source=saral&utm_medium=instagram&utm_campaign=physiquebydiogo",
+      "line": "New York training apparel: compression shorts and tights with phone pockets."
     }
   ]
 }
