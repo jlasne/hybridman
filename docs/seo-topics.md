@@ -1,7 +1,7 @@
 # SEO topics, by monthly searches
 
 Source: the report "Suivi SEO : Healthclass et Hybridman" (DataForSEO, Google Ads volumes, US, read on 2026-12-10).
-Jeremy, 2026-12-14: pick the daily topics from this list. Since 2026-12-16: weekly refresh every Monday with DataForSEO (task "Hybridman · Blog · weekly topics").
+Jeremy, 2026-12-14: pick the daily topics from this list. Since 2026-12-16: refreshed every Monday by "Hybridman · Blog · weekly topics" in 1 DataForSEO batch, 0.50 USD max a week, no call under a 10 USD balance. Pages never call DataForSEO.
 
 How the 2 daily runs use it (docs/autopilot.md section 1):
 - Page 1 (6:47) takes the first line of "Write next" without "· published:".
@@ -52,3 +52,11 @@ Blocked: hyrox times (1,300) and hyrox average time (390). No official finish-ti
 | hyrox divisions (480), hyrox pro vs open (320) | /resources/side-by-side/hyrox-open-vs-pro |
 | hyrox pace calculator (210) | /resources/tools/hyrox-pace-calculator |
 | hyrox for beginners (210), first hyrox (50) | /resources/made-for-you/hyrox-training-plan-for-beginners |
+
+## DataForSEO spend
+
+One line per run: date, task, calls, real cost from the API answer (USD), balance after.
+
+| Date | Task | Calls | Cost (USD) | Balance after (USD) |
+|---|---|---|---|---|
+| 2026-12-16 | Balance check (top-up by Jeremy) | 0 paid | 0.00 | 49.99 |
