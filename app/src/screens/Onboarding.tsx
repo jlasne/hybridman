@@ -31,15 +31,25 @@ import { stepOf } from '../engine/analytics'
 
 type Scr = 'welcome' | 'goal' | 'coach' | 'setup' | 'days' | 'race' | 'target' | 'graph'
   | 'sex' | 'age' | 'height' | 'weight' | 'goaldir' | 'goalkg' | 'health' | 'checkin' | 'source' | 'name' | 'build' | 'reveal'
-type Goal = 'only' | 'sfirst' | 'balanced' | 'rfirst'
+type Goal = 'only' | 'sfirst' | 'balanced' | 'rfirst' | 'race'
 type GoalDir = 'lose' | 'gain' | 'keep'
 /** Every question in flow order: the progress bar counts a step that may still be asked (see `total`). */
-const ORDER: Scr[] = ['goal', 'coach', 'setup', 'days', 'race', 'target', 'graph', 'sex', 'age', 'height', 'weight', 'goaldir', 'goalkg', 'health', 'checkin', 'source', 'name']
+const ORDER: Scr[] = ['goal', 'race', 'coach', 'setup', 'days', 'target', 'graph', 'sex', 'age', 'height', 'weight', 'goaldir', 'goalkg', 'health', 'checkin', 'source', 'name']
 /** The most a gain goal can add: 20 kg (44 lb). */
 const GAIN_MAX_KG = 20
 
-const PRIORITY: Record<Exclude<Goal, 'only'>, Priority> = { sfirst: 'strength', balanced: 'balanced', rfirst: 'run' }
-const GOAL_LABEL: Record<Goal, string> = { only: 'Strength only', sfirst: 'Strength first', balanced: 'Balanced', rfirst: 'Running first' }
+// Hybrid racing trains like Balanced; the race question opens on hybrid races (founder Dec 16, 2026)
+const PRIORITY: Record<Exclude<Goal, 'only'>, Priority> = { sfirst: 'strength', balanced: 'balanced', rfirst: 'run', race: 'balanced' }
+const GOAL_LABEL: Record<Goal, string> = { only: 'Strength only', sfirst: 'Strength first', balanced: 'Balanced', rfirst: 'Running first', race: 'Hybrid racing' }
+/** The goal cards (founder Dec 16, 2026): an accent line, then what the plan does, from the engine's rules
+ *  (2 sessions per muscle group a week, about a third less lifting while running leads, a 2-week taper before a race). */
+const GOAL_CARDS: { k: Goal; icon: IconName; a?: string; s: string }[] = [
+  { k: 'only', icon: 'dumbbell', s: 'Lifting only. Every muscle group trained twice a week.' },
+  { k: 'sfirst', icon: 'lift', a: 'Cardio supported', s: 'Lifting leads and keeps progressing. Short runs add cardio.' },
+  { k: 'balanced', icon: 'bolt', s: 'Strength and running progress together, each in its own sessions.' },
+  { k: 'rfirst', icon: 'run', a: 'Strength supported', s: 'Running leads. About a third less lifting keeps your strength.' },
+  { k: 'race', icon: 'flag', a: 'HYROX, ATHX, DEKA', s: 'Balanced training, then a race block and 2 lighter weeks before race day.' },
+]
 const PICK_MS = 440 // a tap is the answer: the next step comes 440 ms later
 const OUT_MS = 160 // old content fades out
 const LAND_MS = 450 // a new screen takes taps 450 ms after it lands (design-language.md section 9)
@@ -133,7 +143,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
     return fuelTarget(s0, today)?.target.needs.includes('check-in') ?? false
   }, [adult, draft, health, today])
 
-  const questions: Scr[] = ['goal', 'coach', 'setup', 'days', 'race', ...(noRace ? ['target' as Scr] : []), 'graph', 'sex', 'age', 'height', 'weight',
+  const questions: Scr[] = ['goal', 'race', 'coach', 'setup', 'days', ...(noRace ? ['target' as Scr] : []), 'graph', 'sex', 'age', 'height', 'weight',
     ...(adult ? ['goaldir', ...(goalDir !== 'keep' ? ['goalkg'] : [])] as Scr[] : []), 'health', ...(asksCheckIn ? ['checkin' as Scr] : []), 'source']
   const flow: Scr[] = ['welcome', ...questions, 'build', 'reveal']
   const qi = questions.indexOf(scr)
@@ -230,7 +240,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   switch (scr) {
     case 'welcome': body_ = <Welcome {...common} onStart={cta(next)} />; break
     case 'goal': {
-      // b5: no sub line (founder): a lift and run count read as a verdict before she has picked her days
+      // Dec 16 (founder): each card says what the plan does; no lift and run count before she has picked her days
       body_ = (
         <Frame {...common} title={<>What do you train <em>for</em>?</>}>
           <Answers picked={picked} value={goal} onPick={(g) => choose(g, () => {
@@ -238,9 +248,9 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
             // strength only: hybrid and running races leave the list (a strength meet or a physique show stays)
             if (g === 'only' && raceFam && !STRENGTH_FAMS.includes(raceFam)) { setRaceFam(null); setRaceKind(null); setRaceDate(''); setNoDate(false) }
             if (tKind && !targetKinds(g === 'only' ? 'strength' : 'hybrid').includes(tKind)) { setTKind(null); setTWeeks(null) }
-          })} items={([
-            ['only', 'dumbbell'], ['sfirst', 'lift'], ['balanced', 'bolt'], ['rfirst', 'run'],
-          ] as [Goal, IconName][]).map(([g, icon]) => ({ k: g, icon, t: GOAL_LABEL[g] }))} />
+            // Hybrid racing: the competition question, next, opens on hybrid races
+            if (g === 'race' && !raceFam) setRaceFam('hybrid')
+          })} items={GOAL_CARDS.map((x) => ({ ...x, t: GOAL_LABEL[x.k] }))} />
         </Frame>
       )
       break
@@ -466,7 +476,7 @@ function Frame({ leaving, dir, title, children, foot, className = '' }: Common &
 
 /** Single-pick answer cards (the Competition step's card style). b5: they start right under the title at a comfortable
  *  height and shrink on a short phone; the free height sits below them. 3 answers or fewer: taller cards, a bigger icon. */
-function Answers<T extends string>({ items, value, picked, onPick }: { items: { k: T; icon: IconName; t: string; s?: string }[]; value: T | null; picked: string | null; onPick: (k: T) => void }) {
+function Answers<T extends string>({ items, value, picked, onPick }: { items: { k: T; icon: IconName; t: string; a?: string; s?: string }[]; value: T | null; picked: string | null; onPick: (k: T) => void }) {
   const big = items.length <= 3
   return (
     <div className={`obx-cards fill ${big ? 'big' : ''} ${picked ? 'is-picked' : ''}`}>
@@ -474,7 +484,7 @@ function Answers<T extends string>({ items, value, picked, onPick }: { items: { 
         <div key={x.k} className={`obx-card in ${value === x.k ? 'on' : ''} ${picked === x.k ? 'picked' : ''}`} style={I(2 + n)}>
           <button className="hd" aria-pressed={value === x.k} onClick={() => onPick(x.k)}>
             <span className="ico"><Icon n={x.icon} s={big ? 30 : 22} /></span>
-            <span className="t">{x.t}{x.s && <span className="s">{x.s}</span>}</span>
+            <span className="t">{x.t}{x.a && <span className="a">{x.a}</span>}{x.s && <span className="s">{x.s}</span>}</span>
             <span className="tick"><Icon n="check" s={14} /></span>
           </button>
         </div>
@@ -610,14 +620,13 @@ function DaysStep({ leaving, dir, draft, days, setDays, onNext }: Common & { dra
 // One card per event family. A tap opens the card: its kind chips (HYROX, ATHX, DEKA, running), then the date. The event saves on
 // every plan; only RACE_TRAINS kinds shape the training (race block, taper, race week). "No date yet" saves plannedRace.
 type RaceFam = 'hybrid' | 'run' | 'powerlifting' | 'streetlifting' | 'physique' | 'none'
-/** img: Diogo's poster on the photo tiles (4 answers or fewer: the strength-only list). */
-const RACE_FAMS: { f: RaceFam; icon: IconName; t: string; kind?: RaceKind; kinds?: [RaceKind, string][]; img?: string }[] = [
-  { f: 'hybrid', icon: 'flag', t: 'HYROX, ATHX or DEKA', kinds: [['hyrox', 'HYROX'], ['athx', 'ATHX'], ['deka-fit', 'DEKA FIT'], ['deka-mile', 'DEKA MILE'], ['deka-strong', 'DEKA STRONG']] },
-  { f: 'run', icon: 'run', t: 'Running race', kinds: [['5k', '5K'], ['10k', '10K'], ['half', 'Half'], ['marathon', 'Marathon']] },
-  { f: 'powerlifting', icon: 'dumbbell', t: 'Powerlifting meet', kind: 'powerlifting', img: '/media/ex/back-squat.jpg' },
-  { f: 'streetlifting', icon: 'fist', t: 'Streetlifting meet', kind: 'streetlifting', img: '/media/ex/pull-up.jpg' },
-  { f: 'physique', icon: 'physique', t: 'Physique show', kind: 'physique', img: '/media/ex/lateral-raise.jpg' },
-  { f: 'none', icon: 'skip', t: 'No competition for now' },
+/** img: Diogo's poster on the photo tiles. The 4 families of Hybridman's positioning (founder Dec 16, 2026): strength
+ *  meets leave the question (a meet set before stays on the profile, Profile can still set one). */
+const RACE_FAMS: { f: RaceFam; icon: IconName; t: string; s?: string; kind?: RaceKind; kinds?: [RaceKind, string][]; img?: string }[] = [
+  { f: 'physique', icon: 'physique', t: 'Physique show', s: 'Bodybuilding and physique shows', kind: 'physique', img: '/media/ex/lateral-raise.jpg' },
+  { f: 'run', icon: 'run', t: 'Running race', s: '5K, 10K, half marathon, marathon', img: '/media/run.jpg', kinds: [['5k', '5K'], ['10k', '10K'], ['half', 'Half'], ['marathon', 'Marathon']] },
+  { f: 'hybrid', icon: 'flag', t: 'Hybrid race', s: 'HYROX, ATHX and DEKA', img: '/media/lunge.jpg', kinds: [['hyrox', 'HYROX'], ['athx', 'ATHX'], ['deka-fit', 'DEKA FIT'], ['deka-mile', 'DEKA MILE'], ['deka-strong', 'DEKA STRONG']] },
+  { f: 'none', icon: 'skip', t: 'No competition for now', s: 'Train for your own goals' },
 ]
 /** What a strength-only member sees: no hybrid or running races. */
 const STRENGTH_FAMS: RaceFam[] = ['powerlifting', 'streetlifting', 'physique', 'none']
@@ -649,7 +658,7 @@ function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picke
     <Frame leaving={leaving} dir={dir} title={<>Any <em>competition</em> coming up?</>}
       foot={open ? <button className={`obx-btn ${valid ? '' : 'off'}`} aria-disabled={!valid} onClick={() => (valid ? onNext() : blocked())}>Continue</button> : null}>
       <div className={`obx-cards ${tiles ? 'tiles' : 'fill'} ${picked === 'none' || picked === 'nodate' ? 'is-picked' : ''}`}>
-        {list.map(({ f, icon, t, kinds, img }, n) => {
+        {list.map(({ f, icon, t, s, kinds, img }, n) => {
           const on = fam === f
           const ph = tiles && !!img
           return (
@@ -657,7 +666,7 @@ function RaceStep({ leaving, dir, goal, fam, kind, date, today, startDate, picke
               style={I(2 + n, ph ? { ['--img' as string]: `url(${img})` } : undefined)}>
               <button className="hd" aria-pressed={on} aria-expanded={f === 'none' ? undefined : on} onClick={() => (on && f !== 'none' ? onClose() : onFam(f))}>
                 <span className="ico"><Icon n={icon} s={22} /></span>
-                <span className="t">{t}</span>
+                <span className="t">{t}{s && !on && <span className="s">{s}</span>}</span>
                 {on && f !== 'none' ? <span className="chg">Change</span> : <span className="tick"><Icon n="check" s={14} /></span>}
               </button>
               {on && f !== 'none' && (
