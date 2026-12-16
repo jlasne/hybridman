@@ -12,7 +12,7 @@ export type Partner = {
   code: string
   cta: string
   url: string
-  /** Optional one line about the brand, from the partner brief. */
+  /** Optional one line on what the brand sells (from each brand's own site). */
   line?: string
 }
 
@@ -20,10 +20,13 @@ export const PARTNERS_URL = 'https://www.hybridman.app/partners.json' // the ape
 const CACHE = 'hybridman.partners.v1'
 
 export const BUNDLED: Partner[] = [
-  { id: 'liquid_energy', name: 'Liquid Energy', discount: '30% OFF', code: 'PHYSIQUE', cta: 'Claim my 30% off', url: 'https://getliquidtheory.com/diogo' },
-  { id: 'equip', name: 'Equip', discount: '17% OFF', code: 'PHYSIQUE', cta: 'Claim my 17% off', url: 'https://www.equipfoods.com/PHYSIQUE' },
+  { id: 'liquid_energy', name: 'Liquid Energy', discount: '30% OFF', code: 'PHYSIQUE', cta: 'Claim my 30% off', url: 'https://getliquidtheory.com/diogo',
+    line: 'Liposomal NAD+ and NMN pouches by Liquid Theory.' },
+  { id: 'equip', name: 'Equip', discount: '17% OFF', code: 'PHYSIQUE', cta: 'Claim my 17% off', url: 'https://www.equipfoods.com/PHYSIQUE',
+    line: 'Protein powder and bars made from grass-fed beef.' },
   { id: 'wolaco', name: 'Wolaco', discount: '20% OFF', code: 'PHYSIQUEBYDIOGO20', cta: 'Claim my 20% off',
-    url: 'https://www.wolaco.com/?ref=physiquebydiogo&utm_source=saral&utm_medium=instagram&utm_campaign=physiquebydiogo' },
+    url: 'https://www.wolaco.com/?ref=physiquebydiogo&utm_source=saral&utm_medium=instagram&utm_campaign=physiquebydiogo',
+    line: 'New York training apparel: compression shorts and tights with phone pockets.' },
 ]
 
 const str = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= max
