@@ -84,8 +84,9 @@ export default function Paywall({ why, onDone }: { why: Why; onDone: (how: Paywa
     onDone('skip')
   }
   // Android Back: the same as "Continue free for now" while it can be skipped (nothing is blocked); once it cannot, it
-  // leaves the app, as on the home screen. An open sheet closes first (it holds its own Back).
-  useBack(!delOpen, () => (PAYWALL_SKIPPABLE ? skip() : leaveApp()))
+  // leaves the app, as on the home screen. The sign-up paywall stays on screen: its own button is the way on (founder
+  // test, Dec 16, 2026: the first run is one flow). An open sheet closes first (it holds its own Back).
+  useBack(!delOpen, () => (why === 'signup' ? undefined : PAYWALL_SKIPPABLE ? skip() : leaveApp()))
 
   const yearly = products.find((p) => p.plan === 'yearly')
   const monthly = products.find((p) => p.plan === 'monthly')

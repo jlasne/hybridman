@@ -148,7 +148,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
   const questions: Scr[] = ['goal', 'race', ...(noRace ? [] : ['racedate' as Scr]), 'coach', 'setup', 'days', 'graph', // no target question: the goal already says it (founder test, Dec 16, 2026)
     'sex', 'age', 'height', 'weight',
     ...(adult ? ['goaldir', ...(goalDir !== 'keep' ? ['goalkg'] : [])] as Scr[] : []), 'health', ...(asksCheckIn ? ['checkin' as Scr] : []), 'source']
-  const flow: Scr[] = ['welcome', ...questions, 'build', 'reveal']
+  const flow: Scr[] = ['welcome', ...questions, 'build'] // founder test, Dec 16, 2026: no week screen, the build leads to the numbers guide
   const qi = questions.indexOf(scr)
   // A stable denominator, so the bar never moves back while she answers: a step that may still be asked counts until the
   // screen that decides it is behind her (the age for both goal weight steps, "Keep my weight" for the dial, the health
@@ -443,7 +443,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
         <Hello name={name.trim()} />
       </Frame>
     ); break
-    case 'build': body_ = <Build {...common} p={draft} goal={goal ?? 'balanced'} today={today} onDone={() => { if (!leaving) go('reveal', 1) }} />; break
+    case 'build': body_ = <Build {...common} p={draft} goal={goal ?? 'balanced'} today={today} onDone={() => { if (!leaving) finish() }} />; break
     case 'reveal': body_ = <Reveal {...common} p={draft} remind={remind} setRemind={setRemind} onGo={finish} />; break
   }
 

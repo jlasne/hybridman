@@ -192,8 +192,8 @@ function Shell() {
     if (!st.profile || activeRef.current) return
     // The sign-up paywall is the last screen of the first run: a tap while it is open is counted, nothing moves under it
     if (wallRef.current?.why === 'signup') return
-    // Once the paywall cannot be skipped, a new sign-up who owes it leaves the guide only by its end
-    if (!PAYWALL_SKIPPABLE && guideRef.current && signupDue()) return
+    // A new sign-up who owes the paywall leaves the guide only by its end (founder test, Dec 16, 2026: one flow)
+    if (guideRef.current && signupDue()) return
     const route = tapRoute(x.sit, st.profile)
     setPending(null); setExStack([])
     if (route === 'guide' && needsSetup(st.profile, st.logs)) { setMe(false); setGuide(true); return }
@@ -322,11 +322,11 @@ function Shell() {
         )}
       </Sheet>
       {/* The guide ends on her first-session screen; its button opens the sign-up paywall when it is owed ("Continue"),
-          else Today. Back out of the guide only closes it: the paywall stays owed and follows the guide later. Once the
-          paywall cannot be skipped, a new sign-up who owes it has no way out of the guide but its end (no Back, and a
-          coach message tap does not close it). */}
+          else Today. The first run is one flow (founder test, Dec 16, 2026): a new sign-up who owes the paywall has no way
+          out of the guide but its end (no Back on its first screen, and a coach message tap does not close it). A member
+          who opens it later from Today can still back out. */}
       {guide && <Guide onDone={() => { setGuide(false); endFirstRun() }} next={signupDue() ? 'wall' : 'today'}
-        onExit={PAYWALL_SKIPPABLE || !signupDue() ? () => setGuide(false) : undefined} />}
+        onExit={!signupDue() ? () => setGuide(false) : undefined} />}
       {me && (
         <div className="player">
           <div className="player-top"><button className="icon-btn" onClick={() => { haptic.tap(); setMe(false) }} aria-label="Back"><Icon n="back" s={18} /></button><span className="display d-s">Profile</span></div>

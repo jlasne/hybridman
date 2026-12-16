@@ -104,8 +104,9 @@ export default function Guide({ onDone, onExit, next = 'today' }: { onDone: () =
     else if (trail.length) setCur(trail.length - 1)
     else onExit?.()
   }
-  // Android Back: the answer before, then out of the guide (onExit)
-  useBack(!!p && canBack, back)
+  // Android Back: the answer before, then out of the guide (onExit). With no way out (a new sign-up's first run), Back
+  // on the first screen stays here: the app behind is never reached before the paywall
+  useBack(!!p, back)
   // Nothing to ask (done before, or a member the guide never gates): straight back
   useEffect(() => { if (p && !step && !final) onDone() }, [p, step, final]) // eslint-disable-line react-hooks/exhaustive-deps
 

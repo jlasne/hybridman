@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Icon, Ring, Sheet, Stepper, Toast, Why, haptic, useNow, Gloss, type IconName } from '../ui/kit'
+import { Icon, Ring, Sheet, Stepper, Toast, haptic, useNow, Gloss, type IconName } from '../ui/kit'
 import { UnitChip } from '../ui/UnitChip'
 import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL, type Exercise } from '../data/exercises'
 import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, tagLabel, type Suggestion } from '../engine/progress'
 import { startNext, startWord, strengthLogOf, type StartWord, type StrengthDraft } from '../engine/draft'
 import { completesWeek, plannedExercises } from '../engine/plan'
-import { CoachNotes } from '../ui/CoachNotes'
 import { dateOf, fmtClock, iso, todayLocal } from '../engine/dates'
 import { awayGonePatch } from '../engine/away'
 import type { PlannedExercise, PlannedSession, StrengthLog } from '../engine/types'
@@ -294,7 +293,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
           })}
         </button>
         <span className="set-clock">{fmtClock((now - started) / 1000)}</span>
-        <button className="glass-btn" onClick={openList} aria-label="See the whole workout"><Icon n="list" s={20} /></button>
+        <button className="glass-btn view-btn" onClick={openList} aria-label="See the whole workout"><Icon n="list" s={20} /></button>
       </div>
 
       {phase === 'set' && <SetView key={`set-${ci}-${cj}-${items[ci].pe.exId}`} x={items[ci]} j={cj} lu={lu} edit={edit}
@@ -381,16 +380,13 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
           <button className="icon-btn" onClick={() => { haptic.tap(); leave() }} aria-label="Close"><Icon n="close" s={20} /></button>
           <span className="grow" />
           <span className="set-clock">{fmtClock((now - started) / 1000)}</span>
-          <button className="icon-btn" onClick={openFocus} aria-label="One set at a time"><Icon n="focus" s={20} /></button>
+          <button className="icon-btn view-btn" onClick={openFocus} aria-label="One set at a time"><Icon n="focus" s={20} /></button>
         </div>
         <div className="wk-list-body stack gap-12">
           <div className="row between gap-12">
             <span className="display d-m">{session.title}</span>
             <span className="qty q-s"><span className="num">{doneSets}</span><span className="u">of {totalSets} sets</span></span>
           </div>
-          <Why>{session.why}</Why>
-          <CoachNotes notes={session.notes} />
-          {session.adjustNote && <Why tone="lime" icon="spark">{session.adjustNote}</Why>}
 
           {items.map((x, i) => {
             const ex = byId(x.pe.exId)

@@ -69,3 +69,6 @@
 .wk-list-ask { display: flex; flex-direction: column; gap: 8px; }
 .wk-list-said { font: 400 15px/1.4 var(--text); }
 .view-opt { text-align: left; color: var(--ink); }
+/* The view switch (founder test, Dec 16, 2026: too hidden in glass): cyan in both views */
+.set-top .view-btn, .wk-list .view-btn { background: var(--cyan); color: #000; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.set-top .view-btn:active, .wk-list .view-btn:active { opacity: .8; }
