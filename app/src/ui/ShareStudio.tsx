@@ -9,8 +9,13 @@ import './share.css'
 
 /** One stat on a frame: the number, its small unit, the label (2 short lines at most, split on "\n"). */
 export type ShareStat = { v: string; u?: string; l: string }
-/** One frame: what the image says. Built from the session summary; nothing about the body. */
-export type ShareFrame = { k: 'session' | 'best'; chip: string; eyebrow: string; title: string; accent?: string; context: string[]; stats: ShareStat[] }
+/** One row of the "My numbers" frame: a tracked metric today, its change this block (good: it improved), and how far
+ *  it went from the block's start to the goal (0 to 1). */
+export type ScanRow = { label: string; v: string; u?: string; delta: string; good: boolean; progress: number }
+/** One frame: what the image says. Built from the session summary and the tracked metrics; nothing about the body.
+ *  scan (founder Dec 16, 2026, after an InBody story): up to 5 numbers on the photo, each with its change this block and
+ *  a bar from the block's start to the goal, the date and time top right, how many went up bottom right. */
+export type ShareFrame = { k: 'scan' | 'session' | 'best'; chip: string; eyebrow: string; title: string; accent?: string; context: string[]; stats: ShareStat[]; rows?: ScanRow[] }
 
 type Bg = { k: 'photo'; src: string } | { k: 'color'; c: 'ink' | 'cyan' | 'blue' }
 const W = 1080, H = 1920
@@ -50,6 +55,7 @@ async function draw(cv: HTMLCanvasElement, f: ShareFrame, bg: Bg) {
     g.addColorStop(0, bg.c === 'cyan' ? CYAN : BLUE); g.addColorStop(1, 'rgba(12,13,14,0)')
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
   }
+  if (f.k === 'scan') { drawScan(ctx, f); return }
   // Shade: the top for the mark, the bottom for the numbers
   const sh = ctx.createLinearGradient(0, 0, 0, H)
   sh.addColorStop(0, 'rgba(12,13,14,.55)'); sh.addColorStop(.16, 'rgba(12,13,14,0)'); sh.addColorStop(.46, 'rgba(12,13,14,0)')
@@ -95,6 +101,59 @@ async function draw(cv: HTMLCanvasElement, f: ShareFrame, bg: Bg) {
   font(ctx, 700, 30, TEXT); ctx.fillStyle = CYAN_INK
   const eb = f.eyebrow.toUpperCase(); let ex = L
   for (const ch of eb) { ctx.fillText(ch, ex, ty - tpx * .92 - 4); ex += ctx.measureText(ch).width + 4 }
+}
+
+/** "My numbers": the rows down the left on a side shade, the mark, the date and the time top right, the count of
+ *  numbers up this block bottom right. */
+function drawScan(ctx: CanvasRenderingContext2D, f: ShareFrame) {
+  const rows = (f.rows ?? []).slice(0, 5)
+  const side = ctx.createLinearGradient(0, 0, W, 0)
+  side.addColorStop(0, 'rgba(12,13,14,.7)'); side.addColorStop(.6, 'rgba(12,13,14,.28)'); side.addColorStop(1, 'rgba(12,13,14,.05)')
+  ctx.fillStyle = side; ctx.fillRect(0, 0, W, H)
+  const v = ctx.createLinearGradient(0, 0, 0, H)
+  v.addColorStop(0, 'rgba(12,13,14,.45)'); v.addColorStop(.22, 'rgba(12,13,14,0)'); v.addColorStop(.72, 'rgba(12,13,14,0)'); v.addColorStop(1, 'rgba(12,13,14,.7)')
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H)
+  const L = 72, R = W - 72
+  ctx.textBaseline = 'alphabetic'
+  // Top right: the mark, then the context lines (date, time, block week)
+  font(ctx, 800, 58, DISPLAY, true); ctx.fillStyle = '#fff'; ctx.textAlign = 'right'; ctx.fillText('HYBRIDMAN', R, 150)
+  const mw = ctx.measureText('HYBRIDMAN').width
+  ;[LIME, CYAN, BLUE].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(R - mw, 84 + i * 13, 48, 7, 3.5); ctx.fill() })
+  f.context.forEach((t, i) => { font(ctx, i === 1 ? 800 : 600, 44, DISPLAY, true); ctx.fillStyle = '#fff'; ctx.globalAlpha = i === 1 ? 1 : .85; ctx.fillText(t.toUpperCase(), R, 222 + i * 58) })
+  ctx.globalAlpha = 1; ctx.textAlign = 'left'
+  // The rows: the label, the number with its unit, the change chip and the bar from the block's start to the goal
+  const colW = 640, chipW = 132, barX = L + chipW + 22, barW = colW - chipW - 22
+  const rowH = Math.min(320, (H - 420) / Math.max(1, rows.length))
+  const top = 150
+  rows.forEach((r, i) => {
+    const y = top + i * rowH
+    const lpx = fit(ctx, [r.label], 40, colW, 400, TEXT, false)
+    font(ctx, 400, lpx, TEXT); ctx.fillStyle = '#fff'; ctx.fillText(r.label, L, y + 40)
+    const vpx = fit(ctx, [r.v + (r.u ? '  ' + r.u : '')], 120, colW, 700, DISPLAY, true)
+    font(ctx, 700, vpx, DISPLAY, true); ctx.fillText(r.v, L, y + 46 + vpx * .92)
+    if (r.u) { const vw = ctx.measureText(r.v).width; font(ctx, 400, 38, TEXT); ctx.globalAlpha = .8; ctx.fillText(r.u, L + vw + 12, y + 46 + vpx * .92); ctx.globalAlpha = 1 }
+    const cy = y + 46 + vpx * .92 + 26
+    ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.roundRect(L, cy, chipW, 52, 10); ctx.fill()
+    const cpx = fit(ctx, [r.delta], 34, chipW - 16, 700, TEXT, false)
+    font(ctx, 700, cpx, TEXT); ctx.fillStyle = r.good ? LIME : '#fff'; ctx.textAlign = 'center'; ctx.fillText(r.delta, L + chipW / 2, cy + 38); ctx.textAlign = 'left'
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.roundRect(barX, cy + 9, barW, 34, 17); ctx.fill()
+    const pw = Math.max(34, barW * Math.max(0, Math.min(1, r.progress)))
+    const g = ctx.createLinearGradient(barX, 0, barX + barW, 0); g.addColorStop(0, CYAN); g.addColorStop(1, LIME)
+    ctx.fillStyle = g; ctx.beginPath(); ctx.roundRect(barX, cy + 9, pw, 34, 17); ctx.fill()
+    if (i === rows.length - 1) {
+      font(ctx, 400, 26, TEXT); ctx.fillStyle = 'rgba(255,255,255,.75)'
+      ctx.fillText('Block start', barX, cy + 82); ctx.textAlign = 'right'; ctx.fillText('Your goal', barX + barW, cy + 82); ctx.textAlign = 'left'
+    }
+  })
+  // Bottom right: how many numbers went up this block
+  const up = rows.filter((r) => r.good).length
+  ctx.textAlign = 'right'
+  font(ctx, 400, 50, TEXT); const ofT = `/${rows.length}`; const ow = ctx.measureText(ofT).width
+  ctx.fillStyle = '#fff'; ctx.fillText(ofT, R, H - 230)
+  font(ctx, 800, 190, DISPLAY, true); ctx.fillStyle = up ? LIME : '#fff'; ctx.fillText(String(up), R - ow - 8, H - 230)
+  font(ctx, 400, 44, TEXT); ctx.fillStyle = '#fff'; ctx.fillText(up === 1 ? 'number up this block' : 'numbers up this block', R, H - 160)
+  font(ctx, 400, 26, TEXT); ctx.globalAlpha = .55; ctx.fillText('Programmed by Coach Diogo · hybridman.app', R, H - 60); ctx.globalAlpha = 1
+  ctx.textAlign = 'left'
 }
 
 /** Hand the PNG to the system: the share sheet on the phone (Save Image is in it), else the browser's share or a download. */

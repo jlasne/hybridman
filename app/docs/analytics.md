@@ -108,7 +108,7 @@ Every value is one of the listed words. Nothing else is accepted.
 | `support_opened` | `from`: `today`, `paywall` or `locked` | The Support button |
 | `backup_exported` | `from`: `profile`, `today` or `paywall` | A backup file was saved |
 | `offer_claimed` | `partner`: `liquid_energy`, `equip`, `wolaco`, or `other` for a brand added later | A claim button on the Partners tab. No code, no link |
-| `session_shared` | `frame`: `session` or `best` | The Share button in the share studio. No number, no photo |
+| `session_shared` | `frame`: `scan`, `session` or `best` | The Share button in the share studio. No number, no photo |
 | `app_opened` | none | The app opens, and each return from the background (native only) |
 
 Every event also carries 2 properties, registered once at load (`SUPER` in `engine/analytics.ts`): `platform` (`ios`,

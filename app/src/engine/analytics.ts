@@ -63,7 +63,7 @@ export const EVENTS: Record<string, Record<string, Values>> = {
   /** A claim button on the Partners tab: which brand, by its id (any brand added later reads "other"). No code, no link. */
   offer_claimed: { partner: PARTNERS },
   /** The share button in the share studio sent an image to the system. Which frame only; no number, no photo. */
-  session_shared: { frame: ['session', 'best'] },
+  session_shared: { frame: ['scan', 'session', 'best'] },
 }
 export type EventName = keyof typeof EVENTS
 /** PostHog's own screen event (posthog-js has no screen() on the web: a $screen capture is what the native SDKs send). */

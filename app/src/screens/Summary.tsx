@@ -3,8 +3,9 @@ import { Icon, Qty, haptic, Gloss, type IconName } from '../ui/kit'
 import { useCountUp } from '../ui/fx'
 import { byId } from '../data/exercises'
 import { suggest, tagLabel } from '../engine/progress'
-import { blockLen, blockWeek, deloadWeek, planFor, program, sessionsFor, weekPlan } from '../engine/plan'
-import { ShareStudio, type ShareFrame, type ShareStat } from '../ui/ShareStudio'
+import { blockLen, blockNum, blockWeek, deloadWeek, planFor, program, sessionsFor, weekPlan } from '../engine/plan'
+import { ShareStudio, type ScanRow, type ShareFrame, type ShareStat } from '../ui/ShareStudio'
+import { goalMetrics, goalView, goodOf } from '../engine/goals'
 import { ZONES } from '../engine/coach'
 import { dateOf, fmtClock, fmtDay, lc } from '../engine/dates'
 import type { BodyZone, Log, PlannedSession } from '../engine/types'
@@ -57,6 +58,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
   const du = distUnitOf(p)
   const [pain, setPain] = useState<BodyZone[]>(log.pain ?? [])
   const [sharing, setSharing] = useState(false)
+  const [at] = useState(() => { const t = new Date(); return `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` }) // the time on the share image
   const cur = { ...log, ...(pain.length ? { pain } : { pain: undefined }) } as Log
   const logs = [...s.logs.filter((l) => l.key !== log.key), cur]
   const togglePain = (z: BodyZone | null) => {
@@ -113,6 +115,17 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
         ...(gains[0] ? [stat(fmtDelta(gains[0].m, gains[0].delta!, lu, du), 'Since last\nsession')] : []),
         { v: `${doneThisWeek}/${planned}`, l: 'Sessions\nthis week' }],
   }]
+  // My numbers (concept A, founder Dec 16, 2026): her tracked numbers with a value, in her order, 5 at most. Training
+  // numbers only: custom metrics can be about the body, they stay off the image.
+  const rows: ScanRow[] = goalMetrics(all, p).filter((m) => m.kind !== 'custom').map((m) => goalView(m, { ...s, logs }, all, p, log.date))
+    .filter((g) => !g.learning).slice(0, 5).map((g) => {
+      const val = stat(fmtValue(g.m, g.v, lu, du), '')
+      const d = Math.round((g.v - g.start) * 10) / 10
+      const dt = fmtDelta(g.m, d, lu, du)
+      return { label: g.m.label, v: val.v, u: val.u, delta: dt.includes(' ') ? dt.slice(0, dt.indexOf(' ')) : dt, good: goodOf(g.m, d) > 0, progress: g.progress }
+    })
+  if (rows.length) frames.unshift({ k: 'scan', chip: 'My numbers', eyebrow: '', title: '', stats: [], rows,
+    context: [fmtDay(log.date), at, `Block ${blockNum(p, session.week) + 1} · week ${blockWeek(p, session.week) + 1}/${bl}`] })
   const best = gains.find((g) => g.m.kind === 'lift')
   if (best) frames.push({ k: 'best', chip: 'New best', eyebrow: 'New best', title: best.m.label, accent: lastWord(best.m.label), context: [fmtDay(log.date)],
     stats: [stat(fmtValue(best.m, best.value, lu, du), 'Estimated\nmax'), stat(fmtDelta(best.m, best.delta!, lu, du), 'Since last\ntime')] })
