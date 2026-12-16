@@ -97,18 +97,37 @@ export function maxesToAsk(p: Profile, logs: Log[], s: PlannedSession): string[]
     .slice(0, 2)
 }
 
-/** Ramp-up sets for main lifts: the joints and the nervous system get ready, fatigue stays low. g: her lb grid
- *  (the empty bar is then 45 lb and every ramp set lands on a lb step); kg keeps the kg step math. */
+/** Ramp-up sets before a big lift (founder Dec 16, 2026, calibrated on working-set percentages): the joints and the
+ *  nervous system get ready, fatigue stays low. A barbell lift opens with the empty bar for 10, then climbs in
+ *  percentages of the work weight, the last step heavy (80 to 85%) for a single: research favours one heavy ramp set
+ *  (Barbieri 2020, bench and squat), heavier lifters need 3 to 4 steps.
+ *  under 30 kg: none · 30 to 59: 50% x 8, 75% x 3 · 60 to 99: 40% x 5, 60% x 3, 80% x 1 · 100+: 40% x 5, 55% x 3,
+ *  70% x 2, 85% x 1. g: her lb grid (the empty bar is then 45 lb and every ramp set lands on a lb step); kg keeps the
+ *  kg step math. */
 export function warmupFor(w: number, inc: number, barbell: boolean, g?: LoadGrid): { w: number; r: number }[] {
   if (w < 30) return []
-  const steps: [number, number][] = w >= 60 ? [[0.4, 5], [0.6, 3], [0.8, 1]] : [[0.5, 8], [0.75, 3]]
+  const steps: [number, number][] = w >= 100 ? [[0.4, 5], [0.55, 3], [0.7, 2], [0.85, 1]] : w >= 60 ? [[0.4, 5], [0.6, 3], [0.8, 1]] : [[0.5, 8], [0.75, 3]]
   const out: { w: number; r: number }[] = []
   const lb = g?.u === 'lb'
+  const bar = lb ? loadFrom(BAR.lb, 'lb') : 20
+  if (barbell && w >= 60) out.push({ w: bar, r: 10 }) // the empty bar first: the joints move before any load
   for (const [k, r] of steps) {
-    const x = lb ? Math.max(barbell ? loadFrom(BAR.lb, 'lb') : g!.inc, g!.round(w * k)) : Math.max(barbell ? 20 : inc, Math.round((w * k) / inc) * inc)
+    const x = lb ? Math.max(barbell ? bar : g!.inc, g!.round(w * k)) : Math.max(barbell ? 20 : inc, Math.round((w * k) / inc) * inc)
     if (x < w && !out.some((o) => o.w === x)) out.push({ w: x, r })
   }
   return out
+}
+
+/** One lighter set before a move that does not ramp (founder Dec 16, 2026): back into the movement before the work
+ *  weight, no shock to the joints. 60% of the work weight for half the work reps (3 at least); a load too small to
+ *  go lighter stays as it is. Body weight moves: body weight, half the reps. */
+export function feelerFor(w: number, reps: number, inc: number, barbell: boolean, g?: LoadGrid): { w: number; r: number } {
+  const r = Math.max(3, Math.ceil(reps / 2))
+  if (w <= 0) return { w: 0, r }
+  const lb = g?.u === 'lb'
+  const min = lb ? (barbell ? loadFrom(BAR.lb, 'lb') : g!.inc) : barbell ? 20 : inc
+  const x = Math.max(min, lb ? g!.round(w * 0.6) : Math.round((w * 0.6) / inc) * inc)
+  return { w: x < w ? x : w, r }
 }
 
 export function suggest(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Suggestion {

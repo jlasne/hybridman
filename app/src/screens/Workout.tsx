@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Ring, Sheet, Stepper, Toast, haptic, useNow, Gloss, type IconName } from '../ui/kit'
 import { UnitChip } from '../ui/UnitChip'
 import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL, type Exercise } from '../data/exercises'
-import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, tagLabel, type Suggestion } from '../engine/progress'
+import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, tagLabel, warmupFor, feelerFor, type Suggestion } from '../engine/progress'
+import { JOINTS, jointArea, rampKind } from '../engine/warmup'
 import { startNext, startWord, strengthLogOf, type StartWord, type StrengthDraft } from '../engine/draft'
 import { completesWeek, plannedExercises } from '../engine/plan'
 import { dateOf, fmtClock, iso, todayLocal } from '../engine/dates'
@@ -76,6 +77,14 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const [startAsk, setStartAsk] = useState<number | null>(null)
   const [startSaid, setStartSaid] = useState<{ word: StartWord; w: number } | null>(null)
   const noted = useRef<Set<string>>(new Set())
+  // Warm-up (founder Dec 16, 2026): the joint screen opens a new session (not a resumed one); then before each move's
+  // first set one screen: full ramp sets for the first big lift of its body area, one lighter set for the others
+  // (engine/warmup.ts rampKind)
+  const [jointOpen, setJointOpen] = useState(() => !draft0)
+  const [rampFor, setRampFor] = useState<number | null>(null)
+  const [rampDone, setRampDone] = useState<number[]>([])
+  const [jointsDone, setJointsDone] = useState<string[]>([])
+  const ramped = useRef<Set<string>>(new Set())
   const bests = useMemo(() => Object.fromEntries(items.map((x) => [x.pe.exId, bestE1rm(history(prior, x.pe.exId))])), []) // eslint-disable-line
   const prs = useRef<Set<string>>(new Set())
 
@@ -88,16 +97,36 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const ci = order.find((k) => items[k].rows.some((r) => !r.done)) ?? -1
   const cj = ci >= 0 ? items[ci].rows.findIndex((r) => !r.done) : -1
   const resting = !!rest && restLeft > 0
-  const phase: 'effort' | 'start' | 'rest' | 'set' | 'done' = effortFor != null ? 'effort' : startAsk != null ? 'start' : resting ? 'rest' : ci < 0 ? 'done' : 'set'
+  const phase: 'effort' | 'start' | 'joints' | 'ramp' | 'rest' | 'set' | 'done' = effortFor != null ? 'effort' : startAsk != null ? 'start' : jointOpen && !askView && ci >= 0 && !listOpen ? 'joints' : rampFor != null && rampFor === ci ? 'ramp' : resting ? 'rest' : ci < 0 ? 'done' : 'set'
+  /** The sets before exercise i, climbing to the weight on its first set: the full ramp (first big lift of its area,
+   *  30 kg and up) or one lighter set. A weighted move with no weight yet has none (its starting point comes first). */
+  const rampOf = (i: number): { w: number; r: number }[] => {
+    const x = items[i], ex = byId(x.pe.exId), row = x.rows.find((r) => !r.done) ?? x.rows[0]
+    const kind = rampKind(items.map((y) => y.pe), i), weighted = ex.loadType === 'weight'
+    const w = weighted ? row.w ?? x.sg.weight : 0
+    if (!kind || (weighted && !w)) return []
+    const bar = ex.equipment.includes('barbell'), g = gridOf(ex, lu)
+    const full = kind === 'full' && w ? warmupFor(w, ex.increment, bar, g) : []
+    return full.length ? full : [feelerFor(w ?? 0, row.r, ex.increment, bar, weighted ? g : undefined)]
+  }
+  // The ramp screen shows once per exercise, before its first set, after the view question and the joint note
+  useEffect(() => {
+    const x = phase === 'set' && cj === 0 ? items[ci] : null
+    if (askView || jointOpen || startNote != null || listOpen || !x || x.rows.some((r) => r.done) || ramped.current.has(x.pe.slot)) return
+    if (!rampOf(ci).length) return
+    ramped.current.add(x.pe.slot)
+    setRampDone([])
+    setRampFor(ci)
+  }, [phase, ci, cj, askView, jointOpen, startNote, listOpen]) // eslint-disable-line react-hooks/exhaustive-deps
   /** A move with no weight of her own yet: its first session finds the starting point. */
   const calib = (x: ExState) => x.sg.tag === 'calibrate' && byId(x.pe.exId).loadType === 'weight'
   // The note shows on the first set of such a move, once per move ever (AppState.startSeen)
   useEffect(() => {
     const x = phase === 'set' && cj === 0 ? items[ci] : null
-    if (askView || !x || !calib(x) || x.rows.some((r) => r.done) || noted.current.has(x.pe.exId) || s.startSeen?.includes(x.pe.exId)) return // after the view question
+    if (askView || jointOpen || !x || !calib(x) || x.rows.some((r) => r.done) || noted.current.has(x.pe.exId) || s.startSeen?.includes(x.pe.exId)) return // after the view question
     noted.current.add(x.pe.exId)
     setStartNote(ci)
-  }, [phase, ci, cj, askView]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [phase, ci, cj, askView, jointOpen]) // eslint-disable-line react-hooks/exhaustive-deps
   /** "Got it" (or the sheet closed): seen for good. A set with no weight yet takes the coach's light start. */
   const closeNote = () => {
     if (startNote == null) return
@@ -301,6 +330,59 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
         onW={(v) => setW(ci, cj, v)} onR={(v) => setR(ci, cj, v)} onDone={logSet}
         onSwap={() => { haptic.tap(); setEdit(null); setAlt({ i: ci, reason: null }) }} />}
 
+      {/* A new session: the joints first, the ones today's moves load (engine/warmup.ts jointArea), checked off */}
+      {phase === 'joints' && (() => {
+        const a = jointArea(items.map((x) => x.pe))
+        const tick = (j: string) => { haptic.pick(); setJointsDone((d) => (d.includes(j) ? d.filter((v) => v !== j) : [...d, j])) }
+        return (
+          <div className="set-body ramp-body" key="joints">
+            <span className="set-eyebrow">{a === 'legs' ? 'Legs today' : a === 'upper' ? 'Upper body today' : 'Full body today'}</span>
+            <h2 className="display d-l set-name">Joints warmed up?</h2>
+            <div className={`ramp-list ${JOINTS[a].length > 3 ? 'two' : ''}`}>
+              {JOINTS[a].map((j) => (
+                <button key={j} className={`ramp-row ${jointsDone.includes(j) ? 'on' : ''}`} onClick={() => tick(j)} aria-pressed={jointsDone.includes(j)}>
+                  <span className="ramp-joint">{j}</span>
+                  <span className="grow" />
+                  <span className={`check ${jointsDone.includes(j) ? 'on' : ''}`}><Icon n="check" s={16} w={2.6} /></span>
+                </button>
+              ))}
+            </div>
+            <p className="set-tip">It matters: a joint warm-up helps prevent injuries.</p>
+            <button className="btn lime" onClick={() => { haptic.tap(); setJointOpen(false) }}>Yes, let’s go</button>
+          </div>
+        )
+      })()}
+
+      {phase === 'ramp' && (() => {
+        const x = items[ci], ex = byId(x.pe.exId), steps = rampOf(ci), w = ex.loadType === 'weight' ? x.rows[cj].w ?? x.sg.weight ?? 0 : 0
+        const each = isPerHand(ex) ? ` ${lu} each` : ` ${lu}`
+        const tick = (k: number) => { haptic.pick(); setRampDone((d) => (d.includes(k) ? d.filter((v) => v !== k) : [...d, k])) }
+        return (
+          <div className="set-body ramp-body" key={`ramp-${ci}`}>
+            <span className="set-eyebrow">{steps.length > 1 ? 'Ramp up' : 'One lighter set'} · not logged</span>
+            <h2 className="display d-l set-name">{ex.name}</h2>
+            <div className="ramp-list">
+              {steps.map((u, k) => (
+                <button key={k} className={`ramp-row ${rampDone.includes(k) ? 'on' : ''}`} onClick={() => tick(k)} aria-pressed={rampDone.includes(k)}>
+                  <span className="ramp-n">{k + 1}</span>
+                  <span className="qty q-m">{u.w > 0 ? <><span className="num">{kg(u.w, lu)}</span><span className="u">{each}</span></> : <span className="u">Body weight</span>}<span className="x">×</span><span className="num">{u.r}</span></span>
+                  <span className="grow" />
+                  <span className="ramp-pct">{u.w <= 0 || !w ? 'Easy' : ex.equipment.includes('barbell') && k === 0 && u.r === 10 && steps.length > 1 ? 'Empty bar' : `${Math.round((u.w / w) * 100)}%`}</span>
+                  <span className={`check ${rampDone.includes(k) ? 'on' : ''}`}><Icon n="check" s={16} w={2.6} /></span>
+                </button>
+              ))}
+              <div className="ramp-row work">
+                <span className="ramp-n"><Icon n="bolt" s={14} /></span>
+                <span className="qty q-m">{w > 0 ? <><span className="num">{kg(w, lu)}</span><span className="u">{each}</span></> : <span className="u">{(x.rows[cj].w ?? 0) > 0 ? `+${kg(x.rows[cj].w!, lu)} ${lu}` : 'Body weight'}</span>}<span className="x">×</span><span className="num">{x.rows[cj].r}</span></span>
+                <span className="grow" />
+                <span className="ramp-pct">{x.rows.length} work sets</span>
+              </div>
+            </div>
+            <button className="btn lime" onClick={() => { haptic.tap(); setRampFor(null) }}>Start work sets</button>
+          </div>
+        )
+      })()}
+
       {phase === 'rest' && (() => {
         const x = items[ci], ex = byId(x.pe.exId), r = x.rows[cj]
         return (
@@ -413,7 +495,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                     {(ex.loadType === 'weight' || addsLoad(ex.id)) && <UnitChip dim="load" />}
                   </div>
                   <p className="small ex-why"><Gloss text={x.sg.why} /></p>
-                  {x.sg.warmup?.length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>Warm-up, not logged:</span> <span className="muted">{x.sg.warmup.map((u) => `${fmtLoad(u.w, lu)} × ${u.r}`).join(' · ')}</span></p> : null}
+                  {!x.rows.some((r) => r.done) && rampOf(i).length ? <p className="small mt-8"><span className="lime" style={{ fontWeight: 700 }}>{rampOf(i).length > 1 ? 'Ramp up' : 'One lighter set'}, not logged:</span> <span className="muted">{rampOf(i).map((u) => `${u.w > 0 ? fmtLoad(u.w, lu) : 'body weight'} × ${u.r}`).join(' · ')}</span></p> : null}
                 </div>
                 <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? loadLabel(lu, isPerHand(ex)) : addsLoad(ex.id) ? `+${lu}` : ''}</span><span>{unit}</span><span /></div>
                 {x.rows.map((r, j) => (

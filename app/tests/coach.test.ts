@@ -5,7 +5,8 @@ import { META } from '../src/engine/plan'
 const META_KIND = (id: string) => (META as Record<string, { kind: string }>)[id].kind
 import { migrateBlocks } from '../src/store'
 import { guessExercise } from '../src/engine/focus'
-import { suggest, warmupFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
+import { suggest, warmupFor, feelerFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
+import { rampAt, rampKind, jointArea } from '../src/engine/warmup'
 import { GLOSSARY } from '../src/data/glossary'
 import { comeback, fatigue, FATIGUE_THRESHOLD, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain, weeksToRace } from '../src/engine/coach'
 import { projection, inferExperience, rateLevel, loadProjection, graphLift } from '../src/engine/onboarding'
@@ -170,8 +171,22 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
 // 11. Warm-up
 {
   const wu = warmupFor(100, 2.5, true)
-  ok('warm-up for 100 kg: 40x5, 60x3, 80x1', JSON.stringify(wu) === JSON.stringify([{ w: 40, r: 5 }, { w: 60, r: 3 }, { w: 80, r: 1 }]), wu)
+  ok('warm-up for 100 kg: empty bar x10, 40x5, 55x3, 70x2, 85x1', JSON.stringify(wu) === JSON.stringify([{ w: 20, r: 10 }, { w: 40, r: 5 }, { w: 55, r: 3 }, { w: 70, r: 2 }, { w: 85, r: 1 }]), wu)
+  const w80 = warmupFor(80, 2.5, true)
+  ok('warm-up for 80 kg: empty bar x10, 32.5x5, 47.5x3, 65x1', JSON.stringify(w80) === JSON.stringify([{ w: 20, r: 10 }, { w: 32.5, r: 5 }, { w: 47.5, r: 3 }, { w: 65, r: 1 }]), w80)
+  ok('warm-up for 40 kg dumbbells: 20x8, 30x3, no bar', JSON.stringify(warmupFor(40, 2, false)) === JSON.stringify([{ w: 20, r: 8 }, { w: 30, r: 3 }]), warmupFor(40, 2, false))
   ok('no warm-up under 30 kg', warmupFor(25, 2.5, true).length === 0)
+  const pe = (exId: string, main = false) => ({ exId, main } as PlannedExercise)
+  const legs = [pe('back-squat', true), pe('hip-thrust', true), pe('leg-extension')]
+  ok('ramp: leg day ramps the squat only, not the hip thrust or leg extension after it', legs.map((_, i) => rampAt(legs, i)).join() === 'true,false,false')
+  const mix = [pe('back-squat', true), pe('leg-extension'), pe('bench', true), pe('incline-db-press', true)]
+  ok('ramp: the bench after the legs ramps (chest still cold), the incline press after it does not', mix.map((_, i) => rampAt(mix, i)).join() === 'true,false,true,false')
+  ok('one lighter set: hip thrust 100 kg x 10 after the squat is 60 kg x 5', JSON.stringify(feelerFor(100, 10, 5, false)) === JSON.stringify({ w: 60, r: 5 }), feelerFor(100, 10, 5, false))
+  ok('one lighter set: dips on body weight are body weight, half the reps (3 at least)', JSON.stringify(feelerFor(0, 8, 1, false)) === JSON.stringify({ w: 0, r: 4 }) && feelerFor(0, 4, 1, false).r === 3)
+  ok('one lighter set: a load too small to go lighter stays', feelerFor(2, 12, 2, false).w === 2)
+  const dips = [pe('back-squat', true), pe('hip-thrust'), pe('bench', true), pe('dip'), pe('plank')]
+  ok('ramp kinds: squat full, hip thrust one, bench full, dips one, plank none', dips.map((_, i) => rampKind(dips, i)).join() === 'full,one,full,one,', dips.map((_, i) => rampKind(dips, i)))
+  ok('joint warm-up: leg day legs, upper day upper, both full', jointArea(legs) === 'legs' && jointArea([pe('bench', true), pe('db-row')]) === 'upper' && jointArea(mix) === 'full')
 }
 // 12. Blocks
 {

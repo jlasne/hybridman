@@ -23,7 +23,7 @@ export const GLOSSARY: Term[] = [
   { k: 'ramp', word: 'Ramp', match: /\bramping in\b/i, def: 'The first weeks after a goal change: the new plan’s load comes in step by step, not all at once.' },
   { k: 'taper', word: 'Taper', match: /\btaper\b/i, def: 'The last 2 weeks before a race: less volume, same intensity. You arrive fresh.' },
   { k: 'comeback', word: 'Comeback', match: /\bcomeback\b/i, def: 'The weeks after a break of 12 days or more: loads and run time restart lower and climb back about 10% a week.' },
-  { k: 'warmup', word: 'Warm-up sets', match: /\bwarm-up sets?\b/i, def: 'Lighter sets before your first working set on a main lift. Not logged, they prepare joints and muscles.' },
+  { k: 'warmup', word: 'Warm-up sets', match: /\bwarm-up sets?\b/i, def: 'Lighter sets before your first working set: a full ramp on the first main lift of each body area, one lighter set on the other moves. Not logged, they prepare joints and muscles.' },
   { k: 'maintenance', word: 'Maintenance', match: /\bmaintenance\b/i, def: 'About a third less lifting volume. Enough to keep your strength while running takes the lead.' },
   { k: 'focus', word: 'Focus', match: /\byour focus\b/i, def: 'A metric you starred in Progress. Your sessions give it a little more work, capped at 10% of your week.' },
 ]

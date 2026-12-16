@@ -934,7 +934,9 @@ export const SESSION_TIME = {
   change: 90, // moving to the next exercise: set up, load, adjust
   cooldown: 300, // 5 min cool-down and stretching
 } as const
-/** Warm-up sets before each main lift (progress.ts warmupFor ramps 2 to 3 sets): 2 for beginners, 3 otherwise. */
+/** Warm-up sets in the session time: 2 for beginners, 3 otherwise, per main lift. Since Dec 16, 2026 the ramp goes to
+ *  the first big lift of each body area (warmup.ts rampAt) and the other moves get one lighter set (progress.ts
+ *  feelerFor); the time estimate keeps this count, the two balance out within the changeover time. */
 export const rampSets = (beginner: boolean) => (beginner ? 2 : 3)
 
 /** Seconds of each part of a lifting session. Sets and rests come from the plan, so a deload, travel or ramp week
