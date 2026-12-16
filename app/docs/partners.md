@@ -7,12 +7,12 @@ One card per brand: name, discount ("30% OFF"), the code (tap to copy), the clai
 and opens the partner's link in the browser. A line under the list says Hybridman may earn a commission (FTC disclosure).
 
 ## Change a code or add a brand without an app update
-The app reads `https://hybridman.app/partners.json` each time the tab opens (4 s at most), keeps the last good copy on
+The app reads `https://www.hybridman.app/partners.json` each time the tab opens (4 s at most), keeps the last good copy on
 the phone, and falls back to the list built into the app (`src/data/partners.ts`, `BUNDLED`).
 
 1. Edit `docs/partners.json` (same shape), then publish it on the website as `public/partners.json` (branch `main`).
-2. The website must send `Access-Control-Allow-Origin: *` on that file (iOS and Android load it from the app's own origin).
-   On Cloudflare: a `public/_headers` entry, or the Next.js `headers()` config.
+2. The website sends `Access-Control-Allow-Origin: *` on that file (iOS and Android load it from the app's own origin):
+   the `/partners.json` rule in the site's `vercel.json`, turned into Cloudflare's `_headers` at each build.
 3. Rules, checked by the app (one bad entry and the whole file is ignored): `id` lowercase letters and underscores;
    `name`, `discount`, `code`, `cta`, `url` filled; `url` starts with `https://`; `line` optional (120 characters max);
    30 brands max.

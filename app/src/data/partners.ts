@@ -16,7 +16,7 @@ export type Partner = {
   line?: string
 }
 
-export const PARTNERS_URL = 'https://hybridman.app/partners.json'
+export const PARTNERS_URL = 'https://www.hybridman.app/partners.json' // the apex redirects to www
 const CACHE = 'hybridman.partners.v1'
 
 export const BUNDLED: Partner[] = [
