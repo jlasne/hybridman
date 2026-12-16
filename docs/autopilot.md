@@ -15,7 +15,7 @@ Where it runs: the scheduled task fires into the main Hybridman session, which h
 
 ## 1. Pick the topic
 
-**Topics come from docs/seo-topics.md** (the SEO report of 2026-12-10, monthly Google searches). Jeremy, 2026-12-14: no new paid DataForSEO call.
+**Topics come from docs/seo-topics.md** (the SEO report of 2026-12-10, monthly Google searches). Since 2026-12-16 (Jeremy), "Hybridman · Blog · weekly topics" refreshes it every Monday with DataForSEO search numbers.
 
 **Page 1 (6:47): the plan.**
 - First: the priority pages in content/PLAN.md section 4 that aren't blocked or done.
