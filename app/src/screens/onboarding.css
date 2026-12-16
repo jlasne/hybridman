@@ -554,5 +554,3 @@
 .obx-rd-km button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: rgba(255, 255, 255, 0.08); }
 .obx-rd-km span { min-width: 64px; text-align: center; font-size: 13px; color: var(--muted); }
 .obx-rd-km b { font-size: 17px; color: var(--ink); }
-.obx-rd-lead { margin-top: 8px; }
-.obx-rd-lead button { flex: 1; }
