@@ -185,8 +185,10 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   ok('ramp: leg day ramps the squat only, not the hip thrust or leg extension after it', legs.map((_, i) => rampAt(legs, i)).join() === 'true,false,false')
   const mix = [pe('back-squat', true), pe('leg-extension'), pe('bench', true), pe('incline-db-press', true)]
   ok('ramp: the bench after the legs ramps (chest still cold), the incline press after it does not', mix.map((_, i) => rampAt(mix, i)).join() === 'true,false,true,false')
-  ok('one lighter set: hip thrust 100 kg x 10 after the squat is 60 kg x 5', JSON.stringify(feelerFor(100, 10, 5, false)) === JSON.stringify({ w: 60, r: 5 }), feelerFor(100, 10, 5, false))
-  ok('one lighter set: dips on body weight are body weight, half the reps (3 at least)', JSON.stringify(feelerFor(0, 8, 1, false)) === JSON.stringify({ w: 0, r: 4 }) && feelerFor(0, 4, 1, false).r === 3)
+  ok('one lighter set: hip thrust 100 kg x 10 after the squat is 60 kg x 10 (lighter in weight, not reps)', JSON.stringify(feelerFor(100, 10, 5, false)) === JSON.stringify({ w: 60, r: 10 }), feelerFor(100, 10, 5, false))
+  ok('one lighter set: dips on body weight are body weight, half the reps (3 at least)', JSON.stringify(feelerFor(0, 8, 1, false, undefined, false)) === JSON.stringify({ w: 0, r: 4 }) && feelerFor(0, 4, 1, false, undefined, false).r === 3)
+  ok('one lighter set, first time on a barbell move: the empty bar for the work reps', JSON.stringify(feelerFor(null, 8, 2.5, true)) === JSON.stringify({ w: 20, r: 8 }), feelerFor(null, 8, 2.5, true))
+  ok('one lighter set, first time on a dumbbell move: light, for the work reps', JSON.stringify(feelerFor(null, 10, 2, false)) === JSON.stringify({ w: 0, r: 10, light: true }), feelerFor(null, 10, 2, false))
   ok('one lighter set: a load too small to go lighter stays', feelerFor(2, 12, 2, false).w === 2)
   const dips = [pe('back-squat', true), pe('hip-thrust'), pe('bench', true), pe('dip'), pe('plank')]
   ok('ramp kinds: squat full, hip thrust one, bench full, dips one, plank none', dips.map((_, i) => rampKind(dips, i)).join() === 'full,one,full,one,', dips.map((_, i) => rampKind(dips, i)))

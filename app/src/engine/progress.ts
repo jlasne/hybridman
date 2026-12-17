@@ -118,16 +118,17 @@ export function warmupFor(w: number, inc: number, barbell: boolean, g?: LoadGrid
   return out
 }
 
-/** One lighter set before a move that does not ramp (founder Dec 16, 2026): back into the movement before the work
- *  weight, no shock to the joints. 60% of the work weight for half the work reps (3 at least); a load too small to
- *  go lighter stays as it is. Body weight moves: body weight, half the reps. */
-export function feelerFor(w: number, reps: number, inc: number, barbell: boolean, g?: LoadGrid): { w: number; r: number } {
-  const r = Math.max(3, Math.ceil(reps / 2))
-  if (w <= 0) return { w: 0, r }
+/** One lighter set before a move that does not ramp (founder Dec 16, 2026; Dec 17: lighter in weight, not in reps):
+ *  back into the movement before the work weight, no shock to the joints. 60% of the work weight for the work reps; a
+ *  load too small to go lighter stays as it is. No work weight yet (her first time on the move): the empty bar on a
+ *  barbell, else light, both for the work reps. Body weight moves: body weight, half the reps (3 at least). */
+export function feelerFor(w: number | null, reps: number, inc: number, barbell: boolean, g?: LoadGrid, weighted = true): { w: number; r: number; light?: true } {
+  if (!weighted) return { w: 0, r: Math.max(3, Math.ceil(reps / 2)) }
   const lb = g?.u === 'lb'
   const min = lb ? (barbell ? loadFrom(BAR.lb, 'lb') : g!.inc) : barbell ? 20 : inc
+  if (!w || w <= 0) return barbell ? { w: min, r: reps } : { w: 0, r: reps, light: true }
   const x = Math.max(min, lb ? g!.round(w * 0.6) : Math.round((w * 0.6) / inc) * inc)
-  return { w: x < w ? x : w, r }
+  return { w: x < w ? x : w, r: reps }
 }
 
 export function suggest(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Suggestion {

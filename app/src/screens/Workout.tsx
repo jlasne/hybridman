@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Icon, Ring, Sheet, Stepper, Toast, haptic, useNow, Gloss, type IconName } from '../ui/kit'
+import { Icon, Ring, Sheet, Stepper, Toast, haptic, useNow, type IconName } from '../ui/kit'
 import { UnitChip } from '../ui/UnitChip'
 import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL, type Exercise } from '../data/exercises'
 import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, tagLabel, warmupFor, feelerFor, type Suggestion } from '../engine/progress'
@@ -101,20 +101,22 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const resting = !!rest && restLeft > 0
   const phase: 'effort' | 'start' | 'joints' | 'ramp' | 'rest' | 'set' | 'done' = effortFor != null ? 'effort' : startAsk != null ? 'start' : jointOpen && !askView && ci >= 0 && !listOpen ? 'joints' : rampFor != null && rampFor === ci ? 'ramp' : resting ? 'rest' : ci < 0 ? 'done' : 'set'
   /** The sets before exercise i, climbing to the weight on its first set: the full ramp (first big lift of its area,
-   *  30 kg and up) or one lighter set. A weighted move with no weight yet has none (its starting point comes first). */
-  const rampOf = (i: number): { w: number; r: number }[] => {
+   *  30 kg and up) or one lighter set, always (founder Dec 17, 2026): a move with no weight yet starts on the empty bar
+   *  or a light weight. Holds have none. */
+  const rampOf = (i: number): { w: number; r: number; light?: true }[] => {
     const x = items[i], ex = byId(x.pe.exId), row = x.rows.find((r) => !r.done) ?? x.rows[0]
     const kind = rampKind(items.map((y) => y.pe), i), weighted = ex.loadType === 'weight'
+    if (!kind) return []
     const w = weighted ? row.w ?? x.sg.weight : 0
-    if (!kind || (weighted && !w)) return []
     const bar = ex.equipment.includes('barbell'), g = gridOf(ex, lu)
     const full = kind === 'full' && w ? warmupFor(w, ex.increment, bar, g) : []
-    return full.length ? full : [feelerFor(w ?? 0, row.r, ex.increment, bar, weighted ? g : undefined)]
+    return full.length ? full : [feelerFor(w ?? null, row.r, ex.increment, bar, weighted ? g : undefined, weighted)]
   }
   // The ramp screen shows once per exercise, before its first set, after the view question and the joint note
   useEffect(() => {
     const x = phase === 'set' && cj === 0 ? items[ci] : null
     if (askView || jointOpen || startNote != null || listOpen || !x || x.rows.some((r) => r.done) || ramped.current.has(x.pe.slot)) return
+    if (calib(x) && !noted.current.has(x.pe.exId) && !s.startSeen?.includes(x.pe.exId)) return // the first-time note comes first, then the warm-up from its weight
     if (!rampOf(ci).length) return
     ramped.current.add(x.pe.slot)
     setRampFor(ci)
@@ -358,27 +360,23 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
         const x = items[ci], ex = byId(x.pe.exId), steps = rampOf(ci), w = ex.loadType === 'weight' ? x.rows[cj].w ?? x.sg.weight ?? 0 : 0
         const each = isPerHand(ex) ? ` ${lu} each` : ` ${lu}`
         const rampDone = wuDone[x.pe.slot] ?? [], tick = (k: number) => wuTick(x.pe.slot, k)
+        const emptyBar = (v: number) => ex.equipment.includes('barbell') && v <= loadFrom(BAR[lu], lu) + 0.01
+        const load = (v: number, light?: boolean) => light ? <span className="u">Light</span> : emptyBar(v) ? <span className="u">Empty bar</span> : v > 0 ? <><span className="num">{kg(v, lu)}</span><span className="u">{each}</span></> : <span className="u">Body weight</span>
+        const added = (x.rows[cj].w ?? 0) > 0 && ex.loadType !== 'weight'
         return (
           <div className="set-body ramp-body" key={`ramp-${ci}`}>
-            <span className="set-eyebrow">{steps.length > 1 ? 'Ramp up' : 'One lighter set'} · not logged</span>
+            <span className="set-eyebrow">Warm-up</span>
             <h2 className="display d-l set-name">{ex.name}</h2>
             <div className="ramp-list">
               {steps.map((u, k) => (
                 <button key={k} className={`ramp-row ${rampDone.includes(k) ? 'on' : ''}`} onClick={() => tick(k)} aria-pressed={rampDone.includes(k)}>
-                  <span className="ramp-n">{k + 1}</span>
-                  <span className="qty q-m">{u.w > 0 ? <><span className="num">{kg(u.w, lu)}</span><span className="u">{each}</span></> : <span className="u">Body weight</span>}<span className="x">×</span><span className="num">{u.r}</span></span>
+                  <span className="qty q-m">{load(u.w, u.light)}<span className="x">×</span><span className="num">{u.r}</span></span>
                   <span className="grow" />
-                  <span className="ramp-pct">{u.w <= 0 || !w ? 'Easy' : ex.equipment.includes('barbell') && k === 0 && u.r === 10 && steps.length > 1 ? 'Empty bar' : `${Math.round((u.w / w) * 100)}%`}</span>
                   <span className={`check ${rampDone.includes(k) ? 'on' : ''}`}><Icon n="check" s={16} w={2.6} /></span>
                 </button>
               ))}
-              <div className="ramp-row work">
-                <span className="ramp-n"><Icon n="bolt" s={14} /></span>
-                <span className="qty q-m">{w > 0 ? <><span className="num">{kg(w, lu)}</span><span className="u">{each}</span></> : <span className="u">{(x.rows[cj].w ?? 0) > 0 ? `+${kg(x.rows[cj].w!, lu)} ${lu}` : 'Body weight'}</span>}<span className="x">×</span><span className="num">{x.rows[cj].r}</span></span>
-                <span className="grow" />
-                <span className="ramp-pct">{x.rows.length} work sets</span>
-              </div>
             </div>
+            <p className="ramp-then">Then {x.rows.length} × {added ? `+${kg(x.rows[cj].w!, lu)} ${lu}` : calib(x) ? 'your weight' : w > 0 ? `${kg(w, lu)}${each}` : ex.loadType === 'weight' ? 'your weight' : 'body weight'} × {x.rows[cj].r}</p>
             <button className="btn lime" onClick={() => { haptic.tap(); setRampFor(null) }}>Start work sets</button>
           </div>
         )
@@ -510,7 +508,6 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                     {(ex.loadType === 'weight' || addsLoad(ex.id)) && <span className="grow" />}
                     {(ex.loadType === 'weight' || addsLoad(ex.id)) && <UnitChip dim="load" />}
                   </div>
-                  <p className="small ex-why"><Gloss text={x.sg.why} /></p>
                 </div>
                 <div className="set-grid head"><span>Set</span><span>{ex.loadType === 'weight' ? loadLabel(lu, isPerHand(ex)) : addsLoad(ex.id) ? `+${lu}` : ''}</span><span>{unit}</span><span /></div>
                 {/* Warm-up sets (engine/warmup.ts rampKind): ticked here or on the ramp screen, never logged */}
@@ -519,11 +516,11 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                   if (!wu.length) return null
                   return (
                     <>
-                      <span className="wk-wu-lbl">{wu.length > 1 ? 'Ramp up' : 'One lighter set'} · not logged</span>
+                      <span className="wk-wu-lbl">Warm-up</span>
                       {wu.map((u, k) => (
                         <div key={`wu${k}`} className={`set-grid set-row wu ${dn.includes(k) ? 'done' : ''}`}>
-                          <span className="set-n">W{wu.length > 1 ? k + 1 : ''}</span>
-                          <span className="wu-v">{u.w > 0 ? kg(u.w, lu) : 'body'}</span>
+                          <span className="set-n">W</span>
+                          <span className="wu-v">{u.light ? 'light' : byId(x.pe.exId).equipment.includes('barbell') && u.w <= loadFrom(BAR[lu], lu) + 0.01 ? 'bar' : u.w > 0 ? kg(u.w, lu) : 'body'}</span>
                           <span className="wu-v">{u.r}</span>
                           <button className={`check ${dn.includes(k) ? 'on' : ''}`} onClick={() => wuTick(x.pe.slot, k)} aria-label="Warm-up set done"><Icon n="check" s={18} w={2.6} /></button>
                         </div>

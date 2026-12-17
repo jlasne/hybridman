@@ -5,19 +5,18 @@
 // the lime Continue, side by side, always in view.
 // Every answer is saved at once (guidePatch), so a member who leaves comes back to the next missing step.
 // Back revisits the answers given in this visit; a new answer replaces the old one. Styles: ./guide.css.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useStore } from '../store'
 import { useBack } from '../back'
 import { Icon, Qty, haptic, type IconName } from '../ui/kit'
 import { KgStepper, LOAD_MAX, REPS, anchor, kgStep, useHold } from '../ui/MaxAsk'
-import { UnitChip } from '../ui/UnitChip'
 import { byId, isPerHand, type Pattern } from '../data/exercises'
 import { DAY_LONG, dateOf, fmtClock, fmtDay, iso, lc, todayLocal } from '../engine/dates'
 import { BASE_MAP, addedMax, addedText, bwMax, knownMax, suggest } from '../engine/progress'
 import { distNum, distUnitOf, fmtPaceU, loadFrom, loadIn, loadLabel, loadNum, loadUnitOf, type DistUnit, type LoadUnit } from '../engine/units'
 import {
-  DIP_SLOT_MIN, FIVEK_ANCHOR, RUN_ANSWERS, RUN_ANSWER_LABEL, VOL_ANSWERS, volAnswer, volLabel, type VolAnswer, bwAnswer, bwPreview, bwUndo, fiveKAnswer, fiveKPaces, firstSession,
-  guideCount, guideFlow, guidePatch, liftAnswer, liftPreview, runAnswer, type BwAns, type BwStep, type GuideStep, type LiftStep,
+  FIVEK_ANCHOR, RUN_ANSWERS, RUN_ANSWER_LABEL, VOL_ANSWERS, volAnswer, volLabel, type VolAnswer, bwAnswer, bwUndo, fiveKAnswer, firstSession,
+  guideCount, guideFlow, guidePatch, liftAnswer, runAnswer, type BwAns, type BwStep, type GuideStep, type LiftStep,
 } from '../engine/guide'
 import type { Log, MaxEntry, PlannedSession, Profile, RunAnswer, RunPlan } from '../engine/types'
 import './guide.css'
@@ -212,13 +211,6 @@ function LiftScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameP
   const [w, setW] = useState<number | null>(prev?.w ?? null)
   const [r, setR] = useState(prev?.r ?? 1)
   const entry: MaxEntry | null = w ? { w, r, date: iso(todayLocal()) } : null
-  const pv = useMemo(() => liftPreview(p, logs, step, entry), [p, logs, step, w, r]) // eslint-disable-line react-hooks/exhaustive-deps
-  const pay = pv?.sg.weight != null ? (() => {
-    const load = <b>{kg(pv.sg.weight!, lu)} {lu} × {pv.sg.reps}{isPerHand(byId(pv.exId)) ? ' per hand' : ''}</b>
-    const name = byId(pv.exId).name
-    const day = dayWord(p, pv.session)
-    return entry ? <>{day}: {name} {load}.</> : <>I don’t know: {name} starts at {load}.</>
-  })() : null
   const setWeight = (v: number | null) => { setW(v); onDraft({ w: v, r }) }
   const setReps = (n: number) => { haptic.pick(); setR(n); onDraft({ w, r: n }) }
   return (
@@ -226,15 +218,12 @@ function LiftScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FrameP
       foot={<AskFoot ready={!!entry} onGo={() => entry && onAnswer(entry)} onSkip={() => onAnswer(null)} />}>
       <div className="gd-in" style={I(2)}>
         <KgStepper big value={w == null ? null : loadIn(w, lu)} step={kgStep(ex, lu)} first={anchor(ex, lu)} max={LOAD_MAX[lu]} label={`${ex.name} weight`} unit={loadLabel(lu, step.perHand)} onChange={(v) => setWeight(v == null ? null : loadFrom(v, lu))} />
-        {/* kg or lb on the spot, app-wide. The answer is kept in exact kg, so a typed max converts exactly (100 kg reads 220.5 lb) */}
-        <div className="gd-unit"><UnitChip dim="load" /></div>
       </div>
       <div className="gd-reps gd-in" style={I(3)} role="group" aria-label={`${ex.name} reps`}>
         {REPS.map((n) => (
           <button key={n} className={`gd-rep ${r === n ? 'on' : ''}`} aria-pressed={r === n} onClick={() => setReps(n)}>{n} rep{n > 1 ? 's' : ''}</button>
         ))}
       </div>
-      {pay && <p className="gd-pay gd-in" style={I(4)} aria-live="polite">{pay}</p>}
     </Frame>
   )
 }
@@ -309,27 +298,9 @@ function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FramePro
   const put = (x: Partial<BwDraft>) => { const nd = { ...d, ...x }; setD(nd); onDraft(nd) }
   const added = d.mode === 'added'
   const ans: BwAns = added ? (d.w ? { w: d.w, r: d.r } : null) : d.reps
-  const pv = useMemo(() => bwPreview(p, logs, step.exId, ans), [p, logs, step.exId, added, d.w, d.r, d.reps]) // eslint-disable-line react-hooks/exhaustive-deps
-  const dipSlot = useMemo(() => !pull && !!bwAnswer(p, 'dip', DIP_SLOT_MIN).swaps, [p, pull])
   const word = pull ? 'pull-ups' : 'dips'
   const move = pull ? 'pull-up' : 'dip'
-  const day = pv ? dayWord(p, pv.session) : ''
-  const sets = pv ? <b>{byId(pv.exId).name} {pv.sg.sets} × {pv.sg.reps}</b> : null
-  // The added load in her lifting unit (stored in kg)
-  const load = pv?.sg.weight ? <b>{addedText(pv.sg.weight, u)}</b> : null
   const n = d.reps
-  let pay: ReactNode
-  if (ans == null) pay = pv ? <>I don’t know: {day}, {sets}.</> : <>I don’t know: your first sets aim for the bottom of the range.</>
-  else if (added) {
-    if (!pv) pay = <>{pull ? 'Your first pull-up sets' : 'Swap dips in from Program: your first sets'} start from this set.</>
-    else if (pv.sg.weight) pay = <>{day}: {sets} at {load}{pv.replaced ? `, in place of ${byId(pv.replaced).name}` : ''}.</>
-    else pay = <>{day}: {sets} at body weight{pv.replaced ? `, in place of ${byId(pv.replaced).name}` : ''}. The belt comes next.</>
-  }
-  else if (n === 0 && pull) pay = pv ? <>{day}: {sets} in place of pull-ups, until your first one.</> : <>No pull-ups in your plan yet. When they come, slow negatives come first.</>
-  else if (n === 0) pay = dipSlot ? <>Fine. Your plan keeps its triceps move.</> : <>Fine. Dips stay out of your plan.</>
-  else if (!pull && dipSlot && n != null && n < DIP_SLOT_MIN) pay = <>Dips join your plan at {DIP_SLOT_MIN} or more. Your plan keeps its triceps move.</>
-  else if (pv) pay = <>{day}: {sets}{pv.replaced ? `, in place of ${byId(pv.replaced).name}` : ''}.</>
-  else pay = <>{pull ? 'Your first pull-up sets' : 'Swap dips in from Program: your first sets'}: <b>{Math.max(1, Math.round((n ?? 0) * 0.7))} reps each</b>.</>
   // The added weight shows in her unit; it is stored in kg (exact, so 25 lb reads back 25)
   const shown = d.w == null ? null : loadIn(d.w, u)
   const setW = (v: number | null) => put({ w: v == null ? null : loadFrom(v, u) })
@@ -341,18 +312,13 @@ function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FramePro
   }
   const flip = () => { haptic.tap(); put({ mode: added ? 'reps' : 'added' }) }
   const title = added ? <>Your best <em>weighted</em> {move}?</> : pull ? <>How many <em>strict</em> pull-ups?</> : <>How many <em>dips</em>?</>
-  const rule = added ? 'The weight on your belt, on top of your body weight.'
-    : pull ? 'Strict, in one set. Your first sets start at 70% of it.'
-    : dipSlot ? `In one set. ${DIP_SLOT_MIN} or more: dips take your triceps slot, at 70% of it.` : 'In one set. Your first dip sets start at 70% of it.'
   return (
     <Frame {...frame} photo={photoOf(step.exId)} py={pull ? '18%' : '24%'} long={added} title={title}
       foot={<AskFoot ready={ans != null} onGo={() => ans != null && onAnswer(ans)} onSkip={() => onAnswer(null)} />}>
-      <p className="gd-sub gd-in" style={I(2)}>{rule}</p>
       {added ? (
         <>
           <div className="gd-in" style={I(3)}>
             <KgStepper big value={shown} step={ADD_STEP[u]} first={ADD_FIRST[u]} label={`Added weight on ${word}`} unit={`${u} added`} onChange={setW} />
-            <div className="gd-unit"><UnitChip dim="load" /></div>
           </div>
           <div className="gd-reps gd-in" style={I(4)} role="group" aria-label={`Reps of that ${move} set`}>
             {REPS.map((r) => (
@@ -378,7 +344,6 @@ function BwScreen({ p, logs, step, prev, onDraft, onAnswer, ...frame }: FramePro
           </div>
         </>
       )}
-      <p className="gd-pay gd-in" style={I(5)} aria-live="polite">{pay}</p>
       <button className="gd-mode gd-in" style={I(6)} onClick={flip}>{added ? 'Enter reps instead' : 'Enter added weight instead'}</button>
     </Frame>
   )
@@ -435,7 +400,6 @@ function FiveKScreen({ du, prev, onDraft, onAnswer, ...frame }: FrameProps & { d
   const pad = dg.padStart(4, '0')
   const lead = 4 - dg.length // untyped digits show faint
   const digit = (i: number) => <span className={i < lead ? 'z' : ''}>{pad[i]}</span>
-  const pc = sec ? fiveKPaces(sec) : null
   return (
     <Frame {...frame} compact photo={RUN_PHOTO} py="30%" title={<>Your 5K <em>time</em>?</>}
       foot={<AskFoot ready={sec != null} onGo={() => sec != null && onAnswer(sec)} onSkip={() => onAnswer(null)} />}>
@@ -458,10 +422,7 @@ function FiveKScreen({ du, prev, onDraft, onAnswer, ...frame }: FrameProps & { d
           </button>
         ))}
       </div>
-      <p className={`gd-pay gd-in ${err ? 'err' : ''}`} style={I(5)} aria-live="polite">
-        {err ?? (pc ? <>Easy runs at <b>{fmtPaceU(pc.easy, du, true)}</b>. Intervals at <b>{fmtPaceU(pc.intervals, du, true)}</b>. <UnitChip dim="distance" /></>
-          : dg ? <>Type 4 digits: 2 5 3 0 is 25:30.</> : <>I don’t know: your runs go by feel.</>)}
-      </p>
+      {err && <p className="gd-pay gd-in err" style={I(5)} aria-live="polite">{err}</p>}
     </Frame>
   )
 }
