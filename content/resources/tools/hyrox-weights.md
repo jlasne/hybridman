@@ -49,7 +49,7 @@ Thinking of moving up? Here's [when to switch to Pro](/resources/side-by-side/hy
 
 ## Doubles and relay
 
-In Doubles, you and your partner run every 1 km together. You split the station work as you like.
+In Doubles, you and your partner run every 1 km together. You split the station work as you like. Rules, age groups and penalties are in our [HYROX Doubles guide](/resources/side-by-side/hyrox-doubles).
 
 - **Women Doubles:** Women Open loads.
 - **Men Doubles:** Men Open loads.

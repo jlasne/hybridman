@@ -17,9 +17,9 @@ How the 2 daily runs use it (docs/autopilot.md section 1):
 | 1 | hyrox workout (60,500) | HYROX workouts: 8 sessions that train every part of the race | plans · published: /resources/plans/hyrox-workouts |
 | 2 | hyrox near me (14,800) | How to find a HYROX race or a HYROX gym near you | made-for-you · published: /resources/made-for-you/hyrox-near-me |
 | 3 | hyrox results (12,100) | How to look up HYROX results and read your splits | made-for-you · published: /resources/made-for-you/hyrox-results |
-| 4 | hyrox gym (5,400) | What is a HYROX gym (training club), and do you need one? | made-for-you |
-| 5 | hybrid athlete (4,400) | What is a hybrid athlete? The training, the body and the races | made-for-you |
-| 6 | hyrox doubles (3,600) | HYROX doubles: rules, weights and how to split the work | side-by-side |
+| 4 | hyrox gym (5,400) | What is a HYROX gym (training club), and do you need one? | made-for-you · covered by: /resources/made-for-you/hyrox-near-me |
+| 5 | hybrid athlete (4,400) | What is a hybrid athlete? The training, the body and the races | made-for-you · covered by: /letters/what-is-hybrid-training |
+| 6 | hyrox doubles (3,600) | HYROX doubles: rules, weights and how to split the work | side-by-side · published: /resources/side-by-side/hyrox-doubles |
 | 7 | fitness racing (3,600) | What is fitness racing? HYROX, DEKA and ATHX explained | side-by-side |
 | 8 | deka strong (2,400) | DEKA STRONG: the 10 zones, the rules and how to train | stations |
 | 9 | hyrox world championships (1,600) | HYROX World Championships: where, when and how to qualify | made-for-you · published: /resources/made-for-you/hyrox-world-championships-2027 |
