@@ -8,6 +8,7 @@ import { addDays, iso, parseIso, todayLocal } from '../engine/dates'
 import { blockLen, blockWeek } from '../engine/plan'
 import { RACES, defaultMetrics, fiveKFrom, fmtDelta, fmtValue, newEntry, newMetric } from '../engine/metrics'
 import { countdown, pendingRace } from '../engine/target'
+import { retarget } from '../engine/retarget'
 import { loggedExercises } from '../engine/perf'
 import { FOCUS_MAX, focusOf } from '../engine/focus'
 import { pastReviews, VERDICT_LABEL } from '../engine/review'
@@ -119,7 +120,13 @@ export default function Progress() {
         }} />}
       </Sheet>
       <Sheet open={!!dateFor} onClose={() => setDateFor(null)}>
-        {dateFor && <RaceDateSheet p={p} kind={dateFor} cw={cw} onSave={(date) => { d({ t: 'patch', p: { race: { kind: dateFor, date }, plannedRace: undefined } }); haptic.win(); setDateFor(null) }} />}
+        {dateFor && <RaceDateSheet p={p} kind={dateFor} cw={cw} onSave={(date, lead) => {
+          const change = { race: { kind: dateFor, date }, plannedRace: undefined, ...lead }
+          // "It's my main goal" changes the priority: the goal-change flow (engine/retarget.ts) ramps it in, as in Profile
+          if (lead.priority) { const r = retarget({ profile: p, logs: s.logs }, change); d({ t: 'patch', p: r.patch }); if (r.resetWeek) d({ t: 'week', w: cw, ov: { assign: {}, note: '', seen: true } }) }
+          else d({ t: 'patch', p: change })
+          haptic.win(); setDateFor(null)
+        }} />}
       </Sheet>
       {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
     </div>

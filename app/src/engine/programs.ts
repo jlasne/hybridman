@@ -4,7 +4,8 @@
 // Build your own adds Profile.custom (plan.ts customSessions, pinsOf, dropAllowed): the session types, a pin to a day,
 // removed optional moves. Swaps and locks are Profile.swaps: a swapped slot skips the per-block rotation.
 // A switch goes through the goal-change flow (engine/retarget.ts): the change summary, then a smooth ramp.
-// Honest cards: HYROX prep has no station work yet; Build muscle and Lose fat change no training (TARGET_TRAINS).
+// Honest cards: HYROX prep runs station work (run + stations, plan.ts stationsPlan) 8 to 2 weeks before a dated HYROX, with
+// no sled or SkiErg; Build muscle and Lose fat change no training (TARGET_TRAINS).
 // Safety gate: "Lose fat, keep strength" is refused for members the nutrition engine excludes, here and on screen.
 import { RACE_LABEL, raceLabelOf, RACE_TRAINS, weeksToRace } from './coach'
 import { fmtDay, iso, todayLocal, weekIndexOf } from './dates'

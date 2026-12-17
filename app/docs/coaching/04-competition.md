@@ -24,25 +24,25 @@ Les règles de course au quotidien (types, allures, plafonds) sont dans [03-cour
 - **Quand** : onboarding, course à pied, chip "Other", ou bouton Road / Trail.
 - **Le coach fait** :
   - "Other" : une distance de 3 à 100 km (15 km par défaut). Elle s'entraîne comme la distance standard la plus proche en rapport.
-  - Seuils : jusqu'à 7 km comme un 5K, de 8 à 14 km comme un 10K, de 15 à 29 km comme un semi, 30 km et plus comme un marathon.
+  - Seuils : jusqu'à 7 km comme un 5K (limite à 7,07 km), de 8 à 14 km comme un 10K, de 15 à 29 km comme un semi, 30 km et plus comme un marathon.
   - Trail : change seulement le nom ("Trail 15K", "Trail half marathon"). Le plan s'entraîne selon la distance.
   - Profile ne propose ni "Other" ni Trail. Changer de type dans Profile efface la distance et le trail.
 - **Source** : Non précisée dans le code.
-- **Écran** : onboarding, Profile, Today (nom de la course).
-- **Code** : `src/engine/coach.ts` (`runKindOf`, `raceLabelOf`), `src/screens/Onboarding.tsx` (`RaceDateStep`).
+- **Écran** : onboarding, Profile, Today, notifications (nom de la course).
+- **Code** : `src/engine/coach.ts` (`runKindOf`, `raceLabelOf`), `src/screens/Onboarding.tsx` (`RaceDateStep`), `src/engine/nudge.ts` (`raceSlots`).
 
 ### CMP-03 · Date de course et compte à rebours
 - **Quand** : la compétition a une date, ou "No date yet".
 - **Le coach fait** :
   - Onboarding : date de demain à 365 jours. Texte : "N days away. From <date>, 2 lighter weeks." Si la course est dans les 2 premières semaines : "Your plan starts with the 2 lighter weeks." Type à compte à rebours : "Your training stays the same."
-  - Profile : date à partir d'aujourd'hui, sans maximum. Texte : "From <date>, the 2 weeks before it get lighter."
+  - Profile et Progress : date de demain à 365 jours, comme à l'onboarding. Une course déjà datée garde sa date tant qu'elle ne change pas. Texte : "From <date>, the 2 weeks before it get lighter." Hors limites : "Pick a date between tomorrow and <date>."
   - Today : "<course> in N days", ou "<course> today".
   - "No date yet" : rien ne change dans l'entraînement. Today et le tableau de bord affichent "Add your <course> date".
   - Phases de la semaine : Build, Race block, Taper, Race week, Week after.
   - Today retire le compte à rebours après le jour J. Le tableau de bord le garde jusqu'à la fin de la semaine après.
-- **Source** : Non précisée dans le code.
+- **Source** : limites de date : décision fondateur, 17 déc. 2026.
 - **Écran** : onboarding, Profile, Today, Progress (tableau de bord), Plan.
-- **Code** : `src/engine/target.ts` (`anchorOf`, `countdown`, `pendingRace`), `src/engine/plan.ts` (`racePhase`, `PHASE_LABEL`), `src/screens/Today.tsx`.
+- **Code** : `src/engine/target.ts` (`anchorOf`, `countdown`, `pendingRace`), `src/engine/plan.ts` (`racePhase`, `PHASE_LABEL`), `src/screens/Today.tsx`, `src/ui/GoalSheet.tsx`, `src/screens/ProgressParts.tsx` (`RaceDateSheet`).
 
 ### CMP-04 · Objectif "Hybrid racing"
 - **Quand** : à l'onboarding, le membre choisit la carte "Hybrid racing" (accroche "HYROX, ATHX, DEKA").
@@ -60,10 +60,11 @@ Les règles de course au quotidien (types, allures, plafonds) sont dans [03-cour
 - **Le coach fait** : une question de plus, sur son propre écran, après la date.
   - "I want to finish it" ("Strength stays first") : force d'abord reste. La sortie d'endurance grandit pour la course (CMP-06), les jambes s'allègent 4 à 2 semaines avant (CMP-08), puis les 2 semaines légères.
   - "It's my main goal" ("Running leads until race day") : le plan devient équilibré. Bloc de course 8 semaines avant, musculation en maintien (CMP-07).
-  - Cette question n'existe qu'à l'onboarding. Une course ajoutée plus tard dans Profile ou Progress suit le chemin "I want to finish it".
-- **Source** : décision fondateur, 16 déc. 2026.
-- **Écran** : onboarding.
-- **Code** : `src/screens/Onboarding.tsx` (`leadAsk`, écran `racelead`), `src/engine/plan.ts` (`legPrep`, `baseMins`).
+  - La même question revient quand elle ajoute ou change une course datée dans Profile (fiche Competition) ou Progress (date d'une course sans date). Mêmes réponses, même enregistrement.
+  - Il faut répondre avant de valider. "It's my main goal" passe par le changement d'objectif : aperçu des changements, puis montée progressive (SEM-16).
+- **Source** : décision fondateur, 16 déc. 2026. Question dans Profile et Progress : décision fondateur, 17 déc. 2026.
+- **Écran** : onboarding, Profile, Progress.
+- **Code** : `src/screens/Onboarding.tsx` (`leadAsk`, écran `racelead`), `src/engine/target.ts` (`asksLead`, `leadPatch`), `src/ui/RaceLead.tsx`, `src/ui/GoalSheet.tsx`, `src/screens/ProgressParts.tsx` (`RaceDateSheet`), `src/engine/plan.ts` (`legPrep`, `baseMins`).
 
 ### CMP-06 · La sortie d'endurance grandit pour la course
 - **Quand** : course datée que le plan entraîne, de 10 à 2 semaines avant la course.
@@ -72,11 +73,12 @@ Les règles de course au quotidien (types, allures, plafonds) sont dans [03-cour
   - Bonus progressif : 1/6 du bonus 10 semaines avant, le bonus complet à partir de 5 semaines avant. Arrondi à 5 min.
   - Bonus et plafond par type : 5K 0 min, 60 min. 10K +5, 75. Semi +15, 105. Marathon +30, 150.
   - HYROX et ATHX +5, 75. DEKA FIT et DEKA MILE 0, 60. DEKA STRONG : ni bonus ni plafond.
-  - Le plafond s'applique à la durée totale pendant ces semaines, même si le plan normal était plus long.
+  - Le plafond limite seulement le bonus. Il ne coupe jamais la course sous la durée de son plan normal.
   - Force d'abord : le footing quitte sa limite de 35 min pendant ces semaines.
 - **Exemple** : équilibré 5 jours, semi dans 16 semaines : sortie longue 65 min 10 semaines avant, 85 min 2 semaines avant.
-- **Exemple** : même plan avec un 5K : sortie longue bloquée à 60 min de 10 à 2 semaines avant (70 min sans la course, 2 semaines avant).
-- **Source** : décision fondateur, 16 déc. 2026 (vérification, "on rajoute un peu de running" pour force d'abord). Plafonds : choix pour des hybrides, pas des spécialistes du marathon.
+- **Exemple** : même plan avec un 5K : pas de bonus, la sortie longue garde son plan. Bloc 4, 2 semaines avant : 70 min.
+- **Glossaire** : "Race block" dit que la course la plus longue de la semaine grandit dès 10 semaines avant.
+- **Source** : décision fondateur, 16 déc. 2026 (vérification, "on rajoute un peu de running" pour force d'abord). Plafonds : choix pour des hybrides, pas des spécialistes du marathon. Plafond limité au bonus et départ à 10 semaines confirmés : décision fondateur, 17 déc. 2026.
 - **Écran** : Plan, Today (ligne du programme), séance.
 - **Code** : `src/engine/plan.ts` (`baseMins`, `enduranceRun`), `src/engine/coach.ts` (`RACE_LONG_BONUS`, `RACE_LONG_CAP`).
 
@@ -159,9 +161,11 @@ Les règles de course au quotidien (types, allures, plafonds) sont dans [03-cour
   - Sans 5K : "run at a pace you could hold for 8 km".
   - La règle des 48 h avec les jambes lourdes et un check-in "Tired" la changent en footing, comme une qualité.
   - Messages du coach dédiés (3 variantes) le jour de la séance.
+  - Format de course fixe : ni réduction 80/20, ni réglage du fractionné (COU-19), ni répétition en plus du focus. La séance répète le format de la course : 1 km puis un atelier, à allure de course.
+  - Son temps de course et d'ateliers compte comme temps dur dans le décompte 80/20 (`hardMin`).
 - **Source** : The Sub-1:15 Blueprint et son plan de 12 semaines, 100 HYROX Workouts. Brandt, 2025 (le VO2max prédit le temps final, d'où les semaines 4 × 4 min gardées).
 - **Écran** : séance (en-tête "HYROX"), Plan, notifications.
-- **Code** : `src/engine/plan.ts` (`hyroxOf`, `STATIONS_FROM`, `stationsWeek`, `stationsFor`, `stationsPlan`, `HYROX_PACE`), `src/engine/nudgeCopy.ts` (`session_stations`).
+- **Code** : `src/engine/plan.ts` (`hyroxOf`, `STATIONS_FROM`, `stationsWeek`, `stationsFor`, `stationsPlan`, `HYROX_PACE`, `hardMin`), `src/engine/nudgeCopy.ts` (`session_stations`).
 
 ### CMP-14 · La qualité suit la course visée
 - **Quand** : toute course de qualité d'un membre qui a une compétition.
@@ -174,7 +178,7 @@ Les règles de course au quotidien (types, allures, plafonds) sont dans [03-cour
 - **Code** : `src/engine/quality.ts` (`qGoal`, `ROTATION`, `RACE_Q`, `RACE_K`).
 
 ### CMP-15 · Cible datée quand il n'y a pas de compétition
-- **Quand** : le membre choisit une cible dans Profile (Target) ou dans Programs ("Goal on top").
+- **Quand** : le membre choisit une cible dans Profile (Target) ou dans Programs ("Goal on top"). L'onboarding ne pose plus l'étape Target (test fondateur, 16 déc. 2026).
 - **Le coach fait** :
   - Hybride : Lift heavier, Run faster, Run longer, ou "Become a hybrid athlete" (pas de cible). Musculation seule : Lift heavier, Build muscle, Stay consistent.
   - Durée 8, 12 ou 16 semaines (12 par défaut). Fin le dimanche de la 1re semaine de décharge à au moins cette distance.
@@ -193,6 +197,7 @@ Les règles de course au quotidien (types, allures, plafonds) sont dans [03-cour
 ### CMP-16 · Messages autour de la course
 - **Quand** : une compétition avec une date.
 - **Le coach fait** :
+  - Le nom de la course suit celui de Today et Profile : un "Other" de 15 km dit "your 15K", un trail "your trail half marathon".
   - 56 et 28 jours avant (sauf physique) : un compte à rebours, décalé de 2 jours au plus si le jour est pris.
   - 1er jour de séance de la semaine d'affûtage : "Taper week starts today".
   - 1er jour de séance de la semaine de course : "Race week".
@@ -226,22 +231,22 @@ Les règles de course au quotidien (types, allures, plafonds) sont dans [03-cour
 | Décharge 2 semaines avant | Gardée, elle sert de 1re semaine d'affûtage | CMP-12 |
 | Séance de jambes déjà faite dans les 3 jours avant | Elle reste enregistrée, seules les séances à venir disparaissent | CMP-10 |
 | Course et cible en même temps (possible via Profile) | Le compte à rebours suit la course. La cible garde son effet, en pause autour de la course | CMP-15 |
-| Force d'abord, course ajoutée dans Profile | Pas de question "How much does this race matter?" : chemin "I want to finish it" | CMP-05 |
-| Ateliers et focus "Run faster" ou 5K étoilé | Aucune répétition en plus sur "Run + stations" | CMP-13 |
+| Force d'abord, course ajoutée dans Profile ou Progress | La question "How much does this race matter?" revient, avec les mêmes réponses | CMP-05 |
+| Ateliers et focus "Run faster" ou 5K étoilé | Aucune répétition en plus sur "Run + stations" : format de course fixe | CMP-13 |
 | Plan "Build your own" en course d'abord | Pas de full body unique les 4 dernières semaines | CMP-07 |
 
 ## Écarts entre le code et la doc
 
 | # | Écart | État |
 |---|---|---|
-| 1 | La sortie d'endurance grandit dès 10 semaines avant la course (bonus complet à 5 semaines). coaching-engine.md, Plan ("8 weeks out") et le glossaire ("Race block: The 2 to 8 weeks before a race") disent 8 semaines. La ligne de semaine en force d'abord dit bien "10 weeks out" | Ouvert, à décider |
-| 2 | Un 5K, un DEKA FIT ou un DEKA MILE bloquent la sortie d'endurance à 60 min de 10 à 2 semaines avant, même quand le plan normal est plus long (70 min en bloc 4) | Ouvert, à décider |
-| 3 | coaching-engine.md (section 7, "Limits") dit "HYROX, ATHX and DEKA have no station work yet". Le commentaire de `src/engine/programs.ts` dit "HYROX prep has no station work yet". Les ateliers HYROX existent depuis la beta 13 | Ouvert, à nettoyer |
-| 4 | coaching-engine.md : la cible se choisit à l'étape Target de l'onboarding. Cet écran n'est plus posé (test fondateur, 16 déc. 2026) : la cible se règle dans Profile ou Programs | Ouvert, à nettoyer |
-| 5 | Le commentaire de `runKindOf` (coach.ts) dit "7 km trains as a 10K". Le code l'entraîne comme un 5K (limite à 7,07 km) | Ouvert, à nettoyer |
-| 6 | La question "How much does this race matter?" n'existe qu'à l'onboarding. Une course ajoutée dans Profile ou Progress par un membre force d'abord prend le chemin "finish it" sans question | Ouvert, à décider |
-| 7 | Plan ("Competition") dit "a race block with longer long runs and lifting at maintenance". Le maintien ne vaut que pour équilibré (et course d'abord toute l'année), pas pour force d'abord, qui a ses jambes allégées | Ouvert, à nettoyer |
-| 8 | Les notifications nomment la course par son type : un "Other" de 15 km devient "your half marathon", alors que Today et Profile affichent "15K" | Ouvert, à nettoyer |
-| 9 | "Run + stations" ignore la limite 80/20, le réglage du fractionné et la répétition en plus du focus "Run faster" | Ouvert, à décider |
-| 10 | Date de course : demain à 365 jours à l'onboarding, à partir d'aujourd'hui sans maximum dans Profile | Ouvert, à décider |
-| 11 | coaching-engine.md (changelog 1.7) parle de cibles de 10, 15 ou 20 semaines. Le code propose 8, 12 ou 16 semaines | Ouvert, à nettoyer |
+| 1 | La sortie d'endurance grandit dès 10 semaines avant la course (bonus complet à 5 semaines). coaching-engine.md, Plan ("8 weeks out") et le glossaire ("Race block: The 2 to 8 weeks before a race") disent 8 semaines. La ligne de semaine en force d'abord dit bien "10 weeks out" | Corrigé le 17 déc. 2026 |
+| 2 | Un 5K, un DEKA FIT ou un DEKA MILE bloquent la sortie d'endurance à 60 min de 10 à 2 semaines avant, même quand le plan normal est plus long (70 min en bloc 4) | Corrigé le 17 déc. 2026 |
+| 3 | coaching-engine.md (section 7, "Limits") dit "HYROX, ATHX and DEKA have no station work yet". Le commentaire de `src/engine/programs.ts` dit "HYROX prep has no station work yet". Les ateliers HYROX existent depuis la beta 13 | Corrigé le 17 déc. 2026 |
+| 4 | coaching-engine.md : la cible se choisit à l'étape Target de l'onboarding. Cet écran n'est plus posé (test fondateur, 16 déc. 2026) : la cible se règle dans Profile ou Programs | Corrigé le 17 déc. 2026 |
+| 5 | Le commentaire de `runKindOf` (coach.ts) dit "7 km trains as a 10K". Le code l'entraîne comme un 5K (limite à 7,07 km) | Corrigé le 17 déc. 2026 |
+| 6 | La question "How much does this race matter?" n'existe qu'à l'onboarding. Une course ajoutée dans Profile ou Progress par un membre force d'abord prend le chemin "finish it" sans question | Corrigé le 17 déc. 2026 |
+| 7 | Plan ("Competition") dit "a race block with longer long runs and lifting at maintenance". Le maintien ne vaut que pour équilibré (et course d'abord toute l'année), pas pour force d'abord, qui a ses jambes allégées | Corrigé le 17 déc. 2026 |
+| 8 | Les notifications nomment la course par son type : un "Other" de 15 km devient "your half marathon", alors que Today et Profile affichent "15K" | Corrigé le 17 déc. 2026 |
+| 9 | "Run + stations" ignore la limite 80/20, le réglage du fractionné et la répétition en plus du focus "Run faster" | Corrigé le 17 déc. 2026 |
+| 10 | Date de course : demain à 365 jours à l'onboarding, à partir d'aujourd'hui sans maximum dans Profile | Corrigé le 17 déc. 2026 |
+| 11 | coaching-engine.md (changelog 1.7) parle de cibles de 10, 15 ou 20 semaines. Le code propose 8, 12 ou 16 semaines | Corrigé le 17 déc. 2026 |

@@ -19,6 +19,7 @@ import { coachSettings, explain, type Channel } from '../engine/nudge'
 import { ampm, usTimes } from '../ui/coachText'
 import { fmtShort } from '../engine/dates'
 import { SAME } from '../engine/target'
+import { RUN_ANSWERS, RUN_ANSWER_LABEL } from '../engine/guide'
 import { cmToIn, fmtPaceU, fmtFtIn, inToCm, kgToLb, lbToKg, unitsOf } from '../engine/units'
 import { GoalSheet, bodyDir, focusLabel, type GoalKind } from '../ui/GoalSheet'
 import { analytics, track } from '../analytics'
@@ -183,17 +184,19 @@ export default function Profile() {
           )}
           {p.mode === 'hybrid' && (
             <>
-              <div className="row between mt-8">
-                <span className="pf-lbl">Run 30 min non-stop</span>
-                <div className="seg" style={{ width: 170 }}>
-                  <button className={p.runBase !== false ? 'on' : ''} onClick={() => patch({ runBase: true })}>Yes</button>
-                  <button className={p.runBase === false ? 'on' : ''} onClick={() => patch({ runBase: false })}>Not yet</button>
-                </div>
+              {/* The numbers guide's question, same 4 answers (guide.ts runAnswer): under 30 min runs run-walk. Her 5K time
+                  stays: only the run-walk switch changes here. A save from before the guide reads its old Yes / Not yet */}
+              <span className="pf-lbl mt-8">How long can you run non-stop?</span>
+              <div className="chip-row">
+                {RUN_ANSWERS.map((k) => {
+                  const on = (p.run ?? (p.runBase === false ? '10-30' : '30+')) === k
+                  return <button key={k} className={`chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => { if (!on) patch({ run: k, runBase: k !== '10-30' && k !== 'under10' }) }}>{RUN_ANSWER_LABEL[k]}</button>
+                })}
               </div>
               {p.runBase === false && <span className="pf-line">{walkStage(p, s.logs) == null ? 'Run-walk complete: you now run continuously.' : `Run-walk stage ${walkStage(p, s.logs)! + 1} of ${WALK_STAGES.length}.`}</span>}
-              {/* Founder, Dec 16, 2026 (step 3): her runs a week. The coach offers a 4th and 5th run on Today; here she
-                  sets them herself. Running first and balanced, on a coach-built plan */}
-              {(p.priority ?? 'balanced') !== 'strength' && !customSessions(p) && (() => {
+              {/* Founder, Dec 16, 2026 (step 3): her runs a week. The coach offers 1 or 2 more runs on Today; here she
+                  sets them herself. Running first and balanced, on a coach-built plan, never a beginner (plan.ts sessionsFor) */}
+              {(p.priority ?? 'balanced') !== 'strength' && p.experience !== 'beginner' && !customSessions(p) && (() => {
                 const base = baseRunCount(p), extra = p.extraRuns?.n ?? 0
                 return (
                   <>
@@ -269,7 +272,7 @@ export default function Profile() {
         </div>
       </Section>
 
-      {/* The calorie and protein target's settings. The number itself lives on the Dashboard. On this phone only. */}
+      {/* The calorie and protein target's settings. The number itself, meal logging and the weigh-ins live on the Fuel tab. On this phone only. */}
       <Section t="Daily fuel">
         <button className="li" role="switch" aria-checked={!nu.off} onClick={() => fuel({ nutrition: { off: nu.off ? undefined : true } })}>
           <span className="ico-circle sm"><Icon n="target" s={18} /></span>

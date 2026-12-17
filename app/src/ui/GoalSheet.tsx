@@ -8,14 +8,16 @@ import { Icon, Qty, Stepper, haptic, type IconName } from './kit'
 import { UnitChip } from './UnitChip'
 import { useStore } from '../store'
 import { retarget, retargetPreview } from '../engine/retarget'
-import { DAY_SHORT, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
+import { DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, iso, parseIso, todayLocal, weekIndexOf } from '../engine/dates'
+import { RaceLeadAsk } from './RaceLead'
+import { asksLead, leadPatch, type RaceLead } from '../engine/target'
 import { RACE_KINDS, RACE_LABEL, RACE_TRAINS, TARGET_LABEL } from '../engine/coach'
 import { SAME, makeTarget, targetChoices, targetKinds } from '../engine/target'
 import { weeklyTime, weeksAway } from '../engine/onboarding'
 import { applyFuel, bodyPatch, freezePatch, fuelTarget, makeWeightPatch, type FuelPatch } from '../engine/fuel'
-import { MODE_BAND, goalAllowed, meetLineOf, meetPreview, meetRace } from '../engine/nutrition'
+import { MODE_BAND, goalAllowed, goalEstimate, goalEstimateLine, meetLineOf, meetPreview, meetRace } from '../engine/nutrition'
 import { kgToLb, lbToKg, unitsOf } from '../engine/units'
-import type { BodyStats, Mode, Priority, Profile, Race, RaceKind, Target, TargetKind, TargetWeeks } from '../engine/types'
+import type { AppState, BodyStats, Mode, Priority, Profile, Race, RaceKind, Target, TargetKind, TargetWeeks } from '../engine/types'
 
 export type GoalKind = 'focus' | 'days' | 'race' | 'target' | 'body'
 /** The most a gain goal can add: 20 kg (44 lb), as in onboarding. */
@@ -51,22 +53,28 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
   const [dayWarn, setDayWarn] = useState(false)
   const [raceKind, setRaceKind] = useState<RaceKind | null>(raceNow?.kind ?? p.plannedRace ?? null)
   const [raceDate, setRaceDate] = useState<string>(raceNow?.date ?? '')
+  const [lead, setLead] = useState<RaceLead | null>(null)
+  // Race dates: tomorrow to 365 days, as in onboarding. A race already set keeps its date while it stands
+  const dMin = iso(addDays(today, 1)), dMax = iso(addDays(today, 365))
+  // Strength first adds or changes a race the plan trains for: the onboarding question again (ui/RaceLead.tsx)
+  const askLead = kind === 'race' && asksLead(p, raceKind, raceDate) && (raceNow?.kind !== raceKind || raceNow?.date !== raceDate)
   const [target, setTarget] = useState<Target | undefined>(p.target)
   const [when, setWhen] = useState<'auto' | 'next'>('auto')
 
   const change: Partial<Profile> = useMemo(() => {
     if (kind === 'focus') { const f = FOCUS.find((x) => x.k === focus)!; return f.mode === 'strength' ? { mode: 'strength' } : { mode: 'hybrid', priority: f.priority } }
     if (kind === 'days') return { days }
-    if (kind === 'race') return raceKind && raceDate ? { race: { ...(raceNow?.kind === raceKind ? { km: raceNow.km, trail: raceNow.trail } : {}), kind: raceKind, date: raceDate }, plannedRace: undefined } : { race: null, plannedRace: raceKind ?? undefined }
+    if (kind === 'race') return raceKind && raceDate ? { race: { ...(raceNow?.kind === raceKind ? { km: raceNow.km, trail: raceNow.trail } : {}), kind: raceKind, date: raceDate }, plannedRace: undefined, ...(askLead ? leadPatch(lead) : {}) } : { race: null, plannedRace: raceKind ?? undefined }
     if (kind === 'target') return { target }
     return {}
-  }, [kind, focus, days, raceKind, raceDate, target])
+  }, [kind, focus, days, raceKind, raceDate, target, askLead, lead])
   const dirty = kind === 'focus' ? focus !== focusKey(p)
     : kind === 'days' ? !same(days, [...p.days].sort((a, b) => a - b))
     : kind === 'race' ? !same({ r: change.race, k: change.plannedRace }, { r: raceNow, k: raceNow ? undefined : p.plannedRace })
     : kind === 'target' ? !same(target, p.target) : false
   const draft: Profile = { ...p, ...change }
-  const valid = kind === 'days' ? days.length >= 2 && days.length <= 6 : kind === 'race' ? !raceDate || raceDate >= todayIso : true
+  const valid = kind === 'days' ? days.length >= 2 && days.length <= 6
+    : kind === 'race' ? (!raceDate || raceDate === raceNow?.date || (raceDate >= dMin && raceDate <= dMax)) && (!askLead || lead != null) : true
   const pv = useMemo(() => (kind !== 'body' && dirty && valid ? retargetPreview({ profile: p, logs: s.logs }, change, today, when) : null), [kind, dirty, valid, change, when, s.logs]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const confirm = () => {
@@ -91,7 +99,7 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
   const raceLine = (() => {
     if (!raceKind) return 'No competition. Your plan stays on its 4-week blocks.'
     if (!raceDate) return trains ? 'Add the date and the 2 weeks before it get lighter.' : `A countdown on Today. ${SAME}`
-    if (raceDate < todayIso) return 'Pick a date from today on.'
+    if (raceDate !== raceNow?.date && (raceDate < dMin || raceDate > dMax)) return `Pick a date between tomorrow and ${fmtDay(dMax)}.`
     const N = weekIndexOf(p.startDate, parseIso(raceDate)) + 1
     const away = weeksAway(raceDate)
     const a = away === 0 ? 'This week.' : away === 1 ? '1 week away.' : `${away} weeks away.`
@@ -161,12 +169,13 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
             <div className="pf-date">
               <label className="pf-field">
                 <Icon n="calendar" s={18} />
-                <input type="date" aria-label={`${RACE_LABEL[raceKind]} date`} value={raceDate} min={todayIso} onChange={(e) => setRaceDate(e.target.value)} />
+                <input type="date" aria-label={`${RACE_LABEL[raceKind]} date`} value={raceDate} min={dMin} max={dMax} onChange={(e) => setRaceDate(e.target.value)} />
               </label>
               <button className={`chip ${raceDate ? '' : 'on'}`} aria-pressed={!raceDate} onClick={() => { haptic.pick(); setRaceDate('') }}>No date yet</button>
             </div>
           )}
           <p className="gl-line">{raceLine}</p>
+          {askLead && <RaceLeadAsk value={lead} onPick={setLead} />}
           {raceKind && <button className="btn ghost sm gl-remove" onClick={() => { haptic.pick(); setRaceKind(null); setRaceDate('') }}>No competition</button>}
         </div>
       )}
@@ -215,8 +224,11 @@ export function GoalSheet({ kind, onDone }: { kind: GoalKind; onDone: () => void
   )
 }
 
-/** The body goal: lose, gain or keep, then the goal weight in her units. Changes no training, only the daily fuel. */
-function BodyGoal({ onDone }: { onDone: () => void }) {
+/** The body goal: lose, gain or keep, then the goal weight in her units. Changes no training, only the daily fuel.
+ *  One editor for Profile and the Fuel tab (Dec 17, 2026): the onboarding's checks (BMI floor refusal, 20 kg gain at
+ *  most, the 2% band, the meet switch, a first goal 5% away) and the goal estimate at the pace she really gets.
+ *  onDone(next): the state as saved, so the host can ask what a new loss goal needs (health question, check-in). */
+export function BodyGoal({ onDone }: { onDone: (next?: AppState) => void }) {
   const { s, d } = useStore()
   const p = s.profile!
   const todayIso = iso(todayLocal())
@@ -270,8 +282,12 @@ function BodyGoal({ onDone }: { onDone: () => void }) {
   const save = () => {
     haptic.win()
     d({ t: 'fuel', patch })
-    onDone()
+    onDone(nextS)
   }
+  // How long, at the pace she really gets: her weigh-in feedback as the target has it now (250 kcal without it), the
+  // gain pace of her level (nutrition.ts goalEstimate). A meet line replaces it: the meet sets the pace.
+  const fb = fuelTarget(s, todayIso)?.target.feedbackWeeks ?? 0
+  const est = ok && goalKg != null && !inBand && !meetTxt ? goalEstimate(p, b.weightKg, goalKg, todayIso, fb) : null
   // The same icons as the onboarding: flame for losing, fist for gaining, the scale for keeping
   const DIRS: [BodyDir, string, IconName][] = [['lose', 'Lose fat', 'flame'], ['gain', 'Build muscle', 'fist'], ['keep', 'Maintain my weight', 'scale']]
   return (
@@ -314,6 +330,7 @@ function BodyGoal({ onDone }: { onDone: () => void }) {
           <ul>
             <li>{SAME}</li>
             {before != null && after != null && before !== after && <li>Daily fuel: about {before.toLocaleString('en-US')} kcal now, {after.toLocaleString('en-US')} after.</li>}
+            {est && <li>{goalEstimateLine(p, est, fb)}</li>}
             {goalKg != null && <li>Stays on this phone.</li>}
           </ul>
         </div>

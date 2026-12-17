@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Ring, Sheet, Stepper, Toast, haptic, useNow, type IconName } from '../ui/kit'
 import { UnitChip } from '../ui/UnitChip'
-import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL, type Exercise } from '../data/exercises'
+import { byId, isPerHand, type Exercise } from '../data/exercises'
 import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, tagLabel, type Suggestion } from '../engine/progress'
 import { JOINTS, jointArea, warmupOf } from '../engine/warmup'
 import { startNext, startWord, strengthLogOf, type StartWord, type StrengthDraft } from '../engine/draft'
-import { completesWeek, plannedExercises } from '../engine/plan'
+import { completesWeek } from '../engine/plan'
 import { dateOf, fmtClock, iso, todayLocal } from '../engine/dates'
 import { awayGonePatch } from '../engine/away'
 import type { PlannedExercise, PlannedSession, StrengthLog } from '../engine/types'
@@ -57,7 +57,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     : session.exercises.map((pe) => initEx(pe, suggest(p, prior, pe, session.week))))
   const [rest, setRest] = useState<{ until: number; total: number } | null>(null)
   const [toast, setToast] = useState<{ msg: string; icon: IconName } | null>(null)
-  const [swapFor, setSwapFor] = useState<number | null>(null)
+  const [whyFor, setWhyFor] = useState<number | null>(null) // MUS-2 (Dec 17, 2026): the coach's reason, on a tap of the tag
   const [alt, setAlt] = useState<{ i: number; reason: SwapReason | null } | null>(null) // the in-workout alternative (set screen)
   const [infoFor, setInfoFor] = useState<string | null>(null)
   const [plates, setPlates] = useState<number | null>(null)
@@ -304,7 +304,6 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
 
   if (done) return <Summary log={done} session={session} prs={[...prs.current]} onClose={onClose} />
 
-  const swapEx = swapFor != null ? items[swapFor] : null
   const mi = phase === 'effort' ? effortFor! : ci >= 0 ? ci : items.length - 1 // the exercise behind the screen
   const mx = items[mi]
   return (
@@ -493,11 +492,11 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                     <span className="display d-s" style={{ lineHeight: 1.05 }}>{ex.name}</span>
                     <span className="small muted">{x.sg.sets} × {x.pe.repMin === x.pe.repMax ? x.pe.repMin : `${x.pe.repMin} to ${x.pe.repMax}`} {unit} · {fmtClock(x.pe.rest)} rest</span>
                   </div>
-                  <button className="icon-btn" onClick={() => fromList(() => setSwapFor(i))} aria-label="Swap exercise"><Icon n="swap" s={17} /></button>
+                  <button className="icon-btn" onClick={() => fromList(() => { setEdit(null); setAlt({ i, reason: null }) })} aria-label="Swap exercise"><Icon n="swap" s={17} /></button>
                 </div>
                 <div style={{ padding: '0 14px 10px' }}>
                   <div className="row gap-8" style={{ marginBottom: 8 }}>
-                    <span className={`chip ${x.sg.tag === 'up' ? 'lime-o' : x.sg.tag === 'down' ? 'red' : x.sg.tag === 'deload' ? 'blue' : 'cyan'}`}>{tagLabel(x.sg.tag, ex)}</span>
+                    <button className={`chip ${x.sg.tag === 'up' ? 'lime-o' : x.sg.tag === 'down' || x.sg.tag === 'protect' ? 'red' : x.sg.tag === 'deload' ? 'blue' : 'cyan'}`} onClick={() => fromList(() => setWhyFor(i))} aria-label={`${tagLabel(x.sg.tag, ex)}: why`}>{tagLabel(x.sg.tag, ex)}</button>
                     {ex.loadType === 'weight' && ex.equipment.includes('barbell') && x.rows[0].w ? <button className="chip" onClick={() => fromList(() => setPlates(x.rows[0].w))}>Plates</button> : null}
                     {!allDone && i !== ci && <button className="chip" onClick={() => { haptic.tap(); setFocusEx(i); setEffortFor(null); setView('focus') }}>Go to it</button>}
                     {(ex.loadType === 'weight' || addsLoad(ex.id)) && <span className="grow" />}
@@ -595,32 +594,6 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
         </div>
       </Sheet>
 
-      <Sheet open={swapFor != null} onClose={() => setSwapFor(null)}>
-        {swapEx && (
-          <div className="stack gap-12">
-            <span className="eyebrow">Swap exercise</span>
-            <h3 className="display d-m">Same pattern: {PATTERN_LABEL[byId(swapEx.pe.exId).pattern].toLowerCase()}</h3>
-            <p className="small muted">The swap keeps the training effect. It stays for future sessions too.</p>
-            <div className="list">
-              {alternatives(byId(swapEx.pe.exId), SETUP_EQUIPMENT[session.setup ?? p.setup]).map(({ ex, ok }) => (
-                <button key={ex.id} className="li" disabled={!ok} style={{ opacity: ok ? 1 : .4 }} onClick={() => {
-                  haptic.tap()
-                  const swaps = { ...p.swaps, [swapEx.pe.slot]: ex.id }
-                  d({ t: 'patch', p: { swaps } })
-                  const pe = plannedExercises({ ...p, swaps }, session.id, session.week, s.logs, session.setup).find((x) => x.slot === swapEx.pe.slot)!
-                  update(swapFor!, () => initEx(pe, suggest(p, s.logs, pe, session.week)))
-                  setSwapFor(null)
-                }}>
-                  <div className="ex-thumb" style={{ width: 40, height: 40 }}><img src={ex.poster ?? GYM} alt="" /></div>
-                  <div className="grow stack"><span style={{ fontWeight: 700 }}>{ex.name}</span>{!ok && <span className="small muted">Not in your equipment</span>}</div>
-                  {ok && <Icon n="chevron" s={16} />}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-      </Sheet>
-
       <Sheet open={!!alt} onClose={() => setAlt(null)}>
         {alt && altFor && (
           <AltSheet lu={lu} name={byId(altFor.pe.exId).name} reason={alt.reason} options={altOptions}
@@ -632,6 +605,16 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
       <Sheet open={!!infoFor} onClose={() => setInfoFor(null)}>{infoFor && <ExerciseDetail id={infoFor} compact />}</Sheet>
 
       <Sheet open={plates != null} onClose={() => setPlates(null)}>{plates != null && <PlateCalc total={plates} u={lu} />}</Sheet>
+
+      <Sheet open={whyFor != null} onClose={() => setWhyFor(null)}>
+        {whyFor != null && items[whyFor] && (
+          <div className="stack gap-12">
+            <span className="eyebrow">{tagLabel(items[whyFor].sg.tag, byId(items[whyFor].pe.exId))}</span>
+            <h3 className="display d-m">{byId(items[whyFor].pe.exId).name}</h3>
+            <p>{items[whyFor].sg.why}</p>
+          </div>
+        )}
+      </Sheet>
 
       {/* The starting point (founder R3): once per move with no weight yet. One button. */}
       <Sheet open={startNote != null} onClose={closeNote}>
@@ -701,7 +684,10 @@ function SetView({ x, j, lu, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExSt
   const added = ex.loadType !== 'weight' && addsLoad(ex.id) // a pull-up or dip: the weight is the load on the belt
   const weight = ex.loadType === 'weight' || (added && (r.w ?? 0) > 0)
   // Each set brings the next of Diogo's cues: set 1 the first, set 2 the second, then around again
-  const tip = ex.cues.length ? ex.cues[j % ex.cues.length] : null
+  // A painful zone (SEC-2) or a tired or sore check-in (CHG-3), Dec 17, 2026: set 1 says it, before the cues
+  const tip = j === 0 && x.pe.pain ? 'Pain-free range only. Stop the set if pain goes above 3 out of 10.'
+    : j === 0 && x.pe.hold ? 'Lighter day: no load increase today.'
+    : ex.cues.length ? ex.cues[j % ex.cues.length] : null
   // Founder 2026-12-12: a logged set must read as logged. Done turns into a lime check for a beat, then the rest screen.
   const [ok, setOk] = useState(false)
   const blocked = ex.loadType === 'weight' && (r.w == null || r.w <= 0)

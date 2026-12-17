@@ -6,8 +6,8 @@
 // average. Never "left", "over", "remaining", "budget" or a streak. The journal never changes the target.
 // Food data: public/data/foods.json (USDA FNDDS 2021-2023, built by src/data/food/build.py), fetched on the first search.
 import { addDays, DAY_SHORT, iso, mondayOf, parseIso, weekday } from './dates'
-import { fuelTarget, type FuelPatch } from './fuel'
-import type { NutritionTarget, WeighIn } from './nutrition'
+import { asksContraception, fuelState, fuelTarget, fuelWeek, weighInsOf, type FuelPatch } from './fuel'
+import { redsQuestions, weighInCheck, type NutritionTarget, type WeighIn } from './nutrition'
 import type { AppState, NutritionData } from './types'
 
 // ---------- Types (stored in AppState.nutrition, see types.ts NutritionData) ----------
@@ -387,6 +387,22 @@ export function lowIntake(s: AppState, today: string): { avg: number; gap: numbe
   const avg = all.reduce((a, x) => a + x.kcal, 0) / all.length
   const gap = gaps.reduce((a, g) => a + g, 0) / gaps.length
   return { avg: Math.round(avg / 50) * 50, gap: Math.round(gap / 50) * 50 }
+}
+
+/** The care card (Weight screen slot, and on Fuel since Dec 17, 2026): a weight rising while the target sits at its floor
+ *  (weighInCheck card), else low intake (lowIntake). One at a time; the cut paused line comes from the target itself.
+ *  act: the check-in button of the low-intake card, "Answer 4 quick questions" (the questions she is asked, the birth
+ *  control question when it is still unknown, and her weight). Never when the gate is closed. */
+export interface CareCard { kind: 'rising-at-floor' | 'low-intake'; title: string; text: string; act?: string }
+export function careCard(s: AppState, today: string): CareCard | null {
+  const p = s.profile, body = p?.body
+  if (!p || !body || foodGate(s, today) !== 'ok') return null
+  const check = s.nutrition?.log ? weighInCheck(body, p, fuelWeek(p, today), s.logs, weighInsOf(s.nutrition), fuelState(s.nutrition, today)) : null
+  if (check?.card === 'rising-at-floor') return { kind: 'rising-at-floor', title: 'Your weight rises at a low target', text: 'Your target is already at its floor. Check with a dietitian or doctor before eating less.' }
+  const low = lowIntake(s, today)
+  if (!low) return null
+  const nq = redsQuestions(body.sex, s.nutrition?.contraception).length + (asksContraception(body.sex, s.nutrition?.contraception) ? 1 : 0) + 1
+  return { kind: 'low-intake', title: `Your logs: about ${fmtN(low.avg)} kcal a day`, text: `${fmtN(low.gap)} under your target for 2 weeks. Your training needs that fuel. Ate more than you logged? Ignore this.`, act: `Answer ${nq} quick questions` }
 }
 
 /** Logged average against the target, for the "Did you eat close to your target?" question: the last 14 days, 6+ days. */

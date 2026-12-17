@@ -90,5 +90,5 @@ export function altSuggest(p: Profile, logs: Log[], fromPe: PlannedExercise, fro
   const u = loadUnitOf(p)
   const w = Math.max(startWeight(to, u), gridOf(to, u).round((now.total * carry(from, to)) / per))
   const reps = Math.min(toPe.repMax, Math.max(toPe.repMin, now.reps))
-  return { ...sg, weight: w, reps, warmup: undefined, tag: 'start', why: `From your ${from.name.toLowerCase()} today: about ${Math.round(carry(from, to) * 100)}% of that load. Adjust after the first set if it feels off.` }
+  return { ...sg, weight: w, reps, tag: 'start', why: `From your ${from.name.toLowerCase()} today: about ${Math.round(carry(from, to) * 100)}% of that load. Adjust after the first set if it feels off.` }
 }

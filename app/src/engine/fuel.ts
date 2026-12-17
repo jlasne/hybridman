@@ -3,10 +3,10 @@
 //   d({ t: 'fuel', patch: healthPatch(s, flags, today) })
 // Pure: no React, no storage, no clock (today comes in as an argument). Rules and wiring: docs/nutrition.md, "App wiring".
 // Body and nutrition data stay on the phone: nothing here logs, and support metadata (support.ts) never reads it.
-import { addDays, iso, parseIso, weekIndexOf } from './dates'
+import { addDays, fmtDay, iso, parseIso, weekIndexOf } from './dates'
 import {
-  CHECKIN_DAYS, SPACING_DAYS, nutritionTarget, redsQuestions, weekLoads, weighInCheck,
-  type FormulaSex, type HealthFlag, type NutritionState, type NutritionTarget, type RedsQuestion, type WeighIn, type WeighInCheck,
+  CHECKIN_DAYS, GRACE_DAYS, SPACING_DAYS, nutritionTarget, redsQuestions, weekLoads, weighInCheck,
+  type FormulaSex, type HealthFlag, type Need, type NutritionState, type NutritionTarget, type RedsQuestion, type WeighIn, type WeighInCheck,
 } from './nutrition'
 import type { AppState, BodyStats, NutritionData, Profile } from './types'
 
@@ -119,6 +119,37 @@ export function checkInDueDate(s: AppState): string | null {
   return since.length ? iso(addDays(parseIso(since[since.length - 1]), CHECKIN_DAYS)) : null
 }
 
+/** What the Fuel tab says above the food when a safety rule holds the target (Dec 17, 2026: the lines the v1.8 Dashboard
+ *  card showed, docs/coaching/08-nutrition.md gap 1). lines: the engine's exclusion line (paused, goal refused, check-in
+ *  missed, health question asked again...), and the 4-week check-in due date while the cut still runs. acts: one button
+ *  per thing the target needs, then "Change my goal" for a refused goal. Nothing when nothing holds the target. */
+export type NoticeAct = Need | 'goal'
+export const NOTICE_ACT: Record<NoticeAct, string> = {
+  'health-screen': 'Answer the health question', 'check-in': 'Start the check-in', 'doctor-ok': 'My doctor said OK', weight: 'Add my body numbers', goal: 'Change my goal',
+}
+export function fuelNotice(s: AppState, t: NutritionTarget): { lines: string[]; acts: NoticeAct[] } {
+  const lines = t.excluded && t.exclusionLine ? [t.exclusionLine] : []
+  // Due: the cut runs 7 more days, then she eats at maintenance until she answers (R14)
+  const due = checkInStatus(t) === 'due' ? checkInDueDate(s) : null
+  if (due) lines.push(`Your 4-week check-in is due. Answer it by ${fmtDay(addDays(parseIso(due), GRACE_DAYS))} to keep your current target.`)
+  const acts: NoticeAct[] = [...t.needs]
+  if (t.goalRefused && !acts.length) acts.push('goal')
+  return { lines, acts }
+}
+
+export type Cell = { k: string; lbl: string; v: string; u: string; range: boolean; pre?: string }
+/** The headline: kcal (never when hidden; the maintenance range only for an eating disorder opted in) and protein.
+ *  The calorie cell is labelled "Calories" and its number reads "about 2,850 kcal". */
+export function cellsOf(t: NutritionTarget): Cell[] {
+  const fmt = (n: number) => n.toLocaleString('en-US')
+  const out: Cell[] = []
+  if (!t.kcalHidden && t.kcal != null) out.push({ k: 'kcal', lbl: 'Calories', pre: 'about', v: fmt(t.kcal), u: 'kcal', range: false })
+  else if (!t.kcalHidden && t.kcalRange) out.push({ k: 'kcal', lbl: 'Calories', pre: 'about', v: `${fmt(t.kcalRange[0])}–${fmt(t.kcalRange[1])}`, u: 'kcal', range: true })
+  if (t.proteinG != null) out.push({ k: 'p', lbl: 'Protein', v: String(t.proteinG), u: 'g', range: false })
+  else if (t.proteinRange) out.push({ k: 'p', lbl: 'Protein', v: `${t.proteinRange[0]}–${t.proteinRange[1]}`, u: 'g', range: true })
+  return out
+}
+
 /** Did any answer say yes? Only the questions this member is asked count (redsQuestions); a skip never counts. */
 export function checkInYes(sex: FormulaSex, contraception: boolean | undefined, answers: CheckInAnswers): boolean {
   return redsQuestions(sex, contraception).some((q) => answers[q.id] === 'yes')
@@ -127,10 +158,14 @@ export function checkInYes(sex: FormulaSex, contraception: boolean | undefined, 
 // ---------- Patches: d({ t: 'fuel', patch }) ----------
 
 /** The profile fields a member (or the numbers guide) sets that shape the week's sessions. When this key changes, the app
- *  shell forces a new freeze (App.tsx), so a plan change from any screen (Profile, the guide, the Dashboard's race date)
- *  counts at once. Engine-driven changes (deloads brought forward) and fields that never move a session (name, body,
- *  signup, heart rate, maxes) are left out, so they never unpin the Monday number. */
-const PLAN_FIELDS = ['mode', 'days', 'experience', 'setup', 'fiveK', 'fiveKSkip', 'priority', 'runBase', 'run', 'race', 'plannedRace', 'target', 'focus', 'swaps', 'startDate', 'firstDay'] as const
+ *  shell forces a new freeze (App.tsx), so a plan change from any screen (Profile, the guide, the race date, Programs)
+ *  counts at once. Dec 17, 2026: "Build your own" (custom), the extra runs she said yes to, "Edit" > "All next ones"
+ *  (edits), "This week is different" (away), her weekly km, a moved first session and a goal change's ramp count too.
+ *  "Just this session" edits (WeekOverride.edits) never reach the Monday number: weekLoads reads no week override, as a
+ *  moved or dropped session never lowers it (review S12). Engine-driven changes (deloads brought forward) and fields
+ *  that never move a session (name, body, signup, heart rate, maxes) are left out, so they never unpin the Monday number. */
+const PLAN_FIELDS = ['mode', 'days', 'experience', 'setup', 'fiveK', 'fiveKSkip', 'priority', 'runBase', 'run', 'race', 'plannedRace', 'target', 'focus', 'swaps', 'startDate', 'firstDay',
+  'custom', 'extraRuns', 'edits', 'away', 'runWeek', 'firstOn', 'planFrom', 'retarget'] as const
 export const planKey = (p: Profile | null | undefined): string => (p ? JSON.stringify(PLAN_FIELDS.map((k) => p[k] ?? null)) : '')
 
 /** Monday freeze (R4): stores this week's planned sessions the first time the week is seen, so a dropped or moved session
@@ -280,7 +315,9 @@ export function startNutrition(body: BodyStats | undefined, flags: HealthFlag[] 
 
 // ---------- Weekly weigh-ins (v1.8, screens/Weight.tsx) ----------
 
-/** The weigh-in day, 0 = Monday. Default Wednesday: weight peaks on Sunday and Monday (Orsama 2014). */
+/** The weigh-in day of the v1.8 weekly weigh-ins, 0 = Monday. Default Wednesday: weight peaks on Sunday and Monday
+ *  (Orsama 2014). Since the Fuel tab (v1.9) the weigh-in is asked each morning and no mounted screen reads this day: only
+ *  the unmounted Weight screen does. Kept so older saves load unchanged (docs/nutrition.md section 9). */
 export const weighDayOf = (n: NutritionData | undefined) => n?.weighDay ?? 2
 
 /** "Save weigh-in" (spec 3, rule 7): one save does all. The weigh-in (one per day, the latest typed wins) with today's plan

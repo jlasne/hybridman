@@ -1005,6 +1005,8 @@ const PREVIEW = process.env.NUDGE_PREVIEW ?? '/tmp/claude-0/-home-user-hybridman
     'Max|2026-12-18': 'one session fewer in his log since the split changed',
     // Dec 16, 2026: quality runs carry their own name (quality.ts); the deload's short reps read "Short reps"
     'Sam|2026-12-19': 'the deload quality run is named Short reps',
+    // Dec 17, 2026: days run short, each muscle group twice a week first (plan.ts keepFor): full body B outranks upper body
+    'Lea|2026-12-11': 'the missed-day pick keeps full body B before upper body',
   }
   const timeline = existsSync(PREVIEW) ? (JSON.parse(readFileSync(PREVIEW, 'utf8')).timeline as { persona: string; date: string; time: string; situation: string; title: string; body: string }[]) : []
   if (!timeline.length) console.log(`NOTE  preview.json not found at ${PREVIEW}: persona replays checked for the rules only`)

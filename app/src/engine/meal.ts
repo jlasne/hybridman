@@ -149,13 +149,13 @@ export function parseMeal(items: FoodItem[], q: string): Meal | null {
   return m.items.length ? m : null
 }
 
-// ---------- Macro goals ----------
-export interface MacroGoals { kcal: number | null; protein: number | null; carbs: number | null; fat: number | null }
-/** Protein from the target. Fat about 28% of calories, carbs the rest (prototype v24). Calories hidden: protein only. */
-export function macroGoals(t: NutritionTarget): MacroGoals {
-  if (t.kcalHidden || !t.kcal) return { kcal: null, protein: t.proteinG, carbs: null, fat: null }
-  const fat = Math.round((t.kcal * 0.28) / 9)
-  return { kcal: t.kcal, protein: t.proteinG, fat, carbs: Math.max(0, Math.round((t.kcal - (t.proteinG ?? 0) * 4 - fat * 9) / 4)) }
+// ---------- The day's goals ----------
+/** The 2 numbers of the target that the Fuel tab measures against: calories (null when hidden) and protein. Fat and carbs
+ *  come from zonesOf (fat 0.8 to 1.2 g per kg, carbs the rest): one rule, the one on screen (Dec 17, 2026: the old 28%
+ *  fat split had no visible effect and is gone). */
+export interface DayGoals { kcal: number | null; protein: number | null }
+export function dayGoals(t: NutritionTarget): DayGoals {
+  return { kcal: t.kcalHidden || !t.kcal ? null : t.kcal, protein: t.proteinG }
 }
 
 // ---------- The last days ----------
@@ -204,7 +204,7 @@ export function paceWord(dir: 'lose' | 'gain' | 'maintain', trend: number, rate:
   return Math.abs(pct) > 0.0025 ? 'drift' : 'ok'
 }
 
-// ---------- Fuel v2 (prototype "Fuel today", Dec 9): the verdict, today's zones, one meal idea ----------
+// ---------- Fuel v2 (prototype "Fuel today", Dec 9): the verdict, today's zones ----------
 export type Stage = 'off' | 'start' | 'learn' | 'early' | 'paused' | 'full'
 export interface Verdict {
   stage: Stage; dir: 'lose' | 'gain' | 'maintain'; kind: 'good' | 'warn' | 'wait'; title: string; word: PaceWord
@@ -258,10 +258,11 @@ export function actionOf(v: Verdict): string | null {
 }
 export const weeksTxt = (w: number) => (w > 52 ? 'over a year' : w < 1.5 ? '1 week' : `${Math.round(w)} weeks`)
 
-// Today's zones: protein around the target, fat 0.8 to 1.2 g per kg, carbs fill the rest of the calories (prototype zones)
+// Today's zones: protein 90 to 115% of the target, fat 0.8 to 1.2 g per kg, carbs the rest of the calories after
+// protein and mid fat, 85 to 115% of it (prototype zones, Dec 9). The only fat and carb rule in the app (Fuel guide included).
 export type ZoneKey = 'p' | 'c' | 'f' | 'fib'
 export interface Zone { name: string; color: string; z: [number, number]; max: number }
-export function zonesOf(t: MacroGoals, kg: number): Partial<Record<ZoneKey, Zone>> & { k: Zone | null } {
+export function zonesOf(t: DayGoals, kg: number): Partial<Record<ZoneKey, Zone>> & { k: Zone | null } {
   const out: Partial<Record<ZoneKey, Zone>> & { k: Zone | null } = { k: null }
   if (t.protein) out.p = { name: 'Protein', color: 'var(--cyan)', z: [Math.round(t.protein * 0.9), Math.round(t.protein * 1.15)], max: t.protein * 1.5 }
   if (t.kcal) {
@@ -280,6 +281,7 @@ export const zoneStatus = (v: number, z: [number, number]): ZoneWord => (v < z[0
 export const energyStatus = (left: number): ZoneWord => (left > 300 ? ['Room left', 'go'] : left >= -150 ? ['On target', 'ok'] : ['A bit over', 'hi'])
 
 // One meal that fits what is left (prototype mealIdea). Values per 100 g (USDA), so the idea needs no food list.
+// Not shown on any screen yet (Dec 17, 2026): kept for a later card.
 const IDEA_FOOD = {
   chicken: { k: 165, p: 31, c: 0, f: 3.6, b: 0 }, rice: { k: 130, p: 2.7, c: 28, f: 0.3, b: 0.4 }, broccoli: { k: 35, p: 2.4, c: 7.2, f: 0.4, b: 3.3 },
   oil: { k: 884, p: 0, c: 0, f: 100, b: 0 }, skyr: { k: 63, p: 11, c: 4, f: 0.2, b: 0 }, banana: { k: 89, p: 1.1, c: 22.8, f: 0.3, b: 2.6 },

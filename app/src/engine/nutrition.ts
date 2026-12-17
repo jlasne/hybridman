@@ -1,4 +1,4 @@
-// Nutrition engine: one daily calorie target and one protein target, with no meal logging.
+// Nutrition engine: one daily calorie target and one protein target. Meal logging (engine/food.ts, meal.ts) never moves them.
 // Pure functions: no React, no storage, no clock (the date comes in as an argument).
 // Every number is our suggestion for Diogo to validate. Rules R1 to R14, formulas and sources: docs/nutrition.md
 import { daysBetween, raceDay, weeksToRace } from './coach'
@@ -102,6 +102,7 @@ export interface NutritionTarget {
   goalRefused: boolean // a goal below the supported range: no minimum is offered (type a new one)
   milestoneKg: number | null; milestoneWeeks: number | null
   goalWeeks: number | null; goalMonth: string | null // "March 2027"
+  feedbackWeeks: FeedbackWeeks // weeks with weigh-in feedback in the goal projection: the pace she really gets (goalEstimate)
   meet: MeetPlan | null // R15: the weight class plan for a dated strength meet, while it runs
   meetLine: string | null // R15: one short line for the card, the Weight screen and the goal editor
   needs: Need[]
@@ -368,6 +369,33 @@ export function weeksTo(p: Profile, mode: Direction, kg0: number, w0: number, ta
   return null
 }
 
+/** Weeks with weigh-in feedback for a new member: the first 3 weeks at the 250 kcal cap, then the full cut, assuming she
+ *  turns weigh-ins on and keeps weighing in (the 21-day rule, R8). */
+export const NEW_MEMBER_FEEDBACK: FeedbackWeeks = { after: 3 }
+
+/** The goal screens' estimate (onboarding, Profile and Fuel goal editors): weeks to goalKg at the pace she really gets,
+ *  stepped week by week with weeksTo (race windows included, floors left out). first: kg a week in week 1, full: kg a week
+ *  once weigh-ins count (goalPace). fb: weigh-in feedback weeks, NEW_MEMBER_FEEDBACK for a new member, else the target's
+ *  own (NutritionTarget.feedbackWeeks). null inside the 2% band (maintenance). */
+export function goalEstimate(p: Profile, kg: number, goalKg: number, today: string, fb: FeedbackWeeks = NEW_MEMBER_FEEDBACK): { mode: 'lose' | 'gain'; weeks: number | null; first: number; full: number } | null {
+  const mode = pickMode(goalKg, kg)
+  if (mode === 'maintain') return null
+  const w = Math.max(0, weekIndexOf(p.startDate, parseIso(today)))
+  const full = goalPace(p, kg, mode)
+  const first = mode === 'lose' && !hasFb(fb, 0) ? Math.min(full, NO_FEEDBACK_DEFICIT / KCAL_PER_KG_WEEK) : full
+  return { mode, weeks: weeksTo(p, mode, kg, w, goalKg, fb, null, today), first, full }
+}
+
+/** The estimate in one line, in her unit: "About 22 weeks: 0.2 kg a week for 3 weeks, then 0.4 kg." A pace that never
+ *  speeds up: "About 22 weeks at 0.2 kg a week." No feedback at all ahead (weigh-ins off): the line adds how to go faster. */
+export function goalEstimateLine(p: Profile, e: { weeks: number | null; first: number; full: number }, fb: FeedbackWeeks): string {
+  const wk = e.weeks == null ? 'Over 3 years' : `About ${plural(Math.max(1, e.weeks), 'week')}`
+  const after = typeof fb === 'number' ? null : fb.after
+  if (e.first < e.full - 0.05 && after != null && (e.weeks == null || e.weeks > after)) return `${wk}: ${wTxt(p, e.first)} a week for ${plural(after, 'week')}, then ${wTxt(p, e.full)}.`
+  if (e.first < e.full - 0.05 && after == null) return `${wk} at ${wTxt(p, e.first)} a week. Daily weigh-ins allow up to ${wTxt(p, e.full)}.`
+  return `${wk} at ${wTxt(p, e.first)} a week.`
+}
+
 // ---------- R15 weight class for a meet ----------
 /** A goal weight paced to a dated strength meet: arrive at the class weight `kg` by `arrive`, a week before `date`. */
 export interface Meet { date: string; arrive: string; kg: number }
@@ -539,7 +567,7 @@ function noTarget(excluded: Exclusion, needs: Need[], line: string): NutritionTa
     kcal: null, kcalHidden: true, kcalRange: null, kcalUpTo: null, proteinG: null, proteinRange: null,
     direction: 'maintain', goalMode: 'maintain', maintenance: 0, base: 0, exerciseKcalPerDay: 0, correction: 0,
     deficit: 0, surplus: 0, weeklyKg: 0, lines: [line], card: [line], rangeLine: null, why: [], tips: [], excluded, exclusionLine: line,
-    goalRefused: false, milestoneKg: null, milestoneWeeks: null, goalWeeks: null, goalMonth: null, meet: null, meetLine: null, needs, checkInDue: false,
+    goalRefused: false, milestoneKg: null, milestoneWeeks: null, goalWeeks: null, goalMonth: null, feedbackWeeks: 0, meet: null, meetLine: null, needs, checkInDue: false,
     logOn: false, calibrated: false, helpline: false, rough: false, sessions: 0, training: null, raw: null,
   }
 }
@@ -559,7 +587,7 @@ const COPY = {
   redsRestart: "A recent check-in pointed to under-fueling. Tap 'My doctor said OK' once a doctor has checked, then your cut restarts.",
   paused: 'You lost weight faster than 1% a week, so your cut is paused and you eat at maintenance. Set your goal again to restart.',
   checkInNeeded: 'Answer a few quick health questions to start your cut. Until then, you eat at maintenance.',
-  checkInMissed: 'Your 4-week check-in is waiting. You eat at maintenance until you answer it.',
+  checkInMissed: 'Your 4-week check-in is waiting. Your cut is paused until you answer it.',
   maintain: 'You eat at maintenance: your weight holds while lifts and run times improve.',
   maintainStrength: 'You eat at maintenance: your weight holds while your lifts improve.', // strength only: no run copy
   reached: 'You reached your goal: you eat at maintenance to hold it.',
@@ -802,14 +830,16 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   // Goal date and first milestone (R8)
   const live = !excluded || excluded === 'kidney' || excluded === 'breastfeeding'
   const goalMove: Direction = live && !reached ? projMode : 'maintain'
-  const fbWeeks = logOn ? Infinity : 0
-  const goalWeeks = goalMove !== 'maintain' ? weeksTo(p, goalMove, kg, w, stopKg, fbWeeks, meet, today) : null
-  // R15: can the safe pace make the class weight by the meet? Weigh-in feedback as the cut has it now. During the 21-day
+  // Weigh-in feedback as the cut has it now (Dec 17, 2026: the goal date too, not only the meet check). During the 21-day
   // wait the first weeks go without it (250 kcal), then the full cut: { after: weeks left of the wait }, assuming she
-  // keeps weighing in. Said plainly when it cannot, with a heavier (or lighter) class or a later meet.
+  // keeps weighing in. Weigh-ins off or stale: no feedback, the 250 kcal cap all the way.
   const waitFrom = entries.filter((e) => daysBetween(e.date, today) <= 56)[0]
   const waitLeft = waiting ? Math.max(1, Math.ceil((21 - (waitFrom ? daysBetween(waitFrom.date, today) : 0)) / 7)) : 0
-  const meetP = meet && goalMove !== 'maintain' ? meetPlan(p, kg, meet, w, today, feedback ? Infinity : waiting ? { after: waitLeft } : 0, floorKg, goalMove) : null
+  const fbWeeks: FeedbackWeeks = feedback ? Infinity : waiting ? { after: waitLeft } : 0
+  const goalWeeks = goalMove !== 'maintain' ? weeksTo(p, goalMove, kg, w, stopKg, fbWeeks, meet, today) : null
+  // R15: can the safe pace make the class weight by the meet? Said plainly when it cannot, with a heavier (or lighter)
+  // class or a later meet.
+  const meetP = meet && goalMove !== 'maintain' ? meetPlan(p, kg, meet, w, today, fbWeeks, floorKg, goalMove) : null
   let meetLine = meetP ? meetLineOf(p, meetP) : null
   if (meetP && !meetP.ok && !logOn && meetPlan(p, kg, meet!, w, today, Infinity, floorKg, meetP.mode)?.ok) meetLine = `${meetLine} Weekly weigh-ins allow a faster safe pace.`
   const goalMonth = goalWeeks != null ? monthOf(addDays(parseIso(today), goalWeeks * 7)) : null
@@ -833,7 +863,7 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
     proteinG, proteinRange, direction, goalMode, maintenance: mShown, base: baseShown, exerciseKcalPerDay: trainingShown, correction: cShown,
     deficit: deficitShown, surplus: surplusShown, weeklyKg, lines, card: meetLine ? [...card, meetLine] : card, rangeLine, why: whyLines, tips,
     excluded, exclusionLine: excluded ? line2 : null, goalRefused,
-    milestoneKg: mile, milestoneWeeks, goalWeeks, goalMonth, meet: meetP, meetLine, needs: [...new Set(needs)], checkInDue, logOn, calibrated,
+    milestoneKg: mile, milestoneWeeks, goalWeeks, goalMonth, feedbackWeeks: fbWeeks, meet: meetP, meetLine, needs: [...new Set(needs)], checkInDue, logOn, calibrated,
     helpline: ed, rough: training.rough, sessions: n, training,
     raw: {
       kg, predicted, bmi, rmr: rmr.kcal, formula: rmr.formula, pal, base, training: training.perDay, m0, c, m,
@@ -841,6 +871,13 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
       refKg, protein, expectedKgPerWeek, why,
     },
   }
+}
+
+/** The fueling tips still ahead this week, for the Fuel tab: a heavy day from today's weekday on (0 = Monday), and the
+ *  race tips in race week. tips holds the heavy days first, in the order of training.heavyDays, then the race tips. */
+export function tipsAhead(t: NutritionTarget, weekday: number): string[] {
+  const hd = t.training?.heavyDays ?? []
+  return t.tips.filter((_, i) => i >= hd.length || hd[i].day >= weekday)
 }
 
 // ---------- R13 weigh-in loop ----------

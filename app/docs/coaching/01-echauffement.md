@@ -64,8 +64,15 @@ Ordre dans une séance : articulations (ECH-01) → montée en charge sur le 1er
 - **Code** : `src/screens/Workout.tsx` (`rampOf`, `wuDone`).
 
 ### ECH-08 · Temps de séance
-- La durée annoncée d'une séance de musculation compte 10 min d'échauffement général, puis 75 s par série de montée en charge : 3 par mouvement principal, 2 pour une débutante.
-- **Code** : `src/engine/plan.ts` (`SESSION_TIME`, `rampSets`, `strengthTime`).
+- La durée annoncée d'une séance de musculation compte 10 min d'échauffement général, puis 75 s par série de montée en charge.
+- Les séries comptées sont celles que l'écran de séance montre (`warmupOf`), avec les charges de travail connues au moment du plan :
+  - montée complète (ECH-02) : ses 2 à 5 séries ;
+  - autre mouvement chargé (ECH-03) : 1 série plus légère ;
+  - poids du corps et exercices en temps (ECH-05, ECH-06) : aucune.
+- Sans membre connue (aperçu générique) : 3 séries par mouvement principal chargé, 2 pour une débutante.
+- **Exemple** : full body A, squat 120 kg : 10 séries de montée, soit 12:30 au lieu de 3:45. Séance affichée 65 min au lieu de 60 (SEM-13).
+- **Source** : décision fondateur, 17 déc. 2026 (le temps compte les vraies séries).
+- **Code** : `src/engine/plan.ts` (`SESSION_TIME`, `rampCount`, `rampSets`, `strengthTime`), `src/engine/warmup.ts` (`warmupOf`, `rampKind`).
 
 ### ECH-09 · Échauffement des courses
 - Fractionné, seuil, côtes : 10 min de footing très facile avant, 10 min de retour au calme après.
@@ -112,5 +119,5 @@ Les poids viennent du moteur de l'app, pas d'une estimation.
 | # | Écart | État |
 |---|---|---|
 | 1 | Le texte "How your plan works" (écran Plan) disait "60 % pour la moitié des répétitions" | Corrigé le 17 déc. 2026 |
-| 2 | Le temps de séance compte 2 ou 3 séries de montée en charge par mouvement principal. Il ignore le vrai nombre (2 à 5) et les séries plus légères des autres mouvements | Ouvert, à décider |
-| 3 | Le moteur calcule encore une liste d'échauffement pour les mouvements principaux (`suggest`, champ `warmup`) que plus aucun écran n'affiche | Ouvert, nettoyage de code sans effet visible |
+| 2 | Le temps de séance compte 2 ou 3 séries de montée en charge par mouvement principal. Il ignore le vrai nombre (2 à 5) et les séries plus légères des autres mouvements | Corrigé le 17 déc. 2026 |
+| 3 | Le moteur calcule encore une liste d'échauffement pour les mouvements principaux (`suggest`, champ `warmup`) que plus aucun écran n'affiche. Champ retiré, l'écran calcule l'échauffement lui-même | Corrigé le 17 déc. 2026 |

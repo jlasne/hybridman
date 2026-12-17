@@ -446,7 +446,7 @@ function liftRows(p: Profile, logs: Log[], s: PlannedSession): { rows: Row[]; li
       const max = bwMax(p, pe.exId)
       return { name: ex.name, sub: max ? `${sets} · 70% of your ${max}` : sets, qty: <Qty v={sg.reps} u="reps" size="s" /> }
     }
-    if (sg.weight == null) return { name: ex.name, sub: `${sets} · you pick, 2 or 3 reps left`, qty: <Qty v={sg.reps} u="reps" size="s" /> }
+    if (sg.weight == null) return { name: ex.name, sub: `${sets} · you pick, 3 or 4 reps left`, qty: <Qty v={sg.reps} u="reps" size="s" /> }
     const km = sg.tag === 'start' ? knownMax(p, pe.exId) : null
     if (!km && light == null) light = sg.reps
     const u = isPerHand(ex) ? `${lu}/hand` : lu

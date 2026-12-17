@@ -157,7 +157,8 @@ export const RACE_LABEL: Record<RaceKind, string> = {
   powerlifting: 'Powerlifting meet', streetlifting: 'Streetlifting meet', physique: 'Physique show',
 }
 /** A running race of any distance trains as the nearest standard one (5K, 10K, half, marathon), nearest by ratio:
- *  15 km trains as a half marathon, 7 km as a 10K, 30 km as a marathon. */
+ *  up to 7 km as a 5K (the 5K and 10K meet at 7.07 km), 8 to 14 km as a 10K, 15 km as a half marathon, 30 km as a
+ *  marathon. */
 export function runKindOf(km: number): RaceKind {
   const std: [RaceKind, number][] = [['5k', 5], ['10k', 10], ['half', 21.1], ['marathon', 42.2]]
   return std.reduce((a, b) => (Math.abs(Math.log(km / b[1])) < Math.abs(Math.log(km / a[1])) ? b : a))[0]

@@ -564,3 +564,24 @@
 .fz .pg-links button{display:flex;align-items:center;gap:10px;padding:13px 16px;border-radius:16px;background:var(--card);box-shadow:inset 0 0 0 1px var(--ring);text-align:left}
 .fz .pg-links b{flex:1;font-size:14.5px}.fz .pg-links em{font-style:normal;font-size:12.5px;color:var(--muted)}.fz .pg-links i{font-style:normal;font-size:20px;color:var(--muted)}
 .fz.dash .ttl{white-space:nowrap;font-size:30px}
+/* Dec 17, 2026: what holds the target (ui/FuelCard.tsx Notice, Care) and the target line under the bars */
+.fz .fz-note .vd-l:first-child,.fz .fz-note .fz-cells+.vd-l{margin-top:0}
+.fz .fz-note .vd-l+.vd-l{margin-top:8px}
+.fz .fz-note .vd-l b{color:var(--ink);white-space:nowrap}
+.fz .fz-note-t{font-size:22px;margin:0 0 4px}
+.fz .fz-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.fz .fz-cells{display:flex;flex-wrap:wrap;gap:8px 28px;margin-bottom:10px}
+.fz .fz-cells b{display:block;margin-top:4px;font:800 30px/1 var(--display);font-stretch:75%}
+.fz .fz-cells b small{font-size:.5em;color:var(--muted)}
+.fz .tipb+.tipb{margin-top:6px}
+.fz .hero .tipb:last-of-type{margin-bottom:12px}
+.fz .fz-tgt{display:flex;gap:8px;align-items:flex-start;width:100%;margin-top:12px;padding-top:12px;border-top:1px solid var(--line);text-align:left;font-size:12.5px;line-height:1.4;color:var(--muted)}
+.fz .fz-tgt span{flex:1}
+.fz .fz-tgt i{font-style:normal;font-size:16px;line-height:1}
+/* The eating-disorder support card (ui/FuelCard.tsx Helpline) keeps its Dashboard look inside .fz */
+.fz .fuel-help{margin-bottom:12px;line-height:normal}
+.fz .fuel-help>.row{justify-content:flex-start}
+.fz .fuel-help .li{position:relative;gap:14px;min-height:56px;padding:14px 0;width:100%;align-items:center}
+.fz .fuel-help .li+.li{box-shadow:inset 0 1px 0 var(--line)}
+.fz .fuel-help .ico-circle{background:var(--card2)}
+.fz .fuel-sos .chip{background:var(--card2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1);display:inline-flex;align-items:center;justify-content:center;border-radius:999px}

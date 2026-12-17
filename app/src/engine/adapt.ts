@@ -34,7 +34,7 @@ export function adapt(p: Profile, s: PlannedSession, r: Readiness, logs: Log[] =
   const mins = Math.round(run.totalMin * k)
   return {
     ...s, durationMin: mins, readiness: r,
-    run: { ...run, totalMin: mins, distanceKm: Math.round(run.distanceKm * k * 10) / 10, summary: run.summary.replace(/^\d+/, String(mins)), steps: run.steps.map((st) => ({ ...st, durationSec: st.durationSec ? Math.round(st.durationSec * k) : st.durationSec })) },
+    run: { ...run, totalMin: mins, distanceKm: Math.round(run.distanceKm * k * 10) / 10, summary: run.summary.startsWith(fmtDur(run.totalMin)) ? `${fmtDur(mins)}${run.summary.slice(fmtDur(run.totalMin).length)}` : run.summary, steps: run.steps.map((st) => ({ ...st, durationSec: st.durationSec ? Math.round(st.durationSec * k) : st.durationSec })) },
     adjustNote: r === 'tired'
       ? `Shortened to ${fmtDur(mins)}, same zone 2. On tired days your heart rate runs higher: let the pace drop to stay in zone.`
       : `Shortened to ${fmtDur(mins)}. If a pain changes how you run, stop and walk home: one run missed costs nothing.`,

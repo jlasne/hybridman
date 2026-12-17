@@ -1,8 +1,8 @@
 # Hybridman nutrition targets: what the app suggests, and why
 
-Version 1.2, 5 December 2026 (1.1 adds section 8, App wiring; 1.2 adds R15, a weight class for a meet). Owner: product team. To validate: Diogo.
+Version 1.3, 17 December 2026 (1.1 adds section 8, App wiring; 1.2 adds R15, a weight class for a meet; 1.3 moves every screen to the Fuel tab and matches R8, R13 and R14 to the code). Owner: product team. To validate: Diogo.
 
-**tl;dr** The app shows one daily calorie target and one protein target. There is no meal logging. The number comes from the member's body, the week's planned sessions and the goal. Safety rules run first and can switch the cut off. Every number below is our suggestion until Diogo validates it. Each number has a source, or is marked UNSOURCED. Code: `src/engine/nutrition.ts`, app glue in `src/engine/fuel.ts`. Tests: `npm run test:nutrition` (`tests/nutrition.test.ts`, 139 tests, then `tests/fuel.test.ts`, 118 tests).
+**tl;dr** The app shows one daily calorie target and one protein target, on the Fuel tab. The member can log her meals there too (section 9): logging never moves the target. The number comes from the member's body, the week's planned sessions and the goal. Safety rules run first and can switch the cut off. Every number below is our suggestion until Diogo validates it. Each number has a source, or is marked UNSOURCED. Code: `src/engine/nutrition.ts`, app glue in `src/engine/fuel.ts`. Tests: `npm run test:nutrition` (`tests/nutrition.test.ts`, 152 tests, `tests/fuel.test.ts`, 136 tests, `tests/food.test.ts`, 67 tests, `tests/meal.test.ts`, 49 tests).
 
 ---
 
@@ -83,7 +83,7 @@ Only what each session burns **above** daily life for the same time is added. Th
 
 - Gross session cost (for the floor, R10) = add-on + factor x kg x hours.
 - No afterburn bonus, no watch calories, no compensation discount. The weigh-in loop corrects.
-- **Dropped or moved sessions never lower the number** (after review). The app stores the Monday reading and keeps it until the next Monday. A weight or goal change can still update it mid-week.
+- **Dropped or moved sessions never lower the number** (after review). The app stores the Monday reading and keeps it until the next Monday. A weight or goal change can still update it mid-week. A plan change she makes re-reads the week at once (section 8, R4 row): a planned week off ("This week is different") can lower it, a missed session never does.
 - Hills are ignored: the plan has no elevation.
 
 Why: Compendium 2024 gives 1 MET as about 1 kcal per kg per hour, 5.0 METs for squats and deadlifts (02052), 3.5 for multiple exercises at 8 to 15 reps (02054). The ACSM running equation gives about 1.0 kcal per kg per km, so pace barely matters (di Prampero 2005 measured 0.91). Walking gives 0.56 to 0.63 (DERIVED). Afterburn is only 6 to 15% of the exercise cost (LaForgia 2006). Wrist estimates vary widely (O'Driscoll 2020). Mapping session types to METs is UNSOURCED.
@@ -118,7 +118,8 @@ Sources: https://pubmed.ncbi.nlm.nih.gov/21872751/ · https://pubmed.ncbi.nlm.ni
 
 - Picked from the weight on the day the goal is entered. Within 2% of body weight: maintain (recomposition). Below: lose. Above: gain.
 - The mode holds until the trend or predicted weight crosses the goal, then switches to maintain.
-- v1.8: the goal starts with a choice, Lose weight / Gain weight / Keep my weight. "Keep my weight" stores no goal (maintain, as "No weight goal, just fuel my training" did). Lose opens the dial under today's weight, Gain over it (20 kg at most). The BMI-floor refusal is unchanged.
+- v1.8: the goal starts with a choice, Lose fat / Build muscle / Maintain my weight. "Maintain my weight" stores no goal (maintain, as "No weight goal, just fuel my training" did). Lose opens the dial under today's weight, Gain over it (20 kg at most). The BMI-floor refusal is unchanged.
+- 17 Dec 2026: one goal editor for Profile and the Fuel tab (`BodyGoal` in `src/ui/GoalSheet.tsx`), with the onboarding's checks: the BMI-floor refusal, 20 kg of gain at most, the 2% band ("Within 2% of today: you eat at maintenance."), the meet switch (R15), a first goal 5% away.
 
 Why: trained people can gain muscle and lose fat at once near maintenance (Barakat 2020). The 2% band and the hold-until-crossed logic are UNSOURCED.
 
@@ -128,12 +129,13 @@ Sources: https://doi.org/10.1519/SSC.0000000000000584 · https://www.niddk.nih.g
 
 - Cut = 0.5% of body weight a week x 1,100 kcal (7,700 kcal per kg / 7 days), kept **between 250 and 500 kcal a day**.
 - **No weigh-in feedback** (log off, or no weight in the last 14 days): the cut stays at 250 kcal a day (added after review).
-- **21-day rule** (review L4, founder OK 2026-12-05): in the app, weekly weigh-ins count as feedback, and so allow a cut up to 500 kcal, only once the fast-loss check can actually fire: the weekly path is eligible (1 or more weigh-ins in each of the last 6 weeks) or a usable weight (weigh-in, check-in or Profile weight) sits at least 21 days before the latest one, within the last 56 days. The code tests only the 21-day span: the weekly path always holds weights 29 or more days apart (one 35 to 41 days back, one in the last 7 days), so it is covered. The first weigh-in keeps the 250 cap, with the line "We keep the cut small until your weigh-ins cover 3 weeks." (`NutritionState.feedbackSpan`, set by `fuelState`). When the latest weight is stale, the predicted weight assumes the lifted cut only if the span was met at that weigh-in. On weigh-in day the Dashboard row reads "Next: today" until the member weighs in, then the date a week on ("Next: Monday, Dec 14").
+- **21-day rule** (review L4, founder OK 2026-12-05): in the app, weekly weigh-ins count as feedback, and so allow a cut up to 500 kcal, only once the fast-loss check can actually fire: the weekly path is eligible (1 or more weigh-ins in each of the last 6 weeks) or a usable weight (weigh-in, check-in or Profile weight) sits at least 21 days before the latest one, within the last 56 days. The code tests only the 21-day span: the weekly path always holds weights 29 or more days apart (one 35 to 41 days back, one in the last 7 days), so it is covered. The first weigh-in keeps the 250 cap, with the line "We keep the cut small until your weigh-ins cover 3 weeks." (`NutritionState.feedbackSpan`, set by `fuelState`). When the latest weight is stale, the predicted weight assumes the lifted cut only if the span was met at that weigh-in. 
 - **Race block** (8 to 2 weeks out, balanced and running first; changed from 10 after review to match the plan's race block): 5 km, 10 km and hybrid races get a fixed 250 kcal cut. **Half marathon and marathon: no cut** (added after review).
 - **Taper, race week and the week after: no cut.**
 - Strength first keeps the normal cut until the taper.
 - Goal more than 10% below the start weight: a first milestone at 90% of the start weight.
-- Goal date: the weight is stepped forward week by week at this pace, then shown as a month.
+- Goal date: the weight is stepped forward week by week at the pace she really gets, then shown as a month. Weigh-in feedback as the cut has it now: none (250 kcal all the way), the 21-day wait (250 kcal for the weeks left of it, then the full cut), or counting (the full cut).
+- **Goal screens' estimate** (17 Dec 2026, `goalEstimate`, `goalEstimateLine`): the same stepping. Onboarding assumes a new member: 250 kcal for 3 weeks, then the full cut, if she turns weigh-ins on ("About 16 weeks: 0.2 kg a week for 3 weeks, then 0.4 kg."). The Profile and Fuel goal editors use her own weigh-in feedback; with weigh-ins off: "About 27 weeks at 0.2 kg a week. Daily weigh-ins allow up to 0.4 kg."
 
 Why: in elite athletes, 0.7% a week kept and gained lean mass, 1.4% did not (Garthe 2011). Slower loss preserves more muscle (Helms 2014, Roberts 2020). ACSM/AND/DC 2016: under 1% a week, cut 250 to 500 kcal a day, lose weight in the base phase, well before competition. Deficits near 500 blocked lean-mass gains (Murphy and Koehler 2022). A 2-week taper works (Bosquet 2007). First goal 5 to 10% (AHA/ACC/TOS 2013). 7,700 kcal per kg overstates early loss (Hall 2008): the loop corrects. UNSOURCED: the 8-week window, the fixed 250 in the block, the week after, the 250 cap without feedback.
 
@@ -143,6 +145,7 @@ Sources: https://doi.org/10.1123/ijsnem.21.2.97 · https://doi.org/10.1186/1550-
 
 - Surplus = rate x kg x 1,100, **capped at 480 kcal a day**. Rate per week: 0.5% (beginner), 0.35% (intermediate), 0.25% (advanced).
 - No surplus in the taper, race week and the week after.
+- The goal screens' estimate and the Fuel goal line ("at the right one") use this pace for her level (`goalPace`), never a fixed 0.25%.
 
 Why: gain 0.25 to 0.5% a week, advanced lifters at the low end (Iraki 2019). Faster gain mostly added fat, not strength (Helms 2023). Start at 360 to 480 kcal and monitor (Slater 2019). Mapping the 3 levels onto these points is our choice inside the sourced ranges.
 
@@ -181,6 +184,7 @@ Sources: https://doi.org/10.1136/bjsports-2017-097608 · https://doi.org/10.1371
 - **Maintain and gain:** likely range 85% to 115% of the target (widened from 10% after review).
 - **Cut: nothing under the headline is ever shown.** Only "Your real need may be up to {top}: eat more on hungry or heavy days." (after review: a low end read as an allowed minimum).
 - After the weigh-in loop has run: "Based on your weigh-ins", no range.
+- **On Fuel** (17 Dec 2026): under the bars of the Today card, "Target ≈ {number} kcal." then the range line. Tapping it opens "Why this number": the range line, the situation line, the protein rate, the split with her numbers, the tips. Protein only: "Target: {g} g of protein a day."
 - Parts are rounded first so they add up: maintenance shown = (daily life + training) rounded + correction rounded.
 - Pace shown = shown cut / 1,100, to 0.1 kg.
 - Settings "Show my calorie number" off: protein and tips only.
@@ -196,9 +200,9 @@ Sources: https://pmc.ncbi.nlm.nih.gov/articles/PMC10687135/ · https://pmc.ncbi.
 - **Chart:** raw dots plus a trend line. Trend = trend + a x (weight - trend), a = 1 - 0.9^(days since the last weigh-in), seeded with the first.
 - **Current weight:** the trend when a weight was typed in the last 14 days. Otherwise a **predicted weight**: the last trend stepped forward at the planned pace, week by week (added after review: without it, a cut never stopped for members with the log off).
 - **Data rules** (after review): daily path = 16 or more weigh-ins in 28 days and 4 or more in each of the last 3 weeks. Weekly path = 1 or more in each of the last 6 weeks, slope over 42 days. Weigh-ins in the 7 days after a new goal, a pause or a planned change of 200 kcal or more are left out.
-- **Normal step:** at least 28 days since the goal, 14 days since the last change, and a "yes" to "Did you eat close to your target most days?". Gap = slope - planned pace. Change only when the gap is over 0.15 kg a week **and over 2 standard errors of the slope** (after review). Gap up to 0.25: 100 kcal. Over 0.25: 150 kcal. Weight above plan lowers the target, below plan raises it.
-- **Overrides, no "yes" needed, outside the 14-day spacing:**
-  - Losing more than 1% of body weight a week: in a cut, the cut **pauses** at once (after review; it was +150 only). At maintenance or in a gain, +150. A check-in card explains it. With the log off, 2 typed weights at least 3 weeks apart can fire it (UNSOURCED): a check-in weight or a weight typed in Profile. On the same day, the latest weight decides (a weight set back the same day lifts a pause set that day).
+- **Normal step:** at least 28 days since the goal and 14 days since the last change. Since 10 Dec 2026 it applies on its own at the weigh-in, with the toast "Saved. Your target rises by {x} kcal." (or "drops"): the question "Did you eat close to your target most days?" is no longer asked (`tunePatch` stays for older callers). Gap = slope - planned pace. Change only when the gap is over 0.15 kg a week **and over 2 standard errors of the slope** (after review). Gap up to 0.25: 100 kcal. Over 0.25: 150 kcal. Weight above plan lowers the target, below plan raises it.
+- **Overrides:**
+  - Losing more than 1% of body weight a week: in a cut, the cut **pauses** at once, whatever the spacing (after review; it was +150 only). At maintenance or in a gain, +150, at most once every 14 days like a normal step (`weighInPatch`), and never stacked on the same day. A check-in card explains it. With the log off, 2 typed weights at least 3 weeks apart can fire it (UNSOURCED): a check-in weight or a weight typed in Profile. On the same day, the latest weight decides (a weight set back the same day lifts a pause set that day).
   - Weight rising while maintenance is near the floor: no lower step, card "check with a dietitian or doctor".
   - Trend at the BMI floor: no cut (R1).
 
@@ -209,7 +213,7 @@ Sources: https://pmc.ncbi.nlm.nih.gov/articles/PMC3127505/ · https://pmc.ncbi.n
 ### R14. Under-fueling check-in
 
 - Asked **before the first cut starts** (after review), then every 28 days while a cut runs. It also asks for one current weight.
-- No answer within 7 days of the due date: maintenance.
+- No answer within 7 days of the due date: maintenance. The Fuel tab shows the check-in whatever the weigh-ins (17 Dec 2026): due, "Your 4-week check-in is due. Answer it by {date} to keep your current target."; missed, "Your 4-week check-in is waiting. Your cut is paused until you answer it." Both with "Start the check-in".
 - Questions:
   - Everyone: "In the last 2 years, have you had a stress fracture or a bone stress injury?"
   - Female formula: "Have you missed 3 or more periods in a row lately?" and "Are your periods usually more than 35 days apart?". Each has the answer "I don't get periods for another reason (contraception, menopause, pregnancy)", which never counts as yes.
@@ -232,7 +236,7 @@ Source: https://doi.org/10.1136/bjsports-2023-106994
 - **Can she make it?** The app steps the safe pace (the R8 or R9 plan, no pacing) from today to the arrival date, in weekly steps, with weigh-in feedback as the cut has it now. During the 21-day wait, the first weeks (the weeks left of the wait) go at 250 kcal, then the full cut, assuming she keeps weighing in. Floors are left out, as in the predicted weight.
   - Reached: "Your plan reaches {class} by {arrival date}, a week before your meet."
   - Not reached: "At a safe pace you reach about {kg} by your meet on {date}. Aim for a heavier class, or a meet from {date}." (gain: "a lighter class"). The later date is the safe-pace goal date plus 7 days. With weekly weigh-ins off, when they alone would make it: "Weekly weigh-ins allow a faster safe pace."
-- **Where it shows:** the Dashboard's daily fuel card (one line after the protein rate), the Weight screen (one line in the trend tile), the goal editor before she saves. The cut line ends "paced to your meet" while the pace is slower than R8 or R9.
+- **Where it shows:** the Fuel tab's "Why this number" sheet (one line after the protein rate), the goal editor before she saves (onboarding, Profile, Fuel). The cut line ends "paced to your meet" while the pace is slower than R8 or R9.
 - **Who never gets it:** an eating disorder answer (no goal at all, and the switch goes with the goal: `healthPatch`), under 18 (no goal), pregnancy, any exclusion that holds the target at maintenance (kidney disease blocks a paced cut, a paced gain still runs). Removing the goal weight clears the switch (`goalPatch`).
 - **Weigh-in check (R13):** the planned pace is the paced pace, so a slower paced cut is never "corrected" faster.
 
@@ -295,9 +299,9 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 
 **Example 2.** Woman, 26 y, 167 cm, 62 kg, goal 62 kg, running first, intermediate, Mon, Tue, Thu, Fri, Sun, 5 km in 26:00, half marathon on Sunday 17 Jan 2027, signed up Monday 23 Nov 2026. RMR 1,539.4, daily life 2,155.2. Maintain. Week 1 (6 weeks out): 1,926.1 a week, maintenance 2,430.3, **about 2,450 kcal, range 2,050 to 2,800, 110 g protein**. Week 6 (taper): about 2,400, "Race in 1 week". Race week: easy 25 min, full A 45 min, intervals 30 min, plus the race: 62 x 21.1 - 0.4 x 62 x 139 min / 60 = 1,250.6. Maintenance 2,429.8, **about 2,450, range 2,050 to 2,800**, "Race this week", carb tips. With a 59 kg goal: half-marathon race block, so no cut until after the race ("Race in 6 weeks: you eat at maintenance while your long run grows."). Goal in 18 weeks: April 2027.
 
-**Example 3.** Man, 41 y, 178 cm, 105 kg, goal 90 kg, strength only, intermediate, Mon, Wed, Fri, signed up Monday 30 Nov 2026. RMR 2,186.4, daily life 3,061.0, training 144.8 a day (1,013.3 a week), maintenance 3,205.7. Cut 577.5 capped at 500. Floor 2,580.1 (fat-free mass 79.0 kg), fuel 2,471.4. **Shown: about 2,700 kcal, "up to 3,100", 210 g protein (2.2 g per kg of a 95 kg reference weight). Milestone 94.5 kg in 24 weeks, 90 kg in 34 weeks (July 2027).** With Mifflin he would get about 100 kcal less.
+**Example 3.** Man, 41 y, 178 cm, 105 kg, goal 90 kg, strength only, intermediate, Mon, Wed, Fri, signed up Monday 30 Nov 2026. RMR 2,186.4, daily life 3,061.0, training 149.3 a day (1,044.8 a week, real warm-up sets counted since 17 Dec 2026), maintenance 3,210.2. Cut 577.5 capped at 500. Floor 2,586.4 (fat-free mass 79.0 kg), fuel 2,471.4. **Shown: about 2,700 kcal, "up to 3,100", 210 g protein (2.2 g per kg of a 95 kg reference weight). Milestone 94.5 kg in 24 weeks, 90 kg in 34 weeks (July 2027).** With Mifflin he would get about 100 kcal less.
 
-**Example 4 (exclusion).** Woman, 19 y, 165 cm, 52 kg, goal 49 kg, balanced, beginner, Mon, Wed, Sat, 5 km in 30:00. BMI 19.1 is under 20: no cut, the goal is refused. Mifflin 1,295.3 x 1.5 = 1,942.9, training 74.8, maintenance 2,017.7. **Shown: about 2,000 kcal, range 1,700 to 2,300, 95 g protein.** "That goal is below the range we support for your height. Your plan fuels your training at about 2,000 kcal." No minimum goal is offered. Log off (under 25). A 54.5 kg goal would mean a gain of 286 kcal a day.
+**Example 4 (exclusion).** Woman, 19 y, 165 cm, 52 kg, goal 49 kg, balanced, beginner, Mon, Wed, Sat, 5 km in 30:00. BMI 19.1 is under 20: no cut, the goal is refused. Mifflin 1,295.3 x 1.5 = 1,942.9, training 76.9, maintenance 2,019.8. **Shown: about 2,000 kcal, range 1,700 to 2,300, 95 g protein.** "That goal is below the range we support for your height. Your plan fuels your training at about 2,000 kcal." No minimum goal is offered. Log off (under 25). A 54.5 kg goal would mean a gain of 286 kcal a day.
 
 ---
 
@@ -346,25 +350,25 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 **How a screen uses it**
 - Read: `fuelTarget(s, today)` returns the target, or null with no profile or targets off. A save with no body numbers gets the no-data line.
 - Write: `d({ t: 'fuel', patch })`, where the patch comes from `bodyPatch`, `healthPatch`, `checkInPatch`, `doctorOkPatch`, `freezePatch`, `deleteBodyPatch`, or `{ nutrition: { ... } }` for a plain setting.
-- The engine gets the real date, the plan week the Dashboard shows, the logs, and, only while weekly weigh-ins are on, the stored weigh-ins and the correction (`weighInsOf`, `fuelState`).
+- The engine gets the real date, the plan week Today shows, the logs, and, only while weekly weigh-ins are on, the stored weigh-ins and the correction (`weighInsOf`, `fuelState`).
 
 **Where each rule shows up**
 
 | Rule | Screen | Wiring |
 |---|---|---|
-| R1 gates, section 3 health screen | Onboarding health step, for every age (after the goal weight, or the weight under 18), its disclaimer over Continue; a sheet from the Dashboard card (nothing pre-selected) or Profile "Health answers" (the stored answer) | `HealthChoices`, `HealthForm` (`layout` 'screen' or 'sheet'), `healthPatch` (an eating disorder or a pregnancy also drops the goal weight). Asked again on a new loss goal (`needs` holds 'health-screen'). Profile hides the goal weight under 18, with an eating disorder or a pregnancy |
+| R1 gates, section 3 health screen | Onboarding health step, for every age (after the goal weight, or the weight under 18), its disclaimer over Continue; a sheet from the Fuel tab's "Answer the health question" (nothing pre-selected), also while food logging is closed; Profile "Health answers" (the stored answer) | `HealthChoices`, `HealthForm` (`layout` 'screen' or 'sheet'), `healthPatch` (an eating disorder or a pregnancy also drops the goal weight). Asked again on a new loss goal (`needs` holds 'health-screen'). Profile hides the goal weight under 18, with an eating disorder or a pregnancy |
 | R2 "Show me both" | Old saves only (v1.8 removed the answer from onboarding) | `BodyStats.sex = 'both'` |
 | R3 daily life | Profile setting "Outside training, I'm mostly" | `{ nutrition: { activity } }` |
-| R4 Monday freeze | The app shell (`App.tsx`), the first time the app is open in a new plan week, even if the Dashboard is never opened | `freezePatch(s, today)`. A plan change from any screen (Profile, the numbers guide, the Dashboard's race date) moves `planKey(profile)`, and the shell then forces `freezePatch(s, today, true)`. Deloads brought forward by the engine, maxes, name, body and heart rate never force it |
-| R6 to R12 the card | Dashboard, under the countdown and target tiles, above "Your stats" | `target.kcal`, `rangeLine`, `lines`, `why` (sheet), `tips` |
-| R7 goal | Onboarding goal weight; Profile goal weight | `bodyPatch` sets the goal date and start weight, clears them when the goal goes |
-| R15 meet | Onboarding goal weight (switch under the dial); Profile, Your body goal (switch under the stepper); the line on the daily fuel card and the Weight screen | `makeWeightPatch`, `NutritionData.makeWeight`; engine `meetOf`, `meetPace`, `meetPlan`, `meetPreview`, `meetLineOf`, `NutritionTarget.meet` and `meetLine`. `goalPatch` clears it with the goal |
+| R4 Monday freeze | The app shell (`App.tsx`), the first time the app is open in a new plan week, even if Fuel is never opened | `freezePatch(s, today)`. A plan change from any screen moves `planKey(profile)`, and the shell then forces `freezePatch(s, today, true)`: mode, days, level, equipment, 5 km time, priority, runs, race, target, focus, swaps, start dates, and since 17 Dec 2026 "Build your own" (`custom`), extra runs, "Edit" > "All next ones" (`edits`), "This week is different" (`away`), weekly km, a moved first session and a goal change's ramp. "Just this session" edits live in the week override, which the freeze never reads (a moved or dropped session never lowers the number). Deloads brought forward by the engine, maxes, name, body and heart rate never force it |
+| R6 to R12 the target | The Fuel tab (`screens/Fuel.tsx`): the Today card's bars and target line, "Why this number" (`WhySheet`), the tips still ahead this week (`tipsAhead`). Food logging closed: the numbers (`cellsOf`), the line and the buttons (`Notice`) | `target.kcal`, `rangeLine`, `card`, `why`, `tips`, `fuelNotice` |
+| R7 goal | Onboarding goal weight; Profile and the Fuel tab: one editor (`BodyGoal`) | `bodyPatch` sets the goal date and start weight, clears them when the goal goes. After a new loss goal, Fuel asks the health question again, then the check-in |
+| R15 meet | Onboarding goal weight (switch under the dial); Profile and Fuel, Your body goal (switch under the stepper); the line in Fuel's "Why this number" | `makeWeightPatch`, `NutritionData.makeWeight`; engine `meetOf`, `meetPace`, `meetPlan`, `meetPreview`, `meetLineOf`, `NutritionTarget.meet` and `meetLine`. `goalPatch` clears it with the goal |
 | R10 body fat % | Profile, optional "Body fat %, if you know it" | `{ nutrition: { bodyFatPct } }` |
 | R12 "Show my calorie number" | Profile toggle | `{ nutrition: { showKcal } }`. Off: no calorie figure in any card line, exclusion line or why sheet, only protein and tips |
-| R13 weigh-in log | Progress: "Weekly weigh-in" row on the fuel card, the weight tile, and the Weight screen (`screens/Weight.tsx`) | `WEIGH_IN_LOG = true`, opt-in: `logOn(n)` is true only with `nutrition.log === true`. `weighInPatch` stores the weigh-in (one per day, the plan and maintenance of that day beside it), sets the body weight and `log`, and runs `weighInCheck`: a fast loss in a cut pauses at once, a fast loss outside a cut raises the target at once, a normal step asks "Did you eat close to your target most days?" first (`tunePatch`, at most once every 14 days). `logPatch(false)` stops the loop and keeps the weigh-ins. With the log off, the fast-loss override still runs on typed weights (`checkInPatch`, `bodyPatch`) |
-| R14 check-in | A sheet from the Dashboard card when `checkInStatus` is needed, due or missed ("Start the check-in" in every state); the onboarding step after the health screen | `CheckInForm`, `checkInPatch` (saves the weight as today's body weight). The onboarding passes `askKg={false}` (the weight was asked 3 screens before) and lets its top back circle step back through the questions |
-| "My doctor said OK" | A button on the card when `needs` holds 'doctor-ok' | `doctorOkPatch` |
-| Helpline card | Dashboard, whenever `target.helpline`, and with the targets switched off when the health answer holds an eating disorder | `HELPLINE`, `Helpline` |
+| R13 weigh-in log | The Fuel tab: the morning weigh-in and "Your weight trend" card ("Turn on" while off) | `WEIGH_IN_LOG = true`, opt-in: `logOn(n)` is true only with `nutrition.log === true`. `weighInPatch` stores the weigh-in (one per day, the plan and maintenance of that day beside it), sets the body weight and `log`, and runs `weighInCheck`: a fast loss in a cut pauses at once, a fast loss outside a cut raises the target by 150, a normal step applies on its own (both at most once every 14 days). `logPatch(false)` stops the loop and keeps the weigh-ins. With the log off, the fast-loss override still runs on typed weights (`checkInPatch`, `bodyPatch`) |
+| R14 check-in | A sheet from the Fuel tab when `checkInStatus` is needed, due or missed ("Start the check-in" in every state, weigh-ins on or off); the low-intake card's "Answer 4 quick questions" | `CheckInForm`, `checkInPatch` (saves the weight as today's body weight). The onboarding passes `askKg={false}` (the weight was asked 3 screens before) and lets its top back circle step back through the questions |
+| "My doctor said OK" | A button on Fuel when `needs` holds 'doctor-ok'; Profile | `doctorOkPatch` |
+| Helpline card | The Fuel tab, whenever `target.helpline`, and with the targets switched off when the health answer holds an eating disorder | `HELPLINE`, `Helpline` (`src/ui/FuelCard.tsx`) |
 | Targets off, delete body data | Profile, section "Daily fuel" | `{ nutrition: { off: true } }`, `deleteBodyPatch(s)` (a switched-off target stays off) |
 | Old saves | Load and "Restore from a backup" | `migrateFuel`: a v1.7 preview save (a goal weight, no goal date) gets its goal and weight dated once |
 
@@ -375,13 +379,13 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 - Android `allowBackup` stays true, so the phone's own encrypted backup can restore them on a new phone.
 - The Google Play Data safety form must declare health data.
 
-**Demo:** the dev demo history (`buildDemo`) adds a body (her own, or a man of 30, 180 cm, 82 kg) and the health answer "None of these", so the card shows.
+**Demo:** the dev demo history (`buildDemo`) adds a body (her own, or a man of 30, 180 cm, 82 kg) and the health answer "None of these", so Fuel shows the target.
 
 ---
 
-## 9. Food journal and weekly weigh-ins (v1.8)
+## 9. Food journal and weigh-ins (v1.8, on the Fuel tab since v1.9)
 
-**tl;dr** Both are optional, opt-in and hidden whenever the target's safety gates are closed. Protein is the daily number; calories show as a weekly average. Weigh-ins are weekly, smoothed, and drive the R13 loop. All data stays on the phone.
+**tl;dr** Both are optional, opt-in and hidden whenever the target's safety gates are closed. Since v1.9 both live on the Fuel tab: meals typed or dictated in the composer, one weigh-in each morning. Weigh-ins are smoothed and drive the R13 loop. All data stays on the phone. The v1.8 screens below (`Food.tsx`, `Weight.tsx`) are no longer mounted; their rules still hold.
 
 **Gate** (`foodGate` in `src/engine/food.ts`, the same for weigh-ins): hidden with targets off, no body numbers, under 18, health screen not answered, an eating disorder, a pregnancy, or no number to show. Nothing invites these members to log food or weigh in (sample 08).
 
@@ -395,13 +399,13 @@ The health screen is one multi-select: Pregnant / Breastfeeding / Eating disorde
 - Pause for 1, 2 or 4 weeks, or turn it off. Entries are kept.
 - Each logged day saves that day's target (`foodDays`), because past targets cannot be rebuilt later.
 
-**Low-intake card** (sample 04c, `lowIntake`): logs about 600 kcal a day or more under the target in each of the last 2 weeks (7 days each, ending yesterday), with 4 or more logged days in each. Shown on the Weight screen with the check-in questions (R14). Never with protein only, the journal off or the gate closed. UNSOURCED: the 600 kcal gap and the 4-day minimum (question for Diogo).
+**Low-intake card** (sample 04c, `lowIntake`, `careCard`): logs about 600 kcal a day or more under the target in each of the last 2 weeks (7 days each, ending yesterday), with 4 or more logged days in each. Shown on the Fuel tab (and the Weight screen) with the check-in questions (R14). Never with protein only, the journal off or the gate closed. UNSOURCED: the 600 kcal gap and the 4-day minimum (question for Diogo).
 
-**Weekly weigh-ins** (`screens/Weight.tsx`, `src/engine/weight.ts`)
-- One weigh-in day, Wednesday by default (weight peaks Sunday and Monday, Orsama 2014). The field shows last week's weight as a grey placeholder, never prefilled. Units follow the kg or lb choice; storage is kg.
+**Weigh-ins** (the Fuel tab; v1.8: `screens/Weight.tsx`, `src/engine/weight.ts`)
+- Fuel tab (v1.9): one weigh-in each morning, with "Skip today". One per day, the latest typed wins. The v1.8 weigh-in day (`weighDay`, Wednesday by default: weight peaks Sunday and Monday, Orsama 2014) is read only by the unmounted Weight screen and kept so old saves load. Units follow the kg or lb choice; storage is kg.
 - Trend: the R13 smoothing. The plan line covers past days only: no new projection.
 - Weekly bars from the scale: the trend change over the week x 7,700 kcal per kg / days, as a deficit (loss goal) or surplus (gain goal). The logs show as a tick on weeks with 4 or more logged days; the plan as a band. Footer: logs often miss some food.
-- Cards: paused (fast loss in a cut), weight rising near the floor, low intake.
+- Cards: paused (fast loss in a cut, the target's own line on Fuel), weight rising near the floor and low intake (`careCard`, on Fuel too).
 
 **Food data** (`public/data/foods.json`, built by `src/data/food/build.py`)
 - USDA FoodData Central, Survey Foods (FNDDS 2021-2023, released Oct 2024), public domain. Per 100 g: kcal, protein, carbs, fat, and up to 3 household portions.

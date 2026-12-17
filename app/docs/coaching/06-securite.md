@@ -39,11 +39,13 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
 ### SEC-04 · Musculation : garder le mouvement, plus léger
 - **Quand** : aucun mouvement de remplacement n'épargne la zone.
 - **Le coach fait** : le mouvement reste, à 80 % de la dernière charge (−20 %), en bas de la fourchette de répétitions. Amplitude sans douleur seulement.
-  - Consigne de la ligne du mouvement : "stop the set if pain goes above 3 out of 10".
+  - Consigne affichée sur la 1re série du mouvement : "Pain-free range only. Stop the set if pain goes above 3 out of 10."
+  - Mouvement au poids du corps : 20 % de répétitions (ou de secondes) en moins, pas de hausse.
+  - Reprise sur le même mouvement : la plus légère des 2 charges (reprise ou −20 %).
   - Charge choisie dans "Edit" : −20 % aussi. Tractions et dips lestés : −20 % de la charge totale (corps + lest).
   - Mouvement fait seulement en décharge : −20 % sur le poids de reprise.
-- **Source** : Silbernagel et al., 2007 (le modèle 0 à 10 autorise une douleur légère ; Hybridman garde une limite plus stricte de 3/10).
-- **Écran** : séance (puce "Protect"), aperçu de séance (note "Your knee hurt recently: Back squat stays, 20% lighter, pain-free range only.").
+- **Source** : Silbernagel et al., 2007 (le modèle 0 à 10 autorise une douleur légère ; Hybridman garde une limite plus stricte de 3/10). Poids du corps, reprise et ligne de la 1re série : décision du 17 déc. 2026.
+- **Écran** : séance (puce "Protect", 1re série), aperçu de séance (note "Your knee hurt recently: Back squat stays, 20% lighter, pain-free range only.").
 - **Code** : `src/engine/progress.ts` (`core`, `addedNext`, tag `protect`), `src/engine/plan.ts` (`baseExercises`, champ `pain`).
 
 ### SEC-05 · Course : genou, cheville ou hanche
@@ -53,6 +55,7 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
   - Footing et sortie longue : 30 % plus courts.
   - Consigne : "Stop and walk if the pain goes above 3 out of 10 or changes how you run."
   - La baisse de 30 % s'ajoute aux autres baisses du jour : décharge, reprise, affûtage.
+  - Course-marche : 30 % de répétitions en moins (2 au minimum), même palier, même consigne (décision du 17 déc. 2026).
 - **Source** : Silbernagel et al., 2007 (limite de 3/10).
 - **Écran** : Today et Plan, aperçu de séance, séance de course (note "Your knee hurt recently: run time cut by 30%.").
 - **Code** : `src/engine/coach.ts` (`RUN_STRESS`), `src/engine/plan.ts` (`rawRunPlan`, `easyPlan`).
@@ -61,6 +64,7 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
 - **Quand** : la même zone signalée dans 3 séances ou plus sur les 21 derniers jours.
 - **Le coach fait** : un bandeau "Book a physical therapist" sur Today. En l'ouvrant : "Pain that keeps coming back needs a real check. The plan keeps protecting it meanwhile."
   - Le bandeau passe après 2 messages plus urgents : changement d'unités, semaine réorganisée.
+  - Grossesse cochée sur l'écran santé : un message sur Today, une fois, "Training while pregnant. Check your plan with your midwife or doctor before you train." (décision du 17 déc. 2026). Il passe après le bandeau kiné.
   - Autres renvois vers un professionnel : fin de séance ("Sharp pain, swelling or pain at rest: see a physical therapist"), check-in sous-alimentation ("Please see a doctor"), écran santé (SEC-09). Ces 2 derniers relèvent du domaine NUT.
 - **Source** : Non précisée dans le code.
 - **Écran** : Today.
@@ -178,26 +182,26 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
 
 | Situation | Ce qui se passe | Règle |
 |---|---|---|
-| Douleur pendant la course-marche | Rien ne change : la course-marche ignore la douleur (et la reprise). | SEC-05 |
+| Douleur pendant la course-marche | Genou, cheville ou hanche : 30 % de répétitions en moins, même palier, consigne 3/10. La reprise ne change pas la course-marche. | SEC-05 |
 | Douleur au dos, à l'épaule ou au coude | Les courses restent comme prévu. Seule la musculation est protégée. | SEC-05 |
-| Douleur et reprise sur le même mouvement chargé | La charge de reprise passe avant : la baisse de 20 % ne s'ajoute pas. En semaine de reprise à 90 %, la charge reste à 90 %. | SEC-04 |
+| Douleur et reprise sur le même mouvement chargé | La plus légère des 2 l'emporte, sans cumul. Avant la pause 100 kg, reprise à 90 % et genou signalé : 80 kg, puce Protect. | SEC-04 |
 | Douleur en semaine de décharge | Musculation : 80 % de la dernière charge, comme la décharge, sans cumul. Course : −30 % en plus de la baisse de décharge. | SEC-04, SEC-05 |
-| Mouvement au poids du corps gardé malgré la douleur | La note dit "20% lighter", mais les répétitions suivent la progression normale. | SEC-04 |
+| Mouvement au poids du corps gardé malgré la douleur | 20 % de répétitions en moins : 12 pompes la dernière fois, 10 aujourd'hui. | SEC-04 |
 | 1re fois sur un mouvement, zone douloureuse | Sans historique ni maximum connu, le départ léger s'applique sans baisse de 20 %. | SEC-04 |
 | "Sore or in pain" au check-in | Aucune zone enregistrée : pas d'échange automatique, pas de compteur kiné. | SEC-07 |
 | Bandeau kiné et autre message en même temps | Un seul message à la fois sur Today : changement d'unités et semaine réorganisée passent avant. | SEC-06 |
 | Membre de 16 ou 17 ans | Même entraînement qu'une adulte. Seule la nutrition change. | SEC-10 |
-| Grossesse cochée | Nutrition adaptée, entraînement inchangé. | SEC-09 |
+| Grossesse cochée | Nutrition adaptée. Entraînement inchangé, avec un message sur Today, une fois : "Training while pregnant. Check your plan with your midwife or doctor before you train." | SEC-06, SEC-09 |
 
 ## Écarts entre le code et la doc
 
 | # | Écart | État |
 |---|---|---|
-| 1 | Mouvement au poids du corps gardé malgré une zone douloureuse : la note de séance dit "20% lighter", mais le code fait monter les répétitions comme d'habitude. | Ouvert, à décider |
-| 2 | La consigne "stop the set if pain goes above 3 out of 10" est calculée pour chaque mouvement, mais l'écran de séance de musculation n'affiche pas ces lignes. L'aperçu dit seulement "pain-free range only". | Ouvert, à décider |
-| 3 | Reprise et douleur sur un même mouvement chargé : la baisse de 20 % pour douleur saute. coaching-engine.md ne le dit pas. | Ouvert, à décider |
-| 4 | coaching-engine.md (section 5) : course −30 % pour genou, cheville, hanche. La course-marche n'applique aucune baisse. | Ouvert, à décider |
-| 5 | Résumé de fin de séance, "How your plan works" et note de séance : zone protégée "until 2 sessions in a row are pain-free". Le code la libère aussi après 10 jours sans nouveau signalement. | Ouvert, à nettoyer |
-| 6 | coaching-engine.md (section 10) : "Rare cases: illness, pregnancy, injury rehab. The app advises a professional." L'écran santé ne change que la nutrition. Aucun message ne parle d'entraînement pendant une grossesse. | Ouvert, à décider |
-| 7 | La carte des zones de coaching-engine.md (section 5) oublie 7 exceptions : goblet squat, leg curl, rowing haltère, chest press machine, trap bar, hip thrust, planche. | Ouvert, à nettoyer |
-| 8 | coaching-engine.md parle d'un "physio". L'écran dit "physical therapist". | Ouvert, à nettoyer |
+| 1 | Mouvement au poids du corps gardé malgré une zone douloureuse : la note de séance dit "20% lighter", mais le code fait monter les répétitions comme d'habitude. Décision : 20 % de répétitions en moins (SEC-04) | Corrigé le 17 déc. 2026 |
+| 2 | La consigne "stop the set if pain goes above 3 out of 10" est calculée pour chaque mouvement, mais l'écran de séance de musculation n'affiche pas ces lignes. L'aperçu dit seulement "pain-free range only". Décision : la 1re série du mouvement affiche la consigne (SEC-04) | Corrigé le 17 déc. 2026 |
+| 3 | Reprise et douleur sur un même mouvement chargé : la baisse de 20 % pour douleur saute. coaching-engine.md ne le dit pas. Décision : la plus légère des 2 charges (SEC-04) | Corrigé le 17 déc. 2026 |
+| 4 | coaching-engine.md (section 5) : course −30 % pour genou, cheville, hanche. La course-marche n'applique aucune baisse. Décision : la course-marche fait 30 % de répétitions en moins, même palier, avec la consigne 3/10 (SEC-05) | Corrigé le 17 déc. 2026 |
+| 5 | Résumé de fin de séance, "How your plan works" et note de séance : zone protégée "until 2 sessions in a row are pain-free". Le code la libère aussi après 10 jours sans nouveau signalement. Textes alignés | Corrigé le 17 déc. 2026 |
+| 6 | coaching-engine.md (section 10) : "Rare cases: illness, pregnancy, injury rehab. The app advises a professional." L'écran santé ne change que la nutrition. Aucun message ne parle d'entraînement pendant une grossesse. Décision : grossesse cochée, un message sur Today demande une fois de valider l'entraînement avec une sage-femme ou un médecin (SEC-06) | Corrigé le 17 déc. 2026 |
+| 7 | La carte des zones de coaching-engine.md (section 5) oublie 7 exceptions : goblet squat, leg curl, rowing haltère, chest press machine, trap bar, hip thrust, planche. Carte complétée | Corrigé le 17 déc. 2026 |
+| 8 | coaching-engine.md parle d'un "physio". L'écran dit "physical therapist". Doc alignée | Corrigé le 17 déc. 2026 |

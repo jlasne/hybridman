@@ -12,6 +12,8 @@ import { RACE_FAMILY, RACE_LABEL, RACE_TRAINS, daysBetween } from '../engine/coa
 import { SAME, type Anchor, type Countdown } from '../engine/target'
 import type { Log, Profile, RaceKind, TrackedMetric } from '../engine/types'
 import { guessExercise } from '../engine/focus'
+import { RaceLeadAsk } from '../ui/RaceLead'
+import { asksLead, leadPatch, type RaceLead } from '../engine/target'
 import { ADDED_STEP_OF, distFrom, distNum, distUnitOf, loadFrom, loadIn, loadUnitOf, paceLabel, paceNum, type DistUnit } from '../engine/units'
 import { useStore } from '../store'
 import { useBack } from '../back'
@@ -80,13 +82,17 @@ export function PendingRace({ p, kind, onAdd }: { p: Profile; kind: RaceKind; on
   )
 }
 
-export function RaceDateSheet({ p, kind, cw, onSave }: { p: Profile; kind: RaceKind; cw: number; onSave: (date: string) => void }) {
+/** onSave: the date and the profile fields of "How much does this race matter?" (strength first, ui/RaceLead.tsx). */
+export function RaceDateSheet({ p, kind, cw, onSave }: { p: Profile; kind: RaceKind; cw: number; onSave: (date: string, lead: Partial<Profile>) => void }) {
   const today = todayLocal()
   const min = iso(addDays(today, 1)), max = iso(addDays(today, 365))
   const [date, setDate] = useState('')
-  const ok = !!date && date >= min && date <= max
-  const away = ok ? Math.max(0, Math.floor(daysBetween(iso(today), date) / 7)) : 0
-  const N = ok ? weekIndexOf(p.startDate, parseIso(date)) + 1 : 0 // the plan week of the race, 1-based
+  const [lead, setLead] = useState<RaceLead | null>(null)
+  const inRange = !!date && date >= min && date <= max
+  const ask = inRange && asksLead(p, kind, date)
+  const ok = inRange && (!ask || lead != null)
+  const away = inRange ? Math.max(0, Math.floor(daysBetween(iso(today), date) / 7)) : 0
+  const N = inRange ? weekIndexOf(p.startDate, parseIso(date)) + 1 : 0 // the plan week of the race, 1-based
   const trains = p.mode === 'hybrid' && RACE_TRAINS[kind]
   const effect = !trains ? SAME : N - 1 <= cw + 1 ? 'Your plan gets lighter from this week.' : `Weeks ${N - 1} and ${N} get lighter.`
   return (
@@ -94,9 +100,10 @@ export function RaceDateSheet({ p, kind, cw, onSave }: { p: Profile; kind: RaceK
       <span className="eyebrow">Competition</span>
       <h3 className="display d-m">Your {RACE_LABEL[kind]} date</h3>
       <input className="text-input" type="date" min={min} max={max} value={date} aria-label={`${RACE_LABEL[kind]} date`} onChange={(e) => setDate(e.target.value)} />
-      {date && !ok && <p className="small" style={{ color: 'var(--red)' }}>Pick a date between tomorrow and {fmtDay(max)}.</p>}
-      {ok && <p className="small muted"><b style={{ color: 'var(--ink)' }}>{away <= 1 ? (away === 0 ? 'This week.' : '1 week away.') : `${away} weeks away.`}</b> {effect}</p>}
-      <button className="btn lime" disabled={!ok} onClick={() => onSave(date)}>Save the date</button>
+      {date && !inRange && <p className="small" style={{ color: 'var(--red)' }}>Pick a date between tomorrow and {fmtDay(max)}.</p>}
+      {inRange && <p className="small muted"><b style={{ color: 'var(--ink)' }}>{away <= 1 ? (away === 0 ? 'This week.' : '1 week away.') : `${away} weeks away.`}</b> {effect}</p>}
+      {ask && <RaceLeadAsk value={lead} onPick={setLead} />}
+      <button className="btn lime" disabled={!ok} onClick={() => onSave(date, ask ? leadPatch(lead) : {})}>Save the date</button>
     </div>
   )
 }

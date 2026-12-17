@@ -10,9 +10,9 @@ import { CheckInForm } from '../ui/CheckInForm'
 import { useBack } from '../back'
 import { useStore } from '../store'
 import { DAY_LONG, DAY_SHORT, addDays, fmtShort, iso, parseIso, todayLocal } from '../engine/dates'
-import { asksContraception, checkInPatch, fuelState, fuelTarget, fuelWeek, logPatch, tunePatch, weighDayOf, weighDayPatch, weighInPatch, weighInsOf } from '../engine/fuel'
-import { redsQuestions, weighInCheck, type WeighInCheck } from '../engine/nutrition'
-import { foodMode, fmtN, lowIntake, recentLogLine, recentLogs, weighGate } from '../engine/food'
+import { checkInPatch, fuelTarget, logPatch, tunePatch, weighDayOf, weighDayPatch, weighInPatch } from '../engine/fuel'
+import type { WeighInCheck } from '../engine/nutrition'
+import { careCard, foodMode, fmtN, recentLogLine, recentLogs, weighGate } from '../engine/food'
 import { barsHeader, lastWeight, weekBars, weighedToday, weightSummary, type WeekBar, type WeightSummary } from '../engine/weight'
 import { kgToLb, LB_PER_KG, unitsOf } from '../engine/units'
 import { UnitChip } from '../ui/UnitChip'
@@ -56,12 +56,10 @@ export default function Weight({ onClose, focus = false }: { onClose: () => void
   const body = p.body!
 
   // The card slot (spec 3, rule 11): one card at a time. A pause first, then a weight rising at the floor, then low intake.
-  const low = lowIntake(s, todayIso)
-  const check = s.nutrition?.log ? weighInCheck(body, p, fuelWeek(p, todayIso), s.logs, weighInsOf(s.nutrition), fuelState(s.nutrition, todayIso)) : null
-  const nq = redsQuestions(body.sex, s.nutrition?.contraception).length + (asksContraception(body.sex, s.nutrition?.contraception) ? 1 : 0) + 1
+  // The rising-at-floor and low-intake copy lives in engine/food.ts careCard (the Fuel tab shows the same card)
+  const care = careCard(s, todayIso)
   const card = t.excluded === 'paused' ? { icon: 'pause' as const, title: 'Your cut is paused', text: t.exclusionLine ?? '' }
-    : check?.card === 'rising-at-floor' ? { icon: 'info' as const, title: 'Your weight rises at a low target', text: 'Your target is already at its floor. Check with a dietitian or doctor before eating less.' }
-    : low ? { icon: 'deload' as const, title: `Your logs: about ${fmtN(low.avg)} kcal a day`, text: `${fmtN(low.gap)} under your target for 2 weeks. Your training needs that fuel. Ate more than you logged? Ignore this.`, act: `Answer ${nq} quick questions` }
+    : care ? { icon: care.kind === 'low-intake' ? 'deload' as const : 'info' as const, title: care.title, text: care.text, ...(care.act ? { act: care.act } : {}) }
     : null
 
   const save = () => {

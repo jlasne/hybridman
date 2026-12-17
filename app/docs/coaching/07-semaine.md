@@ -92,13 +92,14 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
 - **Le coach fait** : il choisit la phrase selon la veille et le lendemain.
   - Footing après jambes : "Easy run the day after {séance}: low effort keeps blood moving and helps your legs recover."
   - Fractionné sans jambes la veille : "Intervals on {jour}: no leg session the day before, so your legs are fresh for hard running."
+  - Fractionné déjà fait le lendemain de jambes (une séance à venir devient un footing, SEM-06) : "Intervals on {jour}, the day after {séance}: the coach keeps 48 h between heavy legs and a hard run."
   - Sortie longue sans jambes le lendemain : "Long run on {jour}: no leg session the next day, so you recover fully."
   - Sortie longue avant jambes : "Long run before a leg day: keep it fully easy so the lift is not compromised."
   - Jambes le lendemain d'un fractionné ou d'une sortie longue : "your hard run was yesterday, keep the first sets light until you feel warm" (voir ECH-10).
   - Jambes avec footing le lendemain : "easy run the next day by design: light running speeds up leg recovery."
   - Semaine sans course : la phrase parle du nombre de jours depuis la dernière séance jambes, jamais de course.
   - Haut du corps : "your legs rest from yesterday while you train push and pull" ou "with legs fully at rest".
-  - Séance sans jour : "Your first week starts mid-week: this one joins from Monday." la 1re semaine, sinon "Dropped this week to protect recovery."
+  - Séance sans jour : "Your first week starts mid-week: this one joins from Monday." la 1re semaine, sinon "No free day left this week."
 - **Source** : principe "chaque changement dit pourquoi" (`docs/coaching-engine.md`, section 0).
 - **Écran** : aperçu de séance (Today, Plan).
 - **Code** : `src/engine/plan.ts` (`why`, `weekPlan`).
@@ -107,28 +108,31 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
 - **Quand** : la membre s'inscrit, souvent en milieu de semaine.
 - **Le coach fait** :
   - Le jour d'inscription reçoit une séance, même si ce n'est pas un de ses jours. Puis ses jours suivants de la semaine.
-  - La 1re semaine garde au maximum le nombre de séances habituel. Ordre de priorité : bas du corps, footing, haut du corps, full A, full B, sortie longue, bas B, haut B, puis le fractionné en dernier (le coach ne connaît pas encore son allure).
+  - La 1re semaine garde au maximum le nombre de séances habituel. Ordre de priorité : bas du corps, full A, footing, haut du corps, full B, sortie longue, bas B, haut B, puis le fractionné en dernier (le coach ne connaît pas encore son allure).
+  - La 1re séance est donc une musculation : 1re musculation, footing, 2e musculation.
   - Une séance du dimanche est comparée à celle du lundi suivant. Si elles se gênent (pénalité 5 ou plus), une autre séance de la liste prend sa place.
   - Si cette 1re semaine force le même groupe 2 jours de suite sur les 2 premières semaines, le départ glisse au premier de ses jours (8 jours au maximum) qui donne une semaine propre. Le jour d'inscription reste alors sans séance.
   - "Not today" : elle choisit un autre jour, 14 jours proposés, 8 semaines au maximum. Tout le plan (blocs, décharge) démarre ce jour-là.
   - Rien fait ? La 1re séance glisse seule au jour où elle ouvre l'app, pendant 7 jours. Ce n'est jamais compté comme manqué.
-- **Source** : v1.3.1 (4 déc. 2026, "Members come to train"). Décision fondateur, 13 déc. 2026 (départ propre). Décision fondateur, 12 déc. 2026 ("Start another day"). v1.8 beta 5 (glissement).
+- **Source** : v1.3.1 (4 déc. 2026, "Members come to train"). Décision fondateur, 13 déc. 2026 (départ propre). Décision fondateur, 12 déc. 2026 ("Start another day"). v1.8 beta 5 (glissement). Full A avant le footing : `docs/coaching-engine.md` (Short first week), aligné le 17 déc. 2026.
 - **Écran** : onboarding (fin), Today.
 - **Code** : `src/engine/plan.ts` (`coreAssign`, `FIRST_WEEK`, `cleanStart`, `firstMove`, `firstRoll`, `FIRST_ROLL_DAYS`, `FIRST_MAX_DAYS`), `src/screens/Today.tsx`, `src/screens/Onboarding.tsx` (`withCleanStart`).
-- **Exemple** : équilibré 4 jours (lun, mar, jeu, sam), inscription jeudi : footing jeudi, full A samedi. Full B et fractionné attendent lundi.
+- **Exemple** : équilibré 4 jours (lun, mar, jeu, sam), inscription jeudi : full A jeudi, footing samedi. Full B et fractionné attendent lundi.
 
 ### SEM-10 · Séance manquée ou déplacée : la semaine se réorganise
 - **Quand** : un jour passe sans séance enregistrée, ou elle touche "Can't train today?" puis "Rework my week".
 - **Le coach fait** :
   - Les séances restantes vont sur ses jours libres à venir, jamais un jour "No training", jamais 2 par jour.
-  - S'il manque des jours, il garde les plus importantes dans cet ordre : bas du corps, fractionné, haut du corps, full A, full B, sortie longue, bas B, haut B, footing, courses ajoutées. Une course mise en favori dans Progress passe en tête.
+  - S'il manque des jours, chaque groupe musculaire garde d'abord 2 séances dans la semaine (jambes et haut du corps, séances déjà faites comprises). Un full body compte pour les deux.
+  - Sauf en phase de maintien avant une course (SEM-04) : la semaine n'a qu'1 full body, l'ordre décide seul.
+  - À égalité, il suit cet ordre : bas du corps, full A, full B, fractionné, haut du corps, sortie longue, bas B, haut B, footing, courses ajoutées. Une course mise en favori dans Progress passe en tête.
   - Le placement suit les mêmes pénalités (SEM-05).
   - Carte "Your week, adjusted" sur Today : "{séance} moves from {jour} to {jour}." ou "{séance} is dropped this week.", puis "{n} training days left this week, so {séance} and {séance} come first." (ou "No training days left this week. Fresh start on Monday."), puis "No catch-up: stacking sessions raises injury risk more than it builds fitness."
   - Faire une séance un autre jour ("Train it today", "Do another session") : elle se place le jour où elle est faite, le reste de la semaine suit.
-- **Source** : v1.1 (règle de réorganisation). Décision fondateur R5 ("Do another session").
+- **Source** : v1.1 (règle de réorganisation). Décision fondateur R5 ("Do another session"). Décision fondateur, 13 déc. 2026 (chaque groupe musculaire au moins 2 fois par semaine, sauf phase de maintien).
 - **Écran** : Today (carte et fenêtre "Your week, adjusted", bouton "Can't train today?"), Plan ("Do another session", puce "Missed").
-- **Code** : `src/engine/plan.ts` (`reconcile`, `PRIORITY`), `src/screens/Today.tsx`, `src/screens/Plan.tsx` (`DoAnother`).
-- **Exemple** : équilibré 4 jours, rien fait lundi ni mardi, on est jeudi : fractionné jeudi, full A samedi. Footing et full B tombent.
+- **Code** : `src/engine/plan.ts` (`reconcile`, `keepFor`, `PRIORITY`), `src/screens/Today.tsx`, `src/screens/Plan.tsx` (`DoAnother`).
+- **Exemple** : équilibré 4 jours, rien fait lundi ni mardi, on est jeudi : full A jeudi, full B samedi. Fractionné et footing tombent : "No free day left this week."
 
 ### SEM-11 · Placement des courses ajoutées (4e et 5e)
 - **Quand** : la membre accepte "Ready for a 4th run?" ou règle "Runs a week" dans Profile (règles de l'offre : domaine COU).
@@ -144,7 +148,7 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
 ### SEM-12 · Semaine "No training"
 - **Quand** : la membre déclare "This week is different" puis "No training" sur des dates (28 jours au maximum).
 - **Le coach fait** :
-  - Les séances de ces jours vont sur ses jours libres après la période, la plus importante d'abord (ordre de SEM-10), jamais 2 par jour.
+  - Les séances de ces jours vont sur ses jours libres après la période, jamais 2 par jour. Le choix suit SEM-10 : 2 séances par groupe musculaire d'abord, puis l'ordre de priorité.
   - Sans jour libre, la séance est en pause : "Paused: no training {dates}. Nothing counts as missed." Pas de puce "Missed", pas de réorganisation.
   - 1re séance au retour, une fois : charges à 90 % et 1 série de moins, ou course 20 % plus courte, ou fractionné avec 25 % de répétitions en moins. Pas cumulé avec une reprise, une décharge ou une semaine de course.
   - Les autres choix ("Bodyweight only", "Another gym", "Less time") changent le contenu, pas les jours.
@@ -155,13 +159,14 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
 ### SEM-13 · Durée annoncée d'une séance
 - **Quand** : chaque séance affiche sa durée.
 - **Le coach fait** :
-  - Musculation : 10 min d'échauffement général, 75 s par série de montée en charge (3 par mouvement principal chargé, 2 pour une débutante, voir ECH-08), 40 s par série de travail (exercice en temps : sa durée), le repos prévu, 90 s par changement d'exercice, 5 min de retour au calme. Arrondi à 5 min.
+  - Musculation : 10 min d'échauffement général, 75 s par série de montée en charge, 40 s par série de travail (exercice en temps : sa durée), le repos prévu, 90 s par changement d'exercice, 5 min de retour au calme. Arrondi à 5 min.
+  - Séries de montée : celles que l'écran de séance montre (ECH-08), avec les charges de travail connues au moment du plan. Sans membre connue, 3 par mouvement principal chargé (2 pour une débutante).
   - Course : la durée prévue, échauffement et retour au calme inclus. Rien d'ajouté.
   - Affichage : "45 min" sous 1 h, puis "1h", "1h15". Le total de la semaine est arrondi au quart d'heure.
-- **Source** : v1.8 (déc. 2026).
+- **Source** : v1.8 (déc. 2026). Séries de montée réelles : décision fondateur, 17 déc. 2026.
 - **Écran** : onboarding (étape des jours), Today, Plan, aperçu de séance.
-- **Code** : `src/engine/plan.ts` (`SESSION_TIME`, `rampSets`, `strengthTime`, `strengthMinutes`), `src/engine/dates.ts` (`fmtDur`).
-- **Exemple** : full body A intermédiaire (squat 4 séries, couché 3, rowing 3, planche 3) = 10 + 3:45 + 8:55 + 25 + 6 + 5 min = 58:40, affiché 60 min.
+- **Code** : `src/engine/plan.ts` (`SESSION_TIME`, `rampCount`, `rampSets`, `strengthTime`, `strengthMinutes`), `src/engine/warmup.ts` (`warmupOf`), `src/engine/dates.ts` (`fmtDur`).
+- **Exemple** : full body A intermédiaire, squat 120 kg (squat 4 séries, couché 3, rowing 3, planche 3). 10 séries de montée (squat, couché, rowing). 10 + 12:30 + 8:55 + 25 + 6 + 5 min = 67:25, affiché 65 min.
 
 ### SEM-14 · La membre modifie une séance
 - **Quand** : "Edit session" sur une séance à venir, depuis Today ou Plan.
@@ -180,7 +185,7 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
 - **Quand** : "Build your own" dans Plan.
 - **Le coach fait** :
   - Elle choisit les types de séances (courses seulement en hybride) et peut fixer une séance à un jour.
-  - Plus de séances que de jours : les plus importantes restent (ordre de SEM-10). Au-delà du budget (SEM-03) : les moins importantes partent.
+  - Plus de séances que de jours : 2 séances par groupe musculaire restent d'abord, puis l'ordre de SEM-10. Au-delà du budget (SEM-03) : les moins importantes partent.
   - Les séances fixées gardent leur jour, les autres se placent autour avec les mêmes pénalités (SEM-05).
   - Pas de phase de maintien avant course (SEM-04) sur un programme construit par elle.
 - **Source** : v1.8 Programs. Revue L6 (budget jamais dépassé).
@@ -221,8 +226,9 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
 | Fractionné déjà fait près d'une séance jambes | Pas de conversion : seule une séance à venir est changée. | SEM-06 |
 | Inscription un lundi qui est un de ses jours | Semaine normale, pas de 1re semaine courte. | SEM-09 |
 | Inscription un jour non coché | Ce jour reçoit quand même la 1re séance. | SEM-09 |
-| Séance manquée, plus aucun jour libre | Elle tombe : "No training days left this week. Fresh start on Monday." | SEM-10 |
+| Séance manquée, plus aucun jour libre | Elle tombe : "No training days left this week. Fresh start on Monday." Sa raison : "No free day left this week." | SEM-10 |
 | Course en favori dans Progress | C'est la dernière séance retirée en cas de manque de jours. | SEM-10 |
+| Phase de maintien avant course, jours manquants | 1 seul full body dans la semaine : l'ordre de priorité décide. | SEM-10 |
 | Période "No training" sans jour libre après | Séance en pause, jamais comptée comme manquée. | SEM-12 |
 | Semaine de course | La course remplace la séance du jour, rien après, pas de jambes lourdes 3 jours avant (domaine CMP). | |
 | Nouvel objectif alors qu'un autre attend lundi | Le nouvel objectif repart de la semaine en vigueur. Revenir au plan en vigueur annule celui qui attendait. | SEM-16 |
@@ -234,10 +240,10 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
 
 | # | Écart | État |
 |---|---|---|
-| 1 | "How your plan works" (Plan, Profile) dit "Never the same muscle group two days in a row". Le code pénalise sans interdire : en force seule sur 5 jours (haut B vendredi, full A samedi) et 6 jours, le même groupe revient 2 jours de suite. | Ouvert, à décider |
-| 2 | "How your plan works" dit seulement "No hard run the day after legs". Le code protège 48 h dans les deux sens et le même jour (fractionné converti en footing de 30 min). | Ouvert, à nettoyer |
-| 3 | "How your plan works", ligne Goal change : "starts today if you have not trained this week". Le code exige aussi qu'il reste un jour d'entraînement cette semaine. | Ouvert, à nettoyer |
-| 4 | `docs/coaching-engine.md` (Short first week) annonce "1re musculation, footing, 2e musculation". Avec des full body, l'ordre du code (`FIRST_WEEK`) met le footing avant full A : inscription jeudi en équilibré 4 jours = footing jeudi, full A samedi. | Ouvert, à décider |
-| 5 | En cas de séance manquée, l'ordre `PRIORITY` garde le fractionné avant full A et full B. Exemple : équilibré, rien fait lundi et mardi, jeudi : fractionné + full A gardés, full B tombe. Un seul full body dans la semaine contredit la règle fondateur "2 fois par groupe musculaire". | Ouvert, à décider |
-| 6 | Une séance retirée par manque de jours affiche "Dropped this week to protect recovery." La vraie raison est l'absence de jour libre. | Ouvert, à nettoyer |
-| 7 | La phrase "Intervals after legs is the only fit this week..." ne s'affiche plus pour une séance à venir : un fractionné collé à des jambes devient toujours un footing (SEM-06). | Ouvert, à nettoyer |
+| 1 | "How your plan works" (Plan, Profile) dit "Never the same muscle group two days in a row". Le code pénalise sans interdire : en force seule sur 5 jours (haut B vendredi, full A samedi) et 6 jours, le même groupe revient 2 jours de suite. Décision : le code reste, le texte dit l'exception des 5 ou 6 jours d'affilée | Corrigé le 17 déc. 2026 |
+| 2 | "How your plan works" dit seulement "No hard run the day after legs". Le code protège 48 h dans les deux sens et le même jour (fractionné converti en footing de 30 min). Texte aligné : 48 h dans les deux sens, footing de 30 min le même jour | Corrigé le 17 déc. 2026 |
+| 3 | "How your plan works", ligne Goal change : "starts today if you have not trained this week". Le code exige aussi qu'il reste un jour d'entraînement cette semaine. Texte aligné | Corrigé le 17 déc. 2026 |
+| 4 | `docs/coaching-engine.md` (Short first week) annonce "1re musculation, footing, 2e musculation". Avec des full body, l'ordre du code (`FIRST_WEEK`) met le footing avant full A : inscription jeudi en équilibré 4 jours = footing jeudi, full A samedi. | Corrigé le 17 déc. 2026 |
+| 5 | En cas de séance manquée, l'ordre `PRIORITY` garde le fractionné avant full A et full B. Exemple : équilibré, rien fait lundi et mardi, jeudi : fractionné + full A gardés, full B tombe. Un seul full body dans la semaine contredit la règle fondateur "2 fois par groupe musculaire". | Corrigé le 17 déc. 2026 |
+| 6 | Une séance retirée par manque de jours affiche "Dropped this week to protect recovery." La vraie raison est l'absence de jour libre. | Corrigé le 17 déc. 2026 |
+| 7 | La phrase "Intervals after legs is the only fit this week..." ne s'affiche plus pour une séance à venir : un fractionné collé à des jambes devient toujours un footing (SEM-06). | Corrigé le 17 déc. 2026 |

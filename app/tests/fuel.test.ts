@@ -3,7 +3,7 @@
 import {
   WEIGH_IN_LOG, applyFuel, bodyPatch, checkInDueDate, checkInPatch, checkInStatus, checkInYes, deleteBodyPatch, doctorOkPatch,
   freezePatch, fuelState, fuelTarget, fuelWeek, goalPatch, healthOptions, healthPatch, makeWeightPatch, startNutrition, weightPatch, asksContraception,
-  toggleHealth, healthStart, migrateFuel, planKey, HEALTH_LABEL, HEALTH_NONE, HEALTH_SUB, CONTRACEPTION_Q, CONTRACEPTION_SUB, type FuelPatch,
+  toggleHealth, healthStart, migrateFuel, planKey, fuelNotice, cellsOf, NOTICE_ACT, HEALTH_LABEL, HEALTH_NONE, HEALTH_SUB, CONTRACEPTION_Q, CONTRACEPTION_SUB, type FuelPatch,
 } from '../src/engine/fuel'
 import { runAnswer } from '../src/engine/guide'
 import { DEFICIT_MAX, DEFICIT_MIN, MEET_ARRIVE_DAYS, MEET_MIN_SURPLUS, NO_FEEDBACK_DEFICIT, NUTRITION_DISCLAIMER, SURPLUS_MAX, meetPreview, meetRace, nutritionTarget, projectKg, redsQuestions, tenHaaf, weekLoads } from '../src/engine/nutrition'
@@ -345,6 +345,57 @@ const MON = '2026-12-07' // week 1, Monday
   // Copy: no em dash, short
   const lines = [far.meetLine!, near.meetLine!, off.meetLine!, ...wk.lines, ...gNear.card]
   ok('meet copy: no em dash, sentences under 30 words', lines.every((x) => !x.includes(String.fromCharCode(0x2014)) && x.split(/[.!?] /).every((y) => y.split(' ').length < 30)), lines)
+}
+
+// Dec 17, 2026: what the Fuel tab shows when a safety rule holds the target (docs/coaching/08-nutrition.md gaps 1, 2, 7)
+{
+  const s = app({ ...p1, body: b1 }, started(b1, { checkIns: [{ date: S, kg: 88, yes: false }] }))
+  const ft = (st: AppState, d: string) => fuelTarget(st, d)!.target
+  const run = fuelNotice(s, ft(s, day(S, 10)))
+  ok('notice: a running cut says nothing', run.lines.length === 0 && run.acts.length === 0, run)
+  // Weigh-ins off (no log): the 4-week check-in is still offered, with its date, and the missed one says the cut is paused
+  const due = fuelNotice(s, ft(s, day(S, 30)))
+  ok('notice, weigh-ins off: the 4-week check-in is due, answer by its 35th day', s.nutrition!.log !== true && due.lines.length === 1 && due.lines[0].startsWith('Your 4-week check-in is due. Answer it by') && due.lines[0].includes('Jan 4') && due.acts.join() === 'check-in', due)
+  const missed = fuelNotice(s, ft(s, day(S, 36)))
+  ok('notice: missed check-in, one line, the cut is paused until she answers', missed.lines.join() === 'Your 4-week check-in is waiting. Your cut is paused until you answer it.' && missed.acts.join() === 'check-in', missed)
+  const fresh = app({ ...p1, body: b1 }, started(b1))
+  const need = fuelNotice(fresh, ft(fresh, MON))
+  ok('notice: a new cut waits for the quick check-in, the lime button', need.lines[0].startsWith('Answer a few quick health questions') && need.acts.join() === 'check-in' && NOTICE_ACT['check-in'] === 'Start the check-in', need)
+  const paused = applyFuel(s, { nutrition: { paused: day(S, 20) } })
+  const pz = fuelNotice(paused, ft(paused, day(S, 21)))
+  ok('notice: a paused cut names it, no button', pz.lines[0].includes('your cut is paused') && pz.acts.length === 0, pz)
+  const low: BodyStats = { ...b1, goalKg: 60 } // BMI 18.5 at 180 cm: under the floor
+  const refused = app({ ...p1, body: low }, started(low))
+  const rf = fuelNotice(refused, ft(refused, MON))
+  ok('notice: a goal under the BMI floor is refused, "Change my goal"', rf.lines[0].startsWith('That goal is below the range we support') && rf.acts.join() === 'goal' && NOTICE_ACT.goal === 'Change my goal', rf)
+  const unscreened = app({ ...p1, body: b1 }, { ...startNutrition(b1, null, S) })
+  const us = fuelNotice(unscreened, ft(unscreened, MON))
+  ok('notice: the health question unanswered asks it (gap 9), never "add your body numbers"', us.acts.join() === 'health-screen' && us.lines[0].includes('Answer the health question') && !us.lines[0].includes('body numbers'), us)
+  const ed = app({ ...p1, body: b1 }, startNutrition(b1, ['eating-disorder'], S))
+  const et = ft(ed, MON)
+  ok('eating disorder: the support card, the protein range, no calorie cell', et.helpline && cellsOf(et).map((c) => c.k).join() === 'p' && cellsOf(et)[0].range, cellsOf(et))
+  ok('eating disorder: the line names the support, no calorie figure', fuelNotice(ed, et).lines.length === 1 && !/\d kcal/.test(fuelNotice(ed, et).lines[0]))
+  const nd = app(p1)
+  ok('no body numbers: "Add my body numbers"', fuelNotice(nd, ft(nd, MON)).acts.join() === 'weight')
+  const kid: BodyStats = { ...b1, age: 16 }
+  const teen = app({ ...p1, body: kid }, startNutrition(kid, [], S))
+  ok('under 18: protein only, no calorie cell', cellsOf(ft(teen, MON)).map((c) => c.k).join() === 'p')
+}
+// Dec 17, 2026 (gap 10): the plan key holds every plan change she makes, so the Monday number re-reads the week
+{
+  const s = app({ ...p1, body: b1 }, started(b1))
+  const k0 = planKey(s.profile)
+  const moved = (x: Partial<Profile>) => planKey({ ...s.profile!, ...x }) !== k0
+  ok('plan key: Build your own (custom) moves it', moved({ custom: { sessions: ['full_a'] } as never }))
+  ok('plan key: an extra run she said yes to moves it', moved({ extraRuns: { n: 1, from: 2 } }))
+  ok('plan key: "Edit" > "All next ones" moves it', moved({ edits: { full_a: { from: 1, moves: {} } } as never }))
+  ok('plan key: "This week is different" moves it', moved({ away: [{ kind: 'off', from: day(MON, 2), to: day(MON, 6) }] }))
+  ok('plan key: her weekly km moves it', moved({ runWeek: 20 }))
+  ok('plan key: maxes, name, body and deloads still leave it', !moved({ name: 'Z', maxes: { squat: { w: 100, r: 5, date: MON } }, deloads: [{ w: 3, why: 'fatigue' }], body: { ...b1, weightKg: 80 } }))
+  const off: AppState = { ...s, profile: { ...s.profile!, away: [{ kind: 'off', from: MON, to: day(MON, 6) }] } }
+  const s1 = applyFuel(s, freezePatch(s, MON)!)
+  const f = freezePatch({ ...off, nutrition: s1.nutrition }, day(MON, 1), true)
+  ok('a week off set mid-week: the forced freeze re-reads it (no sessions left)', f != null && f.nutrition!.frozen!.items.length < s1.nutrition!.frozen!.items.length, f?.nutrition?.frozen?.items.length)
 }
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exitCode = 1

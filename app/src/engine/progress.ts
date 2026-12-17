@@ -15,7 +15,6 @@ export interface Suggestion {
   sets: number
   why: string
   tag: Tag
-  warmup?: { w: number; r: number }[] // ramp-up sets before the work sets, not logged
 }
 
 export interface HistoryEntry { date: string; week: number; log: ExerciseLog }
@@ -132,10 +131,7 @@ export function feelerFor(w: number | null, reps: number, inc: number, barbell: 
 }
 
 export function suggest(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Suggestion {
-  const sg = core(p, logs, pe, week)
-  const ex = byId(pe.exId)
-  if (pe.main && ex.loadType === 'weight' && sg.weight) sg.warmup = warmupFor(sg.weight, ex.increment, ex.equipment.includes('barbell'), gridOf(ex, loadUnitOf(p)))
-  return sg
+  return core(p, logs, pe, week)
 }
 
 /** Pull-ups and dips (v1.8): the numbers guide stores the reps she can do in one set as Profile.maxes[exId] with w 0
@@ -233,7 +229,7 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
 
   if (ex.loadType !== 'weight') {
     const bl = last ?? dlOnly
-    const loaded = addsLoad(ex.id) ? addedNext(p, pe, bl) : null
+    const loaded = addsLoad(ex.id) ? addedNext(p, pe, bl, last ? hist[hist.length - 2]?.log : undefined) : null
     if (loaded) return loaded
     if (!bl) {
       // v1.8: pull-ups and dips from the numbers guide. A max: about 70% of it per set. "I can't yet": slow negatives.
@@ -262,8 +258,18 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
       const r = bwDeloadReps(minDone)
       return { weight: null, reps: r, sets: pe.sets, tag: 'deload', why: `Deload: ${r} reps, about 60% of last time’s ${minDone}${unit}, half the sets. ${DELOAD_EFFORT}` }
     }
-    const t = minDone + ex.increment
-    if (ex.id === NEGATIVE && minDone >= NEG_GRADUATE) return { weight: null, reps: t, sets: pe.sets, tag: 'reps', why: `${minDone} slow negatives on every set: try 1 strict pull-up first today. Got it? Swap back to Pull-up in Program.` }
+    // Founder, Dec 17, 2026: body-weight moves and holds follow the same safety and effort rules as loaded moves.
+    // A painful zone: 20% fewer reps (or seconds), no increase. Tired or sore check-in: same reps. RPE 9.5 or more: same
+    // reps. The reps climb to the top of the slot's range, then hold there (pull-ups and dips: the belt comes next).
+    if (pe.pain) {
+      const r = Math.max(1, Math.round(minDone * 0.8))
+      return { weight: null, reps: r, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${r}${unit}, 20% under your last ${minDone}. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
+    }
+    if (pe.hold) return { weight: null, reps: minDone, sets: pe.sets, tag: 'hold', why: `Lighter day: same ${minDone}${unit}, the increase waits for your next session.` }
+    if (ex.id === NEGATIVE && minDone >= NEG_GRADUATE) return { weight: null, reps: minDone + ex.increment, sets: pe.sets, tag: 'reps', why: `${minDone} slow negatives on every set: try 1 strict pull-up first today. Got it? Swap back to Pull-up in Program.` }
+    if (bl.rpe >= 9.5) return { weight: null, reps: minDone, sets: pe.sets, tag: 'hold', why: `Same ${minDone}${unit}: RPE ${bl.rpe} was close to max. Own it once more before adding ${time ? 'time' : 'reps'}.` }
+    if (ex.id !== NEGATIVE && minDone >= pe.repMax) return { weight: null, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Top of the range: ${pe.repMax}${unit} on every set. ${time ? 'Keep the hold strict, no sagging.' : 'Lower each rep in 3 s to keep it hard.'}` }
+    const t = ex.id === NEGATIVE ? minDone + ex.increment : Math.min(pe.repMax, minDone + ex.increment)
     return { weight: null, reps: t, sets: pe.sets, tag: 'reps', why: time ? `Hold longer: your shortest set was ${minDone} s. Aim for ${t} s on every set.` : `Beat last time: your lowest set was ${minDone} reps. Aim for ${t} reps on every set.` }
   }
 
@@ -319,9 +325,9 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     // lift that appeared after the guide (a setup change, a swap): the guide asks once, never again.
     if (lightStart(p, pe)) {
       const w = startWeight(ex, u)
-      return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: start at ${g.fmt(w)}. If ${pe.repMin} reps feel easy, add weight on the next set. Stop adding when you could still do 2 or 3 more reps. The app sets every next load from there.` }
+      return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: start at ${g.fmt(w)}. If ${pe.repMin} reps feel easy, add weight on the next set. Stop adding when you could still do 3 or 4 more reps. The app sets every next load from there.` }
     }
-    return { weight: null, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: pick a weight you could lift 2 or 3 more times at the end of each set. The app sets every next load from there.` }
+    return { weight: null, reps: pe.repMin, sets: pe.sets, tag: 'calibrate', why: `First time: pick a weight you could lift 3 or 4 more times at the end of each set. The app sets every next load from there.` }
   }
 
   // Comeback after a break: restart from a share of the pre-break load, climb back about 10% a week
@@ -333,7 +339,13 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
       const target = g.round(preW * (deload ? Math.min(pe.ret.factor, DELOAD.load) : pe.ret.factor)) // comeback or deload: the lower wins
       const after = hist.filter((h) => h.date > pe.ret!.since)
       const normal = after.length ? core(p, logs, { ...pe, ret: undefined }, week).weight ?? 0 : 0
-      const w = Math.min(preW, Math.max(target, normal))
+      const w0 = Math.min(preW, Math.max(target, normal))
+      // A painful zone too: 20% under her last load when that is lighter than the comeback load (founder, Dec 17, 2026)
+      if (pe.pain) {
+        const lw = Math.max(...last.sets.filter((s) => s.done).map((s) => s.w)), pw = g.round(lw * 0.8)
+        if (pw < w0) return { weight: pw, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${g.fmt(pw)}, 20% under your last ${g.fmt(lw)}, lighter than your comeback load. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
+      }
+      const w = w0
       return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'return', why: `Comeback: ${g.fmt(w)}, ${Math.round((w / preW) * 100)}% of the ${g.fmt(preW)} you lifted before your ${pe.ret.gap}-day break. Easy reps today, the load climbs back fast.` }
     }
   }
@@ -402,7 +414,7 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
 /** A pull-up or dip with a load on the belt. First time: from her added-load max (addedStart). After a session with added
  *  weight: double progression on the added kg (+2.5 kg once every set hits the top of the range at RPE 8.5 or less);
  *  deload, pain and comeback take their share of the TOTAL load. null: no added load in play, the reps rules apply. */
-function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefined): Suggestion | null {
+function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefined, prev?: ExerciseLog): Suggestion | null {
   const deload = !!pe.deload
   const u = loadUnitOf(p), step = addedStepKg(u)
   if (!last) {
@@ -418,7 +430,9 @@ function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefine
   if (lastW <= 0) {
     // Body-weight sets after an added-load answer: the belt comes in once every set reaches the top of the range at
     // RPE 8.5 or less (the promise of the first session's line). Otherwise the reps rules apply.
-    if (!addedMax(p, pe.exId) || pe.ret || pe.pain || deload || pe.hold || !done.length) return null
+    // Founder, Dec 17, 2026: the belt comes for every member at the top of the range, not only after an added-load answer.
+    // A body-weight setup has no belt: the reps hold at the top (core body-weight branch).
+    if (p.setup === 'bodyweight' || pe.ret || pe.pain || deload || pe.hold || !done.length) return null
     if (done.length < pe.sets || !done.every((s) => s.r >= pe.repMax) || last.rpe > 8.5) return null
     return { weight: step, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `Belt on: you hit ${done.length} × ${pe.repMax} at body weight last time, at RPE ${last.rpe}. Start at ${addedText(step, u)} and build the reps back up.` }
   }
@@ -434,6 +448,15 @@ function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefine
   const minReps = Math.min(...atW.map((s) => s.r))
   if (allAtMax && last.rpe <= 8.5 && !pe.hold) { const w = snapAdded(lastW + step, u); return out(w, pe.repMin, 'up', `${addedText(step, u)}: you hit ${atW.length} × ${pe.repMax} at ${addedText(lastW, u)} last time, at RPE ${last.rpe}. Time to go heavier.`) }
   if (allAtMax) return out(lastW, pe.repMax, 'hold', pe.hold ? `Lighter day: same ${addedText(lastW, u)}, the increase waits for your next session.` : `Same load: all reps done at ${addedText(lastW, u)}, but RPE ${last.rpe} was close to max. Own it once more before adding weight.`)
+  // 2 missed sessions in a row at the same belt load: one plate off (founder, Dec 17, 2026), as on loaded moves
+  const belowMin = atW.filter((s) => s.r < pe.repMin).length
+  if (belowMin >= 2 || (belowMin >= 1 && last.rpe >= 9.5)) {
+    const pd = prev?.sets.filter((s) => s.done) ?? []
+    const prevMissed = pd.length > 0 && Math.max(0, ...pd.map((s) => s.w ?? 0)) === lastW && pd.some((s) => s.w === lastW && s.r < pe.repMin)
+    if (!prevMissed) return out(lastW, pe.repMin, 'hold', `Tough day last time: ${repsList(last)} at ${addedText(lastW, u)}. Same load, aim for ${pe.repMin} reps on every set. If it happens twice in a row, one plate comes off.`)
+    const w = lastW - step >= step ? snapAdded(lastW - step, u) : null
+    return out(w, pe.repMin, 'down', `One plate off, ${load(w)}: ${belowMin} set${belowMin > 1 ? 's' : ''} fell under ${pe.repMin} reps at RPE ${last.rpe}. A small step back to rebuild clean reps.`)
+  }
   const t = Math.min(pe.repMax, minReps + 1)
   return out(lastW, t, 'reps', `Same load, chase reps: last time ${repsList(last)} at ${addedText(lastW, u)}. Reach ${pe.repMax} on every set and the load goes up.`)
 }

@@ -2,7 +2,7 @@
 // Run: npm run test:nutrition (this file, then tests/fuel.test.ts: the app glue in src/engine/fuel.ts)
 import {
   nutritionTarget, weighInCheck, exerciseKcalPerDay, weekLoads, bmr, tenHaaf, mifflin, deficitPlan, surplusPlan, weightTrend, weightSlope,
-  redsQuestions, goalAllowed, ageAt, ffmFor, loadKcal, RACE_KM,
+  redsQuestions, goalAllowed, ageAt, ffmFor, loadKcal, RACE_KM, goalEstimate, goalEstimateLine, tipsAhead, NEW_MEMBER_FEEDBACK, NO_FEEDBACK_DEFICIT,
   type NutritionBody, type NutritionState, type NutritionTarget, type WeighIn,
 } from '../src/engine/nutrition'
 import { addDays, iso, parseIso } from '../src/engine/dates'
@@ -41,10 +41,10 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
   // v1.8: lifting sessions count their real length (plan.ts strengthMinutes): lower 60 min (was 40), upper 70 (was 45). Runs unchanged.
   // v1.8: every muscle group twice a week (founder rule): balanced 4 days = full A, easy, full B, intervals
   // Dec 16, 2026: the quality run of a 2-run week keeps hard running at 20% of run time (threshold 4 x 3 min)
-  ok('ex1: week 1 add-ons full A 316.8, easy 463.5, full B 316.8, quality run 481.1', JSON.stringify(add) === JSON.stringify([['full_a', 316.8], ['easy', 463.5], ['full_b', 316.8], ['intervals', 481.1]]), add)
-  ok('ex1: training 225.4 a day, maintenance 3,144.0', near(r.training, 225.4, 0.1) && near(r.m, 3144.0), [r.training, r.m])
+  ok('ex1: week 1 add-ons full A 316.8, easy 463.5, full B 343.2 (its real warm-up sets), quality run 481.1', JSON.stringify(add) === JSON.stringify([['full_a', 316.8], ['easy', 463.5], ['full_b', 343.2], ['intervals', 481.1]]), add)
+  ok('ex1: training 229.2 a day, maintenance 3,147.7', near(r.training, 229.2, 0.1) && near(r.m, 3147.7), [r.training, r.m])
   ok('ex1: lose, deficit 0.5% x 88 x 1,100 = 484', t.direction === 'lose' && near(r.deficit, 484, 0.01) && r.why === 'pace', [t.direction, r.deficit])
-  ok('ex1: floor = energy availability 30 x FFM 74.7 + 281.2 = 2,522.7 (2 SE off body fat)', near(r.ffm, 74.72, 0.01) && near(r.eaFloor, 2522.7) && near(r.fuelFloor, 2288) && r.floor === r.eaFloor, r)
+  ok('ex1: floor = energy availability 30 x FFM 74.7 + 286.5 = 2,528.0 (2 SE off body fat)', near(r.ffm, 74.72, 0.01) && near(r.eaFloor, 2528.0) && near(r.fuelFloor, 2288) && r.floor === r.eaFloor, r)
   ok('ex1: about 2,650 kcal, up to 3,050, nothing shown under it', t.kcal === 2650 && t.kcalUpTo === 3050 && t.kcalRange === null, [t.kcal, t.kcalUpTo, t.kcalRange])
   ok('ex1: 195 g protein (2.2 x 88)', t.proteinG === 195, t.proteinG)
   ok('ex1: goal in 15 weeks, March 2027', t.goalWeeks === 15 && t.goalMonth === 'March 2027' && t.milestoneKg === null, [t.goalWeeks, t.goalMonth])
@@ -103,9 +103,9 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
   const t = T(b3, ex3, 0, [], [], ready(S1, 105))
   const r = t.raw!
   ok('ex3: ten Haaf 2,186.4, daily life 3,061.0', near(r.rmr, 2186.4) && near(r.base, 3061.0), [r.rmr, r.base])
-  ok('ex3: 3 sessions 1,013.3 a week = 144.8 a day, maintenance 3,205.7', near(t.training!.addOnWeek, 1013.3, 0.1) && near(r.training, 144.8, 0.1) && near(r.m, 3205.7), [t.training!.addOnWeek, r.m])
+  ok('ex3: 3 sessions 1,044.8 a week = 149.3 a day, maintenance 3,210.2', near(t.training!.addOnWeek, 1044.75, 0.1) && near(r.training, 149.25, 0.1) && near(r.m, 3210.2), [t.training!.addOnWeek, r.m])
   ok('ex3: 0.5% x 105 x 1,100 = 577.5 capped at 500', r.deficit === 500 && r.why === 'cap', r)
-  ok('ex3: floor 2,580 (FFM 79.0), fuel floor 2,471', near(r.eaFloor, 2580.1) && near(r.fuelFloor, 2471.4) && near(r.floor, 2580.1), r)
+  ok('ex3: floor 2,586 (FFM 79.0), fuel floor 2,471', near(r.eaFloor, 2586.4) && near(r.fuelFloor, 2471.4) && near(r.floor, 2586.4), r)
   ok('ex3: about 2,700, up to 3,100, 210 g on a 95 kg reference weight', t.kcal === 2700 && t.kcalUpTo === 3100 && t.proteinG === 210 && near(r.refKg, 95.05, 0.01), [t.kcal, t.kcalUpTo, t.proteinG])
   ok('ex3: protein line names the reference weight', t.lines[2].startsWith('210 g of protein a day (2.2 g per kg of a 95 kg reference weight).'), t.lines[2])
   // "Show me both", 172 cm, 100 kg, no goal: BMI-30 reference weight 88.8 kg, "an 89 kg"; strength only: no run copy
@@ -119,7 +119,7 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
 {
   const t = T(b4, ex4, 0, [], [], ready(S1, 52))
   ok('ex4: BMI 19.1 under 20, the goal is refused (review S7)', t.excluded === 'low-bmi' && t.goalRefused && t.direction === 'maintain' && t.goalMode === 'lose', [t.excluded, t.direction])
-  ok('ex4: Mifflin 1,295.3 x 1.5 + 74.8 training = 2,017.7 -> about 2,000, range 1,700 to 2,300', near(t.raw!.rmr, 1295.25, 0.01) && near(t.raw!.m, 2017.7) && t.kcal === 2000 && JSON.stringify(t.kcalRange) === '[1700,2300]', [t.raw!.m, t.kcalRange])
+  ok('ex4: Mifflin 1,295.3 x 1.5 + 76.9 training = 2,019.8 -> about 2,000, range 1,700 to 2,300', near(t.raw!.rmr, 1295.25, 0.01) && near(t.raw!.m, 2019.8) && t.kcal === 2000 && JSON.stringify(t.kcalRange) === '[1700,2300]', [t.raw!.m, t.kcalRange])
   ok('ex4: 95 g protein, weigh-in log off under 25', t.proteinG === 95 && !t.logOn, [t.proteinG, t.logOn])
   ok('ex4: refusal copy, no tappable minimum goal', t.lines[1] === 'That goal is below the range we support for your height. Your plan fuels your training at about 2,000 kcal.' && !t.lines.join(' ').match(/50\.5|54\.5|lowest/i), t.lines)
   ok('goalAllowed: 49 kg refused; a gain goal is fine', goalAllowed(b4, 49) === 'too-low' && goalAllowed(b4, 55) === 'ok')
@@ -149,7 +149,7 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
   const ed = T(b1, ex1, 0, [], [], { ...st, health: { flags: ['eating-disorder'], date: S1 } })
   ok('eating disorder: no cut, number hidden, protein as a range, helpline, no why sheet', ed.kcal === null && ed.kcalHidden && ed.goalMode === 'maintain' && JSON.stringify(ed.proteinRange) === '[140,195]' && ed.proteinG === null && ed.helpline && ed.why.length === 0, ed)
   const edOn = T(b1, ex1, 0, [], [], { ...st, showKcal: true, health: { flags: ['eating-disorder'], date: S1 } })
-  ok('eating disorder, number opted in: the maintenance range only', !edOn.kcalHidden && edOn.kcal === null && JSON.stringify(edOn.kcalRange) === '[2650,3600]', edOn.kcalRange)
+  ok('eating disorder, number opted in: the maintenance range only', !edOn.kcalHidden && edOn.kcal === null && JSON.stringify(edOn.kcalRange) === '[2700,3600]', edOn.kcalRange)
   const kid = T(b1, ex1, 0, [], [], { ...st, health: { flags: ['kidney'], date: S1 } })
   ok('kidney disease: protein hidden, no cut', kid.proteinG === null && kid.proteinRange === null && kid.direction === 'maintain' && kid.excluded === 'kidney', kid)
   const dia = T(b1, ex1, 0, [], [], { ...st, health: { flags: ['diabetes'], date: S1 } })
@@ -195,7 +195,7 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
 {
   const st = ready(S1, 88)
   const lean = T(b1, ex1, 0, [], [], { ...st, bodyFatPct: 8 })
-  ok('known body fat 8%: FFM 81 kg, the floor (2,710) shrinks the cut to 434', near(lean.raw!.ffm, 80.96, 0.01) && near(lean.raw!.deficit, 434.0, 0.2) && lean.raw!.why === 'floor', lean.raw)
+  ok('known body fat 8%: FFM 81 kg, the floor (2,715) shrinks the cut to 433', near(lean.raw!.ffm, 80.96, 0.01) && near(lean.raw!.deficit, 432.5, 0.2) && lean.raw!.why === 'floor', lean.raw)
   ok('floor: the shown target is rounded up to the floor (2,750), pace line', lean.kcal === 2750 && lean.lines[1] === 'Your target stays at 2,750 to fuel your 4 sessions. Your pace is now 0.4 kg a week.', [lean.kcal, lean.lines[1]])
   const zero = T(b3, ex3, 0, [], [], { ...ready(S1, 105), bodyFatPct: 10 })
   ok('under 250 kcal of cut left: eat at maintenance', zero.raw!.deficit === 0 && zero.raw!.why === 'floor-zero' && zero.direction === 'maintain' && zero.proteinG === 170, zero.raw)
@@ -227,7 +227,7 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
 }
 // 10. Training read from the plan
 {
-  ok('sign-up week reads week 1', weekLoads(ex1, 0).planWeek === 1 && near(exerciseKcalPerDay(ex1, 0, 88, 1.4).perDay, 225.4, 0.1))
+  ok('sign-up week reads week 1', weekLoads(ex1, 0).planWeek === 1 && near(exerciseKcalPerDay(ex1, 0, 88, 1.4).perDay, 229.2, 0.1))
   const done: RunLog = { type: 'run', key: '1:intervals', week: 1, sessionId: 'intervals', date: '2026-12-09', durationSec: 1200, distanceKm: 3, rpe: 7 }
   const st = ready(S1, 88)
   ok('a session done short or moved this week never lowers the number (review S12)', T(b1, ex1, 1, [done] as Log[], [], st).kcal === T(b1, ex1, 1, [], [], st).kcal)
@@ -305,7 +305,7 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
 // 14. Helpers
 {
   ok('age from birth month and year', ageAt(2008, 12, '2026-12-04') === 17 && ageAt(2008, 11, '2026-12-04') === 18)
-  ok('weekly add-on exported per day', near(exerciseKcalPerDay(ex3, 1, 105, 1.4).perDay * 7, 1013.3, 0.1))
+  ok('weekly add-on exported per day', near(exerciseKcalPerDay(ex3, 1, 105, 1.4).perDay * 7, 1044.75, 0.1))
 }
 // 15. Review fixes (Dec 2026): safety copy and the card
 {
@@ -350,6 +350,35 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
   function preg0() { return T({ ...b2, goalKg: undefined }, ex1, 0, [], [], { health: { flags: ['pregnant'], date: S1 } }) }
 }
 // 16. Copy rules on every line built above
+
+// Dec 17, 2026: the goal screens' estimate at the pace she really gets (docs/coaching/08-nutrition.md gaps 7 and 8)
+{
+  const e = goalEstimate(ex1, 88, 82, S1, NEW_MEMBER_FEEDBACK)!
+  const full = goalEstimate(ex1, 88, 82, S1, Infinity)!
+  const none = goalEstimate(ex1, 88, 82, S1, 0)!
+  ok('new member, loss: 250 kcal (0.2 kg) for 3 weeks, then 0.5% capped (0.44 kg)', near(e.first, NO_FEEDBACK_DEFICIT / 1100, 0.001) && near(e.full, 0.44, 0.001) && e.mode === 'lose', e)
+  ok('new member, loss: longer than the full pace, shorter than no weigh-ins at all', e.weeks! > full.weeks! && e.weeks! < none.weeks!, [e.weeks, full.weeks, none.weeks])
+  ok('new member, loss: about 3 weeks at 250 then the full pace (88 to 82 kg: 15 to 17 weeks)', e.weeks! >= 15 && e.weeks! <= 17, e.weeks)
+  ok('the line: both paces, in her unit', goalEstimateLine(ex1, e, NEW_MEMBER_FEEDBACK) === `About ${e.weeks} weeks: 0.2 kg a week for 3 weeks, then 0.4 kg.`, goalEstimateLine(ex1, e, NEW_MEMBER_FEEDBACK))
+  ok('the line, lb', goalEstimateLine({ ...ex1, units: { height: 'cm', weight: 'lb' } }, e, NEW_MEMBER_FEEDBACK).includes('0.5 lb a week for 3 weeks, then 1 lb.'), goalEstimateLine({ ...ex1, units: { height: 'cm', weight: 'lb' } }, e, NEW_MEMBER_FEEDBACK))
+  ok('weigh-ins off: one pace, and how to go faster', goalEstimateLine(ex1, none, 0) === `About ${none.weeks} weeks at 0.2 kg a week. Daily weigh-ins allow up to 0.4 kg.`, goalEstimateLine(ex1, none, 0))
+  ok('weigh-ins counting: one pace', goalEstimateLine(ex1, full, Infinity) === `About ${full.weeks} weeks at 0.4 kg a week.`, goalEstimateLine(ex1, full, Infinity))
+  const g1 = goalEstimate({ ...ex1, experience: 'beginner' }, 70, 76, S1)!, g3 = goalEstimate({ ...ex1, experience: 'advanced' }, 70, 76, S1)!
+  ok('gain: the pace of her level (0.5% beginner, 0.25% advanced), no 3-week wait', near(g1.full, 0.35, 0.001) && near(g3.full, 0.175, 0.001) && g1.first === g1.full && g3.weeks! > g1.weeks!, [g1, g3])
+  ok('inside the 2% band: no estimate (maintenance)', goalEstimate(ex1, 88, 87, S1) === null)
+  // The target's own feedback weeks: off, the 21-day wait, then counting
+  const fbOf = (wi: WeighIn[], st: NutritionState) => T(b1, ex1, 2, [], wi, { ...ready(S1, 88), today: day(S1, 14), feedbackSpan: true, ...st }).feedbackWeeks
+  ok('target feedback weeks: weigh-ins off, none', fbOf([], { log: false }) === 0)
+  const wait = fbOf([{ date: day(S1, 7), kg: 87.8 }, { date: day(S1, 14), kg: 87.6 }], { log: true })
+  ok('target feedback weeks: the 21-day wait, then every week', typeof wait === 'object' && wait.after >= 1 && wait.after <= 3, wait)
+  ok('target feedback weeks: weigh-ins over 3 weeks, every week', fbOf(daily(day(S1, -14), 88.6, -0.3, 29), { log: true }) === Infinity)
+}
+// Dec 17, 2026: the fueling tips still ahead this week, for the Fuel tab
+{
+  const t = { tips: ['Tuesday run', 'Saturday run', 'race carbs'], training: { heavyDays: [{ day: 1, min: 95 }, { day: 5, min: 100 }] } } as unknown as NutritionTarget
+  ok('tipsAhead: heavy days from today on, race tips always', tipsAhead(t, 3).join() === 'Saturday run,race carbs' && tipsAhead(t, 0).length === 3 && tipsAhead(t, 6).join() === 'race carbs')
+}
+
 {
   const txt = all.flatMap((t) => [...t.lines, ...t.card, ...t.why, ...t.tips, t.rangeLine ?? ''])
   ok(`copy: no em dash, every sentence under 30 words (${txt.length} lines)`, txt.every((x) => !/\u2014/.test(x) && x.split(/[.:] /).every((s) => s.split(' ').length < 30)), txt.filter((x) => /\u2014/.test(x) || x.split(/[.:] /).some((s) => s.split(' ').length >= 30)))

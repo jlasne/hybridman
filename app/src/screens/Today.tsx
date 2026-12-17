@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
 import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
 import { awayOn, isOff } from '../engine/away'
-import { blockWeek, deloadWeek, EXTRA_ASK_AGAIN, EXTRA_NO_MAX, extraRunOffer, extraRunsPatch, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, META, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
+import { baseRunCount, blockWeek, deloadWeek, EXTRA_ASK_AGAIN, planFor, EXTRA_NO_MAX, extraRunOffer, extraRunsPatch, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, META, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
 import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import { countdown, makeTarget, pendingRace } from '../engine/target'
 import { blockStory, type BlockStory } from '../engine/blockStory'
@@ -34,6 +34,8 @@ const raceIcon = (k: RaceKind): IconName => (RACE_FAMILY[k] === 'hybrid' ? 'flag
 /** "12 weeks", "9 days", "1 day": weeks from 14 days out, as the Dashboard counts them. */
 /** The countdown in days, at every distance (founder test, Dec 16, 2026: "65 days" reads closer than "9 weeks"). */
 const away = (days: number) => `${days} day${days === 1 ? '' : 's'}`
+/** "2nd", "3rd", "4th": the run the coach offers. */
+const ordinal = (n: number) => `${n}${n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : n % 10 === 1 && n !== 11 ? 'st' : 'th'}`
 /** "2,650": en-US grouping, as the fuel card. */
 
 export default function Today({ onStart, onProfile, onUnits, onDashboard }: { onStart: (s: PlannedSession, resume?: boolean) => void; onProfile: () => void; onUnits?: () => void; onDashboard?: (card: DashCard) => void }) {
@@ -147,13 +149,18 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   const closeUnits = () => { haptic.tap(); d({ t: 'dismiss', key: UNITS_NOTE }) }
   // Founder, Dec 16, 2026: her runs at their longest, the coach asks before adding a run (plan.ts extraRunOffer)
   const offer = useMemo(() => extraRunOffer(p, w, s.logs), [p, w, s.logs])
-  const runsNow = offer ? offer.n + 2 : 3
-  const nth = offer?.n === 2 ? '5th' : '4th'
+  // Her runs now: the coach-built ones plus the runs she already added, so a member with 2 runs is offered a 3rd
+  const runsNow = baseRunCount(planFor(p, w)) + (offer ? offer.n - 1 : 0)
+  const nth = ordinal(runsNow + 1)
+  const atLongest = runsNow === 1 ? 'Your run is at its longest.' : `Your ${runsNow} runs are at their longest.`
   const lastAsk = (p.extraNo?.n ?? 0) + 1 >= EXTRA_NO_MAX
   const addRun = () => { if (!offer) return; haptic.win(); track('extra_run_answered', { answer: 'yes', run: offer.n === 2 ? 'fifth' : 'fourth' }); d({ t: 'patch', p: extraRunsPatch(p, offer.n, w) }); setNoteOpen(null) }
   const keepRuns = () => { if (!offer) return; haptic.tap(); track('extra_run_answered', { answer: 'no', run: offer.n === 2 ? 'fifth' : 'fourth' }); d({ t: 'patch', p: { extraNo: { w, n: (p.extraNo?.n ?? 0) + 1 } } }); setNoteOpen(null) }
+  // Founder decision, Dec 17, 2026 (SEC-06): pregnancy ticked on the health screen asks her to check her training with a
+  // professional, once. The answer stays on the phone: this reads local state only, nothing is tracked.
+  const askPregnant = !!s.nutrition?.health?.flags.includes('pregnant') && !s.dismissed?.['pregnancy-training']
   // One message at a time, most important first
-  const prompt = unitsLine ? 'units' : ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : offer ? 'extra' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
+  const prompt = unitsLine ? 'units' : ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : askPregnant ? 'pregnant' : offer ? 'extra' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
   /** "Today", "Tomorrow", else "Thu, Dec 10". */
   const when = (x: PlannedSession) => (x.day == null ? '' : x.week === w && x.day === tIdx ? 'Today' : x.week * 7 + x.day === w * 7 + tIdx + 1 ? 'Tomorrow' : fmtDay(dateOf(p.startDate, x.week, x.day)))
   const open = (x: PlannedSession) => { haptic.tap(); setPreview(x) }
@@ -249,7 +256,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
           <Banner tone="warn" icon="warn" t="Book a physical therapist" sub={`Your ${zones} came up in 3 sessions or more.`} onOpen={() => { haptic.tap(); setNoteOpen('physio') }} />
         )}
         {prompt === 'extra' && offer && (
-          <Banner icon="run" t={`Ready for a ${nth} run?`} sub={`Your ${runsNow} runs are at their longest.`}
+          <Banner icon="run" t={`Ready for a ${nth} run?`} sub={atLongest}
             onOpen={() => { haptic.tap(); setNoteOpen('extra') }}
             act={{ label: 'Add it', go: addRun }} onClose={() => { haptic.tap(); setNoteOpen('extra') }} closeLabel="Not now" />
         )}
@@ -262,6 +269,10 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
             sub={s.reminders?.on ? 'Your phone reset the permission.' : 'It lands 45 min before your usual start.'}
             onOpen={() => { haptic.tap(); setNoteOpen('remind') }}
             act={{ label: 'Turn on', go: turnOn }} onClose={closeRemind} closeLabel="Not now" />
+        )}
+        {prompt === 'pregnant' && (
+          <Banner tone="warn" icon="warn" t="Training while pregnant" sub="Check your plan with your midwife or doctor before you train."
+            onClose={() => { haptic.tap(); d({ t: 'dismiss', key: 'pregnancy-training' }) }} closeLabel="Got it" />
         )}
         {prompt === 'backup' && (
           <Banner icon="download" t="Save a backup" sub={`${s.logs.length} sessions, on this phone only.`}
@@ -373,11 +384,11 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
           <div className="stack gap-12">
             <span className="eyebrow">Your running</span>
             <h3 className="display d-m">A {nth} run to keep <em>growing</em></h3>
-            <p className="lead">Your {runsNow} runs are at their longest. From here, more running comes safely from one more run, not longer ones.</p>
-            <p className="lead">From next week{offer.day != null ? `, ${DAY_LONG[offer.day]}` : ''}: 30 min easy{offer.after ? `, after your ${META[offer.after].title.toLowerCase()}` : ''}. It grows with you from there.</p>
+            <p className="lead">{atLongest} From here, more running comes safely from one more run, not longer ones.</p>
+            <p className="lead">From next week{offer.day != null ? `, ${DAY_LONG[offer.day]}` : ''}: 30 min easy{offer.after ? `, same day as your ${META[offer.after].title.toLowerCase()}: run first, lift at least 6 hours later` : ''}. It grows with you from there.</p>
             <p className="lead">Without it, your running stops growing. {lastAsk ? 'You can add it later in Profile.' : `The coach asks again in ${EXTRA_ASK_AGAIN} weeks, or add it in Profile.`}</p>
             <button className="btn lime" onClick={addRun}>Add the run</button>
-            <button className="btn ghost" onClick={keepRuns}>Keep {runsNow} runs</button>
+            <button className="btn ghost" onClick={keepRuns}>Keep {runsNow} run{runsNow === 1 ? '' : 's'}</button>
           </div>
         )}
         {noteOpen === 'review' && review && (

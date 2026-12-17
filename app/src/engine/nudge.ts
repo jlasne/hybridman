@@ -11,7 +11,7 @@
 import { isOff } from './away'
 import { addDays, DAY_LONG, iso, lc, mondayOf, parseIso, weekday, weekIndexOf } from './dates'
 import { blockNum, blockWeek, deloadWeek, earlyDeload, firstIso, firstMove, firstPending, firstRoll, racePhase, reconcile, sessionsFor, weekPlan as weekPlanRaw } from './plan'
-import { activePain, comeback, daysBetween, exName, fatigue, FATIGUE_THRESHOLD, recurringPain, walkStage } from './coach'
+import { activePain, comeback, daysBetween, exName, fatigue, FATIGUE_THRESHOLD, raceLabelOf, recurringPain, walkStage } from './coach'
 import { anchorOf, countdown } from './target'
 import { guideSteps, needsSetup, upcomingSessions } from './guide'
 import { checkInDueDate, checkInStatus, fuelTarget } from './fuel'
@@ -552,7 +552,13 @@ const RACE_NAME: Record<RaceKind, string> = {
 }
 const TARGET_NAME: Record<TargetKind, string> = { heavier: 'lifting heavier', faster: 'running faster', longer: 'running longer', consistent: 'staying consistent', muscle: 'your goal', fat: 'your goal' }
 const PERF_GOAL: Record<TargetKind, boolean> = { heavier: true, faster: true, longer: true, consistent: true, muscle: false, fat: false }
-const raceSlots = (kind: RaceKind): Slots => ({ race: RACE_NAME[kind], Race: cap1(RACE_NAME[kind]) })
+/** The race as Today and Profile name it (coach.ts raceLabelOf): a 15 km "Other" reads "your 15K", a trail race "your
+ *  trail half marathon". Other kinds keep RACE_NAME. */
+const RUN_KINDS: RaceKind[] = ['5k', '10k', 'half', 'marathon']
+const raceSlots = (r: { kind: RaceKind; km?: number; trail?: true }): Slots => {
+  const n = RUN_KINDS.includes(r.kind) && (r.km || r.trail) ? `your ${raceLabelOf(r).replace(/^Trail/, 'trail')}` : RACE_NAME[r.kind]
+  return { race: n, Race: cap1(n) }
+}
 /** "4h20", "3h", "50 min": minutes rounded to 5, in the app's v1.8 duration style (dates.ts fmtDur). */
 export function hoursText(min: number): string {
   const m = round5(min)
@@ -852,7 +858,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
     }
     // P2, P3, P7 race messages
     if (anchor?.kind === 'race') {
-      const r = raceSlots(anchor.race)
+      const r = raceSlots(p.race ?? { kind: anchor.race })
       if (d === anchor.date) cs.push(base('race_day', 'race', { ...r, name }, baseCtx(), { key: `race:${anchor.date}` }))
       if (d === plus(anchor.date, -1)) {
         const sh = times(d).startHabit
@@ -878,7 +884,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
     if (x && sess && firstSessionDayOfWeek(w) === d) {
       const ph = racePhase(p, w)
       const cd = countdown(p, parseIso(d))
-      const sl: Slots = { ...sess.slots, week: String(w + 1), block: String(blockNum(p, w) + 1), daysText: cd ? plural(cd.days, 'day') : undefined, ...(p.race ? raceSlots(p.race.kind) : {}) }
+      const sl: Slots = { ...sess.slots, week: String(w + 1), block: String(blockNum(p, w) + 1), daysText: cd ? plural(cd.days, 'day') : undefined, ...(p.race ? raceSlots(p.race) : {}) }
       const ctx = new Set(sess.ctx)
       let sit: Situation | null = null
       if (ph === 'race') sit = 'week_race'
@@ -899,7 +905,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
     // P9 countdowns and target dates
     const cd = countdown(p, parseIso(d))
     if (cd && anchor?.kind === 'race' && anchor.race !== 'physique' && (NUDGE.COUNTDOWN_RACE as readonly number[]).includes(cd.days)) {
-      const sl: Slots = { ...raceSlots(anchor.race), daysText: plural(cd.days, 'day'), weeksText: plural(Math.floor(cd.days / 7), 'week'), name }
+      const sl: Slots = { ...raceSlots(p.race ?? { kind: anchor.race }), daysText: plural(cd.days, 'day'), weeksText: plural(Math.floor(cd.days / 7), 'week'), name }
       const key = `cd:${anchor.date}:${cd.days}`
       const nw = nextWeekSlots(w)
       if (x && sess) cs.push(base('countdown_session', 'start', { ...sess.slots, ...sl }, sess.ctx, { key }))

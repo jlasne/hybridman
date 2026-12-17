@@ -1,22 +1,29 @@
-// Fuel tab (v1.9, prototype "Fuel today", Dec 9). One screen, three cards and a composer:
+// Fuel tab (v1.9, prototype "Fuel today", Dec 9). One screen, a composer and up to 4 cards:
+// - What holds the target (Dec 17, 2026, the v1.8 Dashboard card's safety lines, ui/FuelCard.tsx): the engine's line when
+//   a safety rule holds it (cut paused, goal refused, check-in due or missed, health question asked again), one button
+//   per need, then the care card (low intake, a weight rising at the floor). Only when the engine says so.
+// - The composer: type or dictate a meal; food words light up, each line can be tuned, Add logs it.
+// - Today: one sentence, the fueling tips still ahead this week, what is left, the energy bar and the macro rows against
+//   their zones, then the target with its likely top ("up to") that opens "Why this number".
 // - Your weight trend: the morning weigh-in, the verdict (right pace, too fast, drifting), the pace track, the goal with
 //   its date at this pace, fat and muscle, this week's one line, and the weight trend on tap.
-// - Today: one sentence, still to eat with one meal idea, the energy bar and the macro rows against their zones.
-// - Eaten today: the meals, each one editable.
-// - The composer above the tab bar: type or dictate a meal; food words light up, each line can be tuned, Add logs it.
-// Rules stay the journal's and the weigh-ins' (engine/food.ts foodGate, weighGate, fuel.ts patches): "≈" before
-// calorie numbers, the target moves only through the engine. Data stays on the phone.
+// Food logging closed (under 18, eating disorder, pregnancy, health question unanswered, no body numbers): the target's
+// numbers, its line and buttons, and the support card with an eating disorder. Rules stay the journal's and the
+// weigh-ins' (engine/food.ts foodGate, weighGate, fuel.ts patches): "≈" before calorie numbers, the target moves only
+// through the engine. Data stays on the phone.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Sheet, Toast, haptic, Icon } from '../ui/kit'
-import { NutritionNote } from '../ui/HealthForm'
+import { HealthForm, NutritionNote } from '../ui/HealthForm'
 import { CheckInForm } from '../ui/CheckInForm'
+import { Care, Helpline, Notice, WhySheet } from '../ui/FuelCard'
+import { BodyGoal } from '../ui/GoalSheet'
 import { currentWeek, useStore } from '../store'
 import { iso, todayLocal, weekday } from '../engine/dates'
-import { bodyPatch, checkInPatch, checkInStatus, fuelTarget, logPatch, tunePatch, weighInPatch } from '../engine/fuel'
-import type { WeighInCheck } from '../engine/nutrition'
-import { addFoodPatch, fmtN, foodGate, foodMode, journalPatch, loadFoods, recentLogLine, recentLogs, stamp, weighGate, type FoodItem, type FoodTemplate } from '../engine/food'
+import { applyFuel, cellsOf, checkInPatch, checkInStatus, doctorOkPatch, fuelNotice, fuelTarget, healthPatch, logPatch, tunePatch, weighInPatch, type NoticeAct } from '../engine/fuel'
+import { goalPace, tipsAhead, type NutritionTarget, type WeighInCheck } from '../engine/nutrition'
+import { addFoodPatch, careCard, fmtN, foodGate, foodMode, journalPatch, loadFoods, recentLogLine, recentLogs, stamp, weighGate, type FoodItem, type FoodTemplate } from '../engine/food'
 import {
-  actionOf, atGrams, bodyTiles, energyStatus, gramsOf, macroGoals, mealOf, pacePos, parseParts, verdictOf, weeksTxt,
+  actionOf, atGrams, bodyTiles, dayGoals, energyStatus, gramsOf, mealOf, pacePos, parseParts, verdictOf, weeksTxt,
   zoneStatus, zonesOf, type Macros, type MealPart, type Verdict, type Zone, type ZoneKey,
 } from '../engine/meal'
 import { lastWeight, weighedToday, weightSummary } from '../engine/weight'
@@ -53,23 +60,71 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
   const gate = foodGate(s, today)
   const wGate = weighGate(s, today)
   const [toast, setToast] = useState<string | null>(null)
-  const [sheet, setSheet] = useState<null | 'weigh' | 'goal' | 'guide' | 'check' | 'cal' | { tune: WeighInCheck }>(null)
+  const [sheet, setSheet] = useState<null | 'weigh' | 'goal' | 'guide' | 'check' | 'cal' | 'health' | 'why' | { tune: WeighInCheck }>(null)
   const [skip, setSkip] = useState(() => ls.get(SKIP_KEY))
   const [grow, setGrow] = useState<{ k: number; n: number } | null>(null) // the meal that just landed: the bars fill
   const p = s.profile
   const lb = unitsOf(p).weight === 'lb'
 
+  // What a target needs, from any state: the health question and the check-in open here, "My doctor said OK" saves, a
+  // refused goal opens the goal editor, missing body numbers open Profile
+  const act = (a: NoticeAct) => {
+    if (a === 'health-screen') setSheet('health')
+    else if (a === 'check-in') setSheet('check')
+    else if (a === 'goal') setSheet('goal')
+    else if (a === 'doctor-ok') { d({ t: 'fuel', patch: doctorOkPatch(today) }); haptic.win(); setToast('✓ Saved') }
+    else onProfile()
+  }
+  // After the health answer or a new goal: a loss goal asks the health question again, then the quick check-in
+  const nextStep = (next: typeof s, done: string) => {
+    const t = fuelTarget(next, today)?.target
+    if (t?.needs.includes('health-screen')) setSheet('health')
+    else if (t && checkInStatus(t) === 'needed') setSheet('check')
+    else { setSheet(null); setToast(done) }
+  }
+  const sheets = (
+    <>
+      <Sheet open={sheet === 'health'} onClose={() => setSheet(null)} name="sheet_fuel_health">
+        {/* Asked when the target needs it (a first answer, or a new loss goal): nothing pre-selected (docs/nutrition.md
+            section 3). Profile's "Health answers" shows the stored answer. */}
+        {sheet === 'health' && p?.body && <HealthForm sex={p.body.sex} value={null} layout="sheet"
+          onDone={(flags) => { const pt = healthPatch(s, flags, today); d({ t: 'fuel', patch: pt }); haptic.win(); nextStep(applyFuel(s, pt), '✓ Saved') }} />}
+      </Sheet>
+      <Sheet open={sheet === 'check'} onClose={() => setSheet(null)} name="sheet_fuel_check">
+        {sheet === 'check' && p?.body && <CheckInForm sex={p.body.sex} contraception={s.nutrition?.contraception} kg={p.body.weightKg} layout="sheet" lb={lb}
+          onDone={(r) => { d({ t: 'fuel', patch: checkInPatch(s, r, today) }); haptic.win(); setSheet(null); setToast('✓ Check-in saved') }} />}
+      </Sheet>
+      <Sheet open={sheet === 'goal'} onClose={() => setSheet(null)} name="sheet_goal">
+        {/* The one body goal editor (ui/GoalSheet.tsx BodyGoal): the onboarding's and Profile's checks */}
+        {sheet === 'goal' && <BodyGoal onDone={(next) => (next ? nextStep(next, '✓ Goal saved') : setSheet(null))} />}
+      </Sheet>
+      {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
+    </>
+  )
+
   if (gate !== 'ok' || !fuel || !p) {
+    // Food logging closed: the target as the engine gives it (its numbers, its line, one button per need), never a
+    // generic line. An eating disorder keeps the support card, also with the targets switched off.
+    const t = fuel?.target
+    const help = t ? t.helpline : !!s.nutrition?.off && !!s.nutrition.health?.flags.includes('eating-disorder')
     return (
-      <div className="screen fz ph-no-capture">
-        <div className="top"><h1 className="ttl">Fuel <em>today</em></h1></div>
-        <section className="card"><p className="vd-l">{gate === 'no-data' || gate === 'health-screen' ? 'Add your body numbers to see your fuel.' : gate === 'off' ? 'Calorie and protein targets are off.' : 'Fuel stays off for you. Your training plan keeps going.'}</p>
-          {(gate === 'no-data' || gate === 'health-screen' || gate === 'off') && <button className="btn1" style={{ marginTop: 12 }} onClick={onProfile}>Open profile</button>}</section>
-      </div>
+      <>
+        <div className="screen fz fz-pad ph-no-capture">
+          <div className="top"><h1 className="ttl">Fuel <em>today</em></h1></div>
+          {t ? <Notice cells={cellsOf(t)} {...fuelNotice(s, t)} onAct={act} /> : (
+            <section className="card"><p className="vd-l">Calorie and protein targets are off.</p>
+              <button className="btn1" style={{ marginTop: 12 }} onClick={onProfile}>Open profile</button></section>
+          )}
+          {help && <Helpline />}
+          {t && <NutritionNote />}
+        </div>
+        {sheets}
+      </>
     )
   }
-  const mode = foodMode(fuel.target) ?? 'protein'
-  const goals = macroGoals(fuel.target)
+  const t = fuel.target
+  const mode = foodMode(t) ?? 'protein'
+  const goals = dayGoals(t)
   const kg = p.body?.weightKg ?? 75
   const Z = zonesOf(goals, kg)
   const eatenEntries = (s.nutrition?.foodLog ?? []).filter((e) => e.at.slice(0, 10) === today)
@@ -78,17 +133,22 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
   const w = currentWeek(p), plan = weekPlan(p, w, s.weeks[w], s.logs).filter((x) => x.day === weekday(todayLocal()))
   const done = new Set(s.logs.map((l) => l.key))
   const todo = plan.find((x) => !done.has(x.key)), did = plan.find((x) => done.has(x.key))
-  const check = checkInStatus(fuel.target)
-  // Morning first: the weigh-in (or Skip today) leads the screen. Once it is in, food leads and the weight card waits
-  // below, compact, until the next morning. A check-in to answer keeps the card on top.
-  const checkDue = check === 'needed' || check === 'due' ? check : null
-  const weighFirst = wGate === 'ok' && !!s.nutrition?.log && (!!checkDue || (!weighedToday(s, today) && skip !== today))
+  // What holds the target (lines and buttons), then the care card: on top, whatever the weigh-ins (Dec 17, 2026: the
+  // 4-week check-in shows with weigh-ins off too, and a missed one says the cut is paused)
+  const notice = fuelNotice(s, t)
+  const care = careCard(s, today)
+  // Morning first: the weigh-in (or Skip today) leads the food. Once it is in, food leads and the weight card waits
+  // below, compact, until the next morning.
+  const weighFirst = wGate === 'ok' && !!s.nutrition?.log && !weighedToday(s, today) && skip !== today
   const weight = wGate === 'ok' && (
-    <VerdictCard lb={lb} check={checkDue} skip={skip === today} hour={hour} compact={!weighFirst}
+    <VerdictCard lb={lb} skip={skip === today} hour={hour} compact={!weighFirst}
       onWeigh={() => { haptic.tap(); setSheet('weigh') }} onSkip={() => { haptic.tap(); ls.set(SKIP_KEY, today); setSkip(today) }}
-      onGoal={() => { haptic.tap(); setSheet('goal') }} onCheck={() => setSheet('check')}
+      onGoal={() => { haptic.tap(); setSheet('goal') }}
       onTrackOn={() => { haptic.tap(); d({ t: 'fuel', patch: logPatch(true) }) }} />
   )
+  // "Why this number" (the v1.8 card's info sheet): the range, the situation line, the protein rate, the split, the tips
+  const more = [...(t.rangeLine ? [t.rangeLine] : []), ...t.card.filter((l) => !notice.lines.includes(l))]
+  const whyTitle = t.why.length ? 'Why this number' : more.length ? 'About your target' : 'Fueling tips'
 
   const saveWeigh = (kgIn: number) => {
     const r = weighInPatch(s, kgIn, today)
@@ -111,42 +171,32 @@ export default function Fuel({ onProfile }: { onProfile: () => void }) {
             <button className="guideB" onClick={() => { haptic.tap(); setSheet('guide') }} aria-label="Fuel guide"><i>i</i>Guide</button>
           </span>
         </div>
+        <Notice {...notice} onAct={act} />
+        {care && <Care card={care} onCheck={() => setSheet('check')} />}
         {weighFirst && weight}
         <Composer mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} onAdd={addMeal} onDraft={setDraft} />
-        <TodayCard mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} todo={todo?.title ?? null} did={did?.title ?? null} kind={(todo ?? did)?.kind ?? null} grow={grow} draft={draft} />
+        <TodayCard mode={mode} Z={Z} kcal={goals.kcal} eaten={eaten} hour={hour} todo={todo?.title ?? null} did={did?.title ?? null} kind={(todo ?? did)?.kind ?? null} grow={grow} draft={draft}
+          tips={tipsAhead(t, weekday(todayLocal()))} target={targetLine(t, mode)} onWhy={() => { haptic.tap(); setSheet('why') }} />
         {!weighFirst && weight}
+        {t.helpline && <Helpline />}
         <NutritionNote />
       </div>
       <Sheet open={sheet === 'weigh'} onClose={() => setSheet(null)}>{sheet === 'weigh' && <WeighSheet lb={lb} onSave={saveWeigh} />}</Sheet>
-      <Sheet open={sheet === 'goal'} onClose={() => setSheet(null)} name="sheet_goal">
-        {sheet === 'goal' && <GoalSheet lb={lb} onSave={(goalKg) => {
-          if (!p.body) { setSheet(null); onProfile(); return }
-          const next = { ...p.body }; if (goalKg == null) delete next.goalKg; else next.goalKg = goalKg
-          const pt = bodyPatch(s, next, today)
-          d({ t: 'fuel', patch: pt }); haptic.win()
-          // A new loss goal starts after the quick check-in, as everywhere in the app
-          const after = fuelTarget({ ...s, profile: { ...p, body: pt.body ?? next }, nutrition: { ...s.nutrition, ...pt.nutrition } }, today)
-          if (after && checkInStatus(after.target) === 'needed') setSheet('check'); else { setSheet(null); setToast('✓ Goal saved') }
-        }} />}
-      </Sheet>
-      <Sheet open={sheet === 'check'} onClose={() => setSheet(null)} name="sheet_fuel_check">
-        {sheet === 'check' && p.body && <CheckInForm sex={p.body.sex} contraception={s.nutrition?.contraception} kg={p.body.weightKg} layout="sheet" lb={lb}
-          onDone={(r) => { d({ t: 'fuel', patch: checkInPatch(s, r, today) }); haptic.win(); setSheet(null); setToast('✓ Check-in saved') }} />}
-      </Sheet>
+      <Sheet open={sheet === 'why'} onClose={() => setSheet(null)}>{sheet === 'why' && <WhySheet t={t} title={whyTitle} more={more} />}</Sheet>
       <Sheet open={sheet != null && typeof sheet === 'object'} onClose={() => setSheet(null)} name="sheet_weigh_tune">
         {sheet != null && typeof sheet === 'object' && <TuneSheet check={sheet.tune} line={recentLogLine(s, today)} logs={recentLogs(s, today)}
           onAnswer={(yes) => { d({ t: 'fuel', patch: tunePatch(sheet.tune, yes, today) }); haptic.win(); setSheet(null); setToast(yes ? 'Target updated' : 'Target kept') }} />}
       </Sheet>
       <Sheet open={sheet === 'cal'} onClose={() => setSheet(null)} name="sheet_fuel_history">{sheet === 'cal' && <div className="fz"><FuelCalendar n={s.nutrition} today={today} goals={goals} mode={mode} /></div>}</Sheet>
-      <Sheet open={sheet === 'guide'} onClose={() => setSheet(null)} name="sheet_fuel_why">{sheet === 'guide' && <Guide prog={p.mode} />}</Sheet>
-      {toast && <Toast msg={toast} onDone={() => setToast(null)} />}
+      <Sheet open={sheet === 'guide'} onClose={() => setSheet(null)} name="sheet_fuel_why">{sheet === 'guide' && <Guide prog={p.mode} mix={mixOf(Z)} />}</Sheet>
+      {sheets}
     </>
   )
 }
 
 // ---------- Your weight trend ----------
-function VerdictCard({ lb, check, skip, hour, compact, onWeigh, onSkip, onGoal, onCheck, onTrackOn }: {
-  lb: boolean; check: string | null; skip: boolean; hour: number; compact: boolean; onWeigh: () => void; onSkip: () => void; onGoal: () => void; onCheck: () => void; onTrackOn: () => void
+function VerdictCard({ lb, skip, hour, compact, onWeigh, onSkip, onGoal, onTrackOn }: {
+  lb: boolean; skip: boolean; hour: number; compact: boolean; onWeigh: () => void; onSkip: () => void; onGoal: () => void; onTrackOn: () => void
 }) {
   const { s } = useStore()
   const today = iso(todayLocal())
@@ -191,8 +241,8 @@ function VerdictCard({ lb, check, skip, hour, compact, onWeigh, onSkip, onGoal, 
   if (compact && !full && (v.stage === 'early' || v.stage === 'full')) {
     return (
       <section className={`card vd vd-${v.kind} vd-mini`} aria-label="Your trend">
-        {!check && weighed && <div className="wrow done"><span className="wok">✓</span><b>Weighed today</b><span className="num">{wt(weighed.kg)} {U}</span></div>}
-        {!check && !weighed && skip && <div className="wrow done"><b>Skipped today</b><button className="btn1 sm" onClick={onWeigh}>Weigh in</button></div>}
+        {weighed && <div className="wrow done"><span className="wok">✓</span><b>Weighed today</b><span className="num">{wt(weighed.kg)} {U}</span></div>}
+        {!weighed && skip && <div className="wrow done"><b>Skipped today</b><button className="btn1 sm" onClick={onWeigh}>Weigh in</button></div>}
         <button className="vd-open" onClick={() => { haptic.tap(); setFull(true) }} aria-label={`${v.title}. See the details`}>
           <span className="vd-t">{v.title}</span>{pace}
         </button>
@@ -201,14 +251,11 @@ function VerdictCard({ lb, check, skip, hour, compact, onWeigh, onSkip, onGoal, 
   }
   return (
     <section className={`card vd vd-${v.kind}`} aria-label="Your trend">
-      {check && (
-        <div className="wrow"><span className="wdot" /><b>{check === 'needed' ? 'Quick check-in to start your goal' : 'Your 4-week check-in'}</b><button className="btn1 sm" onClick={onCheck}>Answer</button></div>
-      )}
-      {!check && !skip && !weighed && v.stage !== 'start' && (
+      {!skip && !weighed && v.stage !== 'start' && (
         <div className="wrow"><span className="wdot" /><b>{hour < 11 ? 'Morning weigh-in' : 'Today’s weigh-in'}</b><button className="skip" onClick={onSkip}>Skip today</button><button className="btn1 sm" onClick={onWeigh}>Weigh in</button></div>
       )}
-      {!check && weighed && <div className="wrow done"><span className="wok">✓</span><b>Weighed today</b><span className="num">{wt(weighed.kg)} {U}</span></div>}
-      {!check && !weighed && skip && <div className="wrow done"><b>Skipped today</b><button className="btn1 sm" onClick={onWeigh}>Weigh in</button></div>}
+      {weighed && <div className="wrow done"><span className="wok">✓</span><b>Weighed today</b><span className="num">{wt(weighed.kg)} {U}</span></div>}
+      {!weighed && skip && <div className="wrow done"><b>Skipped today</b><button className="btn1 sm" onClick={onWeigh}>Weigh in</button></div>}
       {v.stage === 'early' && <div className="row"><span className="tag t-learn">Early read</span></div>}
       <div className="vd-t">{v.title}</div>
       {v.stage === 'start' && <><p className="vd-l">Your trend starts with your first weigh-in.</p>{!weighed && <button className="btn1" style={{ marginTop: 12 }} onClick={onWeigh}>Weigh in</button>}</>}
@@ -220,7 +267,7 @@ function VerdictCard({ lb, check, skip, hour, compact, onWeigh, onSkip, onGoal, 
       {(v.stage === 'early' || v.stage === 'full') && (
         <>
           {pace}
-          <GoalRow v={v} k={k} U={U} early={v.stage === 'early'} onGoal={onGoal} />
+          <GoalRow v={v} k={k} U={U} early={v.stage === 'early'} onGoal={onGoal} right={s.profile && v.trend != null && v.dir !== 'maintain' ? goalPace(s.profile, v.trend, v.dir) : 0} />
           {v.stage === 'early' ? <p className="vd-l">Fat and muscle show from week 3.</p> : (
             <>
               <div className="bc">{tile('Fat', tiles.fat)}{tile('Muscle', tiles.muscle)}</div>
@@ -242,7 +289,9 @@ function VerdictCard({ lb, check, skip, hour, compact, onWeigh, onSkip, onGoal, 
   )
 }
 
-function GoalRow({ v, k, U, early, onGoal }: { v: Verdict; k: number; U: string; early: boolean; onGoal: () => void }) {
+/** right: the plan's own pace, kg a week (nutrition.ts goalPace: the cut's 0.5% kept between 250 and 500 kcal, the
+ *  gain pace of her level), the same pace the target uses. */
+function GoalRow({ v, k, U, early, onGoal, right }: { v: Verdict; k: number; U: string; early: boolean; onGoal: () => void; right: number }) {
   const now = v.trend!
   if (v.dir === 'maintain' || v.goalKg == null) {
     const c = v.startKg ?? now, lo = c - 1, hi = c + 1
@@ -257,7 +306,6 @@ function GoalRow({ v, k, U, early, onGoal }: { v: Verdict; k: number; U: string;
   const dir = v.dir === 'lose' ? -1 : 1, g = v.goalKg
   const left = (g - now) * dir
   const r = (v.rate ?? 0) * dir
-  const right = (v.dir === 'lose' ? 0.005 : 0.0025) * now
   let txt: ReactNode
   if (left <= 0.2) txt = <><b>Goal reached</b>. Time to hold it?</>
   else if (r <= 0.05) txt = <><b>Not moving yet</b> · {weeksTxt(left / right)} at the right pace</>
@@ -308,7 +356,22 @@ function todaySay(o: { t: Macros; base: Macros; Z: Zs; kcal: number | null; draf
   if (o.Z.p && o.t.p < o.Z.p.z[0] * 0.5 && o.hour >= 14) return <>Protein first: <b>25 to 40 g</b> at your next meal.</>
   return <>All good today. <b>Keep it like this.</b></>
 }
-function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow, draft }: { mode: string; Z: Zs; kcal: number | null; eaten: Macros; hour: number; todo: string | null; did: string | null; kind: string | null; grow: { k: number; n: number } | null; draft: Macros | null }) {
+/** The target under the bars: the number with "≈", and the engine's range line (a cut shows only its top: "Your real need
+ *  may be up to 3,050: eat more on hungry or heavy days."). Protein only: the protein target. Tapping it opens "Why
+ *  this number". */
+function targetLine(t: NutritionTarget, mode: string): string {
+  if (mode !== 'protein' && t.kcal != null && !t.kcalHidden) return `Target ≈ ${fmtN(t.kcal)} kcal.${t.rangeLine ? ` ${t.rangeLine}` : ''}`
+  return t.proteinG != null ? `Target: ${t.proteinG} g of protein a day.` : ''
+}
+/** Her plate from her own zones (the guide's donut): carbs, protein and fat as % of the mid zones. null: calories hidden. */
+function mixOf(Z: Zs): [number, number, number] | null {
+  if (!Z.c || !Z.p || !Z.f) return null
+  const mid = (z: Zone) => (z.z[0] + z.z[1]) / 2
+  const c = mid(Z.c) * 4, pr = mid(Z.p) * 4, f = mid(Z.f) * 9, all = c + pr + f
+  const pc = Math.round((pr / all) * 100), fc = Math.round((f / all) * 100)
+  return [100 - pc - fc, pc, fc]
+}
+function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow, draft, tips, target, onWhy }: { mode: string; Z: Zs; kcal: number | null; eaten: Macros; hour: number; todo: string | null; did: string | null; kind: string | null; grow: { k: number; n: number } | null; draft: Macros | null; tips: string[]; target: string; onWhy: () => void }) {
   const [openMac, setOpenMac] = useState<ZoneKey | null>(null)
   const [growing, setGrowing] = useState<number | null>(null)
   useEffect(() => {
@@ -326,6 +389,8 @@ function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow, draft }:
   return (
     <section className={`card hero${growing ? ' grow' : ''}${draft ? ' drafting' : ''}`} aria-label="Today">
       <p className="say">{todaySay({ t: proj, base: eaten, Z, kcal, drafting: !!draft, todo, did, kind, hour })}</p>
+      {/* Heavy days and race week (nutrition.ts tips): they never change the number */}
+      {!draft && tips.map((x) => <div key={x} className="tipb">{x}</div>)}
       {!energy && <div className="left-s num">{leftTxt}</div>}
       {energy && Z.k && ew && (
         <div className="en">
@@ -346,6 +411,7 @@ function TodayCard({ mode, Z, kcal, eaten, hour, todo, did, kind, grow, draft }:
           )
         })}
       </div>
+      {target && <button className="tgt fz-tgt" onClick={onWhy}><span>{target}</span><i>›</i></button>}
     </section>
   )
 }
@@ -481,37 +547,7 @@ function WeighSheet({ lb, onSave }: { lb: boolean; onSave: (kg: number) => void 
   )
 }
 
-function GoalSheet({ lb, onSave }: { lb: boolean; onSave: (goalKg: number | null) => void }) {
-  const { s } = useStore()
-  const today = iso(todayLocal())
-  const k = lb ? LB_PER_KG : 1, U = lb ? 'lb' : 'kg'
-  const ws = weightSummary(s, today)
-  const now = ws.last?.trend ?? s.profile?.body?.weightKg ?? 75
-  const g0 = s.profile?.body?.goalKg
-  const t0: 'lose' | 'keep' | 'gain' = g0 == null ? 'keep' : g0 < now ? 'lose' : 'gain'
-  const def = (t: string) => (t === 'keep' ? Math.round(now * 2) / 2 : Math.round((now + (t === 'lose' ? -3.5 : 3.5)) * 2) / 2)
-  const [gd, setGd] = useState<{ type: 'lose' | 'keep' | 'gain'; to: number }>({ type: t0, to: g0 ?? def(t0) })
-  const right = gd.type === 'lose' ? 0.005 * now : 0.0025 * now
-  const left = Math.abs(gd.to - now)
-  const stepG = (x: number) => {
-    let v = Math.round((gd.to + x) * 2) / 2
-    if (gd.type === 'lose') v = Math.min(v, Math.floor((now - 0.5) * 2) / 2)
-    if (gd.type === 'gain') v = Math.max(v, Math.ceil((now + 0.5) * 2) / 2)
-    haptic.pick(); setGd({ ...gd, to: v })
-  }
-  const GD_LABEL = { lose: 'Lose fat', keep: 'Maintain', gain: 'Build muscle' } as const
-  return (
-    <div className="fz">
-      <h3 className="fz-h3">Your <em>goal</em></h3>
-      <div className="gseg">{(['lose', 'keep', 'gain'] as const).map((t) => <button key={t} className={gd.type === t ? 'on' : ''} onClick={() => setGd({ type: t, to: def(t) })}>{GD_LABEL[t]}</button>)}</div>
-      {gd.type !== 'keep' && <div className="wi"><button aria-label="Less" onClick={() => stepG(-0.5)}>−</button><b className="num">{(gd.to * k).toFixed(1)}<small> {U}</small></b><button aria-label="More" onClick={() => stepG(0.5)}>+</button></div>}
-      <p className="g-prev">{gd.type === 'keep' ? <>We keep you within <b>1 {U}</b> of {(now * k).toFixed(1)} {U}.</> : <>At the right pace: <b>{weeksTxt(left / right)}</b>, around {dayIn(left / right)}.<br />{gd.type === 'lose' ? 'Mostly fat, muscle kept.' : 'Mostly muscle, little fat.'}</>}</p>
-      <button className="full" onClick={() => onSave(gd.type === 'keep' ? null : Math.round(gd.to * 10) / 10)}>Save</button>
-    </div>
-  )
-}
-
-function Guide({ prog }: { prog: 'hybrid' | 'strength' }) {
+function Guide({ prog, mix }: { prog: 'hybrid' | 'strength'; mix: [number, number, number] | null }) {
   const [open, setOpen] = useState<string | null>('mix')
   return (
     <div className="fz">
@@ -522,7 +558,7 @@ function Guide({ prog }: { prog: 'hybrid' | 'strength' }) {
           <div key={key} className={`gs${on ? ' open' : ''}`}>
             <button className="gs-h" onClick={() => setOpen(on ? null : key)}><i>{ic}</i><span><b>{title}</b><small>{sub}</small></span><em>⌄</em></button>
             <div className="gs-b"><div>
-              <div className="iv" dangerouslySetInnerHTML={{ __html: x.v(prog) }} />
+              <div className="iv" dangerouslySetInnerHTML={{ __html: x.v(prog, mix) }} />
               <div className="ib">{x.b.map(([i, tx]) => <div key={tx}><span>{i}</span><p>{tx}</p></div>)}</div>
               <div className="iyou"><span className="eyebrow">For {prog}</span><p>{x.you[prog]}</p></div>
               <p className="isrc">Source: {x.src}</p>

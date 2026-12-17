@@ -42,11 +42,11 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
   - En miles, les étiquettes changent (Under 6 mi, 6 to 12 mi, 12 to 18 mi, 18 mi or more), les km gardés sont les mêmes.
   - Les km deviennent des minutes avec l'allure facile : allure 5K × 1,27, sinon 6:30 par km.
   - Sous 10 km par semaine (en minutes) : le 1er bloc se court en footing avec lignes droites, comme un débutant (COU-04).
-  - Si son volume dépasse la semaine type du coach, footings et sorties longues sont multipliés par son rapport, entre 1 et 1,5. Puis footing 60 min au plus, sortie longue 120 min au plus. Les limites de priorité et de course s'appliquent après.
+  - Dès que son volume dépasse la semaine type du coach, quelle que soit la réponse, footings et sorties longues sont multipliés par son rapport, entre 1 et 1,5. Puis footing 60 min au plus, sortie longue 120 min au plus. Les limites de priorité et de course s'appliquent après.
   - La semaine type compte footing 30 min, sortie longue 45 min, qualité 45 min, avec les écarts débutant et course d'abord.
   - Son volume sert aussi de référence au plafond hebdomadaire avant sa 1re course enregistrée (COU-11).
 - **Exemple** : 5K en 25:00, réponse "10 to 20 km", équilibré 4 jours : 95 min déclarées pour 75 min de semaine type. Le footing passe de 30 à 40 min.
-- **Source** : décision fondateur, 16 déc. 2026.
+- **Source** : décision fondateur, 16 déc. 2026. Confirmé le 17 déc. 2026 : le code garde la règle du rapport.
 - **Écran** : guide des chiffres.
 - **Code** : `src/engine/guide.ts` (`VOL_ANSWERS`, `volLabel`, `volAnswer`, `guideSteps`), `src/engine/plan.ts` (`runStartMin`, `lowStart`, `volK`, `VOL_MAX`).
 
@@ -84,14 +84,18 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
 ### COU-06 · 80/20 compté en temps
 - **Quand** : chaque course de qualité, sauf la semaine d'affûtage.
 - **Le coach fait** : le temps de travail dur reste à 20 % au plus du temps de course de la semaine.
-  - Le temps facile compte les footings et sorties longues prévus, 20 min d'échauffement et de retour au calme, et les récupérations.
+  - Le temps facile compte les autres courses de la semaine à leur durée réelle prévue : footings, sorties longues et courses ajoutées, après croissance par la charge et plafonds. Une course déjà faite compte sa durée enregistrée.
+  - S'y ajoutent 20 min d'échauffement et de retour au calme, et les récupérations.
+  - Quand la charge allonge les footings, le coach relit la qualité à chaque pas : la semaine reste sous le plafond hebdomadaire et sous la charge.
+  - Une course lue seule, hors de sa semaine, prend les durées de base (courses ajoutées à 30 min).
+  - Course + ateliers (CMP-13) : format fixe, sans réduction 80/20. Son temps de course et d'ateliers compte comme temps dur.
   - Trop de travail : 1 répétition de moins à la fois, jusqu'au minimum utile de la séance. Note : "N reps this week: hard running stays at 20% of your run time at most, 80% stays easy."
   - Sous le minimum : le coach essaie le seuil, puis les côtes. Si rien ne tient, footing avec 4 lignes droites et une note.
   - Le focus du membre (5K étoilé ou cible "Run faster") ajoute sa répétition après ce calcul.
 - **Exemple** : équilibré 4 jours, semaine 1 : 30 min de footing. Le 4 × 4 min devient 3 × 4 min.
-- **Source** : Seiler, 2010. Sylta, 2014. Rosenblat, 2025. Décision fondateur, 16 déc. 2026.
+- **Source** : Seiler, 2010. Sylta, 2014. Rosenblat, 2025. Décision fondateur, 16 déc. 2026. Durées réelles : décision fondateur, 17 déc. 2026.
 - **Écran** : séance (notes du coach), Plan.
-- **Code** : `src/engine/quality.ts` (`HARD_SHARE`, `hardRoom`, `repWorkSec`), `src/engine/plan.ts` (`intervalsPlan`, `easyOfWeek`).
+- **Code** : `src/engine/quality.ts` (`HARD_SHARE`, `hardRoom`, `repWorkSec`), `src/engine/plan.ts` (`intervalsPlan`, `easyOfWeek`, `RunOpts.easyMin`, `weekPlan`, `hardMin`).
 
 ### COU-07 · Allures à partir du 5K
 - **Quand** : le membre a un temps sur 5K.
@@ -151,6 +155,7 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
   - Plancher : la semaine type du coach, ou 40 min si son point de départ est plus bas.
   - La qualité compte telle quelle. Les footings et sorties longues rétrécissent ensemble, jusqu'à 40 % de leur durée au minimum.
   - Note : "Run time capped at X this week: 10% above the Y you ran in a recent week."
+  - Départ à zéro ("Not running now") : plafond de 40 min. Note : "Run time capped at 40 min this week: you start with short runs, and the cap grows with each run you log."
 - **Source** : Buist, 2008 (pas d'effet protecteur de la règle des 10 % chez les débutants). Nielsen, 2014 (moins de 30 % sur 2 semaines). Décision fondateur, 16 déc. 2026 (20 % sous 10 km).
 - **Écran** : séance (note du coach).
 - **Code** : `src/engine/plan.ts` (`runCap`, `runRate`, `RUN_UP`, `LOW_KM`, `START_FLOOR`, `weekPlan`).
@@ -187,61 +192,64 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
   - Une course n'est jamais raccourcie par ce calcul. Le garde-fou d'une sortie (COU-12) s'applique après.
   - Pas de croissance avec une note "Hold", une reprise, une douleur, en décharge ou autour de la course.
   - Force d'abord garde ses courses courtes.
-  - Pas de note du coach. La ligne d'allure dit : "A little longer than the base plan: your last 4 weeks show you are ready for it."
-- **Source** : décision fondateur, 16 déc. 2026 ("invisible pour le membre").
-- **Écran** : séance (ligne d'allure).
+  - Invisible : ni note du coach, ni ligne d'allure. La course est juste plus longue. Une note n'apparaît que si une course est raccourcie.
+  - La qualité relit ces minutes (COU-06) : la croissance garde la semaine sous le plafond et sous la charge.
+- **Source** : décision fondateur, 16 déc. 2026 ("invisible pour le membre"), confirmé le 17 déc. 2026 ("invisible, powerful load mechanics").
+- **Écran** : séance (durée).
 - **Code** : `src/engine/plan.ts` (`GROW_MAX`, `growTop`, `weekPlan`, `easyPlan`).
 
 ### COU-15 · Courses plus longues pour les gros volumes
 - **Quand** : le membre a couru 300 min par semaine ou plus en moyenne sur ses 4 dernières semaines (environ 60 km). Une semaine vide compte 0.
 - **Le coach fait** : les maximums de COU-14 montent : footing 90 min, sortie longue 120 min. Un marathon garde 150 min.
   - Avec 5 courses, environ 440 min par semaine.
-  - Les courses ajoutées partent de 30 min et peuvent monter jusqu'à ces maximums.
+  - Les courses ajoutées partent de 30 min, puis grandissent avec la charge comme les autres, jusqu'à ces maximums.
 - **Source** : décision fondateur, 16 déc. 2026 (étape 3), seuil raisonné. Frandsen, 2025 pour le garde-fou d'une sortie.
 - **Écran** : séance.
 - **Code** : `src/engine/plan.ts` (`GROW_BIG`, `bigRunner`, `growTop`).
 
 ### COU-16 · Course ajoutée, proposée d'abord
 - **Quand** : toutes ces conditions sont réunies.
-  - Hybride, équilibré ou course d'abord, pas débutant, plan construit par le coach (pas "Build your own").
+  - Hybride, équilibré ou course d'abord, pas débutant, plan construit par le coach (pas "Build your own"). Ces 2 exclusions valent aussi pour Profile (COU-18).
   - Après le 1er bloc, moins de 2 courses déjà ajoutées.
   - Toutes les courses prévues faites les 2 semaines précédentes.
   - Pas en décharge, affûtage, semaine de course, semaine après, reprise ou course-marche.
   - Ses courses sont au plus long : sortie longue à 5 min de son maximum (COU-14, COU-15). Sans sortie longue : chaque footing à 5 min de son maximum.
   - Ses autres footings font 50 min ou plus (45 min pour la 5e course).
   - Pas de "non" dans les 6 dernières semaines, et moins de 2 "non" au total.
-- **Le coach fait** : une bannière Today "Ready for a 4th run?", puis une fiche.
-  - Fiche : "From here, more running comes safely from one more run, not longer ones."
-  - "From next week, <jour>: 30 min easy, after your <séance>. It grows with you from there."
+- **Le coach fait** : une bannière Today "Ready for a 3rd run?", puis une fiche.
+  - Le numéro suit ses courses du coach et ses courses déjà ajoutées : 2 courses, une 3e. 3 courses, une 4e. 1 course (course d'abord 3 jours), une 2e.
+  - Fiche : "Your 2 runs are at their longest. From here, more running comes safely from one more run, not longer ones."
+  - Jour libre : "From next week, <jour>: 30 min easy. It grows with you from there."
+  - Jour partagé avec une musculation : "From next week, <jour>: 30 min easy, same day as your <séance>: run first, lift at least 6 hours later." Même consigne que la note de séance (SEM-07).
   - Prix du non : "Without it, your running stops growing." Puis "The coach asks again in 6 weeks, or add it in Profile", ou au 2e non : "You can add it later in Profile."
   - "Add the run" ajoute la course dès la semaine suivante. "Keep N runs" compte un non.
   - "Not now" sur la bannière ouvre la fiche, sans compter de non.
-- **Source** : décision fondateur, 16 déc. 2026. Frandsen, 2025 (plus de courses plutôt que des courses toujours plus longues).
+- **Source** : décision fondateur, 16 déc. 2026. Frandsen, 2025 (plus de courses plutôt que des courses toujours plus longues). Numéro et consigne du jour partagé : décision fondateur, 17 déc. 2026.
 - **Écran** : Today.
-- **Code** : `src/engine/plan.ts` (`extraRunOffer`, `EXTRA_ASK_AGAIN`, `EXTRA_NO_MAX`, `extraRunsPatch`), `src/screens/Today.tsx` (bannière et fiche "extra").
+- **Code** : `src/engine/plan.ts` (`extraRunOffer`, `EXTRA_ASK_AGAIN`, `EXTRA_NO_MAX`, `extraRunsPatch`, `baseRunCount`), `src/screens/Today.tsx` (bannière et fiche "extra", `ordinal`).
 
 ### COU-17 · Vie de la course ajoutée
 - **Quand** : le membre a dit oui (Today) ou l'a ajoutée dans Profile.
 - **Le coach fait** : un footing de plus, à partir de la semaine suivante.
   - Jour : un jour d'entraînement libre d'abord. Sinon après une séance de musculation, haut du corps d'abord, puis full body, puis jambes.
   - Jamais un jour qui a déjà une course, jamais 2 courses ajoutées le même jour. Sans jour possible, la séance est retirée de la semaine.
-  - Durée de base : 30 min, chaque semaine. Elle s'allonge seulement par la croissance de charge (COU-14).
+  - Elle commence à 30 min. Sa durée de base reste 30 min chaque semaine, puis elle grandit avec la charge comme les autres courses (COU-14).
   - Mêmes règles que les autres footings : décharge (20 min), affûtage, plafond hebdomadaire, garde-fou d'une sortie.
   - Ligne d'allure : "Your added run: it started at 30 min and grows with your training."
-  - En force d'abord, les courses ajoutées disparaissent du plan (elles restent enregistrées).
+  - En force d'abord, les courses ajoutées disparaissent du plan (elles restent enregistrées). Même chose pour une débutante.
 - **Source** : décision fondateur, 16 déc. 2026. Lettre Hybridman lifting-and-running-same-week (un footing peut suivre la musculation).
 - **Écran** : Plan, Today, séance.
 - **Code** : `src/engine/plan.ts` (`EXTRA_RUNS`, `EXTRA_MIN`, `placeExtras`, `phaseSessions`, `sessionsFor`, `easyPlan`).
 
 ### COU-18 · "Runs a week" dans Profile
-- **Quand** : hybride, priorité équilibrée ou course d'abord, plan construit par le coach.
+- **Quand** : hybride, priorité équilibrée ou course d'abord, pas débutant, plan construit par le coach. Sinon la ligne est cachée, comme l'offre de COU-16.
 - **Le coach fait** : 3 boutons : ses courses du coach, +1, +2.
   - Une course ajoutée commence la semaine suivante, à 30 min. Une course gardée garde sa 1re semaine.
   - Revenir à +0 retire les 2 courses ajoutées.
   - Tout choix ici efface les "non" de COU-16.
   - Ligne : "Your added run starts at 30 min easy, then grows with your training."
   - Le plafond hebdomadaire, la charge et le garde-fou d'une sortie s'appliquent toujours.
-- **Source** : décision fondateur, 16 déc. 2026 (étape 3).
+- **Source** : décision fondateur, 16 déc. 2026 (étape 3). Ligne cachée aux débutants : décision fondateur, 17 déc. 2026.
 - **Écran** : Profile (Training).
 - **Code** : `src/screens/Profile.tsx` (ligne "Runs a week"), `src/engine/plan.ts` (`extraRunsPatch`, `baseRunCount`).
 
@@ -256,7 +264,10 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
 - **Code** : `src/engine/coach.ts` (`intervalTune`), `src/engine/plan.ts` (`intervalsPlan`).
 
 ### COU-20 · Course-marche
-- **Quand** : réponse "10 to 30 min" ou "Under 10 min" à "How long can you run non-stop?", ou "Not yet" sur "Run 30 min non-stop" dans Profile.
+- **Quand** : réponse "10 to 30 min" ou "Under 10 min" à "How long can you run non-stop?", au guide des chiffres ou dans Profile.
+  - Profile pose la même question, avec les 4 mêmes réponses : "30 min or more", "10 to 30 min", "Under 10 min", "I don't know".
+  - Dans Profile, la réponse change seulement la course-marche. Son temps sur 5K reste.
+  - Un profil d'avant le guide lit son ancien choix : "Not yet" devient "10 to 30 min", "Yes" devient "30 min or more".
 - **Le coach fait** : toutes les courses deviennent de la course-marche, en 8 étapes (course, marche, répétitions).
   - 1 min, 1:30, × 8 · 1:30, 1:30, × 8 · 2 min, 1 min, × 8 · 3 min, 1 min, × 6.
   - 5 min, 1 min, × 5 · 8 min, 1 min, × 3 · 10 min, 1 min, × 3 · 15 min, 1 min, × 2.
@@ -266,7 +277,7 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
   - Après l'étape 8 : courses normales.
 - **Source** : logique Couch-to-5K (environ 8 semaines jusqu'à 30 min), citée dans coaching-engine.md.
 - **Écran** : séance, Plan, Profile, guide des chiffres.
-- **Code** : `src/engine/coach.ts` (`WALK_STAGES`, `walkStage`), `src/engine/plan.ts` (`walkPlan`), `src/engine/guide.ts` (`runAnswer`).
+- **Code** : `src/engine/coach.ts` (`WALK_STAGES`, `walkStage`), `src/engine/plan.ts` (`walkPlan`), `src/engine/guide.ts` (`runAnswer`, `RUN_ANSWERS`, `RUN_ANSWER_LABEL`), `src/screens/Profile.tsx`.
 
 ## Cas particuliers
 
@@ -275,13 +286,13 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
 | Qualité la veille, le jour ou le lendemain de jambes lourdes | Elle devient un footing de 30 min au plus, avec la raison | Planning de la semaine (SEM) |
 | Course et musculation le même jour | Course d'abord, musculation 6 h après au moins. Force d'abord : musculation d'abord | SEM |
 | Check-in "Tired" ou "Sore" avant une qualité | Elle devient un footing complet en zone 2 | CHG |
-| Check-in "Tired" ou "Sore" avant un footing | 75 % de la durée | CHG |
+| Check-in "Tired" ou "Sore" avant un footing | 75 % de la durée. Le résumé suit : "1h15 long run" devient "56 min long run" | CHG |
 | Check-in sur une course-marche | Rien ne change, le texte conseille de marcher plus longtemps | COU-20 |
 | Douleur genou, cheville ou hanche récente | Qualité en footing, footings 30 % plus courts | SEC |
 | Reprise après 12 jours ou plus | Qualité en footing 1 ou 2 semaines, durée de 40 à 85 % | CHG |
 | Décharge prévue | Courses 35 % plus courtes (25 % sous 150 min par semaine), footing 20 min et sortie longue 30 min au minimum. Qualité : 4 à 8 × 400 m à allure 5K | CHG |
 | Décharge avancée par la fatigue | Courses 40 % plus courtes, qualité en footing avec 4 lignes droites, puis 10 % de moins la semaine suivante | CHG |
-| "Not running now" au guide | Plafond de 40 min par semaine jusqu'à la 1re course enregistrée : sorties de 10 à 20 min | COU-03, COU-11 |
+| "Not running now" au guide | Plafond de 40 min par semaine jusqu'à la 1re course enregistrée : sorties de 10 à 20 min. La note dit "you start with short runs" | COU-03, COU-11 |
 | Aucune séance enregistrée la semaine passée | Pas de plafond hebdomadaire cette semaine. Le garde-fou d'une sortie reste | COU-11 |
 | Musculation enregistrée mais aucune course la semaine passée | Plafond au niveau de la semaine type, texte "Your recent runs were missed" | COU-11 |
 | Course-marche | Pas de plafond hebdomadaire, pas de charge, pas de garde-fou d'une sortie, pas de course ajoutée | COU-20 |
@@ -293,16 +304,16 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
 
 | # | Écart | État |
 |---|---|---|
-| 1 | La bannière et la fiche Today disent "Ready for a 4th run?" et "Your 3 runs" en dur. Avec 2 courses (équilibré 4 jours, course d'abord 4 jours), la course ajoutée est la 3e. Profile affiche le bon nombre | Ouvert, à nettoyer |
-| 2 | coaching-engine.md : le volume déclaré agrandit les courses seulement à "30 km or more". Le code les agrandit dès que le volume dépasse la semaine type (15 km : footing 30 → 40 min) | Ouvert, à décider |
-| 3 | coaching-engine.md : la croissance par la charge se fait "with no note". La ligne d'allure de la séance dit pourtant "A little longer than the base plan: your last 4 weeks show you are ready for it." | Ouvert, à décider |
-| 4 | La fiche de course ajoutée dit "after your upper body". Le même jour, la note de séance dit "run first, lift at least 6 hours later" et la course passe en premier | Ouvert, à décider |
-| 5 | La proposition de course ajoutée exclut les débutants et "Build your own". coaching-engine.md ne le dit pas. La ligne "Runs a week" de Profile s'affiche aux débutants | Ouvert, à décider |
-| 6 | coaching-engine.md décrit la course-marche après "Not yet" à "Can you run 30 minutes without stopping?". Le guide demande "How long can you run non-stop?" (4 réponses). Profile garde "Run 30 min non-stop: Yes / Not yet" | Ouvert, à nettoyer |
-| 7 | "Not running now" : le plafond reste à 40 min par semaine tant qu'aucune course n'est enregistrée (sorties de 10 à 20 min). La note dit "you run about 0 min a week now" | Ouvert, à décider |
-| 8 | Le calcul 80/20 compte les footings et sorties longues à leur durée de base : il ignore les courses ajoutées, la croissance par la charge et les plafonds | Ouvert, à décider |
-| 9 | Check-in "Tired" sur une course de 60 min ou plus : le résumé remplace les premiers chiffres. "1h15 long run" devient "56h15 long run" | Ouvert, à nettoyer |
-| 10 | Le glossaire dit "Intervals: Short fast reps … They raise your speed." Les qualités incluent aussi 3 × 10 min sous le seuil et 2 × 15 min à allure marathon | Ouvert, à nettoyer |
-| 11 | Plan ("How your plan works") dit que les qualités "rotate every week". Le code tourne sur les 3 semaines de construction, la décharge a ses 400 m, l'affûtage sa séance de course | Ouvert, à nettoyer |
-| 12 | `sessionFocus` (plan.ts) dit "Speed: … at your 5K race pace" pour toute qualité. Aucun écran ne l'utilise plus | Ouvert, à nettoyer |
-| 13 | La durée de base d'une course ajoutée reste 30 min chaque semaine. coaching-engine.md dit "It grows with her load like the others" sans préciser qu'elle repart de 30 min | Ouvert, à décider |
+| 1 | La bannière et la fiche Today disent "Ready for a 4th run?" et "Your 3 runs" en dur. Avec 2 courses (équilibré 4 jours, course d'abord 4 jours), la course ajoutée est la 3e. Profile affiche le bon nombre | Corrigé le 17 déc. 2026 |
+| 2 | coaching-engine.md : le volume déclaré agrandit les courses seulement à "30 km or more". Le code les agrandit dès que le volume dépasse la semaine type (15 km : footing 30 → 40 min) | Corrigé le 17 déc. 2026 |
+| 3 | coaching-engine.md : la croissance par la charge se fait "with no note". La ligne d'allure de la séance dit pourtant "A little longer than the base plan: your last 4 weeks show you are ready for it." | Corrigé le 17 déc. 2026 |
+| 4 | La fiche de course ajoutée dit "after your upper body". Le même jour, la note de séance dit "run first, lift at least 6 hours later" et la course passe en premier | Corrigé le 17 déc. 2026 |
+| 5 | La proposition de course ajoutée exclut les débutants et "Build your own". coaching-engine.md ne le dit pas. La ligne "Runs a week" de Profile s'affiche aux débutants | Corrigé le 17 déc. 2026 |
+| 6 | coaching-engine.md décrit la course-marche après "Not yet" à "Can you run 30 minutes without stopping?". Le guide demande "How long can you run non-stop?" (4 réponses). Profile garde "Run 30 min non-stop: Yes / Not yet" | Corrigé le 17 déc. 2026 |
+| 7 | "Not running now" : le plafond reste à 40 min par semaine tant qu'aucune course n'est enregistrée (sorties de 10 à 20 min). La note dit "you run about 0 min a week now" | Corrigé le 17 déc. 2026 |
+| 8 | Le calcul 80/20 compte les footings et sorties longues à leur durée de base : il ignore les courses ajoutées, la croissance par la charge et les plafonds | Corrigé le 17 déc. 2026 |
+| 9 | Check-in "Tired" sur une course de 60 min ou plus : le résumé remplace les premiers chiffres. "1h15 long run" devient "56h15 long run" | Corrigé le 17 déc. 2026 |
+| 10 | Le glossaire dit "Intervals: Short fast reps … They raise your speed." Les qualités incluent aussi 3 × 10 min sous le seuil et 2 × 15 min à allure marathon | Corrigé le 17 déc. 2026 |
+| 11 | Plan ("How your plan works") dit que les qualités "rotate every week". Le code tourne sur les 3 semaines de construction, la décharge a ses 400 m, l'affûtage sa séance de course | Corrigé le 17 déc. 2026 |
+| 12 | `sessionFocus` (plan.ts) dit "Speed: … at your 5K race pace" pour toute qualité. Aucun écran ne l'utilise plus | Corrigé le 17 déc. 2026 |
+| 13 | La durée de base d'une course ajoutée reste 30 min chaque semaine. coaching-engine.md dit "It grows with her load like the others" sans préciser qu'elle repart de 30 min | Corrigé le 17 déc. 2026 |

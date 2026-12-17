@@ -31,73 +31,73 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 ### Semaine 1 · Bloc 1 · volume
 - **Lun · Full body A · 55 min** : Back Squat 3 × 6 · 1re fois, 40 kg notés · Bench Press 3 × 6 · 1re fois, 30 kg notés · Barbell Row 3 × 8 · 1re fois, 30 kg notés · Plank 3 × 30 s (départ)
 - **Mer · Easy run · 40 min** : 5,1 km
-- **Ven · Full body B · 55 min** : Romanian Deadlift 3 × 6 · 1re fois, 40 kg notés · Overhead Press 3 × 8 · 1re fois, 20 kg notés · Pull-up 3 × 5 · poids du corps (départ) · Sandbag Walking Lunge 3 × 10 · 1re fois, 20 kg notés
+- **Ven · Full body B · 60 min** : Romanian Deadlift 3 × 6 · 1re fois, 40 kg notés · Overhead Press 3 × 8 · 1re fois, 20 kg notés · Pull-up 3 × 5 · poids du corps (départ) · Sandbag Walking Lunge 3 × 10 · 1re fois, 20 kg notés
 - **Nutrition** : 1 850 kcal · 150 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 2 · Bloc 1 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 7 · 40 kg (rep +) · Bench Press 3 × 7 · 30 kg (rep +) · Barbell Row 3 × 9 · 30 kg (rep +) · Plank 3 × 35 s (rep +)
+- **Lun · Full body A · 60 min** : Back Squat 3 × 7 · 40 kg (rep +) · Bench Press 3 × 7 · 30 kg (rep +) · Barbell Row 3 × 9 · 30 kg (rep +) · Plank 3 × 35 s (rep +)
 - **Mer · Easy run · 44 min** : 5,6 km
-- **Ven · Full body B · 55 min** : Romanian Deadlift 3 × 7 · 40 kg (rep +) · Overhead Press 3 × 9 · 20 kg (rep +) · Pull-up 3 × 6 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 20 kg (rep +)
+- **Ven · Full body B · 60 min** : Romanian Deadlift 3 × 7 · 40 kg (rep +) · Overhead Press 3 × 9 · 20 kg (rep +) · Pull-up 3 × 6 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 20 kg (rep +)
 - **Nutrition** : 1 850 kcal · 150 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 3 · Bloc 1 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 8 · 40 kg (rep +) · Bench Press 3 × 8 · 30 kg (rep +) · Barbell Row 3 × 10 · 30 kg (rep +) · Plank 3 × 40 s (rep +)
+- **Lun · Full body A · 60 min** : Back Squat 3 × 8 · 40 kg (rep +) · Bench Press 3 × 8 · 30 kg (rep +) · Barbell Row 3 × 10 · 30 kg (rep +) · Plank 3 × 40 s (rep +)
 - **Mer · Easy run · 48 min** : 6,1 km
-- **Ven · Full body B · 55 min** : Romanian Deadlift 3 × 8 · 40 kg (rep +) · Overhead Press 3 × 10 · 20 kg (rep +) · Pull-up 3 × 7 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 20 kg (rep +)
+- **Ven · Full body B · 60 min** : Romanian Deadlift 3 × 8 · 40 kg (rep +) · Overhead Press 3 × 10 · 20 kg (rep +) · Pull-up 3 × 7 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 20 kg (rep +)
 - **Nutrition** : 1 850 kcal · 150 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 4 · Bloc 1 · volume · Décharge
 - **Lun · Full body A · 45 min** : Back Squat 2 × 6 · 30 kg (décharge) · Bench Press 2 × 6 · 25 kg (décharge) · Barbell Row 2 × 8 · 25 kg (décharge) · Plank 2 × 40 s (décharge)
 - **Mer · Easy run · 30 min** : 3,8 km
-- **Ven · Full body B · 45 min** : Romanian Deadlift 2 × 6 · 30 kg (décharge) · Overhead Press 2 × 8 · 20 kg (décharge) · Pull-up 2 × 4 · poids du corps (décharge) · Sandbag Walking Lunge 2 × 10 · 20 kg (décharge)
+- **Ven · Full body B · 50 min** : Romanian Deadlift 2 × 6 · 30 kg (décharge) · Overhead Press 2 × 8 · 20 kg (décharge) · Pull-up 2 × 4 · poids du corps (décharge) · Sandbag Walking Lunge 2 × 10 · 20 kg (décharge)
 - **Nutrition** : 1 800 kcal · 150 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 5 · Bloc 2 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 6 · 45 kg (charge +) · Dumbbell Bench Press 3 × 6 · 1re fois, 8 kg notés · Seated Cable Row 3 × 8 · 1re fois, 20 kg notés · Hanging Knee Raise 3 × 8 · poids du corps (départ)
+- **Lun · Full body A · 60 min** : Back Squat 3 × 6 · 45 kg (charge +) · Dumbbell Bench Press 3 × 6 · 1re fois, 8 kg notés · Seated Cable Row 3 × 8 · 1re fois, 20 kg notés · Hanging Knee Raise 3 × 8 · poids du corps (départ)
 - **Mer · Easy run · 52 min** : 6,6 km
-- **Ven · Full body B · 55 min** : Romanian Deadlift 3 × 6 · 45 kg (charge +) · Dumbbell Shoulder Press 3 × 8 · 1re fois, 8 kg notés · Lat Pulldown 3 × 8 · 1re fois, 20 kg notés · Dumbbell Walking Lunge 3 × 10 · 1re fois, 8 kg notés
-- **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 350 kcal less a day takes off about 0.3 kg a week, a pace that protects muscle."
+- **Ven · Full body B · 60 min** : Romanian Deadlift 3 × 6 · 45 kg (charge +) · Dumbbell Shoulder Press 3 × 8 · 1re fois, 8 kg notés · Lat Pulldown 3 × 8 · 1re fois, 20 kg notés · Dumbbell Walking Lunge 3 × 10 · 1re fois, 8 kg notés
+- **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 6 · Bloc 2 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 7 · 45 kg (rep +) · Dumbbell Bench Press 3 × 7 · 8 kg (rep +) · Seated Cable Row 3 × 9 · 20 kg (rep +) · Hanging Knee Raise 3 × 9 · poids du corps (rep +)
+- **Lun · Full body A · 60 min** : Back Squat 3 × 7 · 45 kg (rep +) · Dumbbell Bench Press 3 × 7 · 8 kg (rep +) · Seated Cable Row 3 × 9 · 20 kg (rep +) · Hanging Knee Raise 3 × 9 · poids du corps (rep +)
 - **Mer · Easy run · 57 min** : 7,2 km
-- **Ven · Full body B · 55 min** : Romanian Deadlift 3 × 7 · 45 kg (rep +) · Dumbbell Shoulder Press 3 × 9 · 8 kg (rep +) · Lat Pulldown 3 × 9 · 20 kg (rep +) · Dumbbell Walking Lunge 3 × 11 · 8 kg (rep +)
-- **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 350 kcal less a day takes off about 0.3 kg a week, a pace that protects muscle."
+- **Ven · Full body B · 60 min** : Romanian Deadlift 3 × 7 · 45 kg (rep +) · Dumbbell Shoulder Press 3 × 9 · 8 kg (rep +) · Lat Pulldown 3 × 9 · 20 kg (rep +) · Dumbbell Walking Lunge 3 × 11 · 8 kg (rep +)
+- **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 7 · Bloc 2 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 8 · 45 kg (rep +) · Dumbbell Bench Press 3 × 8 · 8 kg (rep +) · Seated Cable Row 3 × 10 · 20 kg (rep +) · Hanging Knee Raise 3 × 10 · poids du corps (rep +)
+- **Lun · Full body A · 60 min** : Back Squat 3 × 8 · 45 kg (rep +) · Dumbbell Bench Press 3 × 8 · 8 kg (rep +) · Seated Cable Row 3 × 10 · 20 kg (rep +) · Hanging Knee Raise 3 × 10 · poids du corps (rep +)
 - **Mer · Easy run · 62 min** : 7,9 km
-- **Ven · Full body B · 55 min** : Romanian Deadlift 3 × 8 · 45 kg (rep +) · Dumbbell Shoulder Press 3 × 10 · 8 kg (rep +) · Lat Pulldown 3 × 10 · 20 kg (rep +) · Dumbbell Walking Lunge 3 × 12 · 8 kg (rep +)
+- **Ven · Full body B · 60 min** : Romanian Deadlift 3 × 8 · 45 kg (rep +) · Dumbbell Shoulder Press 3 × 10 · 8 kg (rep +) · Lat Pulldown 3 × 10 · 20 kg (rep +) · Dumbbell Walking Lunge 3 × 12 · 8 kg (rep +)
 - **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 8 · Bloc 2 · volume · Décharge
-- **Lun · Full body A · 45 min** : Back Squat 2 × 6 · 35 kg (décharge) · Dumbbell Bench Press 2 × 6 · 8 kg (décharge) · Seated Cable Row 2 × 8 · 20 kg (décharge) · Hanging Knee Raise 2 × 6 · poids du corps (décharge)
+- **Lun · Full body A · 50 min** : Back Squat 2 × 6 · 35 kg (décharge) · Dumbbell Bench Press 2 × 6 · 8 kg (décharge) · Seated Cable Row 2 × 8 · 20 kg (décharge) · Hanging Knee Raise 2 × 6 · poids du corps (décharge)
 - **Mer · Easy run · 40 min** : 5,1 km
-- **Ven · Full body B · 45 min** : Romanian Deadlift 2 × 6 · 35 kg (décharge) · Dumbbell Shoulder Press 2 × 8 · 8 kg (décharge) · Lat Pulldown 2 × 8 · 20 kg (décharge) · Dumbbell Walking Lunge 2 × 10 · 8 kg (décharge)
+- **Ven · Full body B · 50 min** : Romanian Deadlift 2 × 6 · 35 kg (décharge) · Dumbbell Shoulder Press 2 × 8 · 8 kg (décharge) · Lat Pulldown 2 × 8 · 20 kg (décharge) · Dumbbell Walking Lunge 2 × 10 · 8 kg (décharge)
 - **Nutrition** : 1 800 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 9 · Bloc 3 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 6 · 50 kg (charge +) · Bench Press 3 × 6 · 32,5 kg (charge +) · Barbell Row 3 × 8 · 32,5 kg (charge +) · Plank 3 × 45 s (rep +)
+- **Lun · Full body A · 60 min** : Back Squat 3 × 6 · 50 kg (charge +) · Bench Press 3 × 6 · 32,5 kg (charge +) · Barbell Row 3 × 8 · 32,5 kg (charge +) · Plank 3 × 45 s (rep +)
 - **Mer · Easy run · 68 min** : 8,6 km
-- **Ven · Full body B · 55 min** : Romanian Deadlift 3 × 6 · 50 kg (charge +) · Overhead Press 3 × 8 · 22,5 kg (charge +) · Pull-up 3 × 8 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 10 · 25 kg (charge +)
+- **Ven · Full body B · 60 min** : Romanian Deadlift 3 × 6 · 50 kg (charge +) · Overhead Press 3 × 8 · 22,5 kg (charge +) · Pull-up 3 × 8 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 10 · 25 kg (charge +)
 - **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 350 kcal less a day takes off about 0.3 kg a week, a pace that protects muscle."
 
 ### Semaine 10 · Bloc 3 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 7 · 50 kg (rep +) · Bench Press 3 × 7 · 32,5 kg (rep +) · Barbell Row 3 × 9 · 32,5 kg (rep +) · Plank 3 × 50 s (rep +)
+- **Lun · Full body A · 60 min** : Back Squat 3 × 7 · 50 kg (rep +) · Bench Press 3 × 7 · 32,5 kg (rep +) · Barbell Row 3 × 9 · 32,5 kg (rep +) · Plank 3 × 50 s (rep +)
 - **Mer · Easy run · 74 min** : 9,4 km
-- **Ven · Full body B · 55 min** : Romanian Deadlift 3 × 7 · 50 kg (rep +) · Overhead Press 3 × 9 · 22,5 kg (rep +) · Pull-up 3 × 9 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 25 kg (rep +)
-- **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 350 kcal less a day takes off about 0.3 kg a week, a pace that protects muscle."
+- **Ven · Full body B · 60 min** : Romanian Deadlift 3 × 7 · 50 kg (rep +) · Overhead Press 3 × 9 · 22,5 kg (rep +) · Pull-up 3 × 9 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 25 kg (rep +)
+- **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 11 · Bloc 3 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 8 · 50 kg (rep +) · Bench Press 3 × 8 · 32,5 kg (rep +) · Barbell Row 3 × 10 · 32,5 kg (rep +) · Plank 3 × 55 s (rep +)
+- **Lun · Full body A · 60 min** : Back Squat 3 × 8 · 50 kg (rep +) · Bench Press 3 × 8 · 32,5 kg (rep +) · Barbell Row 3 × 10 · 32,5 kg (rep +) · Plank 3 × 55 s (rep +)
 - **Mer · Easy run · 75 min** : 9,5 km
-- **Ven · Full body B · 55 min** : Romanian Deadlift 3 × 8 · 50 kg (rep +) · Overhead Press 3 × 10 · 22,5 kg (rep +) · Pull-up 3 × 10 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 25 kg (rep +)
+- **Ven · Full body B · 60 min** : Romanian Deadlift 3 × 8 · 50 kg (rep +) · Overhead Press 3 × 10 · 22,5 kg (rep +) · Pull-up 3 × 10 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 25 kg (rep +)
 - **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 350 kcal less a day takes off about 0.3 kg a week, a pace that protects muscle."
 
 ### Semaine 12 · Bloc 3 · volume · Décharge
 - **Lun · Full body A · 45 min** : Back Squat 2 × 6 · 40 kg (décharge) · Bench Press 2 × 6 · 25 kg (décharge) · Barbell Row 2 × 8 · 25 kg (décharge) · Plank 2 × 55 s (décharge)
 - **Mer · Easy run · 45 min** : 5,7 km
-- **Ven · Full body B · 45 min** : Romanian Deadlift 2 × 6 · 40 kg (décharge) · Overhead Press 2 × 8 · 20 kg (décharge) · Pull-up 2 × 6 · poids du corps (décharge) · Sandbag Walking Lunge 2 × 10 · 20 kg (décharge)
+- **Ven · Full body B · 50 min** : Romanian Deadlift 2 × 6 · 40 kg (décharge) · Overhead Press 2 × 8 · 20 kg (décharge) · Pull-up 2 × 6 · poids du corps (décharge) · Sandbag Walking Lunge 2 × 10 · 20 kg (décharge)
 - **Nutrition** : 1 800 kcal · 145 g de protéines. "Eating 350 kcal less a day takes off about 0.3 kg a week, a pace that protects muscle."
 
 ## Marc · Avancé
@@ -106,105 +106,105 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 - **À retenir** : Charges de travail (hors décharge) : Back Squat 100 → 105 kg · Romanian Deadlift 90 → 105 kg · Bench Press 72,5 → 72,5 kg.
 - **À retenir** : Course par semaine : 35 min en semaine 1, 35 min au plus haut, 25 min en semaine 12.
 - **À retenir** : Décharges : semaines 4, 8, 12.
-- **À retenir** : Nutrition : 2 950 à 3 000 kcal par jour, 155 g de protéines en semaine 1. Maintien.
+- **À retenir** : Nutrition : 2 950 à 3 050 kcal par jour, 155 g de protéines en semaine 1. Maintien.
 
 | Sem. | Phase | Séances | Course | Nutrition | Ce que le coach fait |
 |---|---|---|---|---|---|
-| 1 | Bloc 1 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 000 kcal · 155 g | Nouveau bloc volume : 6 à 8 reps sur le mouvement principal |
-| 2 | Bloc 1 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 000 kcal · 155 g | Semaine normale |
-| 3 | Bloc 1 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 000 kcal · 155 g | Semaine normale |
+| 1 | Bloc 1 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 050 kcal · 155 g | Nouveau bloc volume : 6 à 8 reps sur le mouvement principal |
+| 2 | Bloc 1 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 050 kcal · 155 g | Semaine normale |
+| 3 | Bloc 1 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 050 kcal · 155 g | Semaine normale |
 | 4 | Bloc 1 · volume · Décharge | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 25 min | 2 950 kcal · 155 g | Décharge : moitié des séries, charges à 80 %, courses 25 % plus courtes |
 | 5 | Bloc 2 · force | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 000 kcal · 155 g | Nouveau bloc force : 4 à 6 reps sur le mouvement principal, 3 min de repos ; Les mouvements accessoires changent, les mouvements principaux restent |
 | 6 | Bloc 2 · force | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 000 kcal · 155 g | Semaine normale |
 | 7 | Bloc 2 · force | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 000 kcal · 155 g | Semaine normale |
 | 8 | Bloc 2 · force · Décharge | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 25 min | 2 950 kcal · 155 g | Décharge : moitié des séries, charges à 80 %, courses 25 % plus courtes |
-| 9 | Bloc 3 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 000 kcal · 155 g | Nouveau bloc volume : 6 à 8 reps sur le mouvement principal ; Les mouvements accessoires changent, les mouvements principaux restent |
-| 10 | Bloc 3 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 000 kcal · 155 g | Semaine normale |
-| 11 | Bloc 3 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 000 kcal · 155 g | Semaine normale |
+| 9 | Bloc 3 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 050 kcal · 155 g | Nouveau bloc volume : 6 à 8 reps sur le mouvement principal ; Les mouvements accessoires changent, les mouvements principaux restent |
+| 10 | Bloc 3 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 050 kcal · 155 g | Semaine normale |
+| 11 | Bloc 3 · volume | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 35 min | 3 050 kcal · 155 g | Semaine normale |
 | 12 | Bloc 3 · volume · Décharge | Lun Lower body · Mar Easy run · Jeu Full body B · Sam Upper body | 25 min | 2 950 kcal · 155 g | Décharge : moitié des séries, charges à 80 %, courses 25 % plus courtes |
 
 ### Semaine 1 · Bloc 1 · volume
-- **Lun · Lower body · 60 min** : Back Squat 4 × 8 · 100 kg (départ) · Romanian Deadlift 3 × 10 · 85 kg (départ) · Sandbag Walking Lunge 3 × 10 · 1re fois, 10 kg notés · Plank 3 × 30 s (départ)
+- **Lun · Lower body · 65 min** : Back Squat 4 × 8 · 100 kg (départ) · Romanian Deadlift 3 × 10 · 85 kg (départ) · Sandbag Walking Lunge 3 × 10 · 1re fois, 10 kg notés · Plank 3 × 30 s (départ)
 - **Mar · Easy run · 35 min** : 6 km
-- **Jeu · Full body B · 60 min** : Romanian Deadlift 4 × 6 · 90 kg (charge +) · Overhead Press 3 × 10 · 42,5 kg (départ) · Pull-up 3 × 5 · poids du corps (départ) · Sandbag Walking Lunge 3 × 11 · 10 kg (rep +)
-- **Sam · Upper body · 70 min** : Bench Press 4 × 8 · 72,5 kg (départ) · Barbell Row 3 × 10 · 57,5 kg (départ) · Overhead Press 3 × 8 · 45 kg (charge +) · Pull-up 3 × 6 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 12 · 1re fois, 10 kg notés
-- **Nutrition** : 3 000 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
+- **Jeu · Full body B · 70 min** : Romanian Deadlift 4 × 6 · 90 kg (charge +) · Overhead Press 3 × 10 · 42,5 kg (départ) · Pull-up 3 × 5 · poids du corps (départ) · Sandbag Walking Lunge 3 × 11 · 10 kg (rep +)
+- **Sam · Upper body · 75 min** : Bench Press 4 × 8 · 72,5 kg (départ) · Barbell Row 3 × 10 · 57,5 kg (départ) · Overhead Press 3 × 8 · 45 kg (charge +) · Pull-up 3 × 6 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 12 · 1re fois, 10 kg notés
+- **Nutrition** : 3 050 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 2 · Bloc 1 · volume
-- **Lun · Lower body · 60 min** : Back Squat 4 × 6 · 105 kg (charge +) · Romanian Deadlift 3 × 8 · 90 kg (maintien) · Sandbag Walking Lunge 3 × 12 · 10 kg (rep +) · Plank 3 × 35 s (rep +)
+- **Lun · Lower body · 65 min** : Back Squat 4 × 6 · 105 kg (charge +) · Romanian Deadlift 3 × 8 · 90 kg (maintien) · Sandbag Walking Lunge 3 × 12 · 10 kg (rep +) · Plank 3 × 35 s (rep +)
 - **Mar · Easy run · 35 min** : 6 km
-- **Jeu · Full body B · 60 min** : Romanian Deadlift 4 × 6 · 95 kg (charge +) · Overhead Press 3 × 9 · 45 kg (rep +) · Pull-up 3 × 7 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 10 · 15 kg (charge +)
-- **Sam · Upper body · 70 min** : Bench Press 4 × 6 · 75 kg (charge +) · Barbell Row 3 × 8 · 60 kg (charge +) · Overhead Press 3 × 10 · 45 kg (rep +) · Pull-up 3 × 8 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 13 · 10 kg (rep +)
-- **Nutrition** : 3 000 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
+- **Jeu · Full body B · 70 min** : Romanian Deadlift 4 × 6 · 95 kg (charge +) · Overhead Press 3 × 9 · 45 kg (rep +) · Pull-up 3 × 7 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 10 · 15 kg (charge +)
+- **Sam · Upper body · 80 min** : Bench Press 4 × 6 · 75 kg (charge +) · Barbell Row 3 × 8 · 60 kg (charge +) · Overhead Press 3 × 10 · 45 kg (rep +) · Pull-up 3 × 8 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 13 · 10 kg (rep +)
+- **Nutrition** : 3 050 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 3 · Bloc 1 · volume
-- **Lun · Lower body · 60 min** : Back Squat 4 × 7 · 105 kg (rep +) · Romanian Deadlift 3 × 8 · 95 kg (maintien) · Sandbag Walking Lunge 3 × 11 · 15 kg (rep +) · Plank 3 × 40 s (rep +)
+- **Lun · Lower body · 65 min** : Back Squat 4 × 7 · 105 kg (rep +) · Romanian Deadlift 3 × 8 · 95 kg (maintien) · Sandbag Walking Lunge 3 × 11 · 15 kg (rep +) · Plank 3 × 40 s (rep +)
 - **Mar · Easy run · 35 min** : 6 km
-- **Jeu · Full body B · 60 min** : Romanian Deadlift 4 × 6 · 100 kg (charge +) · Overhead Press 3 × 8 · 47,5 kg (charge +) · Pull-up 3 × 9 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 15 kg (rep +)
-- **Sam · Upper body · 70 min** : Bench Press 4 × 7 · 75 kg (rep +) · Barbell Row 3 × 9 · 60 kg (rep +) · Overhead Press 3 × 9 · 47,5 kg (rep +) · Pull-up 3 × 10 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 14 · 10 kg (rep +)
-- **Nutrition** : 3 000 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
+- **Jeu · Full body B · 70 min** : Romanian Deadlift 4 × 6 · 100 kg (charge +) · Overhead Press 3 × 8 · 47,5 kg (charge +) · Pull-up 3 × 9 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 15 kg (rep +)
+- **Sam · Upper body · 80 min** : Bench Press 4 × 7 · 75 kg (rep +) · Barbell Row 3 × 9 · 60 kg (rep +) · Overhead Press 3 × 9 · 47,5 kg (rep +) · Pull-up 3 × 10 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 14 · 10 kg (rep +)
+- **Nutrition** : 3 050 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 4 · Bloc 1 · volume · Décharge
-- **Lun · Lower body · 45 min** : Back Squat 2 × 6 · 85 kg (décharge) · Romanian Deadlift 2 × 8 · 80 kg (décharge) · Sandbag Walking Lunge 2 × 10 · 15 kg (décharge) · Plank 2 × 40 s (décharge)
+- **Lun · Lower body · 50 min** : Back Squat 2 × 6 · 85 kg (décharge) · Romanian Deadlift 2 × 8 · 80 kg (décharge) · Sandbag Walking Lunge 2 × 10 · 15 kg (décharge) · Plank 2 × 40 s (décharge)
 - **Mar · Easy run · 25 min** : 4,3 km
-- **Jeu · Full body B · 45 min** : Romanian Deadlift 2 × 6 · 80 kg (décharge) · Overhead Press 2 × 8 · 37,5 kg (décharge) · Pull-up 2 × 6 · poids du corps (décharge) · Sandbag Walking Lunge 2 × 10 · 15 kg (décharge)
-- **Sam · Upper body · 45 min** : Bench Press 2 × 6 · 60 kg (décharge) · Barbell Row 2 × 8 · 47,5 kg (décharge) · Overhead Press 2 × 8 · 37,5 kg (décharge) · Pull-up 2 × 6 · poids du corps (décharge)
+- **Jeu · Full body B · 55 min** : Romanian Deadlift 2 × 6 · 80 kg (décharge) · Overhead Press 2 × 8 · 37,5 kg (décharge) · Pull-up 2 × 6 · poids du corps (décharge) · Sandbag Walking Lunge 2 × 10 · 15 kg (décharge)
+- **Sam · Upper body · 55 min** : Bench Press 2 × 6 · 60 kg (décharge) · Barbell Row 2 × 8 · 47,5 kg (décharge) · Overhead Press 2 × 8 · 37,5 kg (décharge) · Pull-up 2 × 6 · poids du corps (décharge)
 - **Nutrition** : 2 950 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 5 · Bloc 2 · force
-- **Lun · Lower body · 60 min** : Back Squat 4 × 6 · 105 kg (départ) · Dumbbell RDL 3 × 10 · 32 kg (départ) · Dumbbell Walking Lunge 3 × 10 · 1re fois, 10 kg notés · Hanging Knee Raise 3 × 8 · poids du corps (départ)
+- **Lun · Lower body · 65 min** : Back Squat 4 × 6 · 105 kg (départ) · Dumbbell RDL 3 × 10 · 32 kg (départ) · Dumbbell Walking Lunge 3 × 10 · 1re fois, 10 kg notés · Hanging Knee Raise 3 × 8 · poids du corps (départ)
 - **Mar · Easy run · 35 min** : 6 km
-- **Jeu · Full body B · 65 min** : Romanian Deadlift 4 × 4 · 105 kg (charge +) · Dumbbell Shoulder Press 3 × 10 · 18 kg (départ) · Lat Pulldown 3 × 8 · 1re fois, 10 kg notés · Dumbbell Walking Lunge 3 × 11 · 10 kg (rep +)
-- **Sam · Upper body · 70 min** : Bench Press 4 × 6 · 75 kg (départ) · Seated Cable Row 3 × 8 · 1re fois, 10 kg notés · Dumbbell Shoulder Press 3 × 8 · 20 kg (charge +) · Lat Pulldown 3 × 9 · 10 kg (rep +) · Cable Lateral Raise 3 × 12 · 1re fois, 10 kg notés
+- **Jeu · Full body B · 70 min** : Romanian Deadlift 4 × 4 · 105 kg (charge +) · Dumbbell Shoulder Press 3 × 10 · 18 kg (départ) · Lat Pulldown 3 × 8 · 1re fois, 10 kg notés · Dumbbell Walking Lunge 3 × 11 · 10 kg (rep +)
+- **Sam · Upper body · 75 min** : Bench Press 4 × 6 · 75 kg (départ) · Seated Cable Row 3 × 8 · 1re fois, 10 kg notés · Dumbbell Shoulder Press 3 × 8 · 20 kg (charge +) · Lat Pulldown 3 × 9 · 10 kg (rep +) · Cable Lateral Raise 3 × 12 · 1re fois, 10 kg notés
 - **Nutrition** : 3 000 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 6 · Bloc 2 · force
-- **Lun · Lower body · 60 min** : Back Squat 4 × 4 · 110 kg (charge +) · Dumbbell RDL 3 × 8 · 34 kg (charge +) · Dumbbell Walking Lunge 3 × 12 · 10 kg (rep +) · Hanging Knee Raise 3 × 9 · poids du corps (rep +)
+- **Lun · Lower body · 65 min** : Back Squat 4 × 4 · 110 kg (charge +) · Dumbbell RDL 3 × 8 · 34 kg (charge +) · Dumbbell Walking Lunge 3 × 12 · 10 kg (rep +) · Hanging Knee Raise 3 × 9 · poids du corps (rep +)
 - **Mar · Easy run · 35 min** : 6 km
-- **Jeu · Full body B · 65 min** : Romanian Deadlift 4 × 5 · 105 kg (rep +) · Dumbbell Shoulder Press 3 × 9 · 20 kg (rep +) · Lat Pulldown 3 × 10 · 10 kg (rep +) · Dumbbell Walking Lunge 3 × 10 · 12 kg (charge +)
-- **Sam · Upper body · 70 min** : Bench Press 4 × 4 · 77,5 kg (charge +) · Seated Cable Row 3 × 9 · 10 kg (rep +) · Dumbbell Shoulder Press 3 × 10 · 20 kg (rep +) · Lat Pulldown 3 × 8 · 15 kg (charge +) · Cable Lateral Raise 3 × 13 · 10 kg (rep +)
+- **Jeu · Full body B · 70 min** : Romanian Deadlift 4 × 5 · 105 kg (rep +) · Dumbbell Shoulder Press 3 × 9 · 20 kg (rep +) · Lat Pulldown 3 × 10 · 10 kg (rep +) · Dumbbell Walking Lunge 3 × 10 · 12 kg (charge +)
+- **Sam · Upper body · 75 min** : Bench Press 4 × 4 · 77,5 kg (charge +) · Seated Cable Row 3 × 9 · 10 kg (rep +) · Dumbbell Shoulder Press 3 × 10 · 20 kg (rep +) · Lat Pulldown 3 × 8 · 15 kg (charge +) · Cable Lateral Raise 3 × 13 · 10 kg (rep +)
 - **Nutrition** : 3 000 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 7 · Bloc 2 · force
-- **Lun · Lower body · 60 min** : Back Squat 4 × 5 · 110 kg (rep +) · Dumbbell RDL 3 × 9 · 34 kg (rep +) · Dumbbell Walking Lunge 3 × 11 · 12 kg (rep +) · Hanging Knee Raise 3 × 10 · poids du corps (rep +)
+- **Lun · Lower body · 65 min** : Back Squat 4 × 5 · 110 kg (rep +) · Dumbbell RDL 3 × 9 · 34 kg (rep +) · Dumbbell Walking Lunge 3 × 11 · 12 kg (rep +) · Hanging Knee Raise 3 × 10 · poids du corps (rep +)
 - **Mar · Easy run · 35 min** : 6 km
-- **Jeu · Full body B · 65 min** : Romanian Deadlift 4 × 6 · 105 kg (rep +) · Dumbbell Shoulder Press 3 × 8 · 22 kg (charge +) · Lat Pulldown 3 × 9 · 15 kg (rep +) · Dumbbell Walking Lunge 3 × 12 · 12 kg (rep +)
-- **Sam · Upper body · 70 min** : Bench Press 4 × 5 · 77,5 kg (rep +) · Seated Cable Row 3 × 10 · 10 kg (rep +) · Dumbbell Shoulder Press 3 × 9 · 22 kg (rep +) · Lat Pulldown 3 × 10 · 15 kg (rep +) · Cable Lateral Raise 3 × 14 · 10 kg (rep +)
+- **Jeu · Full body B · 70 min** : Romanian Deadlift 4 × 6 · 105 kg (rep +) · Dumbbell Shoulder Press 3 × 8 · 22 kg (charge +) · Lat Pulldown 3 × 9 · 15 kg (rep +) · Dumbbell Walking Lunge 3 × 12 · 12 kg (rep +)
+- **Sam · Upper body · 75 min** : Bench Press 4 × 5 · 77,5 kg (rep +) · Seated Cable Row 3 × 10 · 10 kg (rep +) · Dumbbell Shoulder Press 3 × 9 · 22 kg (rep +) · Lat Pulldown 3 × 10 · 15 kg (rep +) · Cable Lateral Raise 3 × 14 · 10 kg (rep +)
 - **Nutrition** : 3 000 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 8 · Bloc 2 · force · Décharge
-- **Lun · Lower body · 45 min** : Back Squat 2 × 4 · 90 kg (décharge) · Dumbbell RDL 2 × 8 · 28 kg (décharge) · Dumbbell Walking Lunge 2 × 10 · 10 kg (décharge) · Hanging Knee Raise 2 × 6 · poids du corps (décharge)
+- **Lun · Lower body · 50 min** : Back Squat 2 × 4 · 90 kg (décharge) · Dumbbell RDL 2 × 8 · 28 kg (décharge) · Dumbbell Walking Lunge 2 × 10 · 10 kg (décharge) · Hanging Knee Raise 2 × 6 · poids du corps (décharge)
 - **Mar · Easy run · 25 min** : 4,3 km
-- **Jeu · Full body B · 50 min** : Romanian Deadlift 2 × 4 · 85 kg (décharge) · Dumbbell Shoulder Press 2 × 8 · 18 kg (décharge) · Lat Pulldown 2 × 8 · 15 kg (décharge) · Dumbbell Walking Lunge 2 × 10 · 10 kg (décharge)
-- **Sam · Upper body · 50 min** : Bench Press 2 × 4 · 62,5 kg (décharge) · Seated Cable Row 2 × 8 · 10 kg (décharge) · Dumbbell Shoulder Press 2 × 8 · 18 kg (décharge) · Lat Pulldown 2 × 8 · 15 kg (décharge)
+- **Jeu · Full body B · 55 min** : Romanian Deadlift 2 × 4 · 85 kg (décharge) · Dumbbell Shoulder Press 2 × 8 · 18 kg (décharge) · Lat Pulldown 2 × 8 · 15 kg (décharge) · Dumbbell Walking Lunge 2 × 10 · 10 kg (décharge)
+- **Sam · Upper body · 55 min** : Bench Press 2 × 4 · 62,5 kg (décharge) · Seated Cable Row 2 × 8 · 10 kg (décharge) · Dumbbell Shoulder Press 2 × 8 · 18 kg (décharge) · Lat Pulldown 2 × 8 · 15 kg (décharge)
 - **Nutrition** : 2 950 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 9 · Bloc 3 · volume
-- **Lun · Lower body · 60 min** : Back Squat 4 × 8 · 100 kg (départ) · Romanian Deadlift 3 × 10 · 90 kg (départ) · Sandbag Walking Lunge 3 × 10 · 20 kg (charge +) · Plank 3 × 45 s (rep +)
+- **Lun · Lower body · 65 min** : Back Squat 4 × 8 · 100 kg (départ) · Romanian Deadlift 3 × 10 · 90 kg (départ) · Sandbag Walking Lunge 3 × 10 · 20 kg (charge +) · Plank 3 × 45 s (rep +)
 - **Mar · Easy run · 35 min** : 6 km
-- **Jeu · Full body B · 60 min** : Romanian Deadlift 4 × 6 · 95 kg (charge +) · Overhead Press 3 × 10 · 47,5 kg (rep +) · Pull-up 3 × 11 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 20 kg (rep +)
-- **Sam · Upper body · 70 min** : Bench Press 4 × 8 · 70 kg (départ) · Barbell Row 3 × 10 · 60 kg (rep +) · Overhead Press 3 × 8 · 50 kg (charge +) · Pull-up 3 × 12 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 15 · 10 kg (rep +)
-- **Nutrition** : 3 000 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
+- **Jeu · Full body B · 70 min** : Romanian Deadlift 4 × 6 · 95 kg (charge +) · Overhead Press 3 × 10 · 47,5 kg (rep +) · Pull-up 3 × 5 · poids du corps (charge +) · Sandbag Walking Lunge 3 × 11 · 20 kg (rep +)
+- **Sam · Upper body · 80 min** : Bench Press 4 × 8 · 70 kg (départ) · Barbell Row 3 × 10 · 60 kg (rep +) · Overhead Press 3 × 8 · 50 kg (charge +) · Pull-up 3 × 6 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 15 · 10 kg (rep +)
+- **Nutrition** : 3 050 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 10 · Bloc 3 · volume
-- **Lun · Lower body · 60 min** : Back Squat 4 × 6 · 105 kg (charge +) · Romanian Deadlift 3 × 8 · 95 kg (maintien) · Sandbag Walking Lunge 3 × 12 · 20 kg (rep +) · Plank 3 × 50 s (rep +)
+- **Lun · Lower body · 65 min** : Back Squat 4 × 6 · 105 kg (charge +) · Romanian Deadlift 3 × 8 · 95 kg (maintien) · Sandbag Walking Lunge 3 × 12 · 20 kg (rep +) · Plank 3 × 50 s (rep +)
 - **Mar · Easy run · 35 min** : 6 km
-- **Jeu · Full body B · 60 min** : Romanian Deadlift 4 × 6 · 100 kg (charge +) · Overhead Press 3 × 9 · 50 kg (rep +) · Pull-up 3 × 13 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 10 · 25 kg (charge +)
-- **Sam · Upper body · 70 min** : Bench Press 4 × 6 · 72,5 kg (charge +) · Barbell Row 3 × 8 · 62,5 kg (charge +) · Overhead Press 3 × 10 · 50 kg (rep +) · Pull-up 3 × 14 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 12 · 11 kg (charge +)
-- **Nutrition** : 3 000 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
+- **Jeu · Full body B · 70 min** : Romanian Deadlift 4 × 6 · 100 kg (charge +) · Overhead Press 3 × 9 · 50 kg (rep +) · Pull-up 3 × 7 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 10 · 25 kg (charge +)
+- **Sam · Upper body · 80 min** : Bench Press 4 × 6 · 72,5 kg (charge +) · Barbell Row 3 × 8 · 62,5 kg (charge +) · Overhead Press 3 × 10 · 50 kg (rep +) · Pull-up 3 × 8 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 12 · 11 kg (charge +)
+- **Nutrition** : 3 050 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 11 · Bloc 3 · volume
-- **Lun · Lower body · 60 min** : Back Squat 4 × 7 · 105 kg (rep +) · Romanian Deadlift 3 × 8 · 100 kg (maintien) · Sandbag Walking Lunge 3 × 11 · 25 kg (rep +) · Plank 3 × 55 s (rep +)
+- **Lun · Lower body · 65 min** : Back Squat 4 × 7 · 105 kg (rep +) · Romanian Deadlift 3 × 8 · 100 kg (maintien) · Sandbag Walking Lunge 3 × 11 · 25 kg (rep +) · Plank 3 × 55 s (rep +)
 - **Mar · Easy run · 35 min** : 6 km
-- **Jeu · Full body B · 60 min** : Romanian Deadlift 4 × 6 · 105 kg (charge +) · Overhead Press 3 × 8 · 52,5 kg (charge +) · Pull-up 3 × 15 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 25 kg (rep +)
-- **Sam · Upper body · 70 min** : Bench Press 4 × 7 · 72,5 kg (rep +) · Barbell Row 3 × 9 · 62,5 kg (rep +) · Overhead Press 3 × 9 · 52,5 kg (rep +) · Pull-up 3 × 16 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 13 · 11 kg (rep +)
-- **Nutrition** : 3 000 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
+- **Jeu · Full body B · 70 min** : Romanian Deadlift 4 × 6 · 105 kg (charge +) · Overhead Press 3 × 8 · 52,5 kg (charge +) · Pull-up 3 × 9 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 25 kg (rep +)
+- **Sam · Upper body · 80 min** : Bench Press 4 × 7 · 72,5 kg (rep +) · Barbell Row 3 × 9 · 62,5 kg (rep +) · Overhead Press 3 × 9 · 52,5 kg (rep +) · Pull-up 3 × 10 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 13 · 11 kg (rep +)
+- **Nutrition** : 3 050 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 12 · Bloc 3 · volume · Décharge
-- **Lun · Lower body · 45 min** : Back Squat 2 × 6 · 85 kg (décharge) · Romanian Deadlift 2 × 8 · 85 kg (décharge) · Sandbag Walking Lunge 2 × 10 · 20 kg (décharge) · Plank 2 × 55 s (décharge)
+- **Lun · Lower body · 50 min** : Back Squat 2 × 6 · 85 kg (décharge) · Romanian Deadlift 2 × 8 · 85 kg (décharge) · Sandbag Walking Lunge 2 × 10 · 20 kg (décharge) · Plank 2 × 55 s (décharge)
 - **Mar · Easy run · 25 min** : 4,3 km
-- **Jeu · Full body B · 45 min** : Romanian Deadlift 2 × 6 · 85 kg (décharge) · Overhead Press 2 × 8 · 42,5 kg (décharge) · Pull-up 2 × 10 · poids du corps (décharge) · Sandbag Walking Lunge 2 × 10 · 20 kg (décharge)
-- **Sam · Upper body · 45 min** : Bench Press 2 × 6 · 57,5 kg (décharge) · Barbell Row 2 × 8 · 50 kg (décharge) · Overhead Press 2 × 8 · 42,5 kg (décharge) · Pull-up 2 × 10 · poids du corps (décharge)
+- **Jeu · Full body B · 55 min** : Romanian Deadlift 2 × 6 · 85 kg (décharge) · Overhead Press 2 × 8 · 42,5 kg (décharge) · Pull-up 2 × 6 · poids du corps (décharge) · Sandbag Walking Lunge 2 × 10 · 20 kg (décharge)
+- **Sam · Upper body · 50 min** : Bench Press 2 × 6 · 57,5 kg (décharge) · Barbell Row 2 × 8 · 50 kg (décharge) · Overhead Press 2 × 8 · 42,5 kg (décharge) · Pull-up 2 × 6 · poids du corps (décharge)
 - **Nutrition** : 2 950 kcal · 155 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ## Sofia · Coureuse
@@ -242,7 +242,7 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 - **Lun · Easy run · 55 min** : 8,6 km
 - **Mar · Full body A · 50 min** : Back Squat 3 × 7 · 40 kg (rep +) · Bench Press 2 × 7 · 30 kg (rep +) · Barbell Row 2 × 9 · 30 kg (rep +) · Plank 2 × 35 s (rep +)
 - **Jeu · Threshold run · 39 min** : 6,4 km
-- **Sam · Full body B · 50 min** : Romanian Deadlift 3 × 7 · 40 kg (rep +) · Overhead Press 2 × 9 · 10 kg (rep +) · Pull-up 2 × 6 · poids du corps (rep +) · Dumbbell Walking Lunge 2 × 11 · 10 kg (rep +)
+- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 7 · 40 kg (rep +) · Overhead Press 2 × 9 · 10 kg (rep +) · Pull-up 2 × 6 · poids du corps (rep +) · Dumbbell Walking Lunge 2 × 11 · 10 kg (rep +)
 - **Dim · Long run · 85 min** : 13 km
 - **Nutrition** : 2 350 kcal · 110 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
@@ -250,7 +250,7 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 - **Lun · Easy run · 50 min** : 7,7 km
 - **Mar · Full body A · 50 min** : Back Squat 3 × 8 · 40 kg (rep +) · Bench Press 2 × 8 · 30 kg (rep +) · Barbell Row 2 × 10 · 30 kg (rep +) · Plank 2 × 40 s (rep +)
 - **Jeu · Half marathon pace reps · 57 min** : 9,6 km
-- **Sam · Full body B · 50 min** : Romanian Deadlift 3 × 8 · 40 kg (rep +) · Overhead Press 2 × 10 · 10 kg (rep +) · Pull-up 2 × 7 · poids du corps (rep +) · Dumbbell Walking Lunge 2 × 12 · 10 kg (rep +)
+- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 8 · 40 kg (rep +) · Overhead Press 2 × 10 · 10 kg (rep +) · Pull-up 2 × 7 · poids du corps (rep +) · Dumbbell Walking Lunge 2 × 12 · 10 kg (rep +)
 - **Dim · Long run · 93 min** : 14,1 km
 - **Nutrition** : 2 400 kcal · 110 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
@@ -258,7 +258,7 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 - **Lun · Easy run · 35 min** : 5,3 km
 - **Mar · Full body A · 45 min** : Back Squat 2 × 6 · 30 kg (décharge) · Bench Press 2 × 6 · 25 kg (décharge) · Barbell Row 2 × 8 · 25 kg (décharge) · Plank 2 × 40 s (décharge)
 - **Jeu · Short reps · 38 min** : 6,1 km
-- **Sam · Full body B · 45 min** : Romanian Deadlift 2 × 6 · 30 kg (décharge) · Overhead Press 2 × 8 · 10 kg (décharge) · Pull-up 2 × 4 · poids du corps (décharge) · Dumbbell Walking Lunge 2 × 10 · 8 kg (décharge)
+- **Sam · Full body B · 50 min** : Romanian Deadlift 2 × 6 · 30 kg (décharge) · Overhead Press 2 × 8 · 10 kg (décharge) · Pull-up 2 × 4 · poids du corps (décharge) · Dumbbell Walking Lunge 2 × 10 · 8 kg (décharge)
 - **Dim · Long run · 65 min** : 9,7 km
 - **Nutrition** : 2 300 kcal · 110 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
@@ -289,7 +289,7 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 - **Nutrition** : 2 450 kcal · 110 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 8 · Bloc 2 · force · Décharge · Bloc course
-- **Lun · Full body A · 45 min** : Back Squat 2 × 4 · 35 kg (décharge) · Dumbbell Bench Press 2 × 6 · 8 kg (décharge) · One-arm Dumbbell Row 2 × 8 · 8 kg (décharge) · Hanging Knee Raise 2 × 6 · poids du corps (décharge)
+- **Lun · Full body A · 50 min** : Back Squat 2 × 4 · 35 kg (décharge) · Dumbbell Bench Press 2 × 6 · 8 kg (décharge) · One-arm Dumbbell Row 2 × 8 · 8 kg (décharge) · Hanging Knee Raise 2 × 6 · poids du corps (décharge)
 - **Mar · Easy run · 35 min** : 5,2 km
 - **Jeu · Short reps · 42 min** : 6,8 km
 - **Sam · Long run · 65 min** : 9,4 km
@@ -306,7 +306,7 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 
 ### Semaine 10 · Bloc 3 · volume · Affûtage
 - **Lun · Easy run · 20 min** : 2,9 km · course en plus
-- **Lun · Full body A · 45 min** : Back Squat 2 × 8 · 40 kg (maintien) · Bench Press 2 × 7 · 32,5 kg (rep +) · Barbell Row 2 × 9 · 32,5 kg (rep +) · Plank 2 × 50 s (rep +)
+- **Lun · Full body A · 50 min** : Back Squat 2 × 8 · 40 kg (maintien) · Bench Press 2 × 7 · 32,5 kg (rep +) · Barbell Row 2 × 9 · 32,5 kg (rep +) · Plank 2 × 45 s (maintien)
 - **Mar · Easy run · 45 min** : 6,6 km
 - **Jeu · Half marathon pace reps · 57 min** : 9,6 km
 - **Sam · Long run · 65 min** : 9,3 km
@@ -315,7 +315,7 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 
 ### Semaine 11 · Bloc 3 · volume · Semaine de course
 - **Lun · Easy run · 15 min** : 2,2 km · course en plus
-- **Lun · Full body A · 45 min** : Back Squat 2 × 8 · 40 kg (maintien) · Bench Press 2 × 8 · 32,5 kg (rep +) · Barbell Row 2 × 10 · 32,5 kg (rep +) · Plank 2 × 55 s (rep +)
+- **Lun · Full body A · 50 min** : Back Squat 2 × 8 · 40 kg (maintien) · Bench Press 2 × 8 · 32,5 kg (rep +) · Barbell Row 2 × 10 · 32,5 kg (rep +) · Plank 2 × 45 s (maintien)
 - **Mar · Easy run · 35 min** : 5,1 km
 - **Jeu · Race openers · 30 min** : 4,6 km
 - **Sam · Long run · 20 min** : 2,8 km
@@ -324,10 +324,10 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 ### Semaine 12 · Bloc 3 · volume · Semaine d'après
 - **Lun · Easy run · 40 min** : 5,8 km
 - **Mar · Easy run · 20 min** : 2,9 km · course en plus
-- **Mar · Full body A · 50 min** : Back Squat 3 × 6 · 45 kg (charge +) · Bench Press 2 × 6 · 35 kg (charge +) · Barbell Row 2 × 8 · 35 kg (charge +) · Plank 2 × 60 s (rep +)
+- **Mar · Full body A · 50 min** : Back Squat 3 × 6 · 45 kg (charge +) · Bench Press 2 × 6 · 35 kg (charge +) · Barbell Row 2 × 8 · 35 kg (charge +) · Plank 2 × 50 s (rep +)
 - **Jeu · Easy run · 40 min** : 5,8 km
 - **Sam · Easy run · 20 min** : 2,9 km · course en plus
-- **Sam · Full body B · 50 min** : Romanian Deadlift 3 × 8 · 40 kg (départ) · Overhead Press 2 × 8 · 12,5 kg (charge +) · Pull-up 2 × 8 · poids du corps (rep +) · Dumbbell Walking Lunge 2 × 10 · 12 kg (charge +)
+- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 8 · 40 kg (départ) · Overhead Press 2 × 8 · 12,5 kg (charge +) · Pull-up 2 × 8 · poids du corps (rep +) · Dumbbell Walking Lunge 2 × 10 · 12 kg (charge +)
 - **Dim · Long run · 60 min** : 8,5 km
 - **Nutrition** : 2 350 kcal · 110 g de protéines. "Week after your race: you eat at maintenance while your body recovers."
 
@@ -336,103 +336,103 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 - **Profil** : Musculation seule · salle · 4 jours (lun, mer, ven, sam) · squat 110, couché 85, soulevé de terre 140 · 72 kg, objectif 77 kg (prise de masse).
 - **À retenir** : Charges de travail (hors décharge) : Back Squat 80 → 85 kg · Bench Press 62,5 → 62,5 kg · Deadlift 105 → 110 kg.
 - **À retenir** : Décharges : semaines 4, 8, 12.
-- **À retenir** : Nutrition : 3 050 à 3 150 kcal par jour, 130 g de protéines en semaine 1. Prise de masse.
+- **À retenir** : Nutrition : 3 100 à 3 150 kcal par jour, 130 g de protéines en semaine 1. Prise de masse.
 
 | Sem. | Phase | Séances | Course | Nutrition | Ce que le coach fait |
 |---|---|---|---|---|---|
 | 1 | Bloc 1 · volume | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 100 kcal · 130 g | Nouveau bloc volume : 6 à 8 reps sur le mouvement principal |
 | 2 | Bloc 1 · volume | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 100 kcal · 130 g | Semaine normale |
 | 3 | Bloc 1 · volume | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 100 kcal · 130 g | Semaine normale |
-| 4 | Bloc 1 · volume · Décharge | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 050 kcal · 130 g | Décharge : moitié des séries, charges à 80 % |
-| 5 | Bloc 2 · force | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 100 kcal · 130 g | Nouveau bloc force : 4 à 6 reps sur le mouvement principal, 3 min de repos ; Les mouvements accessoires changent, les mouvements principaux restent |
-| 6 | Bloc 2 · force | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 100 kcal · 130 g | Semaine normale |
+| 4 | Bloc 1 · volume · Décharge | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 100 kcal · 130 g | Décharge : moitié des séries, charges à 80 % |
+| 5 | Bloc 2 · force | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 150 kcal · 130 g | Nouveau bloc force : 4 à 6 reps sur le mouvement principal, 3 min de repos ; Les mouvements accessoires changent, les mouvements principaux restent |
+| 6 | Bloc 2 · force | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 150 kcal · 130 g | Semaine normale |
 | 7 | Bloc 2 · force | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 150 kcal · 130 g | Semaine normale |
 | 8 | Bloc 2 · force · Décharge | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 100 kcal · 135 g | Décharge : moitié des séries, charges à 80 % |
 | 9 | Bloc 3 · volume | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 150 kcal · 135 g | Nouveau bloc volume : 6 à 8 reps sur le mouvement principal ; Les mouvements accessoires changent, les mouvements principaux restent |
 | 10 | Bloc 3 · volume | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 150 kcal · 135 g | Semaine normale |
 | 11 | Bloc 3 · volume | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 150 kcal · 135 g | Semaine normale |
-| 12 | Bloc 3 · volume · Décharge | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 100 kcal · 135 g | Décharge : moitié des séries, charges à 80 % |
+| 12 | Bloc 3 · volume · Décharge | Lun Lower body · Mer Upper body · Ven Lower body B · Sam Upper body B | 0 min | 3 150 kcal · 135 g | Décharge : moitié des séries, charges à 80 % |
 
 ### Semaine 1 · Bloc 1 · volume
 - **Lun · Lower body · 60 min** : Back Squat 4 × 8 · 80 kg (départ) · Romanian Deadlift 3 × 10 · 70 kg (départ) · Sandbag Walking Lunge 3 × 10 · 1re fois, 10 kg notés · Plank 3 × 30 s (départ)
-- **Mer · Upper body · 70 min** : Bench Press 4 × 8 · 62,5 kg (départ) · Barbell Row 3 × 10 · 50 kg (départ) · Overhead Press 3 × 10 · 37,5 kg (départ) · Pull-up 3 × 5 · poids du corps (départ) · Dumbbell Lateral Raise 3 × 12 · 1re fois, 10 kg notés
-- **Ven · Lower body B · 60 min** : Deadlift 4 × 7 · 105 kg (départ) · Leg Press 3 × 10 · 140 kg (départ) · Bulgarian Split Squat 3 × 8 · 1re fois, 10 kg notés · Hanging Knee Raise 3 × 8 · poids du corps (départ)
-- **Sam · Upper body B · 75 min** : Overhead Press 4 × 6 · 40 kg (charge +) · Lat Pulldown 3 × 8 · 1re fois, 10 kg notés · Dumbbell Bench Press 3 × 12 · 20 kg (départ) · Seated Cable Row 3 × 10 · 1re fois, 10 kg notés · Dumbbell Curl 3 × 10 · 1re fois, 10 kg notés · Triceps Pushdown 3 × 10 · 1re fois, 10 kg notés
+- **Mer · Upper body · 75 min** : Bench Press 4 × 8 · 62,5 kg (départ) · Barbell Row 3 × 10 · 50 kg (départ) · Overhead Press 3 × 10 · 37,5 kg (départ) · Pull-up 3 × 5 · poids du corps (départ) · Dumbbell Lateral Raise 3 × 12 · 1re fois, 10 kg notés
+- **Ven · Lower body B · 65 min** : Deadlift 4 × 7 · 105 kg (départ) · Leg Press 3 × 10 · 140 kg (départ) · Bulgarian Split Squat 3 × 8 · 1re fois, 10 kg notés · Hanging Knee Raise 3 × 8 · poids du corps (départ)
+- **Sam · Upper body B · 80 min** : Overhead Press 4 × 6 · 40 kg (charge +) · Lat Pulldown 3 × 8 · 1re fois, 10 kg notés · Dumbbell Bench Press 3 × 12 · 20 kg (départ) · Seated Cable Row 3 × 10 · 1re fois, 10 kg notés · Dumbbell Curl 3 × 10 · 1re fois, 10 kg notés · Triceps Pushdown 3 × 10 · 1re fois, 10 kg notés
 - **Nutrition** : 3 100 kcal · 130 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 2 · Bloc 1 · volume
 - **Lun · Lower body · 60 min** : Back Squat 4 × 6 · 85 kg (charge +) · Romanian Deadlift 3 × 8 · 75 kg (charge +) · Sandbag Walking Lunge 3 × 11 · 10 kg (rep +) · Plank 3 × 35 s (rep +)
-- **Mer · Upper body · 70 min** : Bench Press 4 × 6 · 65 kg (charge +) · Barbell Row 3 × 8 · 52,5 kg (charge +) · Overhead Press 3 × 8 · 40 kg (maintien) · Pull-up 3 × 6 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 13 · 10 kg (rep +)
-- **Ven · Lower body B · 60 min** : Deadlift 4 × 5 · 110 kg (charge +) · Leg Press 3 × 8 · 150 kg (charge +) · Bulgarian Split Squat 3 × 9 · 10 kg (rep +) · Hanging Knee Raise 3 × 9 · poids du corps (rep +)
-- **Sam · Upper body B · 75 min** : Overhead Press 4 × 6 · 42,5 kg (charge +) · Lat Pulldown 3 × 9 · 10 kg (rep +) · Dumbbell Bench Press 3 × 8 · 22 kg (charge +) · Seated Cable Row 3 × 11 · 10 kg (rep +) · Dumbbell Curl 3 × 11 · 10 kg (rep +) · Triceps Pushdown 3 × 11 · 10 kg (rep +)
+- **Mer · Upper body · 75 min** : Bench Press 4 × 6 · 65 kg (charge +) · Barbell Row 3 × 8 · 52,5 kg (charge +) · Overhead Press 3 × 8 · 40 kg (maintien) · Pull-up 3 × 6 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 13 · 10 kg (rep +)
+- **Ven · Lower body B · 65 min** : Deadlift 4 × 5 · 110 kg (charge +) · Leg Press 3 × 8 · 150 kg (charge +) · Bulgarian Split Squat 3 × 9 · 10 kg (rep +) · Hanging Knee Raise 3 × 9 · poids du corps (rep +)
+- **Sam · Upper body B · 80 min** : Overhead Press 4 × 6 · 42,5 kg (charge +) · Lat Pulldown 3 × 9 · 10 kg (rep +) · Dumbbell Bench Press 3 × 8 · 22 kg (charge +) · Seated Cable Row 3 × 11 · 10 kg (rep +) · Dumbbell Curl 3 × 11 · 10 kg (rep +) · Triceps Pushdown 3 × 11 · 10 kg (rep +)
 - **Nutrition** : 3 100 kcal · 130 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 3 · Bloc 1 · volume
 - **Lun · Lower body · 60 min** : Back Squat 4 × 7 · 85 kg (rep +) · Romanian Deadlift 3 × 9 · 75 kg (rep +) · Sandbag Walking Lunge 3 × 12 · 10 kg (rep +) · Plank 3 × 40 s (rep +)
-- **Mer · Upper body · 70 min** : Bench Press 4 × 7 · 65 kg (rep +) · Barbell Row 3 × 9 · 52,5 kg (rep +) · Overhead Press 3 × 8 · 42,5 kg (maintien) · Pull-up 3 × 7 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 14 · 10 kg (rep +)
-- **Ven · Lower body B · 60 min** : Deadlift 4 × 6 · 110 kg (rep +) · Leg Press 3 × 9 · 150 kg (rep +) · Bulgarian Split Squat 3 × 10 · 10 kg (rep +) · Hanging Knee Raise 3 × 10 · poids du corps (rep +)
-- **Sam · Upper body B · 75 min** : Overhead Press 4 × 6 · 45 kg (charge +) · Lat Pulldown 3 × 10 · 10 kg (rep +) · Dumbbell Bench Press 3 × 9 · 22 kg (rep +) · Seated Cable Row 3 × 12 · 10 kg (rep +) · Dumbbell Curl 3 × 12 · 10 kg (rep +) · Triceps Pushdown 3 × 12 · 10 kg (rep +)
+- **Mer · Upper body · 75 min** : Bench Press 4 × 7 · 65 kg (rep +) · Barbell Row 3 × 9 · 52,5 kg (rep +) · Overhead Press 3 × 8 · 42,5 kg (maintien) · Pull-up 3 × 7 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 14 · 10 kg (rep +)
+- **Ven · Lower body B · 65 min** : Deadlift 4 × 6 · 110 kg (rep +) · Leg Press 3 × 9 · 150 kg (rep +) · Bulgarian Split Squat 3 × 10 · 10 kg (rep +) · Hanging Knee Raise 3 × 10 · poids du corps (rep +)
+- **Sam · Upper body B · 80 min** : Overhead Press 4 × 6 · 45 kg (charge +) · Lat Pulldown 3 × 10 · 10 kg (rep +) · Dumbbell Bench Press 3 × 9 · 22 kg (rep +) · Seated Cable Row 3 × 12 · 10 kg (rep +) · Dumbbell Curl 3 × 12 · 10 kg (rep +) · Triceps Pushdown 3 × 12 · 10 kg (rep +)
 - **Nutrition** : 3 100 kcal · 130 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 4 · Bloc 1 · volume · Décharge
-- **Lun · Lower body · 45 min** : Back Squat 2 × 6 · 70 kg (décharge) · Romanian Deadlift 2 × 8 · 60 kg (décharge) · Sandbag Walking Lunge 2 × 10 · 10 kg (décharge) · Plank 2 × 40 s (décharge)
-- **Mer · Upper body · 45 min** : Bench Press 2 × 6 · 52,5 kg (décharge) · Barbell Row 2 × 8 · 42,5 kg (décharge) · Overhead Press 2 × 8 · 35 kg (décharge) · Pull-up 2 × 4 · poids du corps (décharge)
-- **Ven · Lower body B · 45 min** : Deadlift 2 × 5 · 90 kg (décharge) · Leg Press 2 × 8 · 120 kg (décharge) · Bulgarian Split Squat 2 × 8 · 8 kg (décharge) · Hanging Knee Raise 2 × 6 · poids du corps (décharge)
-- **Sam · Upper body B · 45 min** : Overhead Press 2 × 6 · 35 kg (décharge) · Lat Pulldown 2 × 8 · 10 kg (décharge) · Dumbbell Bench Press 2 × 8 · 18 kg (décharge) · Seated Cable Row 2 × 10 · 10 kg (décharge)
-- **Nutrition** : 3 050 kcal · 130 g de protéines. "Eating 250 kcal more a day adds about 0.2 kg a week, a pace that limits fat gain."
+- **Lun · Lower body · 50 min** : Back Squat 2 × 6 · 70 kg (décharge) · Romanian Deadlift 2 × 8 · 60 kg (décharge) · Sandbag Walking Lunge 2 × 10 · 10 kg (décharge) · Plank 2 × 40 s (décharge)
+- **Mer · Upper body · 50 min** : Bench Press 2 × 6 · 52,5 kg (décharge) · Barbell Row 2 × 8 · 42,5 kg (décharge) · Overhead Press 2 × 8 · 35 kg (décharge) · Pull-up 2 × 4 · poids du corps (décharge)
+- **Ven · Lower body B · 50 min** : Deadlift 2 × 5 · 90 kg (décharge) · Leg Press 2 × 8 · 120 kg (décharge) · Bulgarian Split Squat 2 × 8 · 8 kg (décharge) · Hanging Knee Raise 2 × 6 · poids du corps (décharge)
+- **Sam · Upper body B · 50 min** : Overhead Press 2 × 6 · 35 kg (décharge) · Lat Pulldown 2 × 8 · 10 kg (décharge) · Dumbbell Bench Press 2 × 8 · 18 kg (décharge) · Seated Cable Row 2 × 10 · 10 kg (décharge)
+- **Nutrition** : 3 100 kcal · 130 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 5 · Bloc 2 · force
-- **Lun · Lower body · 60 min** : Back Squat 4 × 6 · 85 kg (départ) · Dumbbell RDL 3 × 10 · 24 kg (départ) · Dumbbell Walking Lunge 3 × 10 · 1re fois, 10 kg notés · Hanging Knee Raise 3 × 11 · poids du corps (rep +)
-- **Mer · Upper body · 70 min** : Bench Press 4 × 6 · 65 kg (départ) · Seated Cable Row 3 × 10 · 10 kg (départ) · Dumbbell Shoulder Press 3 × 10 · 14 kg (départ) · Lat Pulldown 3 × 8 · 15 kg (charge +) · Cable Lateral Raise 3 × 12 · 1re fois, 10 kg notés
-- **Ven · Lower body B · 60 min** : Deadlift 4 × 5 · 110 kg (départ) · Hack Squat 3 × 8 · 1re fois, 10 kg notés · Dumbbell Walking Lunge 3 × 8 · 12 kg (charge +) · Plank 3 × 45 s (rep +)
-- **Sam · Upper body B · 75 min** : Overhead Press 4 × 4 · 47,5 kg (charge +) · Pull-up 3 × 8 · poids du corps (rep +) · Incline Dumbbell Press 3 × 8 · 1re fois, 10 kg notés · Chest-supported Machine Row 3 × 10 · 1re fois, 10 kg notés · Hammer Curl 3 × 10 · 1re fois, 10 kg notés · Overhead Dumbbell Extension 3 × 10 · 1re fois, 10 kg notés
-- **Nutrition** : 3 100 kcal · 130 g de protéines. "Eating 250 kcal more a day adds about 0.2 kg a week, a pace that limits fat gain."
+- **Lun · Lower body · 65 min** : Back Squat 4 × 6 · 85 kg (départ) · Dumbbell RDL 3 × 10 · 24 kg (départ) · Dumbbell Walking Lunge 3 × 10 · 1re fois, 10 kg notés · Hanging Knee Raise 3 × 11 · poids du corps (rep +)
+- **Mer · Upper body · 75 min** : Bench Press 4 × 6 · 65 kg (départ) · Seated Cable Row 3 × 10 · 10 kg (départ) · Dumbbell Shoulder Press 3 × 10 · 14 kg (départ) · Lat Pulldown 3 × 8 · 15 kg (charge +) · Cable Lateral Raise 3 × 12 · 1re fois, 10 kg notés
+- **Ven · Lower body B · 65 min** : Deadlift 4 × 5 · 110 kg (départ) · Hack Squat 3 × 8 · 1re fois, 10 kg notés · Dumbbell Walking Lunge 3 × 8 · 12 kg (charge +) · Plank 3 × 45 s (rep +)
+- **Sam · Upper body B · 80 min** : Overhead Press 4 × 4 · 47,5 kg (charge +) · Pull-up 3 × 8 · poids du corps (rep +) · Incline Dumbbell Press 3 × 8 · 1re fois, 10 kg notés · Chest-supported Machine Row 3 × 10 · 1re fois, 10 kg notés · Hammer Curl 3 × 10 · 1re fois, 10 kg notés · Overhead Dumbbell Extension 3 × 10 · 1re fois, 10 kg notés
+- **Nutrition** : 3 150 kcal · 130 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 6 · Bloc 2 · force
-- **Lun · Lower body · 60 min** : Back Squat 4 × 4 · 90 kg (charge +) · Dumbbell RDL 3 × 8 · 26 kg (charge +) · Dumbbell Walking Lunge 3 × 10 · 12 kg (maintien) · Hanging Knee Raise 3 × 12 · poids du corps (rep +)
-- **Mer · Upper body · 70 min** : Bench Press 4 × 4 · 67,5 kg (charge +) · Seated Cable Row 3 × 8 · 15 kg (charge +) · Dumbbell Shoulder Press 3 × 8 · 16 kg (charge +) · Lat Pulldown 3 × 9 · 15 kg (rep +) · Cable Lateral Raise 3 × 13 · 10 kg (rep +)
-- **Ven · Lower body B · 60 min** : Deadlift 4 × 3 · 115 kg (charge +) · Hack Squat 3 × 9 · 10 kg (rep +) · Dumbbell Walking Lunge 3 × 8 · 14 kg (charge +) · Plank 3 × 50 s (rep +)
-- **Sam · Upper body B · 75 min** : Overhead Press 4 × 5 · 47,5 kg (rep +) · Pull-up 3 × 9 · poids du corps (rep +) · Incline Dumbbell Press 3 × 9 · 10 kg (rep +) · Chest-supported Machine Row 3 × 11 · 10 kg (rep +) · Hammer Curl 3 × 11 · 10 kg (rep +) · Overhead Dumbbell Extension 3 × 11 · 10 kg (rep +)
-- **Nutrition** : 3 100 kcal · 130 g de protéines. "Eating 250 kcal more a day adds about 0.2 kg a week, a pace that limits fat gain."
+- **Lun · Lower body · 65 min** : Back Squat 4 × 4 · 90 kg (charge +) · Dumbbell RDL 3 × 8 · 26 kg (charge +) · Dumbbell Walking Lunge 3 × 10 · 12 kg (maintien) · Hanging Knee Raise 3 × 12 · poids du corps (rep +)
+- **Mer · Upper body · 75 min** : Bench Press 4 × 4 · 67,5 kg (charge +) · Seated Cable Row 3 × 8 · 15 kg (charge +) · Dumbbell Shoulder Press 3 × 8 · 16 kg (charge +) · Lat Pulldown 3 × 9 · 15 kg (rep +) · Cable Lateral Raise 3 × 13 · 10 kg (rep +)
+- **Ven · Lower body B · 65 min** : Deadlift 4 × 3 · 115 kg (charge +) · Hack Squat 3 × 9 · 10 kg (rep +) · Dumbbell Walking Lunge 3 × 8 · 14 kg (charge +) · Plank 3 × 50 s (rep +)
+- **Sam · Upper body B · 80 min** : Overhead Press 4 × 5 · 47,5 kg (rep +) · Pull-up 3 × 9 · poids du corps (rep +) · Incline Dumbbell Press 3 × 9 · 10 kg (rep +) · Chest-supported Machine Row 3 × 11 · 10 kg (rep +) · Hammer Curl 3 × 11 · 10 kg (rep +) · Overhead Dumbbell Extension 3 × 11 · 10 kg (rep +)
+- **Nutrition** : 3 150 kcal · 130 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 7 · Bloc 2 · force
-- **Lun · Lower body · 60 min** : Back Squat 4 × 5 · 90 kg (rep +) · Dumbbell RDL 3 × 9 · 26 kg (rep +) · Dumbbell Walking Lunge 3 × 10 · 14 kg (maintien) · Hanging Knee Raise 3 × 13 · poids du corps (rep +)
-- **Mer · Upper body · 70 min** : Bench Press 4 × 5 · 67,5 kg (rep +) · Seated Cable Row 3 × 9 · 15 kg (rep +) · Dumbbell Shoulder Press 3 × 9 · 16 kg (rep +) · Lat Pulldown 3 × 10 · 15 kg (rep +) · Cable Lateral Raise 3 × 14 · 10 kg (rep +)
-- **Ven · Lower body B · 60 min** : Deadlift 4 × 4 · 115 kg (rep +) · Hack Squat 3 × 10 · 10 kg (rep +) · Dumbbell Walking Lunge 3 × 8 · 16 kg (charge +) · Plank 3 × 55 s (rep +)
-- **Sam · Upper body B · 75 min** : Overhead Press 4 × 6 · 47,5 kg (rep +) · Pull-up 3 × 10 · poids du corps (rep +) · Incline Dumbbell Press 3 × 10 · 10 kg (rep +) · Chest-supported Machine Row 3 × 12 · 10 kg (rep +) · Hammer Curl 3 × 12 · 10 kg (rep +) · Overhead Dumbbell Extension 3 × 12 · 10 kg (rep +)
+- **Lun · Lower body · 65 min** : Back Squat 4 × 5 · 90 kg (rep +) · Dumbbell RDL 3 × 9 · 26 kg (rep +) · Dumbbell Walking Lunge 3 × 10 · 14 kg (maintien) · Hanging Knee Raise 3 × 13 · poids du corps (rep +)
+- **Mer · Upper body · 75 min** : Bench Press 4 × 5 · 67,5 kg (rep +) · Seated Cable Row 3 × 9 · 15 kg (rep +) · Dumbbell Shoulder Press 3 × 9 · 16 kg (rep +) · Lat Pulldown 3 × 10 · 15 kg (rep +) · Cable Lateral Raise 3 × 14 · 10 kg (rep +)
+- **Ven · Lower body B · 65 min** : Deadlift 4 × 4 · 115 kg (rep +) · Hack Squat 3 × 10 · 10 kg (rep +) · Dumbbell Walking Lunge 3 × 8 · 16 kg (charge +) · Plank 3 × 55 s (rep +)
+- **Sam · Upper body B · 80 min** : Overhead Press 4 × 6 · 47,5 kg (rep +) · Pull-up 3 × 10 · poids du corps (rep +) · Incline Dumbbell Press 3 × 10 · 10 kg (rep +) · Chest-supported Machine Row 3 × 12 · 10 kg (rep +) · Hammer Curl 3 × 12 · 10 kg (rep +) · Overhead Dumbbell Extension 3 × 12 · 10 kg (rep +)
 - **Nutrition** : 3 150 kcal · 130 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 8 · Bloc 2 · force · Décharge
-- **Lun · Lower body · 45 min** : Back Squat 2 × 4 · 70 kg (décharge) · Dumbbell RDL 2 × 8 · 20 kg (décharge) · Dumbbell Walking Lunge 2 × 10 · 12 kg (décharge) · Hanging Knee Raise 2 × 8 · poids du corps (décharge)
+- **Lun · Lower body · 50 min** : Back Squat 2 × 4 · 70 kg (décharge) · Dumbbell RDL 2 × 8 · 20 kg (décharge) · Dumbbell Walking Lunge 2 × 10 · 12 kg (décharge) · Hanging Knee Raise 2 × 8 · poids du corps (décharge)
 - **Mer · Upper body · 50 min** : Bench Press 2 × 4 · 55 kg (décharge) · Seated Cable Row 2 × 8 · 15 kg (décharge) · Dumbbell Shoulder Press 2 × 8 · 12 kg (décharge) · Lat Pulldown 2 × 8 · 15 kg (décharge)
-- **Ven · Lower body B · 45 min** : Deadlift 2 × 3 · 90 kg (décharge) · Hack Squat 2 × 8 · 10 kg (décharge) · Dumbbell Walking Lunge 2 × 8 · 12 kg (décharge) · Plank 2 × 55 s (décharge)
+- **Ven · Lower body B · 50 min** : Deadlift 2 × 3 · 90 kg (décharge) · Hack Squat 2 × 8 · 10 kg (décharge) · Dumbbell Walking Lunge 2 × 8 · 12 kg (décharge) · Plank 2 × 55 s (décharge)
 - **Sam · Upper body B · 50 min** : Overhead Press 2 × 4 · 37,5 kg (décharge) · Pull-up 2 × 6 · poids du corps (décharge) · Incline Dumbbell Press 2 × 8 · 8 kg (décharge) · Chest-supported Machine Row 2 × 10 · 10 kg (décharge)
 - **Nutrition** : 3 100 kcal · 135 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 9 · Bloc 3 · volume
 - **Lun · Lower body · 60 min** : Back Squat 4 × 8 · 80 kg (départ) · Romanian Deadlift 3 × 10 · 75 kg (rep +) · Sandbag Walking Lunge 3 × 10 · 15 kg (charge +) · Plank 3 × 60 s (rep +)
-- **Mer · Upper body · 70 min** : Bench Press 4 × 8 · 60 kg (départ) · Barbell Row 3 × 10 · 52,5 kg (rep +) · Overhead Press 3 × 10 · 42,5 kg (départ) · Pull-up 3 × 11 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 15 · 10 kg (rep +)
-- **Ven · Lower body B · 60 min** : Deadlift 4 × 7 · 105 kg (départ) · Leg Press 3 × 10 · 150 kg (rep +) · Bulgarian Split Squat 3 × 8 · 12 kg (charge +) · Hanging Knee Raise 3 × 14 · poids du corps (rep +)
-- **Sam · Upper body B · 75 min** : Overhead Press 4 × 6 · 45 kg (charge +) · Lat Pulldown 3 × 8 · 20 kg (charge +) · Dumbbell Bench Press 3 × 10 · 22 kg (rep +) · Seated Cable Row 3 × 12 · 15 kg (départ) · Dumbbell Curl 3 × 10 · 11 kg (charge +) · Triceps Pushdown 3 × 10 · 12,5 kg (charge +)
+- **Mer · Upper body · 75 min** : Bench Press 4 × 8 · 60 kg (départ) · Barbell Row 3 × 10 · 52,5 kg (rep +) · Overhead Press 3 × 10 · 42,5 kg (départ) · Pull-up 3 × 5 · poids du corps (charge +) · Dumbbell Lateral Raise 3 × 15 · 10 kg (rep +)
+- **Ven · Lower body B · 65 min** : Deadlift 4 × 7 · 105 kg (départ) · Leg Press 3 × 10 · 150 kg (rep +) · Bulgarian Split Squat 3 × 8 · 12 kg (charge +) · Hanging Knee Raise 3 × 14 · poids du corps (rep +)
+- **Sam · Upper body B · 80 min** : Overhead Press 4 × 6 · 45 kg (charge +) · Lat Pulldown 3 × 8 · 20 kg (charge +) · Dumbbell Bench Press 3 × 10 · 22 kg (rep +) · Seated Cable Row 3 × 12 · 15 kg (départ) · Dumbbell Curl 3 × 10 · 11 kg (charge +) · Triceps Pushdown 3 × 10 · 12,5 kg (charge +)
 - **Nutrition** : 3 150 kcal · 135 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 10 · Bloc 3 · volume
-- **Lun · Lower body · 60 min** : Back Squat 4 × 6 · 85 kg (charge +) · Romanian Deadlift 3 × 8 · 80 kg (charge +) · Sandbag Walking Lunge 3 × 11 · 15 kg (rep +) · Plank 3 × 65 s (rep +)
-- **Mer · Upper body · 70 min** : Bench Press 4 × 6 · 62,5 kg (charge +) · Barbell Row 3 × 8 · 55 kg (charge +) · Overhead Press 3 × 8 · 45 kg (maintien) · Pull-up 3 × 12 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 12 · 11 kg (charge +)
-- **Ven · Lower body B · 60 min** : Deadlift 4 × 5 · 110 kg (charge +) · Leg Press 3 × 8 · 160 kg (charge +) · Bulgarian Split Squat 3 × 9 · 12 kg (rep +) · Hanging Knee Raise 3 × 15 · poids du corps (rep +)
-- **Sam · Upper body B · 75 min** : Overhead Press 4 × 6 · 47,5 kg (charge +) · Lat Pulldown 3 × 9 · 20 kg (rep +) · Dumbbell Bench Press 3 × 11 · 22 kg (rep +) · Seated Cable Row 3 × 10 · 20 kg (charge +) · Dumbbell Curl 3 × 11 · 11 kg (rep +) · Triceps Pushdown 3 × 11 · 12,5 kg (rep +)
+- **Lun · Lower body · 60 min** : Back Squat 4 × 6 · 85 kg (charge +) · Romanian Deadlift 3 × 8 · 80 kg (charge +) · Sandbag Walking Lunge 3 × 11 · 15 kg (rep +) · Plank 3 × 60 s (maintien)
+- **Mer · Upper body · 75 min** : Bench Press 4 × 6 · 62,5 kg (charge +) · Barbell Row 3 × 8 · 55 kg (charge +) · Overhead Press 3 × 8 · 45 kg (maintien) · Pull-up 3 × 6 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 12 · 11 kg (charge +)
+- **Ven · Lower body B · 65 min** : Deadlift 4 × 5 · 110 kg (charge +) · Leg Press 3 × 8 · 160 kg (charge +) · Bulgarian Split Squat 3 × 9 · 12 kg (rep +) · Hanging Knee Raise 3 × 15 · poids du corps (rep +)
+- **Sam · Upper body B · 80 min** : Overhead Press 4 × 6 · 47,5 kg (charge +) · Lat Pulldown 3 × 9 · 20 kg (rep +) · Dumbbell Bench Press 3 × 11 · 22 kg (rep +) · Seated Cable Row 3 × 10 · 20 kg (charge +) · Dumbbell Curl 3 × 11 · 11 kg (rep +) · Triceps Pushdown 3 × 11 · 12,5 kg (rep +)
 - **Nutrition** : 3 150 kcal · 135 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 11 · Bloc 3 · volume
-- **Lun · Lower body · 60 min** : Back Squat 4 × 7 · 85 kg (rep +) · Romanian Deadlift 3 × 9 · 80 kg (rep +) · Sandbag Walking Lunge 3 × 12 · 15 kg (rep +) · Plank 3 × 70 s (rep +)
-- **Mer · Upper body · 70 min** : Bench Press 4 × 7 · 62,5 kg (rep +) · Barbell Row 3 × 9 · 55 kg (rep +) · Overhead Press 3 × 8 · 47,5 kg (maintien) · Pull-up 3 × 13 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 13 · 11 kg (rep +)
-- **Ven · Lower body B · 60 min** : Deadlift 4 × 6 · 110 kg (rep +) · Leg Press 3 × 9 · 160 kg (rep +) · Bulgarian Split Squat 3 × 10 · 12 kg (rep +) · Hanging Knee Raise 3 × 16 · poids du corps (rep +)
-- **Sam · Upper body B · 75 min** : Overhead Press 4 × 6 · 50 kg (charge +) · Lat Pulldown 3 × 10 · 20 kg (rep +) · Dumbbell Bench Press 3 × 12 · 22 kg (rep +) · Seated Cable Row 3 × 11 · 20 kg (rep +) · Dumbbell Curl 3 × 12 · 11 kg (rep +) · Triceps Pushdown 3 × 12 · 12,5 kg (rep +)
+- **Lun · Lower body · 60 min** : Back Squat 4 × 7 · 85 kg (rep +) · Romanian Deadlift 3 × 9 · 80 kg (rep +) · Sandbag Walking Lunge 3 × 12 · 15 kg (rep +) · Plank 3 × 60 s (maintien)
+- **Mer · Upper body · 75 min** : Bench Press 4 × 7 · 62,5 kg (rep +) · Barbell Row 3 × 9 · 55 kg (rep +) · Overhead Press 3 × 8 · 47,5 kg (maintien) · Pull-up 3 × 7 · poids du corps (rep +) · Dumbbell Lateral Raise 3 × 13 · 11 kg (rep +)
+- **Ven · Lower body B · 65 min** : Deadlift 4 × 6 · 110 kg (rep +) · Leg Press 3 × 9 · 160 kg (rep +) · Bulgarian Split Squat 3 × 10 · 12 kg (rep +) · Hanging Knee Raise 3 × 15 · poids du corps (maintien)
+- **Sam · Upper body B · 80 min** : Overhead Press 4 × 6 · 50 kg (charge +) · Lat Pulldown 3 × 10 · 20 kg (rep +) · Dumbbell Bench Press 3 × 12 · 22 kg (rep +) · Seated Cable Row 3 × 11 · 20 kg (rep +) · Dumbbell Curl 3 × 12 · 11 kg (rep +) · Triceps Pushdown 3 × 12 · 12,5 kg (rep +)
 - **Nutrition** : 3 150 kcal · 135 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."
 
 ### Semaine 12 · Bloc 3 · volume · Décharge
-- **Lun · Lower body · 45 min** : Back Squat 2 × 6 · 70 kg (décharge) · Romanian Deadlift 2 × 8 · 65 kg (décharge) · Sandbag Walking Lunge 2 × 10 · 15 kg (décharge) · Plank 2 × 70 s (décharge)
-- **Mer · Upper body · 45 min** : Bench Press 2 × 6 · 50 kg (décharge) · Barbell Row 2 × 8 · 45 kg (décharge) · Overhead Press 2 × 8 · 40 kg (décharge) · Pull-up 2 × 8 · poids du corps (décharge)
-- **Ven · Lower body B · 45 min** : Deadlift 2 × 5 · 90 kg (décharge) · Leg Press 2 × 8 · 130 kg (décharge) · Bulgarian Split Squat 2 × 8 · 10 kg (décharge) · Hanging Knee Raise 2 × 10 · poids du corps (décharge)
-- **Sam · Upper body B · 45 min** : Overhead Press 2 × 6 · 40 kg (décharge) · Lat Pulldown 2 × 8 · 20 kg (décharge) · Dumbbell Bench Press 2 × 8 · 18 kg (décharge) · Seated Cable Row 2 × 10 · 20 kg (décharge)
-- **Nutrition** : 3 100 kcal · 135 g de protéines. "Eating 250 kcal more a day adds about 0.2 kg a week, a pace that limits fat gain."
+- **Lun · Lower body · 50 min** : Back Squat 2 × 6 · 70 kg (décharge) · Romanian Deadlift 2 × 8 · 65 kg (décharge) · Sandbag Walking Lunge 2 × 10 · 15 kg (décharge) · Plank 2 × 60 s (décharge)
+- **Mer · Upper body · 50 min** : Bench Press 2 × 6 · 50 kg (décharge) · Barbell Row 2 × 8 · 45 kg (décharge) · Overhead Press 2 × 8 · 40 kg (décharge) · Pull-up 2 × 4 · poids du corps (décharge)
+- **Ven · Lower body B · 50 min** : Deadlift 2 × 5 · 90 kg (décharge) · Leg Press 2 × 8 · 130 kg (décharge) · Bulgarian Split Squat 2 × 8 · 10 kg (décharge) · Hanging Knee Raise 2 × 9 · poids du corps (décharge)
+- **Sam · Upper body B · 50 min** : Overhead Press 2 × 6 · 40 kg (décharge) · Lat Pulldown 2 × 8 · 20 kg (décharge) · Dumbbell Bench Press 2 × 8 · 18 kg (décharge) · Seated Cable Row 2 × 10 · 20 kg (décharge)
+- **Nutrition** : 3 150 kcal · 135 g de protéines. "Eating 300 kcal more a day adds about 0.3 kg a week, a pace that limits fat gain."

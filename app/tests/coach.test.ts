@@ -32,6 +32,7 @@ import { putDraft, dropDraft, draftOf, draftSets, removeLog, reopenStrength, reo
 import type { AppState, Away, PlannedSession } from '../src/engine/types'
 import { awayGonePatch, awayOn, currentAway, endAway, thisWeek, validAway, withAway } from '../src/engine/away'
 import { addOptions, addedDose, changeLine, editOf, editPatch, editSets, editWarning, nominalSets, patched, type EditChange, type EditScope } from '../src/engine/edits'
+import { asksLead, leadPatch } from '../src/engine/target'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -579,13 +580,14 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
   ok('time: lower body 55 to 75 min (was 40)', dur(hy, 'lower') >= 55 && dur(hy, 'lower') <= 75, dur(hy, 'lower'))
   ok('time: upper body 55 to 75 min (was 45)', dur(hy, 'upper') >= 55 && dur(hy, 'upper') <= 75, dur(hy, 'upper'))
   const begFull = { ...hy, mode: 'strength' as const, days: [0, 2, 4], experience: 'beginner' as const }
-  ok('time: beginner full body 50 to 60 min', dur(begFull, 'full_a') >= 50 && dur(begFull, 'full_a') <= 60, dur(begFull, 'full_a'))
+  // Dec 17, 2026: the session time counts the warm-up sets the session shows (warmupOf): this beginner's 85 kg squat ramps fully
+  ok('time: beginner full body 50 to 65 min', dur(begFull, 'full_a') >= 50 && dur(begFull, 'full_a') <= 65, dur(begFull, 'full_a'))
   const all = [hy, begFull, { ...hy, mode: 'strength' as const, days: [0, 1, 2, 3, 4, 5] }, { ...hy, priority: 'run' as const }, { ...hy, priority: 'balanced' as const }].flatMap((p) => [1, 4, 6].flatMap((w) => wk(p, w)))
   ok('time: every lifting session 40 to 80 min, on 5s', all.filter((x) => x.kind === 'strength').every((x) => x.durationMin % 5 === 0 && x.durationMin >= 40 && x.durationMin <= 80), all.filter((x) => x.kind === 'strength').map((x) => [x.id, x.durationMin]))
   ok('time: runs keep their planned time, nothing hidden added', all.filter((x) => x.kind === 'run').every((x) => x.durationMin === x.run!.totalMin))
   ok('time: an easy run stays about 30 min (strength first)', dur(hy, 'easy') >= 25 && dur(hy, 'easy') <= 35, dur(hy, 'easy'))
-  // Half the sets and no accessories; warm-up, warm-up sets and cool-down stay, so the session is 20 to 55% shorter
-  ok('time: a deload week is 20 to 55% shorter', ['lower', 'upper', 'full_b'].every((id) => { const a = dur(hy, id, 3), d = dur(hy, id, 4); return d <= a * 0.8 && d >= a * 0.45 }), ['lower', 'upper', 'full_b'].map((id) => [dur(hy, id, 3), dur(hy, id, 4)]))
+  // Half the sets and no accessories; warm-up, warm-up sets and cool-down stay, so the session is 15 to 55% shorter
+  ok('time: a deload week is 15 to 55% shorter', ['lower', 'upper', 'full_b'].every((id) => { const a = dur(hy, id, 3), d = dur(hy, id, 4); return d <= a * 0.85 && d >= a * 0.45 }), ['lower', 'upper', 'full_b'].map((id) => [dur(hy, id, 3), dur(hy, id, 4)]))
   const travel = weekPlan(hy, 1, { assign: {}, note: '', seen: true, setup: 'dumbbells' }, []).filter((x) => x.kind === 'strength')
   ok('time: a travel week stays 40 to 80 min', travel.every((x) => x.durationMin >= 40 && x.durationMin <= 80), travel.map((x) => x.durationMin))
   const lo = wk(hy).find((x) => x.id === 'lower')!
@@ -1117,7 +1119,11 @@ import { addedStart, addedMax as addedMaxOf, bodyKg } from '../src/engine/progre
   ok('body-weight sets at the top of the range after an added answer: the belt comes in (+2.5 kg, bottom of the range)', belt.weight === 2.5 && belt.reps === 5 && belt.tag === 'up', belt)
   ok('body-weight sets short of the range after an added answer: the reps rules (chase reps)', suggest(a20, [log(0, [8, 7, 6, 6])], PU, 1).weight === null && suggest(a20, [log(0, [8, 7, 6, 6])], PU, 1).reps === 7)
   ok('body-weight sets at the top but RPE 9.5: no belt yet', suggest(a20, [log(0, [8, 8, 8, 8], 9.5)], PU, 1).weight === null)
-  ok('reps answer only (no added max), sets at the top: the reps rules still apply', suggest(at(g, 8), [log(0, [8, 8, 8, 8])], PU, 1).weight === null && suggest(at(g, 8), [log(0, [8, 8, 8, 8])], PU, 1).reps === 9)
+  // Founder, Dec 17, 2026 (MUS-9): the belt comes for every member at the top of the range; a body-weight setup holds there
+  const beltAll = suggest(at(g, 8), [log(0, [8, 8, 8, 8])], PU, 1)
+  ok('reps answer only (no added max), sets at the top: the belt comes in too (+2.5 kg, bottom of the range)', beltAll.weight === 2.5 && beltAll.reps === 5 && beltAll.tag === 'up', beltAll)
+  const homeBw = suggest({ ...at(g, 8), setup: 'bodyweight' }, [log(0, [8, 8, 8, 8])], PU, 1)
+  ok('body-weight setup, sets at the top: no belt, the reps hold at the top of the range', homeBw.weight === null && homeBw.reps === 8 && homeBw.tag === 'hold', homeBw)
 
   // The reps fallback still works
   const r8 = at(g, 8)
@@ -1694,7 +1700,8 @@ import { fmtValue as mFmt, fmtDelta as mDelta } from '../src/engine/metrics'
   const sg = suggest(imp, [], x, F)
   const lbOf = (w: number | null) => (w == null ? NaN : loadIn(w, 'lb'))
   ok('imperial start: 225 lb x 5 on the squat starts on real plates (5 lb), the why line in lb', sg.tag === 'start' && lbOf(sg.weight) % 5 === 0 && sg.why.includes('225 lb × 5') && sg.why.includes(`${lbOf(sg.weight)} lb`) && !/kg/.test(sg.why), sg)
-  ok('imperial warm-up: ramp sets on real plates (5 lb), the empty 45 lb bar at least', !!sg.warmup?.length && sg.warmup.every((u) => lbOf(u.w) % 5 === 0 && lbOf(u.w) >= 45), sg.warmup)
+  const ramp = warmupOf([x], 0, sg.weight, sg.reps, gridOf(exById(x.exId), 'lb'))
+  ok('imperial warm-up: ramp sets on real plates (5 lb), the empty 45 lb bar at least', ramp.length > 1 && ramp.every((u) => lbOf(u.w) % 5 === 0 && lbOf(u.w) >= 45), ramp)
   // She logs exactly what the coach set, hits the top of the range at RPE 8: +10 lb each time, exact, 6 sessions in a row
   let logs: Log[] = [], w = sg.weight!, lastLogged = w, drift = false, seen: number[] = []
   const wks = Array.from({ length: 12 }, (_, i) => F + i).filter((k) => !deloadWeek(imp, k)).slice(0, 6) // deload-week sets never drive progression
@@ -2100,6 +2107,114 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   const lg = runPlan(q0, 'long', wk, [last30])
   ok('spike: a long run stays within 10% of the longest run of the last 30 days (30 min: 33 min)', lg.totalMin === 33 && !!lg.notes?.some((n) => n.text.includes('longest run of the last 30 days')), [lg.totalMin, lg.notes])
   ok('spike: with no recent run, the plan keeps its minutes', runPlan(q0, 'long', wk, []).totalMin === baseMins(q0, 'long', wk))
+}
+
+// Coaching gaps, strength, load and safety (17 Dec 2026)
+{
+  const PUx = { slot: 'x', exId: 'push-up', sets: 3, repMin: 10, repMax: 20, rest: 60, main: false }
+  const bwLog = (w: number, exId: string, reps: number[], rpe = 8, wt: number | null = null): StrengthLog => ({ type: 'strength', key: `${w}:upper`, week: w, sessionId: 'upper', date: dIso(w, 1), durationSec: 1800, exercises: [{ exId, rpe, sets: reps.map((r) => ({ w: wt as number, r, done: true })) }] })
+  const L = [bwLog(W - 1, 'push-up', [12, 12, 12])]
+  const norm = suggest(base, L, PUx, W)
+  ok('SEC-1 body weight, no pain: +1 rep (13)', norm.reps === 13 && norm.tag === 'reps', norm)
+  const pn = suggest(base, L, { ...PUx, pain: 'shoulder' }, W)
+  ok('SEC-1 body weight with a painful zone: 20% fewer reps (12 to 10), tag protect, pain line', pn.reps === 10 && pn.tag === 'protect' && pn.why.includes('3 out of 10'), pn)
+  const hd = suggest(base, L, { ...PUx, hold: true }, W)
+  ok('CHG-4 body weight on a tired or sore day: same reps, tag hold', hd.reps === 12 && hd.tag === 'hold', hd)
+  const hard = suggest(base, [bwLog(W - 1, 'push-up', [12, 12, 12], 9.5)], PUx, W)
+  ok('MUS-9 body weight at RPE 9.5: same reps', hard.reps === 12 && hard.tag === 'hold', hard)
+  const top = suggest(base, [bwLog(W - 1, 'push-up', [20, 20, 20])], PUx, W)
+  ok('MUS-9 body weight at the top of the range: hold at 20', top.reps === 20 && top.tag === 'hold', top)
+  const near = suggest(base, [bwLog(W - 1, 'push-up', [19, 20, 20])], PUx, W)
+  ok('MUS-9 body weight one rep under the top: 20, never above', near.reps === 20 && near.tag === 'reps', near)
+  // SEC-3: comeback and pain on the same loaded move: the lighter of the two
+  const ret = { factor: 0.9, since: dIso(W, 0), week: W, weeks: 2, gap: 3 }
+  const preWk = [W - 2, W - 3, W - 5].find((k) => !deloadWeek(base, k))!
+  const preL = [sq(preWk, 0, 100, [8, 8, 8, 8])]
+  const sqPe = pe(base, W, preL)
+  const back = suggest(base, preL, { ...sqPe, ret }, W)
+  const both = suggest(base, preL, { ...sqPe, ret, pain: 'knee' }, W)
+  ok('SEC-3 comeback alone: 90% of the 100 kg pre-break load', back.weight === 90 && back.tag === 'return', back)
+  ok('SEC-3 comeback with knee pain: the lighter of the two (80 kg, 20% under 100), tag protect', both.weight === 80 && both.tag === 'protect', both)
+  // MUS-10: weighted pull-ups, 2 missed sessions in a row at the same belt load: one plate off
+  const g2: Profile = { ...base, mode: 'strength', body: { weightKg: 80 } as Profile['body'] }
+  const PUw = { slot: 'x', exId: 'pull-up', sets: 4, repMin: 5, repMax: 8, rest: 150, main: false }
+  const m1 = [bwLog(W - 1, 'pull-up', [5, 4, 3, 3], 9, 10)]
+  const one = suggest(g2, m1, PUw, W)
+  ok('MUS-10 belt +10 kg, one missed session: same load, tag hold', one.weight === 10 && one.tag === 'hold', one)
+  const two = suggest(g2, [bwLog(W - 2, 'pull-up', [5, 4, 3, 3], 9, 10), ...m1], PUw, W)
+  ok('MUS-10 belt +10 kg, two missed sessions in a row: one plate off (+7.5 kg), tag down', two.weight === 7.5 && two.tag === 'down', two)
+  // SEC-4: run-walk with a painful knee: 30% fewer repeats, same stage, the 3/10 line
+  const rw: Profile = { ...base, runBase: false, fiveK: null }
+  const wkN = [W, W + 1, W + 2].find((k) => !deloadWeek(rw, k))!
+  const rwNo = runPlan(rw, 'easy', wkN, [])
+  const kneeLog: Log[] = [{ ...run(wkN, 0, 'easy', 20, 2, 5), key: 'kp', stage: 0, pain: ['knee'] } as RunLog]
+  const rwPain = runPlan(rw, 'easy', wkN, kneeLog)
+  ok('SEC-4 run-walk with knee pain: 30% fewer repeats (8 to 6), same stage, 3/10 note', rwNo.walk === 0 && rwPain.walk === 0 && rwNo.summary.startsWith('8 ×') && rwPain.summary.startsWith('6 ×') && !!rwPain.notes?.some((n) => n.k === 'pain' && n.text.includes('3 out of 10')), [rwNo.summary, rwPain.summary, rwPain.notes])
+}
+
+// Coaching gaps, running, race and week (17 Dec 2026)
+{
+  const nw: Profile = { ...base, block4: 0 } // a new member: 4-week blocks from week 0
+  // COU-1, COU-5: the run count the offer reads, and no added run for a beginner
+  ok('COU-1: balanced 4 days has 2 coach-built runs, so the added run is the 3rd', PL.baseRunCount(nw) === 2 && PL.baseRunCount({ ...nw, extraRuns: { n: 1, from: 0 } }) === 2)
+  ok('COU-5: a beginner keeps no added run in her week', !sessionsFor({ ...nw, experience: 'beginner', extraRuns: { n: 2, from: 0 } }).some((id) => id === 'easy_b' || id === 'easy_c') && sessionsFor({ ...nw, extraRuns: { n: 1, from: 0 } }).includes('easy_b'))
+  // COU-3: load growth stays invisible
+  const grownWhy = runPlan(nw, 'long', 9, [], { grow: 1.5 }).paceWhy
+  ok('COU-3: a run grown by the load reads no growth line', !grownWhy.includes('A little longer') && !grownWhy.includes('ready for it'), grownWhy)
+  // COU-7: "Not running now"
+  const zero: Profile = { ...nw, days: [0, 1, 2, 3, 4], runWeek: 0 }
+  const zNote = weekPlan(zero, 0, undefined, []).flatMap((x) => x.notes ?? []).find((n) => n.k === 'cap')
+  ok('COU-7: from zero, the cap note says short runs first, never "about 0 min"', !!zNote && zNote.text.includes('you start with short runs') && !zNote.text.includes('0 min a week'), zNote?.text)
+  // COU-8: 80/20 reads the real minutes of the week
+  const few = runPlan(nw, 'intervals', 5, [], { easyMin: 30 }), lots = runPlan(nw, 'intervals', 5, [], { easyMin: 240 })
+  const repsOf = (r: { summary: string }) => Number(r.summary.split(' ')[0])
+  ok('COU-8: more real easy minutes leave room for more quality reps', repsOf(lots) > repsOf(few), [few.summary, lots.summary])
+  const ex1: Profile = { ...nw, days: [0, 1, 3, 5], extraRuns: { n: 1, from: 0 } }
+  const wk1 = weekPlan(ex1, 5, undefined, []).filter((x) => x.kind === 'run' && x.run && x.day != null)
+  const q1 = wk1.find((x) => x.id === 'intervals' && x.run!.type === 'intervals')
+  const share = q1 ? PL.hardMin(q1.run!) / wk1.reduce((a, x) => a + x.run!.totalMin, 0) : 0
+  ok('COU-8: with an added run, hard time stays at 20% of the real week (rounding aside)', !!q1 && share <= 0.21 && repsOf(q1.run!) >= repsOf(runPlan({ ...ex1, extraRuns: undefined }, 'intervals', 5, [])), [share, q1?.run?.summary])
+  // COU-9: a tired check-in on a run of 1 hour or more
+  const lg = weekPlan({ ...nw, days: [0, 1, 2, 3, 4] }, 1, undefined, []).find((x) => x.id === 'long')!
+  const long75 = { ...lg, durationMin: 75, run: { ...lg.run!, totalMin: 75, summary: '1h15 long run' } }
+  const tiredLong = adaptSession(nw, long75, 'tired')
+  ok('COU-9: Tired on a 1h15 long run reads "56 min long run", never "56h15"', tiredLong.run!.summary === '56 min long run', tiredLong.run!.summary)
+  // COU-12: the session line names the quality run
+  const ivs = weekPlan(nw, 1, undefined, []).find((x) => x.id === 'intervals')!
+  ok('COU-12: the session line names the quality run, no "Speed ... 5K race pace"', !sessionFocus(ivs).startsWith('Speed') && sessionFocus(ivs).includes(ivs.run!.summary), sessionFocus(ivs))
+  // CMP-2: a race cap never cuts the normal plan
+  const b5: Profile = { ...nw, days: [0, 1, 2, 3, 4] }
+  const r5k: Profile = { ...b5, race: { kind: '5k', date: dIso(16, 5) } }
+  const longs = Array.from({ length: 15 }, (_, w) => [baseMins(b5, 'long', w), baseMins(r5k, 'long', w)])
+  ok('CMP-2: a 5K keeps the long run of the plan (70 min in block 4), the cap only bounds the bonus', longs.every(([a, b]) => b >= a) && longs[14][1] === 70, longs)
+  const rHalf: Profile = { ...b5, race: { kind: 'half', date: dIso(16, 5) } }
+  ok('CMP-2: a half still grows the long run, up to its 105-min cap', baseMins(rHalf, 'long', 13) > baseMins(b5, 'long', 13) && baseMins(rHalf, 'long', 13) <= 105, [baseMins(b5, 'long', 13), baseMins(rHalf, 'long', 13)])
+  // CMP-6: "How much does this race matter?" in Profile and Progress
+  const sf: Profile = { ...nw, priority: 'strength' }
+  ok('CMP-6: asked to strength first with a dated race the plan trains for, only', asksLead(sf, 'half', dIso(12, 5)) && !asksLead(nw, 'half', dIso(12, 5)) && !asksLead(sf, 'powerlifting', dIso(12, 5)) && !asksLead(sf, 'half', '') && !asksLead({ ...sf, mode: 'strength' }, 'half', dIso(12, 5)))
+  ok('CMP-6: "It\'s my main goal" makes the plan balanced, "I want to finish it" keeps strength first', leadPatch('goal').priority === 'balanced' && !('priority' in leadPatch('finish')))
+  // CMP-9: run + stations counts as hard time
+  const hx: Profile = { ...nw, race: { kind: 'hyrox', date: iso(dateOf(start, 12, 5)) } }
+  const sx = weekPlan(hx, 5, undefined, []).find((x) => x.id === 'intervals')!.run!
+  ok('CMP-9: run + stations counts its runs and stations as hard time', !!sx.stations && PL.hardMin(sx) > 0 && PL.hardMin(sx) >= sx.totalMin - 20 - 5 * 1.5, [sx.totalMin, PL.hardMin(sx)])
+  // SEM-4: the short first week starts with a lifting session
+  const thu: Profile = { ...nw, firstDay: 3 }
+  const fw = weekPlan(thu, 0, undefined, [])
+  ok('SEM-4: sign-up Thursday, balanced 4 days: full A Thursday, easy run Saturday', fw.find((x) => x.id === 'full_a')!.day === 3 && fw.find((x) => x.id === 'easy')!.day === 5, fw.map((x) => [x.id, x.day]))
+  // SEM-5: both full bodies outrank intervals and easy runs
+  const rc = reconcile(nw, 1, 3, undefined, [], [])!
+  ok('SEM-5: nothing done Monday and Tuesday, Thursday: full A and full B stay, the runs drop', rc.assign!.full_a != null && rc.assign!.full_b != null && rc.assign!.intervals == null && rc.assign!.easy == null, rc.assign)
+  ok('SEM-5: strength first on 6 days with 4 days left keeps legs and upper body twice', PL.keepFor(['lower', 'upper', 'lower_b', 'upper_b', 'easy', 'intervals'], 4).join() === 'lower,upper,lower_b,upper_b')
+  ok('SEM-5: running first on 5 days with 3 days left keeps both full bodies and the quality run', PL.keepFor(['full_a', 'easy', 'intervals', 'long', 'full_b'], 3).join() === 'full_a,full_b,intervals')
+  ok('SEM-5: a full body done counts: 1 day left keeps the other one', PL.keepFor(['full_b', 'easy', 'intervals'], 1, undefined, ['full_a']).join() === 'full_b')
+  // SEM-6: the real reason a session has no day
+  const dropped = weekPlan(nw, 1, rc, []).find((x) => x.id === 'easy')!
+  ok('SEM-6: a session dropped for lack of days says so', dropped.day == null && dropped.why === 'No free day left this week.', dropped.why)
+  // ECH gap 2: the session time counts the warm-up sets the session shows
+  const lo = weekPlan(baseLU, 1, undefined, []).find((x) => x.id === 'lower')!
+  const shown = lo.exercises.reduce((a, e, i) => a + (exById(e.exId).loadType === 'time' ? 0 : warmupOf(lo.exercises, i, exById(e.exId).loadType === 'weight' ? suggest(baseLU, [], e, 1).weight : null, suggest(baseLU, [], e, 1).reps, gridOf(exById(e.exId), 'kg')).length), 0)
+  const st2 = PL.strengthTime(lo.exercises, false, { p: baseLU, logs: [], w: 1 })
+  ok('ECH-08: warm-up time = the ramp sets the session screen shows, 75 s each, plus 10 min general', st2.ramp === shown * 75 && st2.warmup === 600 && shown >= 4, [st2.ramp, shown])
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

@@ -16,10 +16,10 @@ import { EXERCISES, SETUP_EQUIPMENT, SETUP_LABEL, available, type EquipmentSetup
 import { APP_STORE, SOURCE_LABEL, inferExperience, sourceAsk, loadProjection, sourceSave, weeklyTime, weeksAway, type LoadProjection, type SourcePick } from '../engine/onboarding'
 import { anchorOf, TARGET_DEFAULT_WEEKS, makeTarget, targetKinds } from '../engine/target'
 import type { AppState, BodyStats, CoachHistory, PlannedSession, Priority, Profile, RaceKind, TargetKind, TargetWeeks } from '../engine/types'
-import { LB_PER_KG, cmToIn, defaultUnits, inToCm, kgToLb, lbToKg, presetUnits, systemOf, withUnit, type AllUnits, type UnitDim } from '../engine/units'
+import { cmToIn, defaultUnits, inToCm, kgToLb, lbToKg, presetUnits, systemOf, withUnit, type AllUnits, type UnitDim } from '../engine/units'
 import { UnitChip } from '../ui/UnitChip'
 import { applyFuel, checkInPatch, healthStart, makeWeightPatch, startNutrition, type CheckInResult, type HealthPick } from '../engine/fuel'
-import { ADULT_AGE, MODE_BAND, goalAllowed, goalPace, meetLineOf, meetPreview, meetRace } from '../engine/nutrition'
+import { ADULT_AGE, MODE_BAND, NEW_MEMBER_FEEDBACK, goalAllowed, goalEstimate, goalEstimateLine, meetLineOf, meetPreview, meetRace } from '../engine/nutrition'
 import { HealthChoices, NutritionNote } from '../ui/HealthForm'
 import { CheckInForm } from '../ui/CheckInForm'
 import { DEFAULT_REMINDERS, askReminderPermission, native } from '../native'
@@ -386,10 +386,9 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
       const refused = !!(sex && age && height && weight) && goalAllowed({ sex, age, heightCm: height, weightKg: weight }, g) === 'too-low'
       const save = () => { if (refused) { haptic.warn(); nudge(document.querySelector('.obx-dial .ctl')); return } cta(() => { setGoalKg(g); next() })() }
       const amount = lb ? `${Math.abs(kgToLb(g) - wLb)} lb` : `${Math.abs(diffKg)} kg`
-      // The pace the plan starts at: "About 18 weeks at 1 lb a week"
-      const pace = goalPace(draft, w, gain ? 'gain' : 'lose')
-      const paceTxt = lb ? `${Math.round(pace * LB_PER_KG * 10) / 10} lb` : `${Math.round(pace * 10) / 10} kg`
-      const wks = Math.max(1, Math.ceil(Math.abs(diffKg) / pace))
+      // The pace a new member really gets (Dec 17, 2026): a cut stays at 250 kcal until her weigh-ins cover 3 weeks, then
+      // the full pace; a gain at her level's pace. "About 22 weeks: 0.2 kg a week for 3 weeks, then 0.4 kg."
+      const est = goalEstimate(draft, w, g, iso(today), NEW_MEMBER_FEEDBACK)
       // R15: a dated powerlifting or streetlifting meet offers one switch, "Make weight for my meet". On: the help line says
       // whether a safe pace reaches the class weight by then (a week before the meet), or names a heavier class or a later meet
       const meetR = meetRace(draft, iso(today))
@@ -403,7 +402,7 @@ export default function Onboarding({ onDone }: { onDone: (startNow: boolean, p: 
             step={lb ? 1 : 0.5} anchor={lb ? kgToLb(g) : g} unit={lb ? 'lb' : 'kg'} label="Goal weight" decimals={!lb}
             unitPick={unitChip('weight')}
             onEnter={save}
-            help={mp ? meetLineOf(draft, mp) : `${amount} to ${gain ? 'gain' : 'lose'}. About ${wks} week${wks === 1 ? '' : 's'} at ${paceTxt} a week.`} />
+            help={mp ? meetLineOf(draft, mp) : `${amount} to ${gain ? 'gain' : 'lose'}. ${est ? goalEstimateLine(draft, est, NEW_MEMBER_FEEDBACK) : ''}`.trim()} />
           {meetR && (
             <button className={`obx-meet in ${meetOn ? 'on' : ''}`} style={I(2)} role="switch" aria-checked={meetOn} onClick={() => { haptic.pick(); setMakeWeight(!makeWeight) }}>
               <span className="ico"><Icon n="trophy" s={18} /></span>

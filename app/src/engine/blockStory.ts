@@ -74,7 +74,7 @@ export function blockStory(p0: Profile, w: number, logs: Log[] = []): BlockStory
   // ---------- What the block is for
   const liftGoal = beg ? 'Learn your main lifts and add weight week after week.'
     : heavy ? 'Get stronger on your main lifts.' : 'Build muscle on your main lifts.'
-  const liftHow = beg ? `New lifters get stronger fastest from clean reps and small, steady jumps. The weight goes up once every set reaches ${cur.hi} reps.`
+  const liftHow = beg ? `New lifters get stronger fastest from clean reps and small, steady jumps. The weight goes up once every set reaches ${cur.hi} reps with 2 left in the tank.`
     : heavy ? `Heavier loads, ${cur.lo} to ${cur.hi} reps, 3 min rest. Your body learns to put the muscle you built to work, so you move more weight.`
     : `${cur.sets} sets of ${cur.lo} to ${cur.hi} reps add up to more total work. More muscle now gives you more strength to show in the next strength block.`
   const runHow = walk != null ? `Your runs are run-walk until you run 30 min non-stop. Each stage adds running time.`
@@ -130,7 +130,7 @@ export function blockStory(p0: Profile, w: number, logs: Log[] = []): BlockStory
     const i = b++
     if (ramp) return { ...base, tag: 'Ramp', line: `Ramping in, step ${ramp.k + 1} of ${ramp.weeks}: the load builds up gently after your goal change.`, easy: false }
     const liftLines = heavy
-      ? [`Find your working weight for ${n.lo} to ${n.hi} reps.`, `Add weight once every set reaches ${n.hi} reps.`, 'Your heaviest sets of the block.']
+      ? [`Find your working weight for ${n.lo} to ${n.hi} reps.`, `Add weight once every set reaches ${n.hi} reps with 2 left in the tank.`, 'Your heaviest sets of the block.']
       : [`Start in the ${n.lo} to ${n.hi} rep range with clean form.`, 'Add reps first, then weight.', 'Your most total work of the block.']
     const runLines = walk != null ? ['Run-walk: settle into the stage.', 'Run-walk: a bit more running each time.', 'Run-walk: the longest running stretches yet.']
       : ['Easy runs set the base.', 'Runs get longer.', 'Your longest runs of the block.']

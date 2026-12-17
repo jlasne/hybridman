@@ -58,7 +58,7 @@ Toutes les valeurs de la décharge sont réunies dans `DELOAD` (`src/engine/plan
 - **Le coach fait** : même nombre de courses, même allure facile (zone 2).
   - Footing et sortie longue : minutes d'une semaine normale × 0,65 (−35 %). × 0,75 (−25 %) si la semaine normale court moins de 150 min. Arrondi en dessous à 5 min, pour que la baisse ne soit jamais plus petite qu'annoncée.
   - Planchers : 20 min pour un footing, 30 min pour une sortie longue. Jamais plus long que la course de la semaine normale.
-  - Fractionné : "Short reps", des 400 m à l'allure 5 km, 2 min de récupération. Nombre : la moitié de la distance de fractionné de référence ÷ 400 m, entre 4 et 8. Débutante : 4.
+  - Fractionné : "Short reps", des 400 m à l'allure 5 km, 2 min de récupération. Nombre : la moitié de la distance de fractionné de référence ÷ 400 m, entre 4 et 8. Débutante : 4. La référence est une table fixe (4 × 1000 m, +1 répétition par bloc, 2 au plus), pas la séance de qualité de la semaine : la décharge reste courte quelle que soit la rotation.
   - Course-marche : même palier, 25 % de répétitions en moins, 2 au minimum.
   - Plafond de minutes de course de la semaine et plafond de charge : coupés (domaine COU).
 - **Exemple** : plan équilibré 4 jours, 5 km en 25 min. Semaine 3 : footing 35 min. Semaine 4 : footing 25 min, 5 × 400 m. Bloc 2 : footing 40 → 30 min, 6 × 400 m.
@@ -111,14 +111,14 @@ Toutes les valeurs de la décharge sont réunies dans `DELOAD` (`src/engine/plan
 - **Quand** : la membre lance une nouvelle séance. Pas sur une séance reprise ou rouverte.
 - **Le coach fait** : une fenêtre "How do you feel today?" avec 3 réponses, 1 tap.
   - **Ready** : la séance reste comme prévue.
-  - **Tired**, musculation : 1 série de moins par mouvement (2 au minimum), pas de hausse de charge, durée annoncée × 0,8.
-  - **Sore or in pain**, musculation : séries et charges gardées, pas de hausse de charge. Consigne : changer un mouvement qui fait mal avec ⇄, sauter un mouvement en cas de douleur vive ou articulaire.
+  - **Tired**, musculation : 1 série de moins par mouvement (2 au minimum), pas de hausse de charge, mêmes répétitions au poids du corps, durée annoncée × 0,8.
+  - **Sore or in pain**, musculation : séries et charges gardées, pas de hausse de charge, mêmes répétitions au poids du corps. Consigne : changer un mouvement qui fait mal avec ⇄, sauter un mouvement en cas de douleur vive ou articulaire.
   - **Tired** ou **Sore**, fractionné ou course + ateliers : remplacés par le footing de la semaine, en zone 2.
   - **Tired** ou **Sore**, footing ou sortie longue : × 0,75 (−25 %), même zone 2.
   - Course-marche : inchangée, "easy by design".
   - La réponse est gardée avec la séance. "Tired" et "Sore" comptent comme signal de fatigue (CHG-06).
 - **Source** : Non précisée dans le code.
-- **Écran** : Today et Plan, au lancement d'une séance. La note s'affiche dans la séance de course.
+- **Écran** : Today et Plan, au lancement d'une séance. La note s'affiche dans la séance de course. En musculation, la 1re série de chaque mouvement dit "Lighter day: no load increase today.", et la pastille Hold ouvre la raison au tap (17 déc. 2026).
 - **Code** : `src/engine/adapt.ts` (`READINESS`, `adapt`), `src/App.tsx` (fenêtre de check-in), `src/engine/progress.ts` (tag `hold`).
 
 ### CHG-10 · Budget de récupération
@@ -221,12 +221,12 @@ Toutes les valeurs de la décharge sont réunies dans `DELOAD` (`src/engine/plan
 | # | Écart | État |
 |---|---|---|
 | 1 | La carte Recovery de Progress dit "Half the sets, same weights" en semaine de décharge. Le code baisse les charges à 80 %. | Corrigé le 17 déc. 2026 |
-| 2 | Le glossaire ("Comeback") et "How your plan works" (Plan) disent que tout remonte "about 10% a week". C'est vrai pour les charges (+10 points). La course remonte de 15 à 20 points par semaine (40, 55, 70, 85 %). | Ouvert, à nettoyer |
-| 3 | La note du check-in pour la musculation ("Lighter day: 1 fewer set…") est calculée, mais l'écran de séance de musculation ne l'affiche pas. Seule la séance de course montre la note. | Ouvert, à décider |
-| 4 | Check-in "Tired" ou "Sore" : pas de hausse de charge sur les mouvements chargés, mais les répétitions des mouvements au poids du corps montent quand même. | Ouvert, à décider |
-| 5 | coaching-engine.md (section 2) ne décrit le check-in que pour la musculation. Le code change aussi la course : fractionné remplacé par un footing, footing et sortie longue −25 %, pour "Tired" comme pour "Sore". | Ouvert, à nettoyer |
-| 6 | La décharge de fractionné vise "la moitié de la distance de la dernière semaine normale". Le code prend une table fixe (4 × 1000 m, +1 répétition par bloc, 2 au plus), pas la séance de qualité réellement faite depuis la v1.8 beta 17. | Ouvert, à décider |
-| 7 | coaching-engine.md présente la décharge avancée "whatever the week". Avec la garde des 2 semaines, elle ne tombe en pratique qu'en semaine 3 du bloc (voir Cas particuliers). | Ouvert, à décider |
-| 8 | "How your plan works" (Plan) liste 3 signaux de fatigue et oublie le fractionné à effort maximal. Progress liste bien les 4. | Ouvert, à nettoyer |
+| 2 | Le glossaire ("Comeback") et "How your plan works" (Plan) disent que tout remonte "about 10% a week". C'est vrai pour les charges (+10 points). La course remonte de 15 à 20 points par semaine (40, 55, 70, 85 %). Textes alignés : charges +10 % par semaine, course +15 à 20 % | Corrigé le 17 déc. 2026 |
+| 3 | La note du check-in pour la musculation ("Lighter day: 1 fewer set…") est calculée, mais l'écran de séance de musculation ne l'affiche pas. Seule la séance de course montre la note. Décision : la 1re série de chaque mouvement le dit, la pastille Hold ouvre la raison (CHG-09) | Corrigé le 17 déc. 2026 |
+| 4 | Check-in "Tired" ou "Sore" : pas de hausse de charge sur les mouvements chargés, mais les répétitions des mouvements au poids du corps montent quand même. Décision : mêmes répétitions au poids du corps (CHG-09) | Corrigé le 17 déc. 2026 |
+| 5 | coaching-engine.md (section 2) ne décrit le check-in que pour la musculation. Le code change aussi la course : fractionné remplacé par un footing, footing et sortie longue −25 %, pour "Tired" comme pour "Sore". Doc alignée | Corrigé le 17 déc. 2026 |
+| 6 | La décharge de fractionné vise "la moitié de la distance de la dernière semaine normale". Le code prend une table fixe (4 × 1000 m, +1 répétition par bloc, 2 au plus), pas la séance de qualité réellement faite depuis la v1.8 beta 17. Décision : la table fixe reste, la décharge doit rester courte quelle que soit la rotation. Doc alignée (CHG-05) | Corrigé le 17 déc. 2026 |
+| 7 | coaching-engine.md présente la décharge avancée "whatever the week". Avec la garde des 2 semaines, elle ne tombe en pratique qu'en semaine 3 du bloc (voir Cas particuliers). Décision : la garde des 2 semaines reste, la doc dit où tombe la décharge avancée | Corrigé le 17 déc. 2026 |
+| 8 | "How your plan works" (Plan) liste 3 signaux de fatigue et oublie le fractionné à effort maximal. Progress liste bien les 4. Texte aligné : 4 signaux | Corrigé le 17 déc. 2026 |
 | 9 | Progress parle de "Tired or sore morning". Le check-in a lieu avant chaque séance, à toute heure. | Corrigé le 17 déc. 2026 |
 | 10 | Carte Recovery : "Your normal shows after 2 weeks of sessions". Le code sort de cet état dès 4 séances enregistrées. | Corrigé le 17 déc. 2026 |

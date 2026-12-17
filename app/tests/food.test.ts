@@ -1,9 +1,9 @@
 // Tests for the food journal and the weekly weigh-ins (src/engine/food.ts, src/engine/weight.ts, fuel.ts weigh-in patches).
 // Run: npm run test:nutrition (builds and runs tests/nutrition.test.ts, tests/fuel.test.ts, then this file)
 import { readFileSync } from 'node:fs'
-import { applyFuel, checkInPatch, deleteWeighInPatch, fuelState, fuelTarget, logPatch, startNutrition, tunePatch, weighDayOf, weighInPatch } from '../src/engine/fuel'
+import { applyFuel, checkInPatch, healthPatch, deleteWeighInPatch, fuelState, fuelTarget, logPatch, startNutrition, tunePatch, weighDayOf, weighInPatch } from '../src/engine/fuel'
 import {
-  addFoodPatch, dayTotals, entriesOn, entryFrom, favoriteFoods, foodGate, foodMode, journalPatch, loggedDays, lowIntake, parseFoods, parseOff, pausePatch,
+  addFoodPatch, careCard, dayTotals, entriesOn, entryFrom, favoriteFoods, foodGate, foodMode, journalPatch, loggedDays, lowIntake, parseFoods, parseOff, pausePatch,
   journalPaused, portionsOf, qtyLabel, recentFoods, searchFoods, usualNow, validBarcode, weekLine, withQty, type FoodTemplate,
 } from '../src/engine/food'
 import { barsHeader, lastWeight, weekBars, weightSummary } from '../src/engine/weight'
@@ -124,6 +124,12 @@ const add = (s: AppState, items: FoodTemplate[], at: string) => applyFuel(s, add
   ok('L5: a mixed day with a protein-only quick add does not make the 4th low day', lowIntake(mixed, T) === null)
   ok('L5: loggedDays drops a mixed day for calories, keeps it for protein', (() => { const d = day(T, -4); return !loggedDays(mixed.nutrition, d, d).length && loggedDays(mixed.nutrition, d, d, 'protein')[0]?.protein === 20 + (oats.proteinG ?? 0) })())
   ok('L5: a quick add with calories still counts', dayTotals([{ ...pq, kcal: 250, id: 'x', at: `${T}T12:00` }]).kcalN === 1)
+  // Dec 17, 2026: the same card on the Fuel tab (careCard), with the check-in button
+  const cc = careCard(low, T)
+  ok('careCard: low intake, its copy and the check-in button', cc?.kind === 'low-intake' && cc.title === `Your logs: about ${card!.avg} kcal a day` && /^Answer \d quick questions$/.test(cc.act ?? ''), cc)
+  ok('careCard: nothing without the low logs', careCard(three, T) === null && careCard(s0, T) === null)
+  const edS = applyFuel(low, healthPatch(low, ['eating-disorder'], T))
+  ok('careCard: never with an eating disorder (gate closed)', careCard(edS, T) === null)
 }
 // 6. Weekly weigh-ins: opt-in, one per day, the check
 {

@@ -2,7 +2,7 @@
 // Run: npm run test:nutrition (this file runs last)
 import { readFileSync } from 'node:fs'
 import { parseFoods } from '../src/engine/food'
-import { dayMark, daySeries, hitOf, monthDays, steadiness, macroGoals, mealChunks, paceWord, parseMeal, usualPortion, weeklyRate } from '../src/engine/meal'
+import { dayMark, daySeries, hitOf, monthDays, steadiness, dayGoals, zonesOf, mealChunks, paceWord, parseMeal, usualPortion, weeklyRate } from '../src/engine/meal'
 import type { NutritionTarget } from '../src/engine/nutrition'
 import type { NutritionData } from '../src/engine/types'
 
@@ -47,11 +47,15 @@ ok('an unknown part is listed, the rest still counts', (() => { const m = meal('
 // ---------- Macro goals ----------
 const tg = (kcal: number | null, proteinG: number | null, kcalHidden = false) => ({ kcal, proteinG, kcalHidden }) as NutritionTarget
 {
-  const g = macroGoals(tg(2500, 150))
-  ok('fat about 28% of calories', g.fat === Math.round((2500 * 0.28) / 9), g)
-  ok('carbs the rest', g.carbs === Math.round((2500 - 600 - g.fat! * 9) / 4), g)
-  ok('calories hidden: protein only', JSON.stringify(macroGoals(tg(2500, 150, true))) === '{"kcal":null,"protein":150,"carbs":null,"fat":null}')
-  ok('carbs never negative', macroGoals(tg(1200, 250)).carbs! >= 0)
+  // One fat and carb rule (Dec 17, 2026): zonesOf, the one on screen. The day's goals carry calories and protein only
+  ok('dayGoals: calories and protein, nothing else', JSON.stringify(dayGoals(tg(2500, 150))) === '{"kcal":2500,"protein":150}', dayGoals(tg(2500, 150)))
+  ok('dayGoals: calories hidden: protein only', JSON.stringify(dayGoals(tg(2500, 150, true))) === '{"kcal":null,"protein":150}')
+  const z = zonesOf(dayGoals(tg(3150, 160)), 88)
+  ok('zonesOf: fat 0.8 to 1.2 g per kg (70 to 106 g at 88 kg)', z.f!.z[0] === 70 && z.f!.z[1] === 106, z.f)
+  ok('zonesOf: carbs the rest after protein and mid fat, 85 to 115% (365 to 494 g)', z.c!.z[0] === 365 && z.c!.z[1] === 494, z.c)
+  ok('zonesOf: protein 90 to 115% of the target', z.p!.z[0] === 144 && z.p!.z[1] === 184, z.p)
+  ok('zonesOf: carbs never under 100 g', zonesOf(dayGoals(tg(1200, 250)), 88).c!.z[0] >= 85)
+  ok('zonesOf: calories hidden: no energy, fat or carb zone', (() => { const h = zonesOf(dayGoals(tg(2500, 150, true)), 80); return h.k === null && !h.c && !h.f && !!h.p })())
 }
 
 // ---------- The last 14 days ----------

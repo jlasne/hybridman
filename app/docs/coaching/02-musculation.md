@@ -197,10 +197,12 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - Fourchettes : tractions 5 à 10 · pompes 10 à 20 · fentes arrière 10 à 14 · relevés 8 à 15 · planche 30 à 60 s · rameur 4 à 8 min · autres 8 à 15.
   - 1re fois avec un max du guide : 70 % du max par série, 1 au minimum, le haut de la fourchette au maximum.
   - 1re fois sans max : le bas de la fourchette, 2 à 3 répétitions en réserve (planche : le bas en secondes).
-  - Ensuite : la série la plus faible + 1 répétition (planche + 5 s, rameur + 30 s).
+  - Ensuite : la série la plus faible + 1 répétition (planche + 5 s, rameur + 30 s), jusqu'au haut de la fourchette, puis la cible reste au haut avec une consigne (descente en 3 s, ou gainage strict).
+  - Même cible si l'effort était à RPE 9,5 ou plus, ou si le check-in dit Tired ou Sore.
+  - Zone douloureuse : 20 % de répétitions (ou de secondes) en moins, pastille Protect.
   - Tractions "I can't yet" : tirage poulie si la poulie existe, sinon négatives lentes (descente en 5 s), 3 par série. À 5 négatives sur chaque série, une ligne propose d'essayer 1 traction stricte.
   - Dips à 5 répétitions ou plus (ou lestés), en salle : ils prennent l'emplacement triceps.
-- **Source** : décision 1.8 (guide, tractions et dips). Pastille "Add time" sur un gainage : décision fondateur, 12 déc. 2026.
+- **Source** : décision 1.8 (guide, tractions et dips). Pastille "Add time" sur un gainage : décision fondateur, 12 déc. 2026. Plafond, effort, check-in et douleur : décision du 17 déc. 2026 (mêmes règles de sécurité que les mouvements chargés).
 - **Écran** : guide des chiffres (écrans tractions et dips), séance.
 - **Code** : `src/engine/progress.ts` (`core`, `bwMax`, `bwStart`, `NEGATIVE`), `src/engine/plan.ts` (`OWN_RANGE`), `src/engine/guide.ts` (`bwAnswer`, `easierPull`, `DIP_SLOT_MIN`).
 
@@ -210,9 +212,10 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - 1re fois : il cherche, du haut au bas de la fourchette, le plus de répétitions qui portent au moins 1 disque (2,5 kg ou 5 lb), avec le facteur 0,92.
   - Aucun disque possible : poids du corps, répétitions tirées du max estimé (environ 70 %), jamais moins que ce qu'elle a fait lestée.
   - Ensuite : +2,5 kg (5 lb) quand toutes les séries atteignent le haut de la fourchette à RPE 8,5 ou moins. Au haut à RPE 9 ou plus : même lest. Sinon même lest, +1 répétition.
-  - Séries au poids du corps après une réponse lestée : la ceinture arrive (1 disque) quand toutes les séries atteignent le haut à RPE 8,5 ou moins.
+  - Séries au poids du corps : la ceinture arrive (1 disque) quand toutes les séries atteignent le haut à RPE 8,5 ou moins, pour toute membre, sauf en installation poids du corps (la cible reste alors au haut).
+  - 2 séances de suite sous la fourchette au même lest : 1 disque de moins (2,5 kg ou 5 lb). Sous 1 disque : poids du corps. Une seule séance ratée : même lest, bas de la fourchette.
 - **Exemple** : +20 kg × 5 à 80 kg de poids du corps = max estimé de 117 kg.
-- **Source** : décision 1.8 beta 5.
+- **Source** : décision 1.8 beta 5. Ceinture pour toutes et recul d'1 disque : décision du 17 déc. 2026.
 - **Écran** : guide des chiffres ("Your best weighted pull-up?"), séance (colonne "+kg").
 - **Code** : `src/engine/progress.ts` (`addedStart`, `addedNext`, `ADDS_LOAD`, `ADDED_STEP`, `bodyKg`).
 
@@ -222,7 +225,7 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - Vue focus, bouton alternative : 3 raisons. "Taken right now" : une alternative pour aujourd'hui, ou le mouvement en fin de séance. "Not in my gym" : le choix reste pour les plans suivants. "Can't do it today" : une alternative pour aujourd'hui, ou le mouvement sauté.
   - Jusqu'à 4 alternatives, matériel disponible, jamais un mouvement déjà dans la séance ni marqué "Not in my gym". Ordre : même schéma, puis polyarticulaire pour polyarticulaire, puis même type de charge, puis l'ordre de préférence.
   - Poids de l'alternative sans historique ni chiffre : barre vers haltères 75 % (réparti par main), haltères vers barre ou machine 100 %, autre cas 85 %. Un incliné depuis un plat : 10 % de moins sur les 2 premiers cas. Répétitions : celles de sa dernière série, dans la fourchette. Jamais sous le départ léger.
-  - Vue liste, bouton swap : tous les mouvements du même schéma (grisés hors matériel). Le choix reste pour les séances suivantes.
+  - Vue liste, bouton swap : la même fenêtre que la vue focus, mêmes raisons, mêmes alternatives, même report de poids (17 déc. 2026).
   - "Edit session" : un mouvement ajouté prend 3 séries, 8 à 10 (polyarticulaire), 10 à 15 (isolation), 8 à 15 (poids du corps), 30 à 60 s (gainage).
 - **Source** : Non précisée dans le code (facteurs de report "à valider" par Diogo).
 - **Écran** : séance (vue focus et vue liste), aperçu de séance (Edit session), Profile (liste "Not in my gym").
@@ -230,7 +233,7 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
 
 ### MUS-19 · Ce que la membre voit
 - **Pastilles** : Load up, Hold, Add reps (Add time sur un gainage), Step back, First time, Start, Deload, Comeback, Protect.
-  - Séance, vue liste : toutes les pastilles. Aperçu de séance : Load up, Add reps, Step back, Deload. Fin de séance ("Next …") : Load up, Add reps, Step back.
+  - Séance, vue liste : toutes les pastilles. Un tap sur la pastille ouvre la raison du coach (17 déc. 2026). Vue focus : la 1re série d'un mouvement protégé dit "Pain-free range only. Stop the set if pain goes above 3 out of 10." ; celle d'une journée allégée dit "Lighter day: no load increase today." Aperçu de séance : Load up, Add reps, Step back, Deload. Fin de séance ("Next …") : Load up, Add reps, Step back.
 - **Ligne du programme** : en force seule, "Strength foundation" (débutante), "Volume block" (2 min 30 de repos), "Strength block" (3 min de repos), avec les séries et la fourchette des principaux de la semaine.
 - **Ligne de séance** : "Main lift: <mouvement>, <séries> sets of <fourchette>".
 - **Source** : décision fondateur, 12 déc. 2026 (une ligne par mouvement, le "pourquoi" attend dans la séance).
@@ -249,8 +252,8 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
 | Hip thrust, leg extension, mollets, pec deck, trap bar | Jamais choisis par le coach. Ils arrivent seulement par un remplacement ou un ajout dans "Edit session" | MUS-07 |
 | Couché du Full body A en hybride 3 jours | Pas un principal, sa famille n'est pas demandée si aucun principal de la semaine n'est un couché : fenêtre "First time", puis départ léger | MUS-09, MUS-11 |
 | "I don't know" au squat | Toute la famille démarre légère : squat barre, presse, goblet | MUS-11 |
-| Pompes au-delà de 20, planche au-delà de 60 s | La cible continue de monter (+1 répétition, +5 s), sans plafond ni passage à une version plus dure | MUS-16 |
-| Tractions lestées ratées | Pas de recul : même lest, +1 répétition | MUS-17 |
+| Pompes à 20, planche à 60 s | La cible reste au haut de la fourchette, avec une consigne : descente en 3 s, ou gainage strict | MUS-16 |
+| Tractions lestées ratées | 1 séance : même lest, bas de la fourchette. 2 séances de suite : 1 disque de moins | MUS-17 |
 | 5 ou 6 jours de musculation d'affilée | Une répétition du même groupe 2 jours de suite est inévitable : le coach garde la semaine la moins pénalisée | MUS-02 |
 | Semaine construite par la membre | Le coach ne vérifie que le budget de récupération : un groupe peut n'être travaillé qu'une fois | MUS-02 |
 | Unités en lb | Mêmes règles, pas et départs en lb, la charge reste stockée en kg exacts (225 lb se relit 225) | MUS-15 |
@@ -260,15 +263,15 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
 
 | # | Écart | État |
 |---|---|---|
-| 1 | coaching-engine.md dit "blocs impairs : 4 à 6 répétitions". Dans le code, le 1er bloc est un bloc volume (6 à 8) et le 2e un bloc force (4 à 6) | Ouvert, à nettoyer |
-| 2 | Le moteur écrit une phrase "pourquoi" pour chaque poids (principe 4 de coaching-engine.md : "Every change says why"). Aucun écran ne l'affiche : seules les pastilles restent. Les messages "essaie 1 traction stricte", "Belt on" et le report de charge d'une alternative ne sont donc jamais lus | Ouvert, à décider |
-| 3 | Réserve visée à la 1re séance : la fenêtre "First time on …" et la question qui suit visent 3 à 4 répétitions en réserve. "How your plan works" (Start weights) et le guide ("you pick, 2 or 3 reps left") disent 2 ou 3 | Ouvert, à décider |
+| 1 | coaching-engine.md dit "blocs impairs : 4 à 6 répétitions". Dans le code, le 1er bloc est un bloc volume (6 à 8) et le 2e un bloc force (4 à 6). Textes alignés sur le code | Corrigé le 17 déc. 2026 |
+| 2 | Le moteur écrit une phrase "pourquoi" pour chaque poids (principe 4 de coaching-engine.md : "Every change says why"). Aucun écran ne l'affiche : seules les pastilles restent. Les messages "essaie 1 traction stricte", "Belt on" et le report de charge d'une alternative ne sont donc jamais lus. Décision : un tap sur la pastille ouvre la raison, sans ligne de plus à l'écran | Corrigé le 17 déc. 2026 |
+| 3 | Réserve visée à la 1re séance : la fenêtre "First time on …" et la question qui suit visent 3 à 4 répétitions en réserve. "How your plan works" (Start weights) et le guide ("you pick, 2 or 3 reps left") disent 2 ou 3. Décision : 3 ou 4 partout, comme la question après la série 1 | Corrigé le 17 déc. 2026 |
 | 4 | "−5 %" annoncé, mais l'arrondi au pas annulait la baisse sous environ 50 kg sur un pas de 5 kg. Désormais 1 pas de charge au moins, jamais sous la barre vide | Corrigé le 17 déc. 2026 |
-| 5 | "How your plan works" (Load goes up) et coaching-engine.md : "2,5 kg haut du corps, 5 kg bas du corps, 2 kg haltères". Le code : machines et poulies du haut du corps 5 kg (10 lb), petits haltères 1 kg, presse 10 kg | Ouvert, à nettoyer |
-| 6 | Glossaire : bloc force "4 à 6", bloc volume "6 à 8", "après la 1re année". Le soulevé de terre du Lower body B fait 3 à 5 et 5 à 7, et le niveau vient de la réponse coaching ("New to training" = débutante) | Ouvert, à nettoyer |
-| 7 | "How your plan works" : "the guide asks your best recent set on each main lift". Le guide demande 1 série par famille (3 au plus) : militaire, RDL et rowing ne sont jamais demandés | Ouvert, à nettoyer |
-| 8 | Texte des blocs : "The weight goes up once every set reaches X reps". Le code exige aussi RPE 8,5 ou moins (2 répétitions en réserve) | Ouvert, à nettoyer |
-| 9 | Poids du corps et gainage montent sans plafond et sans lire l'effort. Aucune doc ne le décrit | Ouvert, à décider |
-| 10 | Tractions et dips lestés : pas de règle des 2 ratés, donc jamais de "Step back" | Ouvert, à décider |
-| 11 | 2 chemins de remplacement. Vue liste : titre "Same pattern" alors que la liste peut montrer un schéma voisin, changement toujours permanent, poids recalculé sans report (départ léger ou poids à choisir), pas de filtre "Not in my gym" ni des mouvements déjà dans la séance. Vue focus : report de 75 à 100 % du poids | Ouvert, à décider |
-| 12 | "How your plan works" (Lifting and running) : "Never the same muscle group two days in a row". Le code en fait une forte pénalité, pas une interdiction (5 ou 6 jours d'affilée) | Ouvert, à décider |
+| 5 | "How your plan works" (Load goes up) et coaching-engine.md : "2,5 kg haut du corps, 5 kg bas du corps, 2 kg haltères". Le code : machines et poulies du haut du corps 5 kg (10 lb), petits haltères 1 kg, presse 10 kg. Textes alignés sur le code | Corrigé le 17 déc. 2026 |
+| 6 | Glossaire : bloc force "4 à 6", bloc volume "6 à 8", "après la 1re année". Le soulevé de terre du Lower body B fait 3 à 5 et 5 à 7, et le niveau vient de la réponse coaching ("New to training" = débutante). Textes alignés sur le code | Corrigé le 17 déc. 2026 |
+| 7 | "How your plan works" : "the guide asks your best recent set on each main lift". Le guide demande 1 série par famille (3 au plus) : militaire, RDL et rowing ne sont jamais demandés. Textes alignés sur le code | Corrigé le 17 déc. 2026 |
+| 8 | Texte des blocs : "The weight goes up once every set reaches X reps". Le code exige aussi RPE 8,5 ou moins (2 répétitions en réserve). Textes alignés sur le code | Corrigé le 17 déc. 2026 |
+| 9 | Poids du corps et gainage montent sans plafond et sans lire l'effort. Aucune doc ne le décrit. Décision : plafond au haut de la fourchette, même cible à RPE 9,5 ou plus, ceinture pour toutes aux tractions et dips (MUS-16, MUS-17) | Corrigé le 17 déc. 2026 |
+| 10 | Tractions et dips lestés : pas de règle des 2 ratés, donc jamais de "Step back". Décision : 1 disque de moins après 2 séances ratées (MUS-17) | Corrigé le 17 déc. 2026 |
+| 11 | 2 chemins de remplacement. Vue liste : titre "Same pattern" alors que la liste peut montrer un schéma voisin, changement toujours permanent, poids recalculé sans report (départ léger ou poids à choisir), pas de filtre "Not in my gym" ni des mouvements déjà dans la séance. Vue focus : report de 75 à 100 % du poids. Décision : un seul chemin, celui de la vue focus (MUS-18) | Corrigé le 17 déc. 2026 |
+| 12 | "How your plan works" (Lifting and running) : "Never the same muscle group two days in a row". Le code en fait une forte pénalité, pas une interdiction (5 ou 6 jours d'affilée). Décision : le code reste, le texte dit l'exception | Corrigé le 17 déc. 2026 |

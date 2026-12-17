@@ -4,7 +4,7 @@
 // A target adds no new rule: heavier, faster and longer reuse the focus rules (plan.ts targetFocus). Build muscle,
 // Lose fat and Stay consistent change no training until Diogo sets their rules, and the screens say so.
 import { byId } from '../data/exercises'
-import { raceLabelOf, TARGET_LABEL, TARGET_TRAINS, daysBetween, weeksToRace } from './coach'
+import { raceLabelOf, RACE_TRAINS, TARGET_LABEL, TARGET_TRAINS, daysBetween, weeksToRace } from './coach'
 import { addDays, fmtDay, fmtDur, iso, lc, parseIso, todayLocal, weekIndexOf } from './dates'
 import { META, isDeload, PHASE_LABEL, deloadWeek, enduranceRun, plannedExercises, racePhase, runPlan, sessionsFor, targetLift, targetWeek, type RacePhase } from './plan'
 import type { Mode, Profile, RaceKind, Target, TargetKind, TargetWeeks } from './types'
@@ -123,3 +123,13 @@ export function countdown(p: Profile, today = todayLocal()): Countdown | null {
   const weeks = anchor.kind === 'target' ? Math.max(0, anchor.week - w + 1) : Math.max(0, Math.floor(days / 7))
   return { anchor, days, weeks, weekOf: w + 1, totalWeeks: Math.max(w + 1, anchor.week + 1), phase, phaseLabel: phase ? PHASE_LABEL[phase] : null }
 }
+
+// ---------- "How much does this race matter?" (founder, Dec 16, 2026) ----------
+// Asked at sign-up, and again when a strength-first member adds or changes a race in Profile or Progress (ui/RaceLead.tsx).
+export type RaceLead = 'finish' | 'goal'
+/** The question is asked: a hybrid member on strength first, a race the plan trains for, with a date. */
+export const asksLead = (p: Profile, kind: RaceKind | null, date: string) =>
+  p.mode === 'hybrid' && (p.priority ?? 'balanced') === 'strength' && !!kind && RACE_TRAINS[kind] && !!date
+/** The profile fields an answer writes, as onboarding does: "It's my main goal" turns the plan balanced (race block,
+ *  lifting at maintenance); "I want to finish it" keeps strength first. */
+export const leadPatch = (lead: RaceLead | null): Partial<Profile> => (lead === 'goal' ? { priority: 'balanced' } : {})
