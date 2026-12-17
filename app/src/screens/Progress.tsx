@@ -328,10 +328,10 @@ function Recovery({ s, cw, today }: { s: ReturnType<typeof useStore>['s']; cw: n
           {r.tired.map((t, i) => t ? <circle key={i} cx={x(i)} cy={y(L[i])} r="4" fill="var(--amber)" stroke="var(--card)" strokeWidth="2" /> : null)}
         </svg><div className="fat-z"><span>Tired</span><span>Normal</span><span>Rested</span></div></div>
         <div className="strip-l"><span>4 weeks ago</span><span>Today</span></div>
-        {r.tired.some(Boolean) && <div className="leg"><span style={{ ['--c' as string]: 'var(--amber)' }}>Tired or sore morning</span></div>}
+        {r.tired.some(Boolean) && <div className="leg"><span style={{ ['--c' as string]: 'var(--amber)' }}>Tired or sore check-in</span></div>}
       </>}
-      {r.state === 'learning' && <p className="vd-l">Your normal shows after 2 weeks of sessions.</p>}
-      {r.state === 'easy' && <p className="vd-l">{r.early ? `Brought forward: ${r.early.toLowerCase()}. ` : ''}Half the sets, same weights. Rested by {fmtD(monday)}, then your plan picks up.</p>}
+      {r.state === 'learning' && <p className="vd-l">Your normal shows after your first 4 sessions.</p>}
+      {r.state === 'easy' && <p className="vd-l">{r.early ? `Brought forward: ${r.early.toLowerCase()}. ` : ''}Half the sets, loads at 80%{p.mode === 'hybrid' ? ', shorter runs' : ''}. Rested by {fmtD(monday)}, then your plan picks up.</p>}
       {warn && <>
         <div className="sig">{r.reasons.map((t) => <div key={t}><span>•</span>{t[0].toUpperCase() + t.slice(1)} in 10 days</div>)}</div>
         <div className="do do-warn"><span className="do-i">→</span><div><b>{r.score >= 3 ? 'Your easy week starts early' : '1 more signal and your easy week starts early'}</b><span>Nothing to do. Your plan handles it.</span></div></div>

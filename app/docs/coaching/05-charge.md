@@ -220,7 +220,7 @@ Toutes les valeurs de la décharge sont réunies dans `DELOAD` (`src/engine/plan
 
 | # | Écart | État |
 |---|---|---|
-| 1 | La carte Recovery de Progress dit "Half the sets, same weights" en semaine de décharge. Le code baisse les charges à 80 %. | Ouvert, à nettoyer |
+| 1 | La carte Recovery de Progress dit "Half the sets, same weights" en semaine de décharge. Le code baisse les charges à 80 %. | Corrigé le 17 déc. 2026 |
 | 2 | Le glossaire ("Comeback") et "How your plan works" (Plan) disent que tout remonte "about 10% a week". C'est vrai pour les charges (+10 points). La course remonte de 15 à 20 points par semaine (40, 55, 70, 85 %). | Ouvert, à nettoyer |
 | 3 | La note du check-in pour la musculation ("Lighter day: 1 fewer set…") est calculée, mais l'écran de séance de musculation ne l'affiche pas. Seule la séance de course montre la note. | Ouvert, à décider |
 | 4 | Check-in "Tired" ou "Sore" : pas de hausse de charge sur les mouvements chargés, mais les répétitions des mouvements au poids du corps montent quand même. | Ouvert, à décider |
@@ -228,5 +228,5 @@ Toutes les valeurs de la décharge sont réunies dans `DELOAD` (`src/engine/plan
 | 6 | La décharge de fractionné vise "la moitié de la distance de la dernière semaine normale". Le code prend une table fixe (4 × 1000 m, +1 répétition par bloc, 2 au plus), pas la séance de qualité réellement faite depuis la v1.8 beta 17. | Ouvert, à décider |
 | 7 | coaching-engine.md présente la décharge avancée "whatever the week". Avec la garde des 2 semaines, elle ne tombe en pratique qu'en semaine 3 du bloc (voir Cas particuliers). | Ouvert, à décider |
 | 8 | "How your plan works" (Plan) liste 3 signaux de fatigue et oublie le fractionné à effort maximal. Progress liste bien les 4. | Ouvert, à nettoyer |
-| 9 | Progress parle de "Tired or sore morning". Le check-in a lieu avant chaque séance, à toute heure. | Ouvert, à nettoyer |
-| 10 | Carte Recovery : "Your normal shows after 2 weeks of sessions". Le code sort de cet état dès 4 séances enregistrées. | Ouvert, à nettoyer |
+| 9 | Progress parle de "Tired or sore morning". Le check-in a lieu avant chaque séance, à toute heure. | Corrigé le 17 déc. 2026 |
+| 10 | Carte Recovery : "Your normal shows after 2 weeks of sessions". Le code sort de cet état dès 4 séances enregistrées. | Corrigé le 17 déc. 2026 |
