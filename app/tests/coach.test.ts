@@ -6,7 +6,7 @@ const META_KIND = (id: string) => (META as Record<string, { kind: string }>)[id]
 import { migrateBlocks } from '../src/store'
 import { guessExercise } from '../src/engine/focus'
 import { suggest, warmupFor, feelerFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
-import { rampAt, rampKind, jointArea } from '../src/engine/warmup'
+import { rampAt, rampKind, jointArea, warmupOf } from '../src/engine/warmup'
 import { runKindOf, raceLabelOf } from '../src/engine/coach'
 import { GLOSSARY } from '../src/data/glossary'
 import { comeback, fatigue, FATIGUE_THRESHOLD, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain, weeksToRace } from '../src/engine/coach'
@@ -192,6 +192,15 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   ok('one lighter set: a load too small to go lighter stays', feelerFor(2, 12, 2, false).w === 2)
   const dips = [pe('back-squat', true), pe('hip-thrust'), pe('bench', true), pe('dip'), pe('plank')]
   ok('ramp kinds: squat full, hip thrust one, bench full, dips one, plank none', dips.map((_, i) => rampKind(dips, i)).join() === 'full,one,full,one,', dips.map((_, i) => rampKind(dips, i)))
+  { // warmupOf: what the session screen shows (founder Dec 17, 2026: a lighter set before every move, always)
+    const fb = [pe('back-squat', true), pe('bench'), pe('barbell-row'), pe('plank')], kgG = (id: string) => gridOf(exById(id), 'kg')
+    const first = fb.map((x, i) => JSON.stringify(warmupOf(fb, i, null, 8, kgG(x.exId)))).join(' ')
+    ok('warm-up, first full body with no weights: the empty bar x work reps on each barbell move, none on the plank', first === '[{"w":20,"r":8}] [{"w":20,"r":8}] [{"w":20,"r":8}] []', first)
+    const sq = warmupOf(fb, 0, 100, 8, kgG('back-squat')).map((u) => `${u.w}x${u.r}`).join(' ')
+    ok('warm-up, squat at 100 kg first on the day: the full ramp bar x 10, 40 x 5, 55 x 3, 70 x 2, 85 x 1', sq === '20x10 40x5 55x3 70x2 85x1', sq)
+    const rdl = warmupOf([pe('back-squat', true), pe('rdl')], 1, 85, 10, kgG('rdl')).map((u) => `${u.w}x${u.r}`).join(' ')
+    ok('warm-up, RDL 85 kg x 10 after the squat: one lighter set, 50 x 10', rdl === '50x10', rdl)
+  }
   ok('other run distance: 15 km trains as a half, 8 km as a 10K, 30 km as a marathon, 3 km as a 5K', runKindOf(15) === 'half' && runKindOf(8) === '10k' && runKindOf(30) === 'marathon' && runKindOf(3) === '5k')
   ok('race names: 15K, Trail 15K, Trail half marathon, Trail 10K, HYROX', raceLabelOf({ kind: 'half', km: 15 }) === '15K' && raceLabelOf({ kind: 'half', km: 15, trail: true }) === 'Trail 15K' && raceLabelOf({ kind: 'half', trail: true }) === 'Trail half marathon' && raceLabelOf({ kind: '10k', trail: true }) === 'Trail 10K' && raceLabelOf({ kind: 'hyrox' }) === 'HYROX')
   ok('joint warm-up: leg day legs, upper day upper, both full', jointArea(legs) === 'legs' && jointArea([pe('bench', true), pe('db-row')]) === 'upper' && jointArea(mix) === 'full')

@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Ring, Sheet, Stepper, Toast, haptic, useNow, type IconName } from '../ui/kit'
 import { UnitChip } from '../ui/UnitChip'
 import { alternatives, byId, isPerHand, SETUP_EQUIPMENT, PATTERN_LABEL, type Exercise } from '../data/exercises'
-import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, tagLabel, warmupFor, feelerFor, type Suggestion } from '../engine/progress'
-import { JOINTS, jointArea, rampKind } from '../engine/warmup'
+import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, tagLabel, type Suggestion } from '../engine/progress'
+import { JOINTS, jointArea, warmupOf } from '../engine/warmup'
 import { startNext, startWord, strengthLogOf, type StartWord, type StrengthDraft } from '../engine/draft'
 import { completesWeek, plannedExercises } from '../engine/plan'
 import { dateOf, fmtClock, iso, todayLocal } from '../engine/dates'
@@ -105,12 +105,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
    *  or a light weight. Holds have none. */
   const rampOf = (i: number): { w: number; r: number; light?: true }[] => {
     const x = items[i], ex = byId(x.pe.exId), row = x.rows.find((r) => !r.done) ?? x.rows[0]
-    const kind = rampKind(items.map((y) => y.pe), i), weighted = ex.loadType === 'weight'
-    if (!kind) return []
-    const w = weighted ? row.w ?? x.sg.weight : 0
-    const bar = ex.equipment.includes('barbell'), g = gridOf(ex, lu)
-    const full = kind === 'full' && w ? warmupFor(w, ex.increment, bar, g) : []
-    return full.length ? full : [feelerFor(w ?? null, row.r, ex.increment, bar, weighted ? g : undefined, weighted)]
+    return warmupOf(items.map((y) => y.pe), i, ex.loadType === 'weight' ? row.w ?? x.sg.weight ?? null : null, row.r, gridOf(ex, lu))
   }
   // The ramp screen shows once per exercise, before its first set, after the view question and the joint note
   useEffect(() => {
