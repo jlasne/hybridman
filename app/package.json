@@ -16,6 +16,7 @@
     "test:block": "vite build --ssr tests/blockStory.test.ts --outDir .test-out-block --emptyOutDir --logLevel warn && node .test-out-block/blockStory.test.js",
     "test:goals": "vite build --ssr tests/goals.test.ts --outDir .test-out-goals --emptyOutDir --logLevel warn && node .test-out-goals/goals.test.js",
     "test:analytics": "vite build --ssr tests/analytics.test.ts --outDir .test-out-analytics --emptyOutDir --logLevel warn && node .test-out-analytics/analytics.test.js",
+    "docs:coaching": "vite build --ssr scripts/coaching-journeys.ts --outDir .docs-out --emptyOutDir --logLevel warn && node .docs-out/coaching-journeys.js && node scripts/coaching-page.mjs",
     "test": "npm run test:coach && npm run test:nutrition && npm run test:nudge && npm run test:paywall && npm run test:goals && npm run test:block && npm run test:analytics"
   },
   "dependencies": {

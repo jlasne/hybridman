@@ -22,12 +22,17 @@ Règle d'or : ce dossier décrit le code tel qu'il est. Un écart entre les deux
 | Code | Domaine | Fichier | État |
 |---|---|---|---|
 | ECH | Échauffement | [01-echauffement.md](01-echauffement.md) | Fait (pilote, 17 déc. 2026) |
-| MUS | Musculation et progression | | À faire |
-| COU | Course | | À faire |
-| CMP | Course visée et compétition | | À faire |
-| CHG | Charge, récupération, décharge, reprise | | À faire |
-| SEC | Douleur et sécurité | | À faire |
-| SEM | Planning de la semaine | | À faire |
-| NUT | Nutrition | | À faire |
+| MUS | Musculation et progression | [02-musculation.md](02-musculation.md) | Fait (17 déc. 2026) |
+| COU | Course | [03-course.md](03-course.md) | Fait (17 déc. 2026) |
+| CMP | Course visée et compétition | [04-competition.md](04-competition.md) | Fait (17 déc. 2026) |
+| CHG | Charge, récupération, décharge, reprise | [05-charge.md](05-charge.md) | Fait (17 déc. 2026) |
+| SEC | Douleur et sécurité | [06-securite.md](06-securite.md) | Fait (17 déc. 2026) |
+| SEM | Planning de la semaine | [07-semaine.md](07-semaine.md) | Fait (17 déc. 2026) |
+| NUT | Nutrition | [08-nutrition.md](08-nutrition.md) | Fait (17 déc. 2026) |
+| PAR | Parcours : 4 membres types sur 12 semaines, calculés par le moteur | [09-parcours.md](09-parcours.md) | Généré |
+
+## Régénérer
+
+`npm run docs:coaching` (dans `app/`) recalcule les parcours avec le moteur, puis construit la page de lecture dans `.docs-out/regles-coach.html`.
 
 L'historique des versions reste dans [../coaching-engine.md](../coaching-engine.md) (section Changelog) jusqu'à la migration complète.

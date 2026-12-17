@@ -34,3 +34,4 @@ dist-ssr
 *.keystore
 keystore.properties
 .test-out-block
+.docs-out

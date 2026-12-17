@@ -1,0 +1,203 @@
+# SEC · Douleur et sécurité
+
+À la fin de chaque séance, la membre peut signaler une zone douloureuse. Le coach protège alors cette zone en musculation et en course, et conseille un kiné si la douleur revient.
+Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé, âge, débutantes, espacement des séances dures et plafonds chiffrés.
+
+## Règles
+
+### SEC-01 · Signaler une douleur
+- **Quand** : fin de séance, musculation ou course. Question facultative "Any pain?", réponse par défaut "No pain".
+- **Le coach fait** : 6 zones au choix, plusieurs possibles : genou (Knee), bas du dos (Lower back), épaule (Shoulder), hanche (Hip), cheville ou tibia (Ankle or shin), coude ou poignet (Elbow or wrist).
+  - Une zone cochée s'enregistre avec la séance.
+  - Message affiché : "Noted. Your next sessions swap or lighten the moves that load it. Sharp pain, swelling or pain at rest: see a physical therapist."
+  - Une douleur signalée après une course protège aussi la musculation, et l'inverse.
+- **Source** : Non précisée dans le code.
+- **Écran** : séance (résumé de fin de séance), historique (puce "Pain: …").
+- **Code** : `src/screens/Summary.tsx`, `src/engine/coach.ts` (`ZONES`), `src/ui/LogDetail.tsx`.
+
+### SEC-02 · Combien de temps une zone reste protégée
+- **Quand** : une zone a été cochée dans l'une des 2 dernières séances enregistrées, il y a 10 jours ou moins.
+- **Le coach fait** : la zone est "active" et le plan la protège (SEC-03 à SEC-05).
+  - Elle se libère après 2 séances de suite sans douleur, quelle que soit la séance (course ou musculation).
+  - Elle se libère aussi après 10 jours sans la signaler à nouveau, même sans séance.
+- **Source** : Non précisée dans le code.
+- **Écran** : séance (note "Back to normal after 2 pain-free sessions"), résumé de fin de séance.
+- **Code** : `src/engine/coach.ts` (`activePain`, `PAIN_MEMORY`, `PAIN_MAX_AGE`).
+
+### SEC-03 · Musculation : changer de mouvement
+- **Quand** : un mouvement du jour sollicite une zone active.
+- **Le coach fait** : il remplace le mouvement par un autre qui épargne la zone.
+  - D'abord un mouvement du même type, disponible avec le matériel, pas déjà dans la séance, pas marqué "Not in my gym".
+  - Sinon un mouvement de la même région : jambes, poussée, tirage, ou tronc.
+  - Zones par type de mouvement : squat → genou, hanche, dos · charnière (soulevé de terre, RDL) → dos, hanche · fente → genou, hanche, cheville · développés → épaule, coude · rowing → dos, coude · tirage vertical → épaule, coude · élévations → épaule · biceps et triceps → coude · gainage → dos.
+  - Exceptions : presse et hack squat → genou, hanche · goblet squat → genou, hanche · leg curl → genou · rowing machine, poulie, haltère → coude · chest press machine → épaule · trap bar → dos, hanche, genou · hip thrust → hanche · planche → aucune zone.
+- **Exemple** : genou signalé, le back squat devient un mouvement de jambes qui épargne le genou, s'il en existe un avec ce matériel.
+- **Source** : Non précisée dans le code.
+- **Écran** : Today et Plan, aperçu de séance (note "Your knee hurt recently: Back squat becomes ….").
+- **Code** : `src/engine/coach.ts` (`PATTERN_STRESS`, `EX_STRESS`, `stressOf`), `src/engine/plan.ts` (`painFree`, `REGION`, `baseExercises`).
+
+### SEC-04 · Musculation : garder le mouvement, plus léger
+- **Quand** : aucun mouvement de remplacement n'épargne la zone.
+- **Le coach fait** : le mouvement reste, à 80 % de la dernière charge (−20 %), en bas de la fourchette de répétitions. Amplitude sans douleur seulement.
+  - Consigne de la ligne du mouvement : "stop the set if pain goes above 3 out of 10".
+  - Charge choisie dans "Edit" : −20 % aussi. Tractions et dips lestés : −20 % de la charge totale (corps + lest).
+  - Mouvement fait seulement en décharge : −20 % sur le poids de reprise.
+- **Source** : Silbernagel et al., 2007 (le modèle 0 à 10 autorise une douleur légère ; Hybridman garde une limite plus stricte de 3/10).
+- **Écran** : séance (puce "Protect"), aperçu de séance (note "Your knee hurt recently: Back squat stays, 20% lighter, pain-free range only.").
+- **Code** : `src/engine/progress.ts` (`core`, `addedNext`, tag `protect`), `src/engine/plan.ts` (`baseExercises`, champ `pain`).
+
+### SEC-05 · Course : genou, cheville ou hanche
+- **Quand** : une zone active parmi genou, cheville (ou tibia) et hanche. Dos, épaule et coude ne changent pas les courses.
+- **Le coach fait** :
+  - Fractionné et course + ateliers : remplacés par un footing. "Fast running loads joints and tendons the most."
+  - Footing et sortie longue : 30 % plus courts.
+  - Consigne : "Stop and walk if the pain goes above 3 out of 10 or changes how you run."
+  - La baisse de 30 % s'ajoute aux autres baisses du jour : décharge, reprise, affûtage.
+- **Source** : Silbernagel et al., 2007 (limite de 3/10).
+- **Écran** : Today et Plan, aperçu de séance, séance de course (note "Your knee hurt recently: run time cut by 30%.").
+- **Code** : `src/engine/coach.ts` (`RUN_STRESS`), `src/engine/plan.ts` (`rawRunPlan`, `easyPlan`).
+
+### SEC-06 · Conseiller un professionnel
+- **Quand** : la même zone signalée dans 3 séances ou plus sur les 21 derniers jours.
+- **Le coach fait** : un bandeau "Book a physical therapist" sur Today. En l'ouvrant : "Pain that keeps coming back needs a real check. The plan keeps protecting it meanwhile."
+  - Le bandeau passe après 2 messages plus urgents : changement d'unités, semaine réorganisée.
+  - Autres renvois vers un professionnel : fin de séance ("Sharp pain, swelling or pain at rest: see a physical therapist"), check-in sous-alimentation ("Please see a doctor"), écran santé (SEC-09). Ces 2 derniers relèvent du domaine NUT.
+- **Source** : Non précisée dans le code.
+- **Écran** : Today.
+- **Code** : `src/engine/coach.ts` (`recurringPain`), `src/screens/Today.tsx`.
+
+### SEC-07 · Check-in "Sore or in pain" avant la séance
+- **Quand** : la membre répond "Sore or in pain" à "How do you feel today?".
+- **Le coach fait** :
+  - Musculation : séries et charges gardées, aucune hausse. "Swap any move that hurts with the ⇄ button. Sharp or joint pain: skip that move and tell us next session."
+  - Fractionné : remplacé par un footing. "If a pain changes how you run, stop and rest: one run missed costs nothing."
+  - Footing et sortie longue : 25 % plus courts.
+  - La réponse compte comme signal de fatigue (CHG-06). Elle n'enregistre aucune zone.
+- **Source** : Non précisée dans le code.
+- **Écran** : Today et Plan, au lancement d'une séance.
+- **Code** : `src/engine/adapt.ts` (`adapt`). Détail complet du check-in : CHG-09.
+
+### SEC-08 · Message de vérification
+- **Quand** : la dernière séance porte une douleur, un check-in "Tired" ou "Sore", ou vient de franchir le seuil kiné (SEC-06) ou de fatigue (CHG-06).
+- **Le coach fait** : un message du coach le prochain jour de séance, dans les 7 jours. Exemple : "Quick check-in. How are you feeling today? Your session adapts to your answer."
+  - 1 message de ce type tous les 7 jours au plus.
+  - Il passe avant tous les autres messages du coach.
+  - Il fait partie des messages "check-ins", que la membre peut couper.
+- **Source** : Non précisée dans le code.
+- **Écran** : notification du téléphone.
+- **Code** : `src/engine/nudge.ts` (`checkin_safety`, `SAFETY_COOLDOWN`), `src/engine/nudgeCopy.ts`.
+
+### SEC-09 · Écran santé "Any of these?"
+- **Quand** : onboarding, après le poids (et l'objectif de poids pour une adulte). Pour toutes, mineures comprises. Aussi depuis Profile.
+- **Le coach fait** : un choix multiple, rien de coché d'avance, "Continue" bloqué tant qu'il n'y a pas de réponse.
+  - Options : Pregnant, Breastfeeding (pas proposées au profil homme), Eating disorder now or in the past, Kidney disease, Diabetes on insulin or tablets, Weight or diet managed by a doctor (médicaments de perte de poids compris).
+  - "None of these" efface les autres réponses, et l'inverse.
+  - Effets, nutrition seulement : pas d'objectif de poids avec grossesse ou trouble alimentaire, calories de maintien selon le cas, attente d'un "My doctor said OK" pour diabète ou suivi médical. Détail : domaine NUT.
+  - Le plan d'entraînement ne change pas.
+  - Mention en bas : "Stays on this phone. Not medical advice. If you have a health condition, talk to a doctor or dietitian before changing how you eat."
+- **Source** : docs/nutrition.md section 3 (cité dans le code). Décision fondateur : l'écran est pour tout le monde.
+- **Écran** : onboarding, Profile.
+- **Code** : `src/screens/Onboarding.tsx` (étape `health`), `src/ui/HealthForm.tsx`, `src/engine/fuel.ts` (`HEALTH_ORDER`, `healthOptions`, `toggleHealth`), `src/engine/nutrition.ts` (`nutritionTarget`).
+
+### SEC-10 · Âge
+- **Quand** : la date de naissance à l'onboarding.
+- **Le coach fait** :
+  - Hybridman accepte de 16 à 80 ans. Hors de cette plage : "Hybridman is for 16 to 80.", et le bouton reste bloqué.
+  - Moins de 18 ans : pas d'objectif de poids, pas de check-in sous-alimentation (domaine NUT).
+  - L'âge se recalcule à chaque lancement depuis la date de naissance.
+  - L'entraînement est le même à tout âge.
+- **Source** : docs/nutrition.md R1 pour les 18 ans. Décision fondateur, 12 déc. 2026 (date de naissance).
+- **Écran** : onboarding.
+- **Code** : `src/screens/Onboarding.tsx` (étape `age`), `src/engine/nutrition.ts` (`ADULT_AGE`), `src/store.tsx` (`migrateAge`).
+
+### SEC-11 · Protections des débutantes
+- **Quand** : niveau débutant, ou départ sous 10 km de course par semaine pour la course.
+- **Le coach fait** :
+  - Course facile seulement pendant le 1er bloc, avec 4 accélérations (COU).
+  - Course-marche quand la membre ne court pas 30 min sans s'arrêter (COU).
+  - 3 séries sur les mouvements principaux au lieu de 4 (MUS).
+  - Départ léger : barre vide ou petits haltères (MUS, ECH).
+  - 1 répétition de fractionné en moins, 4 répétitions en décharge (CHG-05).
+  - HYROX : 1 tour de moins, environ 60 % des répétitions d'ateliers (COU).
+  - Pas de bloc de force (4 à 6 répétitions) : toujours des blocs de volume (MUS).
+  - Pas d'offre de course en plus (COU).
+  - Décharge complète dès le 1er bloc (CHG-03).
+- **Source** : lettre Hybridman ("New to running? Easy runs only for 4 weeks"). Décision fondateur, 16 déc. 2026.
+- **Écran** : Plan, séance.
+- **Code** : `src/engine/plan.ts` (`hardWeek`, `lowStart`, `setsFor`, `blockKind`, `intervalsPlan`, `stationsPlan`, `extraRunOffer`).
+
+### SEC-12 · Espacement des séances dures
+- **Quand** : le coach place les séances de la semaine, ou la membre en déplace une.
+- **Le coach fait** : ces règles relèvent du planning, détail dans le domaine SEM.
+  - 48 h entre jambes lourdes et fractionné, dans les 2 sens. Sinon le fractionné devient un footing de 30 min au plus : "A hard run needs 48 h from heavy legs."
+  - Jamais le même groupe musculaire 2 jours de suite. Pas de jambes le lendemain d'une sortie longue.
+  - 72 h plutôt que 48 h entre 2 séances du même groupe musculaire, quand la semaine le permet.
+  - 2 séances le même jour : course d'abord, musculation au moins 6 h après (musculation d'abord si la force est la priorité).
+  - Semaine de course : pas de jambes lourdes dans les 3 jours avant (CMP).
+  - Une séance épinglée qui casse une règle : une ligne bleue, jamais de blocage.
+- **Source** : lettres Hybridman "lifting-and-running-same-week" et "lift-or-run-first". Décisions fondateur, 13 et 16 déc. 2026.
+- **Écran** : Plan, "Build your own", "Edit session".
+- **Code** : `src/engine/plan.ts` (`pairPenalty`, `weekScore`, `weekClashes`, `weekPlan`), `src/engine/edits.ts` (`editWarning`).
+
+### SEC-13 · Pas de rattrapage
+- **Quand** : une séance est manquée.
+- **Le coach fait** : il la déplace sur un jour libre de la semaine, ou retire la séance la moins importante. Il ne met jamais 2 séances le même jour.
+  - Note : "No catch-up: stacking sessions raises injury risk more than it builds fitness."
+  - La membre peut, elle, mettre 2 séances le même jour. Ligne bleue : "Recovery takes longer when sessions stack."
+  - Détail de la réorganisation : domaine SEM.
+- **Source** : Non précisée dans le code.
+- **Écran** : Today (note "week adjusted"), Plan.
+- **Code** : `src/engine/plan.ts` (`reconcile`), `src/engine/edits.ts` (`editWarning`).
+
+### SEC-14 · Plafonds chiffrés
+- **Quand** : toujours. Ces plafonds limitent ce que le coach ou la membre peuvent ajouter.
+- **Le coach fait** :
+  - Une course jamais plus de 10 % plus longue que la plus longue des 30 derniers jours, 20 min au minimum (COU).
+  - Minutes de course de la semaine : +10 % au plus, +20 % sous 10 km par semaine (COU).
+  - Charge d'entraînement de la semaine : +10 % sur son historique, 24 points au plus (COU).
+  - Budget de récupération selon les jours (CHG-10).
+  - "Edit session" : 1 à 8 séries par mouvement. Ligne bleue au-delà de 25 % de séries en plus que le plan du coach, ou de plus de séances que de jours d'entraînement.
+  - Période "This week is different" : 28 jours au plus (CHG-13).
+  - Une charge de décharge ne descend jamais sous la barre vide (CHG-03).
+- **Source** : Frandsen 2025 (une course plus longue de 10 à 30 % augmente le risque de blessure de 64 %), Nielsen 2014. Décision fondateur, 16 déc. 2026 (charge).
+- **Écran** : séance (notes "cap"), "Edit session".
+- **Code** : `src/engine/plan.ts` (`SPIKE`, `RUN_UP`, `easyPlan`, `weekPlan`), `src/engine/load.ts` (`LOAD`), `src/engine/edits.ts` (`SETS_MAX`, `editWarning`), `src/engine/away.ts` (`AWAY_MAX_DAYS`).
+
+### SEC-15 · Les données de santé restent sur le téléphone
+- **Quand** : réponses de l'écran santé, données du corps (sexe, âge, taille, poids), check-in sous-alimentation.
+- **Le coach fait** :
+  - Elles restent sur le téléphone, jamais dans les infos du support (commentaires du code).
+  - Les réponses santé ne partent dans aucun appel réseau (commentaire de `HealthForm.tsx`).
+  - L'écran santé et le check-in sont masqués à l'enregistrement de session (PostHog).
+  - Une séance terminée n'envoie que son type à l'outil d'analyse : ni charges, ni séries, ni effort.
+- **Source** : Non précisée dans le code (règle de confidentialité écrite dans les commentaires).
+- **Écran** : onboarding et Profile ("Stays on this phone.").
+- **Code** : `src/ui/HealthForm.tsx`, `src/ui/CheckInForm.tsx`, `src/support.ts` (`metadataOf`), `src/screens/Workout.tsx`, `src/screens/RunSession.tsx`.
+
+## Cas particuliers
+
+| Situation | Ce qui se passe | Règle |
+|---|---|---|
+| Douleur pendant la course-marche | Rien ne change : la course-marche ignore la douleur (et la reprise). | SEC-05 |
+| Douleur au dos, à l'épaule ou au coude | Les courses restent comme prévu. Seule la musculation est protégée. | SEC-05 |
+| Douleur et reprise sur le même mouvement chargé | La charge de reprise passe avant : la baisse de 20 % ne s'ajoute pas. En semaine de reprise à 90 %, la charge reste à 90 %. | SEC-04 |
+| Douleur en semaine de décharge | Musculation : 80 % de la dernière charge, comme la décharge, sans cumul. Course : −30 % en plus de la baisse de décharge. | SEC-04, SEC-05 |
+| Mouvement au poids du corps gardé malgré la douleur | La note dit "20% lighter", mais les répétitions suivent la progression normale. | SEC-04 |
+| 1re fois sur un mouvement, zone douloureuse | Sans historique ni maximum connu, le départ léger s'applique sans baisse de 20 %. | SEC-04 |
+| "Sore or in pain" au check-in | Aucune zone enregistrée : pas d'échange automatique, pas de compteur kiné. | SEC-07 |
+| Bandeau kiné et autre message en même temps | Un seul message à la fois sur Today : changement d'unités et semaine réorganisée passent avant. | SEC-06 |
+| Membre de 16 ou 17 ans | Même entraînement qu'une adulte. Seule la nutrition change. | SEC-10 |
+| Grossesse cochée | Nutrition adaptée, entraînement inchangé. | SEC-09 |
+
+## Écarts entre le code et la doc
+
+| # | Écart | État |
+|---|---|---|
+| 1 | Mouvement au poids du corps gardé malgré une zone douloureuse : la note de séance dit "20% lighter", mais le code fait monter les répétitions comme d'habitude. | Ouvert, à décider |
+| 2 | La consigne "stop the set if pain goes above 3 out of 10" est calculée pour chaque mouvement, mais l'écran de séance de musculation n'affiche pas ces lignes. L'aperçu dit seulement "pain-free range only". | Ouvert, à décider |
+| 3 | Reprise et douleur sur un même mouvement chargé : la baisse de 20 % pour douleur saute. coaching-engine.md ne le dit pas. | Ouvert, à décider |
+| 4 | coaching-engine.md (section 5) : course −30 % pour genou, cheville, hanche. La course-marche n'applique aucune baisse. | Ouvert, à décider |
+| 5 | Résumé de fin de séance, "How your plan works" et note de séance : zone protégée "until 2 sessions in a row are pain-free". Le code la libère aussi après 10 jours sans nouveau signalement. | Ouvert, à nettoyer |
+| 6 | coaching-engine.md (section 10) : "Rare cases: illness, pregnancy, injury rehab. The app advises a professional." L'écran santé ne change que la nutrition. Aucun message ne parle d'entraînement pendant une grossesse. | Ouvert, à décider |
+| 7 | La carte des zones de coaching-engine.md (section 5) oublie 7 exceptions : goblet squat, leg curl, rowing haltère, chest press machine, trap bar, hip thrust, planche. | Ouvert, à nettoyer |
+| 8 | coaching-engine.md parle d'un "physio". L'écran dit "physical therapist". | Ouvert, à nettoyer |
