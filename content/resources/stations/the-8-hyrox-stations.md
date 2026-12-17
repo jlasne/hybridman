@@ -75,7 +75,7 @@ Your back knee touches the floor on every rep. Short steps save your legs for th
 
 ## 8. Wall balls, 100 reps
 
-Break the 100 reps into sets before you start, such as 25, 25, 20, 15, 15. The finish line is right behind you.
+Break the 100 reps into sets before you start, such as 25, 25, 20, 15, 15. The finish line is right behind you. Weights, target heights and the no-rep rules are in [HYROX wall balls](/resources/stations/hyrox-wall-balls).
 
 ## Train the stations that scare you
 

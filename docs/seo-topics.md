@@ -20,10 +20,10 @@ How the 2 daily runs use it (docs/autopilot.md section 1):
 | 4 | hyrox gym (5,400) | What is a HYROX gym (training club), and do you need one? | made-for-you · covered by: /resources/made-for-you/hyrox-near-me |
 | 5 | hybrid athlete (4,400) | What is a hybrid athlete? The training, the body and the races | made-for-you · covered by: /letters/what-is-hybrid-training |
 | 6 | hyrox doubles (3,600) | HYROX doubles: rules, weights and how to split the work | side-by-side · published: /resources/side-by-side/hyrox-doubles |
-| 7 | fitness racing (3,600) | What is fitness racing? HYROX, DEKA and ATHX explained | side-by-side |
-| 8 | deka strong (2,400) | DEKA STRONG: the 10 zones, the rules and how to train | stations |
+| 7 | fitness racing (3,600) | What is fitness racing? HYROX, DEKA and ATHX explained | side-by-side · covered by: /resources/side-by-side/hyrox-vs-athx-vs-deka |
+| 8 | deka strong (2,400) | DEKA STRONG: the 10 zones, the rules and how to train | stations · waiting: official DEKA rulebook returns 403, loads and zone order unverified (2026-12-17) |
 | 9 | hyrox world championships (1,600) | HYROX World Championships: where, when and how to qualify | made-for-you · published: /resources/made-for-you/hyrox-world-championships-2027 |
-| 10 | hyrox wall balls (1,600) | HYROX wall balls: weight, target height, rules and pacing 100 reps | stations |
+| 10 | hyrox wall balls (1,600) | HYROX wall balls: weight, target height, rules and pacing 100 reps | stations · published: /resources/stations/hyrox-wall-balls |
 | 11 | hyrox sled pull (1,300), hyrox sled push (1,000) | HYROX sled push and pull: weights, technique and gym options | stations |
 | 12 | protein for runners (880) | How much protein do runners need? | made-for-you |
 | 13 | hyrox age groups (720) | HYROX age groups and rankings explained | made-for-you |
