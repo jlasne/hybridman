@@ -73,6 +73,14 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const two: Log[] = [sq(B - 1, 0, 100, [5, 4, 5, 4], 9.5), sq(B, 0, 100, [5, 4, 4, 4], 9.5)]
   const s2 = suggest(base, two, pe(base, B + 1, two), B + 1)
   ok('2 bad sessions: step back 5%', s2.tag === 'down' && s2.weight === 95, s2)
+  // Founder, Dec 17, 2026: −5% on a small load rounds back to the same weight, so the step back is one load step at least
+  const small: Log[] = [sq(B - 1, 0, 40, [5, 4, 5, 4], 9.5), sq(B, 0, 40, [5, 4, 4, 4], 9.5)]
+  const s3 = suggest(base, small, pe(base, B + 1, small), B + 1)
+  ok('2 bad sessions at 40 kg: one step down to 35 kg', s3.tag === 'down' && s3.weight === 35 && s3.why.startsWith('One step down to 35 kg'), s3)
+  const BP = { slot: 'x', exId: 'bench', sets: 3, repMin: 6, repMax: 8, rest: 120, main: true }
+  const bl = (w: number): StrengthLog => ({ type: 'strength', key: `${w}:upper`, week: w, sessionId: 'upper', date: dIso(w, 1), durationSec: 3600, exercises: [{ exId: 'bench', rpe: 9.5, sets: [4, 4, 4].map((r) => ({ w: 20, r, done: true })) }] })
+  const s4 = suggest(base, [bl(B - 1), bl(B)], BP, B + 1)
+  ok('2 bad sessions on the empty bar: hold 20 kg, never under the bar', s4.tag === 'hold' && s4.weight === 20 && /already the lightest/.test(s4.why), s4)
 }
 // 3. Fatigue signals
 {

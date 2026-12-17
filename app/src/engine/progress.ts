@@ -384,11 +384,16 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     // One bad day is noise: the load only drops after 2 missed sessions in a row at the same weight
     const prev = hist[hist.length - 2]?.log
     const prevMissed = prev && Math.max(...prev.sets.filter((s) => s.done).map((s) => s.w)) === lastW && prev.sets.filter((s) => s.done && s.w === lastW && s.r < pe.repMin).length >= 1
-    if (!prevMissed) return { weight: lastShow, reps: pe.repMin, sets: pe.sets, tag: 'hold', why: `Tough day last time: ${repsList(last)} at ${lastSaid}. ${sameW}, aim for ${pe.repMin} reps on every set. If it happens twice in a row, ${u === 'lb' && isDumbbellMove(ex) ? 'you go one dumbbell down' : 'the load drops 5%'}.` }
-    // Dumbbells in lb: 5% of a 20 lb dumbbell is no dumbbell at all, so the step back is the next dumbbell down at least
+    if (!prevMissed) return { weight: lastShow, reps: pe.repMin, sets: pe.sets, tag: 'hold', why: `Tough day last time: ${repsList(last)} at ${lastSaid}. ${sameW}, aim for ${pe.repMin} reps on every set. If it happens twice in a row, ${u === 'lb' && isDumbbellMove(ex) ? 'you go one dumbbell down' : 'the load drops 5%, one step at least'}.` }
+    // −5%, one load step at least (founder, Dec 17, 2026): on a small load the 5% rounds back onto the same weight (40 kg
+    // squat: 38 rounds to 40), so the step back is the next step down. Dumbbells in lb: the next dumbbell down. Never under
+    // the empty bar on a barbell move.
     const rack = u === 'lb' && isDumbbellMove(ex)
-    const w = rack ? Math.min(g.round(lastW * 0.95), g.down(lastW)) : g.round(lastW * 0.95)
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'down', why: `${rack ? `One dumbbell down` : '−5%'} to ${g.fmt(w)}: ${belowMin} set${belowMin > 1 ? 's' : ''} fell under ${pe.repMin} reps at RPE ${rpe}. A small step back to rebuild clean reps.` }
+    const floorW = ex.equipment.includes('barbell') ? loadFrom(BAR[u], u) : 0
+    const w = Math.max(floorW, Math.min(g.round(lastW * 0.95), g.down(lastW)))
+    if (w >= lastW) return { weight: lastShow, reps: pe.repMin, sets: pe.sets, tag: 'hold', why: `${sameW}: ${repsList(last)} at ${lastSaid}, and this is already the lightest load. Aim for ${pe.repMin} clean reps on every set.` }
+    const five = g.round(lastW * 0.95) < lastW && w === g.round(lastW * 0.95)
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'down', why: `${five ? '−5%' : rack ? 'One dumbbell down' : 'One step down'} to ${g.fmt(w)}: ${belowMin} set${belowMin > 1 ? 's' : ''} fell under ${pe.repMin} reps at RPE ${rpe}. A small step back to rebuild clean reps.` }
   }
   const t = Math.min(pe.repMax, minReps + 1)
   return { weight: lastShow, reps: t, sets: pe.sets, tag: 'reps', why: `${sameW}, chase reps: last time ${repsList(last)} at ${lastSaid}. Reach ${pe.repMax} on every set and the load goes up.` }

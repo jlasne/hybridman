@@ -55,7 +55,7 @@ How to read each rule: **Trigger** (what the app sees) → **Action** (what chan
 | Load up | All sets at the top of the range, RPE 8.5 or less | +1 step (2.5 kg upper, 5 kg lower, 1 to 2 kg dumbbells) | Double progression: reps first, then load |
 | Hold | All reps done at RPE 9+ | Same weight once more | Own the load before adding |
 | Add reps | Inside the range | Same weight, +1 rep target | Steady progress without risk |
-| **Two misses before stepping back** (new) | Reps under the range at the same weight in 2 sessions in a row | −5% | One bad day is noise. Two is a signal. Before: one bad day dropped the load |
+| **Two misses before stepping back** (new) | Reps under the range at the same weight in 2 sessions in a row | −5%, one load step at least (17 Dec 2026: a 40 kg squat goes to 35, not back to 40), never under the empty bar | One bad day is noise. Two is a signal. Before: one bad day dropped the load |
 | One miss | First session under the range | Same weight, target the bottom of the range | Gives the member a second chance |
 | **Warm-up sets** (17 Dec 2026) | Every move on a weight or body weight, before its first work set (holds excepted) | First big lift of each body area: full ramp (60 kg+: empty bar × 10, 40% × 5, 60% × 3, 80% × 1; under 60 kg: 50% × 8, 75% × 3). Every other move: one lighter set, 60% of the work weight for the work reps (lighter in weight, never in reps). First time on a move: the empty bar on a barbell, else a light weight, for the work reps. Body weight moves: body weight, half the reps. Not logged | Prepares joints and nervous system, low fatigue (Fradkin et al., 2010). Founder: every move keeps its lighter set, always |
 | **Blocks alternate** (new) | Lifters past year 1 | Odd blocks: main lift 4 to 6 reps (was 6 to 8), 3 min rest. Even blocks: main lift 6 to 8 reps, 2.5 min rest. The hinge day (lower body B) sits 1 rep lower: 5 to 7, and 3 to 5 in a strength block | Periodized programmes beat non-periodized ones for strength (Williams et al., 2017) |
@@ -372,6 +372,7 @@ The anchor is the competition date, else the target date. The dashboard counts d
 
 ## Changelog
 
+- **1.8 beta 23 (17 Dec 2026)**: the step back after 2 missed sessions is −5%, one load step at least. Before, rounding cancelled it on small loads (a 40 kg squat stayed at 40 with a "Step back" tag). On the empty bar the weight holds.
 - **1.8 beta 22 (17 Dec 2026)**: a lighter set before every move, always, including the first time on a move (empty bar or light weight); the lighter set is lighter in weight, same reps. Warm-up screen reads Warm-up, the sets, then the work sets in one line. Numbers guide: no line under the answers.
 - **1.8 beta 21 (16 Dec 2026)**: longer runs for members already running 300 min a week (90 min easy, 120 min long), and "Runs a week" in Profile to add or remove the 4th and 5th runs by hand.
 - **1.8 beta 20 (16 Dec 2026)**: added runs, asked first. Once the runs are at their longest, Today offers a 4th, then a 5th easy run; a no is asked again 6 weeks later, never after 2. Load growth now spreads over the runs that can still grow.
