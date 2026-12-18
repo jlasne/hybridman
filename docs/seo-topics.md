@@ -1,7 +1,7 @@
 # SEO topics, by monthly searches
 
 Source: the report "Suivi SEO : Healthclass et Hybridman" (DataForSEO, Google Ads volumes, US, read on 2026-12-10).
-Jeremy, 2026-12-14: pick the daily topics from this list. Since 2026-12-16: refreshed every Monday by "Hybridman · Blog · weekly topics" in 1 DataForSEO batch, 0.50 USD max a week, no call under a 10 USD balance. Pages never call DataForSEO.
+Jeremy, 2026-12-14: pick the daily topics from this list. Since 2026-12-16: refreshed every Friday (Jeremy, 2026-12-18) by "Hybridman · Blog · weekly topics" in 1 DataForSEO batch, 0.50 USD max a week, no call under a 10 USD balance. Pages never call DataForSEO.
 
 How the 2 daily runs use it (docs/autopilot.md section 1):
 - Page 1 (6:47) takes the first line of "Write next" without "· published:".

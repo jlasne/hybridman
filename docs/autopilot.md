@@ -15,7 +15,7 @@ Where it runs: the scheduled task fires into the main Hybridman session, which h
 
 ## 1. Pick the topic
 
-**Topics come from docs/seo-topics.md** (the SEO report of 2026-12-10, monthly Google searches). Pages never call DataForSEO: they read the volumes in docs/seo-topics.md. "Hybridman · Blog · weekly topics" refreshes them every Monday in 1 batch call, 0.50 USD max a week, no call if the balance is under 10 USD (Jeremy, 2026-12-16).
+**Topics come from docs/seo-topics.md** (the SEO report of 2026-12-10, monthly Google searches). Pages never call DataForSEO: they read the volumes in docs/seo-topics.md. "Hybridman · Blog · weekly topics" refreshes them every Friday in 1 batch call, 0.50 USD max a week, no call if the balance is under 10 USD (Jeremy, 2026-12-16).
 
 **Page 1 (6:47): the plan.**
 - First: the priority pages in content/PLAN.md section 4 that aren't blocked or done.
