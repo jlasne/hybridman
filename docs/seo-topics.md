@@ -24,7 +24,7 @@ How the 2 daily runs use it (docs/autopilot.md section 1):
 | 8 | deka strong (2,400) | DEKA STRONG: the 10 zones, the rules and how to train | stations · waiting: official DEKA rulebook returns 403, loads and zone order unverified (2026-12-17) |
 | 9 | hyrox world championships (1,600) | HYROX World Championships: where, when and how to qualify | made-for-you · published: /resources/made-for-you/hyrox-world-championships-2027 |
 | 10 | hyrox wall balls (1,600) | HYROX wall balls: weight, target height, rules and pacing 100 reps | stations · published: /resources/stations/hyrox-wall-balls |
-| 11 | hyrox sled pull (1,300), hyrox sled push (1,000) | HYROX sled push and pull: weights, technique and gym options | stations |
+| 11 | hyrox sled pull (1,300), hyrox sled push (1,000) | HYROX sled push and pull: weights, technique and gym options | stations · published: /resources/stations/hyrox-sled-push-and-pull |
 | 12 | protein for runners (880) | How much protein do runners need? | made-for-you |
 | 13 | hyrox age groups (720) | HYROX age groups and rankings explained | made-for-you |
 | 14 | hyrox burpee broad jumps (590) | HYROX burpee broad jumps: the standard and how to pace 80 m | stations |

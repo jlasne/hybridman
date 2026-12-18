@@ -1,7 +1,7 @@
 ---
 title: "HYROX weights by division, in kg and lb"
 description: "Sled push, sled pull, farmers carry, sandbag lunges and wall balls for Open, Pro and Doubles, women and men. Checked against the official HYROX table."
-updated: "2026-12-03"
+updated: "2026-12-18"
 cover: "/covers/hyrox-weights.jpg"
 tool: "weights"
 order: 1
@@ -15,7 +15,7 @@ takeaways:
   - "Mixed Doubles uses the Men Open loads. Sled weights include the sled."
 faq:
   - q: "What is the HYROX sled push weight?"
-    a: "Including the sled: 102 kg (225 lb) for Women Open, 152 kg (335 lb) for Men Open and Women Pro, 202 kg (445 lb) for Men Pro. You push it 2 × 25 m."
+    a: "Including the sled: 102 kg (225 lb) for Women Open, 152 kg (335 lb) for Men Open and Women Pro, 202 kg (445 lb) for Men Pro. You push it 4 × 12.5 m."
   - q: "What weights do mixed doubles use at HYROX?"
     a: "Mixed Doubles uses the Men Open loads on every station, per the official HYROX table. Women Doubles uses the Women Open loads."
   - q: "Do the SkiErg and rowing change between divisions?"
@@ -45,7 +45,7 @@ Women Pro races with the Men Open loads. Men Pro goes up again: 202 kg on the sl
 
 Thinking of moving up? Here's [when to switch to Pro](/resources/side-by-side/hyrox-open-vs-pro).
 
-> **Fun fact:** The sled push is 50 m in total, but you push it as 2 × 25 m. You turn the sled around halfway, so you restart it from a standstill twice.
+> **Fun fact:** The sled push is 50 m in total, but you push it as 4 × 12.5 m, per the 26/27 rulebook. You change direction 3 times, so you start the sled from a standstill 4 times.
 
 ## Doubles and relay
 

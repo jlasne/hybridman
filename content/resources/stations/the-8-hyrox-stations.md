@@ -1,7 +1,7 @@
 ---
 title: "The 8 HYROX stations: distances, weights and technique"
 description: "SkiErg to wall balls, in race order. The distance, the Open weights and the 1 thing to get right on each station."
-updated: "2026-12-03"
+updated: "2026-12-18"
 cover: "/covers/the-8-hyrox-stations.jpg"
 order: 1
 level: "Beginner"
@@ -10,7 +10,7 @@ keywords: ["hyrox stations", "hyrox workout order", "hyrox workout list", "hyrox
 takeaways:
   - "The order never changes: SkiErg, sled push, sled pull, burpee broad jumps, row, farmers carry, sandbag lunges, wall balls."
   - "You run 1 km before each station: 8 km of running in total."
-  - "The sled push is 2 × 25 m. Keep it moving: a stopped sled is the hardest to restart."
+  - "The sled push is 4 × 12.5 m. Keep it moving: a stopped sled is the hardest to restart."
   - "Plan your 100 wall balls in sets before the race, like 25, 25, 20, 15, 15."
 faq:
   - q: "What are the 8 HYROX stations in order?"
@@ -31,8 +31,8 @@ That's station 1 of 8. Here is every station, in the order you'll meet them. You
 | # | Station | Distance or reps | Women Open | Men Open |
 |---|---|---|---|---|
 | 1 | SkiErg | 1,000 m | | |
-| 2 | Sled push | 50 m (2 × 25 m) | 102 kg | 152 kg |
-| 3 | Sled pull | 50 m (2 × 25 m) | 78 kg | 103 kg |
+| 2 | Sled push | 50 m (4 × 12.5 m) | 102 kg | 152 kg |
+| 3 | Sled pull | 50 m (4 × 12.5 m) | 78 kg | 103 kg |
 | 4 | Burpee broad jumps | 80 m | | |
 | 5 | Rowing | 1,000 m | | |
 | 6 | Farmers carry | 200 m | 2 × 16 kg | 2 × 24 kg |
@@ -53,7 +53,7 @@ Hips low, arms locked, short fast steps. Keep it moving. A stopped sled takes th
 
 ## 3. Sled pull, 50 m
 
-Walk backwards and pull hand over hand. Reset your feet at the end of each length.
+Stay inside your box and pull hand over hand, then run to the other end for the next length. Weights, rules and penalties: [HYROX sled push and pull](/resources/stations/hyrox-sled-push-and-pull).
 
 ## 4. Burpee broad jumps, 80 m
 
