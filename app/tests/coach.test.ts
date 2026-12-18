@@ -1801,7 +1801,7 @@ import { fmtPace as fPace } from '../src/engine/dates'
   const ez = runPlan(imp, 'easy', 1, []), ezk = runPlan(base, 'easy', 1, [])
   ok('plan copy: an imperial easy run reads per mile on 5 s steps, never per km', /\d+:\d[05] per mile/.test(ez.paceWhy) && !/per km|\/km/.test(ez.paceWhy) && ez.paceWhy.includes('your 5K pace is 8:05 per mile'), ez.paceWhy)
   ok('plan copy: metric easy run unchanged in km', /per km/.test(ezk.paceWhy) && !/mile/.test(ezk.paceWhy) && ez.distanceKm === ezk.distanceKm, ezk.paceWhy)
-  const ivi = runPlan({ ...imp, block4: 0, race: { kind: '5k', date: iso(dateOf(start, 30, 5)) } }, 'intervals', 2, []) // 5K goal, build week 3: 1 km reps at 5K pace
+  const ivi = runPlan({ ...imp, block4: 0, race: { kind: '5k', date: iso(dateOf(start, 30, 5)) } }, 'intervals', 4, []) // 5K goal, block 2 build week 1: 1 km reps at 5K pace
   ok('plan copy: imperial intervals at 8:05 per mile, reps still in meters or km', ivi.paceWhy.startsWith('Reps at 8:05 per mile') && /× \d+ k?m$/.test(ivi.summary) && ivi.steps.filter((x) => x.kind === 'run').every((x) => x.distanceM && x.distanceM >= 400), [ivi.paceWhy, ivi.summary])
   ok('plan copy: no 5K time reads "No 5K time yet" in both units', runPlan({ ...imp, fiveK: null }, 'easy', 1, []).paceWhy.startsWith('No 5K time yet'))
   // Metrics: race pace, z2 pace and a custom distance in her unit
@@ -2068,7 +2068,7 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   const q0: Profile = { ...base, block4: 0, days: [0, 1, 2, 3, 4], priority: 'balanced', startDate: iso(mondayOf(today)) }
   const race = (kind: RaceKind) => ({ kind, date: iso(dateOf(q0.startDate, 30, 5)) })
   const names = (p: Profile, n = 8) => Array.from({ length: n }, (_, w) => qualityKindT(p, w))
-  ok('quality: 5K rotation, sub-threshold, 4 x 4, 1 km reps, then threshold, hills, 4 x 4 (deload weeks aside)', names({ ...q0, race: race('5k') }, 7).filter((_, i) => i !== 3).join() === 'sub,vo2,k5,thr,hills,vo2', names({ ...q0, race: race('5k') }, 7))
+  ok('quality: 5K rotation, threshold, 4 x 4, hills, then 1 km reps, 4 x 4, 1 km reps (deload weeks aside, Dec 18, 2026)', names({ ...q0, race: race('5k') }, 7).filter((_, i) => i !== 3).join() === 'thr,vo2,hills,k5,vo2,k5', names({ ...q0, race: race('5k') }, 7))
   const mar = names({ ...q0, priority: 'run', race: race('marathon') }, 8).filter((_, i) => i % 4 !== 3)
   ok('quality: marathon rotation has no VO2max intervals', !mar.includes('vo2') && mar.includes('steady') && mar.includes('sub10'), mar)
   ok('quality: no race trains general fitness: 4 x 4, threshold, hills', names(q0, 3).join() === 'vo2,thr,hills', names(q0, 3))
@@ -2150,6 +2150,10 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   const kneeLog: Log[] = [{ ...run(wkN, 0, 'easy', 20, 2, 5), key: 'kp', stage: 0, pain: ['knee'] } as RunLog]
   const rwPain = runPlan(rw, 'easy', wkN, kneeLog)
   ok('SEC-4 run-walk with knee pain: 30% fewer repeats (8 to 6), same stage, 3/10 note', rwNo.walk === 0 && rwPain.walk === 0 && rwNo.summary.startsWith('8 ×') && rwPain.summary.startsWith('6 ×') && !!rwPain.notes?.some((n) => n.k === 'pain' && n.text.includes('3 out of 10')), [rwNo.summary, rwPain.summary, rwPain.notes])
+  // Quality rotation by goal (founder, Dec 18, 2026): 5K and 10K drop the sub-threshold run, block 2 is race-specific
+  const qOf = (kind: '5k' | '10k') => { const q: Profile = { ...base, block4: 0, race: { kind, date: iso(dateOf(start, 30, 5)) } }; return [0, 1, 2, 4, 5, 6].map((k) => qualityKindT(q, k)).join() }
+  ok('quality 5K: threshold, 4 x 4, hills, then 1 km at 5K pace, 4 x 4, 1 km at 5K pace', qOf('5k') === 'thr,vo2,hills,k5,vo2,k5', qOf('5k'))
+  ok('quality 10K: threshold, 4 x 4, hills, then threshold, 4 x 4, 2 km at 10K pace', qOf('10k') === 'thr,vo2,hills,thr,vo2,k10', qOf('10k'))
 }
 
 // Coaching gaps, running, race and week (17 Dec 2026)

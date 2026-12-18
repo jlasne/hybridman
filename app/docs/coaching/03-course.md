@@ -65,8 +65,9 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
 ### COU-05 · Choix et rotation de la qualité selon l'objectif
 - **Quand** : une semaine de construction avec sa course de qualité.
 - **Le coach fait** : la séance suit l'objectif de course. Elle tourne sur 2 blocs de 3 semaines de construction.
-  - 5K : sous-seuil 5 min, 4 × 4 min, 1 km à allure 5K, puis seuil, côtes, 4 × 4 min.
-  - 10K : seuil, 4 × 4 min, 2 km à allure 10K, puis sous-seuil 5 min, côtes, 2 km à allure 10K.
+  - 5K : seuil, 4 × 4 min, côtes, puis 1 km à allure 5K, 4 × 4 min, 1 km à allure 5K.
+  - 10K : seuil, 4 × 4 min, côtes, puis seuil, 4 × 4 min, 2 km à allure 10K.
+  - Pourquoi (décision fondateur, 18 déc. 2026) : l'allure 5K est au-dessus du seuil (environ 95 % du VO2max), l'allure 10K juste au-dessus. Avec 1 séance qualité par semaine, chacune entraîne ce que la course demande. Le 1er bloc construit le moteur, le 2e colle à la course. Le sous-seuil (environ l'allure semi) reste pour le semi, le marathon, HYROX et sans course.
   - Semi-marathon : sous-seuil 10 min, seuil, 2 km à allure semi, puis sous-seuil 5 min, 4 × 4 min, 2 km à allure semi.
   - Marathon : allure marathon, sous-seuil 10 min, allure marathon, puis sous-seuil 10 min, seuil, allure marathon. Pas de 4 × 4 min.
   - HYROX, ATHX, DEKA FIT, DEKA MILE : 4 × 4 min, km à allure HYROX, sous-seuil 5 min, puis seuil, km à allure HYROX, 4 × 4 min.

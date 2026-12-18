@@ -71,8 +71,11 @@ export function qGoal(p: Profile): QGoal {
 
 /** 2 blocks of 3 build weeks per goal: the session of each build week (block parity, then build step). */
 export const ROTATION: Record<QGoal, QKind[]> = {
-  '5k': ['sub', 'vo2', 'k5', 'thr', 'hills', 'vo2'],
-  '10k': ['thr', 'vo2', 'k10', 'sub', 'hills', 'k10'],
+  // Founder, Dec 18, 2026: 5K pace sits above threshold (about 95% of VO2max), 10K pace just above it. With 1 quality
+  // run a week, each one trains what the race needs: block 1 builds the engine (threshold, 4 x 4, hills), block 2 is
+  // race-specific. No sub-threshold run for these 2 goals: it runs at about half marathon pace.
+  '5k': ['thr', 'vo2', 'hills', 'k5', 'vo2', 'k5'],
+  '10k': ['thr', 'vo2', 'hills', 'thr', 'vo2', 'k10'],
   half: ['sub10', 'thr', 'hm', 'sub', 'vo2', 'hm'],
   marathon: ['steady', 'sub10', 'steady', 'sub10', 'thr', 'steady'],
   hyrox: ['vo2', 'hyrox', 'sub', 'thr', 'hyrox', 'vo2'],

@@ -1,7 +1,7 @@
 # PAR · Parcours
 
 Quatre membres types suivis pendant 12 semaines avec le moteur de l'app. Chacune fait toutes ses séances comme prévu : toutes les répétitions à RPE 8, chaque course au temps prévu.
-Les chiffres sortent du moteur, rien n'est tapé à la main. Généré le 17 décembre 2026 par `scripts/coaching-journeys.ts` (npm run docs:coaching).
+Les chiffres sortent du moteur, rien n'est tapé à la main. Généré le 18 décembre 2026 par `scripts/coaching-journeys.ts` (npm run docs:coaching).
 
 Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fois (elle cherche son poids), rep + (même poids, 1 répétition de plus), charge + (poids augmenté), maintien, décharge.
 
