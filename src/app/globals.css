@@ -1237,6 +1237,29 @@ html.lenis, html.lenis body { height: auto; }
 .predict__time { font-family: var(--font-display); font-weight: 600; font-size: 22px; color: var(--white); }
 .predict__row.is-you { background: rgba(36,199,214,.10); }
 .predict__row.is-you .predict__time { color: var(--cyan); }
+.predict__row.is-range .predict__time { font-size: 18px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid var(--stroke); }
+.seg button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 12px; border-radius: 9px; font-size: 15px; font-weight: 600; color: rgba(255,255,255,.7); transition: background .15s, color .15s; }
+.seg button small { font-size: 11px; font-weight: 400; color: var(--gray); }
+.seg button.is-on { background: var(--white); color: #000; }
+.seg button.is-on small { color: #555; }
+.tfield { display: flex; flex-direction: column; gap: 8px; }
+.tfield__label { font-size: 12px; color: var(--gray); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { padding: 10px 14px; border-radius: 999px; border: 1px solid var(--stroke); font-size: 14px; color: rgba(255,255,255,.85); transition: border-color .15s, background .15s; }
+.chips button:hover { border-color: var(--gray); }
+.chips button.is-on { background: var(--cyan); border-color: var(--cyan); color: #000; font-weight: 600; }
+.tfield__box { display: flex; align-items: center; height: 46px; border-radius: 12px; background: var(--stroke); border: 1px solid transparent; overflow: hidden; }
+.tfield__box:focus-within { border-color: var(--gray); }
+.tfield__box.is-bad { border-color: #ff8a8a; }
+.tfield__box button { width: 44px; height: 100%; font-size: 20px; color: rgba(255,255,255,.7); }
+.tfield__box button:hover { color: var(--white); background: rgba(255,255,255,.06); }
+.tfield__box input { width: 96px; height: 100%; background: transparent; border: 0; color: var(--white); text-align: center; font-family: var(--font-display); font-weight: 600; font-size: 22px; }
+.tfield__box input:focus { outline: none; }
+.tfield__box em { font-style: normal; font-size: 13px; color: var(--gray); margin-right: 4px; }
+.tool__note { font-size: 13px; line-height: 1.45; color: rgba(255,255,255,.8); padding: 12px 14px; border-radius: 10px; border: 1px dashed var(--stroke); }
+.tool__easy { font-size: 14px; color: rgba(255,255,255,.8); }
+.tool__easy b { color: var(--lime); font-weight: 600; }
 @media (max-width: 768px) {
   .tool { padding: 16px; }
   .tool__result { grid-template-columns: 1fr; }
@@ -1245,6 +1268,9 @@ html.lenis, html.lenis body { height: auto; }
   .wt__load { font-size: 18px; }
   .predict__row { grid-template-columns: 1.3fr 1fr 0.9fr 0.9fr; gap: 8px; padding: 10px 12px; font-size: 13px; }
   .predict__time { font-size: 18px; }
+  .predict__row.is-range .predict__time { font-size: 14px; }
+  .tool__inputs > .tfield { flex: 1 1 100%; }
+  .tfield__box input { flex: 1; }
 }
 
 /* footer v2 (healthclass layout) */
