@@ -167,18 +167,24 @@ export const WALK_STAGES: [number, number, number][] = [
   [60, 90, 8], [90, 90, 8], [120, 60, 8], [180, 60, 6], [300, 60, 5], [480, 60, 3], [600, 60, 3], [900, 60, 2],
 ]
 
+/** The run-walk history read in order: the stage she is on, and the log that finished the last stage (null until then).
+ *  After a birth (pp), run-walk restarts at stage 1: only run-walks from her answer count. */
+function walkScan(logs: Log[], pp: string | null = null): { stage: number; done: RunLog | null } {
+  let stage = 0, ok = 0
+  const runs = logs.filter((l): l is RunLog => l.type === 'run' && l.stage != null && (!pp || l.date >= pp)).sort((a, b) => a.date.localeCompare(b.date))
+  for (const r of runs) {
+    if (r.stage !== stage) continue
+    if (r.rpe <= 6) { ok++; if (ok >= 2) { stage++; ok = 0; if (stage >= WALK_STAGES.length) return { stage, done: r } } }
+    else if (r.rpe >= 9) { stage = Math.max(0, stage - 1); ok = 0 }
+  }
+  return { stage, done: null }
+}
+
 export function walkStage(p: Profile, logs: Log[], ref = iso(todayLocal())): number | null {
   if (p.mode !== 'hybrid') return null
   const pp = postpartum(p, logs, ref)
   if (!pp && p.runBase !== false) return null
-  let stage = 0, ok = 0
-  // After a birth, run-walk restarts at stage 1: only run-walks from her answer count
-  const runs = logs.filter((l): l is RunLog => l.type === 'run' && l.stage != null && (!pp || l.date >= pp)).sort((a, b) => a.date.localeCompare(b.date))
-  for (const r of runs) {
-    if (r.stage !== stage) continue
-    if (r.rpe <= 6) { ok++; if (ok >= 2) { stage++; ok = 0 } }
-    else if (r.rpe >= 9) { stage = Math.max(0, stage - 1); ok = 0 }
-  }
+  const { stage } = walkScan(logs, pp)
   return stage >= WALK_STAGES.length ? null : stage
 }
 
@@ -222,6 +228,33 @@ export function syncCare(s: AppState): AppState {
   const care: Care = { ...(pregnant ? { pregnant: true as const } : {}), ...(nursing ? { nursing: true as const } : {}), ...(was?.baby ? { baby: was.baby } : {}) }
   const { care: _drop, ...rest } = p
   return { ...s, profile: Object.keys(care).length ? { ...rest, care } : rest }
+}
+
+/** Running seconds of a run-walk log, for the single-run guard: its repeats (read from its time, 5 min of walking
+ *  before and after) times the run, at most the repeats of the stage's easy session. Stage 8 counts 30 min, a long
+ *  run-walk too. Founder, Dec 18, 2026: the guard counts them, so the first non-stop runs grow from there. */
+export function walkRunSec(l: RunLog): number {
+  const st = l.stage != null ? WALK_STAGES[l.stage] : undefined
+  if (!st) return l.durationSec
+  const [run, walk, reps] = st
+  const n = Math.max(1, Math.min(reps, Math.round((l.durationSec - 600 + walk) / (run + walk))))
+  return Math.min(l.durationSec, n * run)
+}
+
+// Founder, Dec 18, 2026: after stage 8, 4 bridge weeks before the full plan. Week 1: easy and long runs at 30 min
+// non-stop, then each run grows 10% at most through the single-run guard. No quality run in those 4 weeks, whatever
+// her lifting level: an easy run with 4 strides instead.
+export const BRIDGE = { weeks: 4, min: 30 } as const
+/** Week w's place in the bridge after run-walk (1 to 4), or null. The rest of the week she finishes run-walk reads as
+ *  week 1, so the 4 bridge weeks are 4 full weeks. */
+export function walkBridge(p: Profile, logs: Log[], w: number): number | null {
+  if (p.mode !== 'hybrid') return null
+  const pp = postpartum(p, logs)
+  if (!pp && p.runBase !== false) return null
+  const d = walkScan(logs, pp).done
+  if (!d) return null
+  const k = w - d.week
+  return k < 0 || k > BRIDGE.weeks ? null : Math.max(1, k)
 }
 
 // ---------- 5. Paces learned from real runs ----------

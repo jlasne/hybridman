@@ -128,16 +128,30 @@ Les règles de course au quotidien (types, allures, plafonds) sont dans [03-cour
 - **Écran** : Plan, Today, séance.
 - **Code** : `src/engine/plan.ts` (`weekPlan`, `raceDrop`, `easyPlan`, `intervalsPlan`), `src/engine/quality.ts` (`RACE_K`), `src/engine/coach.ts` (`raceDay`).
 
-### CMP-11 · Semaine après la course
-- **Quand** : la semaine qui suit la semaine de course.
+### CMP-11 · Récupération après la course, selon la distance
+- **Quand** : les semaines qui suivent la semaine de course. Une course hors des 4 distances récupère comme la distance standard la plus proche (CMP-02).
 - **Le coach fait** :
-  - Pas de qualité : elle devient un footing. Note : "Week after your race: no intervals."
-  - Footings et sorties longues : 40 % plus courts, tout en facile.
-  - Musculation : plan normal.
-  - Pas de plafond hebdomadaire ni de charge. Le focus et la cible sont en pause.
-- **Source** : Non précisée dans le code.
-- **Écran** : Today, séance.
-- **Code** : `src/engine/plan.ts` (`rawRunPlan`, `easyPlan`, `weekFocus`).
+  - 5K, semaine après : footings et sorties longues 20 % plus courts. La qualité devient un footing les 2 premiers jours après la course, un footing avec 4 lignes droites les jours 3 et 4, la séance prévue à partir du jour 5. Musculation normale.
+    - Notes : "Week after your race: 20% less running." · "Day N after your race: an easy run. Strides return on day 3, quality on day 5." · "Day N after your race: an easy run with 4 short strides. Quality returns from day 5."
+  - 10K, semaine après : comme avant. Pas de qualité (footing, "Week after your race: no intervals."), footings et sorties longues 40 % plus courts, tout en facile. Musculation normale.
+  - Semi-marathon, HYROX, ATHX, DEKA :
+    - Semaine après : courses comme le 10K. Aucune séance de jambes les 2 jours après la course. Mouvements de jambes : 1 série de moins (2 au minimum), haut du corps inchangé.
+    - 2 semaines après : footings et sorties longues 20 % plus courts. Qualité au seuil ou sous le seuil seulement (une autre séance devient la séance sous le seuil). Note : "2 weeks after your race: threshold or sub-threshold work only, nothing faster."
+  - Marathon :
+    - Aucune séance de jambes les 3 jours après la course.
+    - Semaine après : courses 60 % plus courtes, tout en facile, pas de qualité. Mouvements de jambes : 1 série de moins, charges à 90 %.
+    - 2 semaines après : courses 40 % plus courtes, qualité remplacée par un footing avec 4 lignes droites.
+    - 3 semaines après : courses 20 % plus courtes, qualité sous le seuil seulement.
+  - Séance de jambes dans la fenêtre sans jambes : elle va sur un jour d'entraînement libre après la fenêtre, sinon elle échange sa place avec une séance sans jambes plus tard dans la semaine (un jour loin des autres séances de jambes d'abord), sinon elle attend la semaine suivante. Notes : "Moved from {jour}: no leg session in the N days after your race." ou "No leg session in the N days after your race. Your full plan returns next week."
+  - Note des séances de musculation : "Week after your race: leg moves 1 set lighter. Upper body unchanged." (marathon : ", at 90% of your usual loads").
+  - Charges à 90 % : la suggestion dit "Week after your race: X, 90% of your usual Y." Ces séances ne font pas baisser les charges suivantes : la progression les ignore, comme une décharge.
+  - Notes des courses : "Week after your race: N% less running(, all easy)." puis "N weeks after your race: N% less running."
+  - Plafond hebdomadaire : aucun la semaine après. Ensuite, sa référence est la dernière semaine de construction complète × le facteur de récupération de la semaine (COU-11).
+  - Charge : les semaines de récupération comptent comme des semaines légères. Pas de plafond de charge ni de croissance des footings pendant ces semaines. Le focus et la cible sont en pause la semaine après.
+  - Pourquoi (décision fondateur, 18 déc. 2026) : la même semaine légère suivait une course de 5 km et un marathon, la musculation des jambes reprenait à plein le lundi suivant, et le plafond hebdomadaire freinait le retour pendant environ 5 semaines.
+- **Source** : décision fondateur, 18 déc. 2026.
+- **Écran** : Today, Plan, séance.
+- **Code** : `src/engine/plan.ts` (`AFTER_RACE`, `afterRace`, `raceLighter`, `rawRunPlan`, `easyPlan`, `qualityKind`, `baseExercises`, `weekPlan`, `postRaceRef`, `weekFocus`), `src/engine/progress.ts` (`suggest`).
 
 ### CMP-12 · L'affûtage passe avant la décharge
 - **Quand** : une décharge de calendrier tombe 1 semaine avant, la semaine de course ou la semaine après.

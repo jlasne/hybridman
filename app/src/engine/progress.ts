@@ -3,7 +3,7 @@
 import { byId, type Exercise } from '../data/exercises'
 import { easeUntil, PAIN_EASE_LOAD, painSince, pregnantOf, zoneLabel } from './coach'
 import { lc } from './dates'
-import { blockNum, DELOAD, deloadWeek } from './plan'
+import { blockNum, DELOAD, deloadWeek, raceLighter } from './plan'
 import type { BodyZone, ExerciseLog, Log, PlannedExercise, PlannedSession, Profile, StrengthLog } from './types'
 import { ADDED_STEP_OF, BAR, fmtLoad, fmtMax, gridOf, isDumbbellMove, LB_PER_KG, loadFrom, loadNum, loadUnitOf, offKg, START_LOADS, type LoadGrid, type LoadUnit } from './units'
 
@@ -131,7 +131,16 @@ export function feelerFor(w: number | null, reps: number, inc: number, barbell: 
 }
 
 export function suggest(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Suggestion {
-  return core(p, logs, pe, week)
+  const s = core(p, logs, pe, week)
+  // Founder, Dec 18, 2026: the week after a marathon, leg moves lift 90% of the load the plan would give. A deload, a
+  // comeback or a painful zone already lighten the load
+  if (!pe.lighter || s.weight == null || s.weight <= 0 || s.tag === 'deload' || s.tag === 'return' || s.tag === 'protect') return s
+  const ex = byId(pe.exId)
+  if (ex.loadType !== 'weight') return s
+  const g = gridOf(ex, loadUnitOf(p))
+  const w = Math.min(s.weight, g.round(s.weight * pe.lighter))
+  if (w >= s.weight) return s
+  return { ...s, weight: w, tag: 'hold', why: `Week after your race: ${g.fmt(w)}, ${Math.round(pe.lighter * 100)}% of your usual ${g.fmt(s.weight)}. Your legs are still recovering.` }
 }
 
 /** Pull-ups and dips (v1.8): the numbers guide stores the reps she can do in one set as Profile.maxes[exId] with w 0
@@ -264,10 +273,11 @@ const PREG_HOLD = 'Pregnancy: the load goes up only after sets under 8 out of 10
 function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Suggestion {
   const ex = byId(pe.exId)
   const all = history(logs, pe.exId)
-  // Progression ignores deload-week sets (light by design): "last time" is the last build-week session
-  const hist = all.filter((h) => !deloadWeek(p, h.week))
+  // Progression ignores deload-week sets (light by design): "last time" is the last build-week session. So does a leg
+  // move lifted lighter the week after a marathon (founder, Dec 18, 2026)
+  const hist = all.filter((h) => !deloadWeek(p, h.week) && !raceLighter(p, h.week, pe.exId))
   const last = hist[hist.length - 1]?.log
-  const dlOnly = last ? undefined : all[all.length - 1]?.log // only met in a deload week (swapped in then)
+  const dlOnly = last ? undefined : all.filter((h) => deloadWeek(p, h.week)).pop()?.log // only met in a deload week (swapped in then)
   const deload = !!pe.deload
   const time = ex.loadType === 'time'
   const unit = time ? ' s' : ' reps'

@@ -9,7 +9,7 @@ import { undoNotInGymPatch } from '../engine/swap'
 import { DAY_SHORT, dateOf, fmtClock, fmtDay } from '../engine/dates'
 import type { AppState, BodyStats, Experience, Profile as P, Units } from '../engine/types'
 import { RACE_LABEL, raceLabelOf, TARGET_LABEL, walkStage, WALK_STAGES } from '../engine/coach'
-import { baseRunCount, customSessions, extraRunsPatch, planFor, rampNow, sessionsFor } from '../engine/plan'
+import { baseRunCount, customSessions, extraRunsPatch, liftRunsOn, planFor, rampNow, sessionsFor } from '../engine/plan'
 import { ageAt, iso, todayLocal, yearsAgo } from '../engine/dates'
 import { buildDemo, currentWeek, devMode, useStore } from '../store'
 import { HrSetupForm, ZoneTable } from '../ui/HrZones'
@@ -195,8 +195,9 @@ export default function Profile() {
               </div>
               {p.runBase === false && <span className="pf-line">{walkStage(p, s.logs) == null ? 'Run-walk complete: you now run continuously.' : `Run-walk stage ${walkStage(p, s.logs)! + 1} of ${WALK_STAGES.length}.`}</span>}
               {/* Founder, Dec 16, 2026 (step 3): her runs a week. The coach offers 1 or 2 more runs on Today; here she
-                  sets them herself. Running first and balanced, on a coach-built plan, never a beginner (plan.ts sessionsFor) */}
-              {(p.priority ?? 'balanced') !== 'strength' && p.experience !== 'beginner' && !customSessions(p) && (() => {
+                  sets them herself. Running first and balanced, on a coach-built plan, never a beginner (plan.ts sessionsFor).
+                  Founder, Dec 18, 2026: not on 2 days with a race, where each day already ends with a run (liftRunsOn) */}
+              {(p.priority ?? 'balanced') !== 'strength' && p.experience !== 'beginner' && !customSessions(p) && !liftRunsOn(p) && (() => {
                 const base = baseRunCount(p), extra = p.extraRuns?.n ?? 0
                 return (
                   <>
