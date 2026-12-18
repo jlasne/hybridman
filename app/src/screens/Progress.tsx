@@ -338,10 +338,10 @@ function Recovery({ s, cw, today }: { s: ReturnType<typeof useStore>['s']; cw: n
         {r.tired.some(Boolean) && <div className="leg"><span style={{ ['--c' as string]: 'var(--amber)' }}>Tired or sore check-in</span></div>}
       </>}
       {r.state === 'learning' && <p className="vd-l">Your normal shows after your first 4 sessions.</p>}
-      {r.state === 'easy' && <p className="vd-l">{r.early ? `Brought forward: ${r.early.toLowerCase()}. ` : ''}Half the sets, loads at 80%{p.mode === 'hybrid' ? ', shorter runs' : ''}. Rested by {fmtD(monday)}, then your plan picks up.</p>}
+      {r.state === 'easy' && <p className="vd-l">{r.early ? `Brought forward: ${r.early.toLowerCase()}. ` : ''}Half the sets, {r.early ? 'loads at 80%' : 'same weights'}{p.mode === 'hybrid' ? ', shorter runs' : ''}. Rested by {fmtD(monday)}, then your plan picks up.</p>}
       {warn && <>
         <div className="sig">{r.reasons.map((t) => <div key={t}><span>•</span>{t[0].toUpperCase() + t.slice(1)} in 10 days</div>)}</div>
-        <div className="do do-warn"><span className="do-i">→</span><div><b>{r.score >= 3 ? 'Your easy week starts early' : '1 more signal and your easy week starts early'}</b><span>Nothing to do. Your plan handles it.</span></div></div>
+        <div className="do do-warn"><span className="do-i">→</span><div><b>{r.due ? 'Your easy week starts early' : r.days < 2 ? '1 more signal on another day and your easy week starts early' : '1 more signal and your easy week starts early'}</b><span>Nothing to do. Your plan handles it.</span></div></div>
       </>}
     </section>
   )

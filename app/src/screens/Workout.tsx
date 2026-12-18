@@ -678,6 +678,7 @@ function SetView({ x, j, lu, edit, onEdit, onW, onR, onDone, onSwap }: { x: ExSt
   // Each set brings the next of Diogo's cues: set 1 the first, set 2 the second, then around again
   // A painful zone (SEC-2) or a tired or sore check-in (CHG-3), Dec 17, 2026: set 1 says it, before the cues
   const tip = j === 0 && x.pe.pain ? 'Pain-free range only. Stop the set if pain goes above 3 out of 10.'
+    : j === 0 && x.pe.hold === 'easy' ? 'Easy days: no load increase.'
     : j === 0 && x.pe.hold ? 'Lighter day: no load increase today.'
     : ex.cues.length ? ex.cues[j % ex.cues.length] : null
   // Founder 2026-12-12: a logged set must read as logged. Done turns into a lime check for a beat, then the rest screen.

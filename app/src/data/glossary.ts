@@ -10,7 +10,7 @@ export const GLOSSARY: Term[] = [
   { k: 'volume', word: 'Volume block', match: /\bvolume block\b/i, def: '4 weeks of more total work, 6 to 8 reps on main lifts (5 to 7 on deadlifts). It builds the muscle a strength block turns into strength.' },
   { k: 'strengthblock', word: 'Strength block', match: /\bstrength block\b/i, def: '4 weeks of heavier sets, 4 to 6 reps on main lifts (3 to 5 on deadlifts), 3 min rest. Lifters who are not new to training alternate it with a volume block.' },
   { k: 'tags', word: 'Load up, Add reps, Add time, Step back', match: /(?!)/, def: 'The coach’s call for each move next time: more weight, more reps at the same weight, more seconds on a hold, or a little lighter to get every rep.' },
-  { k: 'deload', word: 'Deload', match: /\bdeload\b/i, def: 'A lighter week every 4th week: half the sets, loads at 80%, shorter runs. Fatigue clears and your progress shows.' },
+  { k: 'deload', word: 'Deload', match: /\bdeload\b/i, def: 'A lighter week every 4th week: half the sets, same weights, shorter runs. Fatigue clears and your progress shows.' },
   { k: 'block', word: 'Block', match: /\bblock\b/i, def: '4 weeks of training: 3 weeks that build, then 1 deload. Each new block changes some moves and rep ranges.' },
   { k: 'e1rm', word: 'Estimated max', match: /\bestimated max\b/i, def: 'The heaviest single rep you could lift, worked out from a set of several reps. It shows strength gains without testing a max.' },
   { k: 'z2', word: 'Zone 2', match: /\bzone 2\b/i, def: 'The easy heart-rate zone: you can speak in full sentences. Most of your running happens here and builds your endurance base.' },

@@ -11,7 +11,7 @@
 import { isOff } from './away'
 import { addDays, DAY_LONG, iso, lc, mondayOf, parseIso, weekday, weekIndexOf } from './dates'
 import { blockNum, blockWeek, deloadWeek, earlyDeload, firstIso, firstMove, firstPending, firstRoll, racePhase, reconcile, sessionsFor, weekPlan as weekPlanRaw } from './plan'
-import { activePain, comeback, daysBetween, exName, fatigue, FATIGUE_THRESHOLD, raceLabelOf, recurringPain, walkStage } from './coach'
+import { activePain, comeback, daysBetween, exName, fatigue, fatigueDue, raceLabelOf, recurringPain, walkStage } from './coach'
 import { anchorOf, countdown } from './target'
 import { guideSteps, needsSetup, upcomingSessions } from './guide'
 import { checkInDueDate, checkInStatus, fuelTarget } from './fuel'
@@ -812,7 +812,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
     const before = logs.filter((l) => l !== latest && l.date <= latest.date)
     const prev = [...before].sort((a, b) => a.date.localeCompare(b.date)).pop()
     const rpNow = recurringPain(logs, latest.date).length > 0, rpPrev = prev ? recurringPain(before, prev.date).length > 0 : false
-    const fNow = fatigue(logs, latest.date).score >= FATIGUE_THRESHOLD, fPrev = prev ? fatigue(before, prev.date).score >= FATIGUE_THRESHOLD : false
+    const fNow = fatigueDue(fatigue(logs, latest.date)), fPrev = prev ? fatigueDue(fatigue(before, prev.date)) : false
     return (rpNow && !rpPrev) || (fNow && !fPrev)
   })()
   const sortedLogs = [...logs].sort((a, b) => a.date.localeCompare(b.date))
@@ -938,7 +938,7 @@ export function planNudges(s: NudgeAppState, now: Date, opts: PlanOpts = {}): Nu
     if (x && sess && cb && !logs.some((l) => l.date > cb.since)) {
       const ctx = new Set(sess.ctx)
       if (away) ctx.add('away')
-      cs.push(base('session_comeback', 'start', { ...sess.slots, rampWeeks: String(cb.weeks) }, ctx, { key: `cb:${cb.since}`, weekNote: 'your first week back', multi: true,
+      cs.push(base('session_comeback', 'start', { ...sess.slots, rampWeeks: cb.weeks > 1 ? String(cb.weeks) : undefined }, ctx, { key: `cb:${cb.since}`, weekNote: 'your first week back', multi: true,
         limit: (h) => count(h, (e) => e.key === `cb:${cb.since}`) < NUDGE.COMEBACK_MAX }))
     }
     // P11 plan fit

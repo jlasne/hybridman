@@ -77,7 +77,7 @@ export function applyEdit(p: Profile, w: number, e: ActiveEdit, xs: PlannedExerc
     const mine = me?.sets ?? m.sets
     const base: PlannedExercise = {
       slot, exId, sets: mine, repMin: m.repMin, repMax: Math.max(m.repMin, m.repMax), rest: ex.compound ? 120 : 60, main: false, edited: true,
-      ...(lead?.ret ? { ret: lead.ret } : {}), ...(xs.some((x) => x.hold) ? { hold: true } : {}),
+      ...(lead?.ret ? { ret: lead.ret } : {}), ...(xs.some((x) => x.hold) ? { hold: xs.find((x) => x.hold)!.hold } : {}),
     }
     const y = shape(base, me ? { ...me, exId: undefined, sets: undefined } : undefined, mine)
     if (y) out.push(y)

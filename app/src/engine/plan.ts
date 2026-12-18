@@ -1,7 +1,7 @@
 // Plan engine. Every rule here is a default suggestion that Diogo validates.
 import { alternatives, available, byId, candidatesFor, pickFor, SETUP_EQUIPMENT, type EquipmentSetup, type Exercise, type Pattern } from '../data/exercises'
 import { addDays, DAY_LONG, dateOf, fmtDur, fmtShort, iso, lc, parseIso, weekday, weekIndexOf } from './dates'
-import { activePain, BRIDGE, comeback, daysBetween, easeUntil, intervalTune, newBaby, olderOf, PAIN_EASE, PAIN_EASE_RUN, painTrack, pregnantOf, type ZonePain, learnedEasyPace, raceLabelOf, RACE_LONG_BONUS, RACE_LONG_CAP, RACE_TRAINS, raceDay, refDate, RUN_STRESS, stressOf, TARGET_LABEL, TARGET_TRAINS, WALK_STAGES, walkBridge, walkRunSec, walkStage, weeksToRace, zoneLabel, type Comeback } from './coach'
+import { activePain, BRIDGE, comeback, daysBetween, easeUntil, intervalTune, newBaby, olderOf, PAIN_EASE, PAIN_EASE_RUN, painTrack, pregnantOf, type ZonePain, learnedEasyPace, raceLabelOf, RACE_LONG_BONUS, RACE_LONG_CAP, RACE_TRAINS, raceDay, refDate, RUN_STRESS, stressOf, TARGET_LABEL, TARGET_TRAINS, WALK_STAGES, walkBridge, walkRunSec, walkStage, weeksToRace, zoneLabel, type Comeback, easyOnly, fatigue, fatigueDue, firstQualityBack, sickPaused, STILL_TIRED, tiredCheckIn } from './coach'
 import { zones } from './hr'
 import { hardRoom, qGoal, qSpec, RACE_K, RACE_Q, repWorkSec, ROTATION, type QKind, type QSpec } from './quality'
 import { AWAY_BACK, KIT_TEXT, awayDays, awayOn, awayProfile, awayRange, awaySetup, awayWeekLine, backFrom } from './away'
@@ -75,20 +75,59 @@ const buildStep = (p: BlockP, w: number) => { const b = blockPos(p, w); return M
  *  week or the week after (weeksToRace 1, 0, -1): the taper wins, cuts never stack. A deload 2 weeks out is kept:
  *  it keeps speed work, so it works as week 1 of a 2-week taper (Bosquet 2007, Wang 2023). */
 export function deloadWeek(p: Profile, w: number): boolean {
-  const early = (p.deloads ?? []).map((d) => d.w)
-  if (early.includes(w)) return true
-  if (!isDeload(p, w) || early.includes(w - 1) || early.includes(w - 2)) return false
+  const ds = p.deloads ?? []
+  if (ds.some((d) => d.w === w)) return true
+  // Founder, Dec 18, 2026: an early deload that fired with 2 planned sessions or fewer left in its week was too short to
+  // count. Next week's calendar deload stays, so the block still gets a full easy week.
+  if (!isDeload(p, w) || ds.some((d) => d.w === w - 2 || (d.w === w - 1 && !lateDeload(d)))) return false
   const wtr = weeksToRace(p, w)
   return wtr == null || wtr > 1 || wtr < -1
 }
+/** Planned sessions left in the week at most, when the fatigue check fires, for the early deload to leave next week's
+ *  calendar deload in place (founder, Dec 18, 2026). */
+export const LATE_DELOAD_LEFT = 2
+const lateDeload = (d: { left?: number }) => d.left != null && d.left <= LATE_DELOAD_LEFT
 export const earlyDeload = (p: Profile, w: number) => (p.deloads ?? []).find((d) => d.w === w) ?? null
 
+/** The fatigue check (CHG-06), run when Today opens and after each new log: the early deload to save, or null.
+ *  Not in week 1, not when this week or one of the 2 before is a deload, not in a comeback, not around a race.
+ *  left: planned sessions still to do this week; 2 or fewer keeps next week's calendar deload (deloadWeek). */
+export function fatigueDeload(p: Profile, w: number, logs: Log[], today: string, left: number): { w: number; why: string; at: string; left: number } | null {
+  if (w < 1 || deloadWeek(p, w) || deloadWeek(p, w - 1) || deloadWeek(p, w - 2) || comeback(p, logs, w, parseIso(today))) return null
+  const wtr = weeksToRace(p, w)
+  if (wtr != null && wtr >= -1 && wtr <= 1) return null
+  const f = fatigue(logs, today)
+  return fatigueDue(f) ? { w, why: f.reasons.join(', '), at: today, left } : null
+}
+
+/** "Still tired" (CHG-16), run when Today opens and after each new log. Founder, Dec 18, 2026: one tired day only
+ *  lightens that session; tiredness that lasts gets a 7-day easy stretch and a word on sleep.
+ *  Fires on 4 tired or sore check-ins on different days within 14 days, or 2 in the week right after a deload week.
+ *  Only check-ins after the last time it fired count, so the same streak never fires twice. */
+export function stillTiredDue(p: Profile, logs: Log[], today: string): { n: number; why: 'streak' | 'deload' } | null {
+  const after = p.stillTired?.on ?? ''
+  const days = [...new Set(logs.filter((l) => tiredCheckIn(l) && l.date > after && l.date <= today).map((l) => l.date))]
+  const from = iso(addDays(parseIso(today), -STILL_TIRED.days))
+  const n = days.filter((d) => d > from).length
+  if (n >= STILL_TIRED.n) return { n, why: 'streak' }
+  const cw = weekIndexOf(p.startDate, parseIso(today))
+  if (cw >= 1 && deloadWeek(p, cw - 1) && !deloadWeek(p, cw)) {
+    const mon = iso(dateOf(p.startDate, cw, 0))
+    const k = days.filter((d) => d >= mon).length
+    if (k >= STILL_TIRED.afterDeload) return { n: k, why: 'deload' }
+  }
+  return null
+}
+
 /** Deload v2 (v1.8 beta 6): every number of the deload week in one place, for Diogo to tune.
- *  Lifting: half the sets (2 at least), 80% loads never under the empty bar, 4 or more reps left, accessories out.
+ *  Lifting: half the sets (2 at least), accessories out. Planned deload: same loads as the last build week, same work
+ *  reps, 3 or more reps left. Early deload (fatigue): 80% loads never under the empty bar, 4 or more reps left.
  *  Running: same runs, 35% shorter (25% when the build week runs under lowRunMin), 40% shorter and easy only when the
- *  fatigue check brings the deload forward. Floors: easy 20 min, long 30 min. Sources: docs/coaching-engine.md. */
+ *  fatigue check brings the deload forward. Floors: easy 20 min, long 30 min. Sources: docs/coaching-engine.md.
+ *  Founder, Dec 18, 2026: the planned deload follows the letter lifting-and-running-same-week, "cut your volume in half.
+ *  Keep the same weights." The early deload keeps its 80% loads: fatigue already decided it. */
 export const DELOAD = {
-  sets: 0.5, load: 0.8, bwReps: 0.6, rir: 4,
+  sets: 0.5, load: 1, rir: 3, loadEarly: 0.8, bwReps: 0.6, rirEarly: 4,
   run: 0.65, runLow: 0.75, lowRunMin: 150, runEarly: 0.6, after: 0.9,
   walk: 0.75, easyMin: 20, longMin: 30, repM: 400, repsMin: 4, repsMax: 8,
 } as const
@@ -538,6 +577,9 @@ export function primerOn(p: Profile, w: number, logs: Log[] = []): boolean {
 function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], setup?: EquipmentSetup): PlannedExercise[] {
   const maint = maintenance(p, w)
   const deload = deloadWeek(p, w)
+  const dEarly = deload && earlyDeload(p, w) != null
+  // Founder, Dec 18, 2026: still tired, or back from sick: no load increase on easy-only days (CHG-16, SEC-16)
+  const easy = easyOnly(p, refDate(p, w))
   // Accessories (acc slots, always last in a template, so the other slot keys hold) leave in maintenance and deload weeks.
   // The calf slot is hybrid only, the primer follows primerOn: both last too.
   const primer = (TEMPLATES[id] ?? []).some((s) => s.primer) && primerOn(p, w, logs)
@@ -579,11 +621,11 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
     const sets = s.primer ? PRIMER.sets : raceCut ? Math.max(2, sets0 - 1) : sets0
     const rest = s.main ? (heavy ? 180 : 150) : ex.compound ? 120 : 60
     return {
-      slot, exId: ex.id, sets, repMin: range[0], repMax: range[1], rest, main: !!s.main, deload,
+      slot, exId: ex.id, sets, repMin: range[0], repMax: range[1], rest, main: !!s.main, deload, ...(dEarly ? { deloadEarly: true as const } : {}),
       ...(cb ? { ret: { factor: cb.strength, since: cb.since, week: cb.week, weeks: cb.weeks, gap: cb.gap } } : {}),
       ...(painSwap ? { painSwap } : {}), ...(painKeep ? { pain: painKeep } : {}),
       ...(back && backStep(p, logs, ex.id, back) ? { back } : {}),
-      ...(wtr === 0 || wtr === 1 ? { hold: true } : {}),
+      ...(easy ? { hold: 'easy' as const } : wtr === 0 || wtr === 1 ? { hold: true } : {}),
       ...(raceCut && ar.rule.load && ex.loadType === 'weight' ? { lighter: ar.rule.load } : {}),
     }
   })
@@ -852,6 +894,7 @@ function rawRunPlan(p: Profile, id: SessionId, w: number, logs: Log[] = [], o: R
   const notes: CoachNote[] = []
   const early = deload && earlyDeload(p, w) != null
   const cb = comeback(p, logs, w)
+  const easy = easyOnly(p, refDate(p, w))
   const wtr = weeksToRace(p, w)
   const care = (r: RunPlan) => (pregnantOf(p) ? controlled(r) : r)
   const ar = afterRace(p, w)
@@ -868,6 +911,8 @@ function rawRunPlan(p: Profile, id: SessionId, w: number, logs: Log[] = [], o: R
     else if (day5 != null && day5 < 5) { type = 'easy'; strides = day5 >= 3; notes.push({ k: 'race', text: day5 >= 3 ? `Day ${day5} after your race: an easy run with 4 short strides. Quality returns from day 5.` : `Day ${day5} after your race: an easy run. Strides return on day 3, quality on day 5.` }) }
     // Founder, Dec 18, 2026: the 4 weeks after run-walk run easy with strides, whatever her lifting level
     else if (bridge != null) { type = 'easy'; strides = true; notes.push({ k: 'walk', text: `Week ${bridge} of ${BRIDGE.weeks} after run-walk: an easy run with 4 short strides. Your legs get used to running non-stop before the first quality run.` }) }
+    // Founder, Dec 18, 2026: still tired, or back from sick: easy runs only, even in the 2 weeks after a deload
+    else if (easy) { type = 'easy'; notes.push({ k: 'hold', text: easyWhy(easy, 'Intervals become an easy run') }) }
     // Deload brought forward by fatigue: easy only, 4 strides keep the feel of speed (Pfitzinger, Nuuttila 2022)
     else if (early) { type = 'easy'; strides = true; notes.push({ k: 'deload', text: 'Intervals become an easy run with 4 short strides at the end. Speed work returns next week.' }) }
     else if (o.easy) { type = 'easy'; notes.push({ k: 'mix', text: o.easy.why }) }
@@ -1088,7 +1133,10 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   }
   // Reps of a session: block 1 count, +1 a block up to its max (2 at most), beginners 1 fewer
   const repsOf = (s: QSpec) => Math.min(s.max, s.reps - (beg ? 1 : 0) + Math.min(blk, 2))
-  const kind = qualityKind(p, w)
+  // Founder, Dec 18, 2026: the first quality run after 7 to 10 full days off is a threshold run with 1 fewer rep (not in
+  // the taper week: its race-pace session stays)
+  const back = wtr !== 1 && firstQualityBack(logs, refDate(p, w))
+  const kind = back ? 'thr' : qualityKind(p, w)
   const after = afterRace(p, w)
   if (after?.q === 'thr' || after?.q === 'sub') notes.push({ k: 'race', text: `${after.k} weeks after your race: ${after.q === 'thr' ? 'threshold or sub-threshold' : 'sub-threshold'} work only, nothing faster. Your legs are still recovering.` })
   let qk = kind
@@ -1096,8 +1144,9 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   let reps = repsOf(spec)
   let paceK = 1
   // Deload-week intervals are relaxed by design: they never tune the next build week
-  const tune = intervalTune(logs.filter((l) => l.week < w && !deloadWeek(p, l.week)))
+  const tune = back ? null : intervalTune(logs.filter((l) => l.week < w && !deloadWeek(p, l.week)))
   if (tune) { reps += tune.reps; paceK = tune.paceK; notes.push({ k: 'tune', text: tune.why }) }
+  if (back) { reps -= 1; notes.push({ k: 'return', text: 'First quality run after your break: a threshold run, 1 fewer rep.' }) }
   if (wtr === 1) { reps -= 1; notes.push({ k: 'taper', text: 'Race next week: your race-pace session, 1 fewer rep. You stay sharp without adding fatigue.' }) }
   if (o.reps && o.reps < 1) { const was = reps; reps = Math.max(2, Math.round(reps * o.reps)); if (reps < was && o.repsWhy) notes.push({ k: 'cap', text: o.repsWhy }) }
   reps = Math.max(2, reps)
@@ -1178,7 +1227,7 @@ function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deloa
     notes.push({ k: 'race', text: ar.k === 1 ? `Week after your race: ${cut}% less running${ar.q === 'none' ? ', all easy' : ''}. The race tired you more than it feels.`
       : `${ar.k} weeks after your race: ${cut}% less running. ${ar.k === ar.n ? 'Your full volume returns next week.' : 'Your volume builds back step by step.'}` })
   }
-  if (cb) { mins = deload ? Math.min(mins, r5(base * cb.run)) : r5(mins * cb.run); notes.push({ k: 'return', text: `Comeback week ${cb.week + 1} of ${cb.weeks} after ${cb.gap} days off: ${Math.round(cb.run * 100)}% of your usual run time. Tendons and bones adapt slower than heart and lungs.` }) }
+  if (cb) { mins = deload ? Math.min(mins, r5(base * cb.run)) : r5(mins * cb.run); notes.push({ k: 'return', text: `${cb.weeks > 1 ? `Comeback week ${cb.week + 1} of ${cb.weeks}` : 'Comeback week'} after ${cb.gap} days off: ${Math.round(cb.run * 100)}% of your usual run time. Tendons and bones adapt slower than heart and lungs.` }) }
   if (pain.length) { mins = r5(mins * 0.7); notes.push({ k: 'pain', text: `Your ${zoneLabel(pain[0])} hurt recently: run time cut by 30%. Stop and walk if the pain goes above 3 out of 10 or changes how you run.` }) }
   else if (ease) { mins = r5(mins * PAIN_EASE_RUN); notes.push(easeNote(ease, 'run time 15% shorter')) }
   if (o.scale && o.scale < 1) { mins = r5(mins * o.scale); if (o.scaleWhy) notes.push({ k: 'cap', text: o.scaleWhy }) }
@@ -1598,6 +1647,10 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
     for (const id of moving) if (!kept.includes(id)) { a[id] = null; paused.add(id) }
     for (const id of kept) a[id] = free.shift()!
   }
+  // Founder, Dec 18, 2026 (SEC-16): sick with fever or chest symptoms: the sessions from that day pause until her
+  // symptom-free day ("Feeling better" on Today). Paused, never missed, the days stay paused once she is better.
+  const sick = new Set<SessionId>()
+  if (p.sick) for (const id of ids) if (a[id] != null && !doneIds.has(id) && sickPaused(p, iso(dateOf(p.startDate, w, a[id]!)))) { a[id] = null; paused.add(id); sick.add(id) }
   const week: (SessionId | null)[] = Array(7).fill(null)
   ids.forEach((id) => { const d = a[id]; if (d != null && !week[d]) week[d] = id })
   const setup = ov?.setup ?? p.setup
@@ -1605,6 +1658,7 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
   const early = earlyDeload(p, w)
   const wtr = weeksToRace(p, w)
   const rDay = raceDay(p)
+  const easy = easyOnly(p, refDate(p, w))
 
   // Race week: the race replaces training on its day, legs rest the 3 days before, nothing after
   if (wtr === 0 && rDay != null) {
@@ -1745,7 +1799,7 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
     if (m.kind === 'strength') {
       const ret = exercises.find((e) => e.ret)?.ret
       if (id === backId && back) notes.push({ k: 'return', text: `First session back after ${back.gap} days off: loads at ${Math.round(AWAY_BACK.load * 100)}%, 1 fewer set. Your full plan returns next session.` })
-      else if (ret) notes.push({ k: 'return', text: `Comeback week ${ret.week + 1} of ${ret.weeks} after ${ret.gap} days off: loads start at ${Math.round(ret.factor * 100)}% of what you lifted before${ret.week === 0 ? ', 1 fewer set' : ''}. They climb back about 10% a week.` })
+      else if (ret) notes.push({ k: 'return', text: `${ret.weeks > 1 ? `Comeback week ${ret.week + 1} of ${ret.weeks}` : 'Comeback week'} after ${ret.gap} days off: loads start at ${Math.round(ret.factor * 100)}% of what you lifted before${ret.week === 0 ? ', 1 fewer set' : ''}. ${ret.weeks > 1 ? 'They climb back about 10% a week.' : 'Your full plan returns next week.'}` })
       for (const e of exercises) {
         if (e.painSwap) notes.push({ k: 'pain', text: `Your ${zoneLabel(e.painSwap.zone)} hurt recently: ${byId(e.painSwap.from).name} becomes ${byId(e.exId).name}. Back after 2 pain-free sessions that load it, or 10 days with no new report.` })
         else if (e.pain) notes.push({ k: 'pain', text: `Your ${zoneLabel(e.pain)} hurt recently: ${byId(e.exId).name} stays, ${byId(e.exId).loadType === 'weight' ? '20% lighter' : '20% fewer reps'}, pain-free range only.` })
@@ -1754,6 +1808,7 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
       }
       // Founder, Dec 18, 2026 (SEC-09): pregnancy caps effort at 7 out of 10 (RPE 7 = 3 reps left)
       if (pregnantOf(p)) notes.push({ k: 'hold', text: 'Pregnancy: effort 7 out of 10 at most, 3 or more reps left on each set. No load increase after a set at 8 out of 10.' })
+      if (easy && exercises.some((e) => e.hold === 'easy')) notes.push({ k: 'hold', text: easyWhy(easy, 'No load increases') })
       if (wtr === 1 || wtr === 0) notes.push({ k: 'taper', text: `${wtr === 0 ? 'Race this week' : 'Race next week'}: 1 fewer set, loads stay the same. Strength holds while your legs freshen up.` })
       // Founder, Dec 18, 2026: recovery after a half marathon, HYROX or marathon
       const mv = raceMoved[id]
@@ -1787,8 +1842,8 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
     return {
       key: `${w}:${id}`, week: w, id, kind: m.kind, title, short: m.short, day, deload, setup: sSetup, notes,
       ...(hasEdit(p, ov, w, id) ? { edited: true as const } : {}),
-      ...(paused.has(id) ? { away: 'off' as const } : aw ? { away: aw.kind } : {}),
-      durationMin, why: raceDrop[id] ?? (paused.has(id) ? pausedWhy(p, w) : day == null ? (w === (p.planFrom ?? 0) && !ov?.assign?.[id] ? 'Your first week starts mid-week: this one joins from Monday.' : 'No free day left this week.') : run?.walk != null ? `Run-walk on ${DAY_LONG[day]}: short runs with walking breaks build your running base without overloading legs that are new to it.`
+      ...(sick.has(id) ? { sick: true as const } : paused.has(id) ? { away: 'off' as const } : aw ? { away: aw.kind } : {}),
+      durationMin, why: raceDrop[id] ?? (sick.has(id) ? 'Paused while you are sick. Nothing counts as missed.' : paused.has(id) ? pausedWhy(p, w) : day == null ? (w === (p.planFrom ?? 0) && !ov?.assign?.[id] ? 'Your first week starts mid-week: this one joins from Monday.' : 'No free day left this week.') : run?.walk != null ? `Run-walk on ${DAY_LONG[day]}: short runs with walking breaks build your running base without overloading legs that are new to it.`
         : liftOf(p, id) && a[liftOf(p, id)!] === day ? `Easy run right after ${liftTitle(liftOf(p, id)!)}: tired legs can still jog at talking pace, and your engine grows for the race.`
         : (run?.stations ? (t: string) => t.replace(/^Intervals/, 'Run + stations') : (t: string) => t)(why(run && run.type !== 'intervals' && (id === 'intervals' || isExtra(id)) ? 'easy' : id, week, day))), exercises, run,
     }
@@ -1850,10 +1905,16 @@ function pausedWhy(p: Profile, w: number): string {
   return a ? `Paused: no training ${awayRange(a)}. Nothing counts as missed.` : 'Paused: no training this week. Nothing counts as missed.'
 }
 
-/** The deload note on a session of week w. Strength-only plans never read about runs. */
+/** The note of an easy-only day (founder, Dec 18, 2026): still tired (CHG-16) or back from sick (SEC-16). */
+function easyWhy(e: { why: 'tired' | 'sick'; until: string }, lead: string): string {
+  return `${lead}: ${e.why === 'tired' ? 'you have felt tired for a while' : 'you are back from being sick'}. Easy days until ${fmtShort(e.until)}, then your plan picks up.`
+}
+
+/** The deload note on a session of week w. Strength-only plans never read about runs.
+ *  Founder, Dec 18, 2026: the planned deload keeps the same weights (letter lifting-and-running-same-week). */
 function deloadNote(p: Profile, id: SessionId, w: number, why: string | undefined, runs: boolean, walk: boolean): string {
   if (why) return `Deload brought forward: ${why}. Half the sets, loads at 80%${runs ? ', runs 40% shorter, no intervals' : ''}.`
-  if (META[id].kind === 'strength') return 'Deload week: half the sets, loads at 80%, 4 reps left in the tank. Your 3 build weeks turn into progress.'
+  if (META[id].kind === 'strength') return 'Deload week: half the sets, same weights, 3 reps left in the tank. Your 3 build weeks turn into progress.'
   if (walk) return 'Deload week: 25% fewer run-walk repeats, same stage.'
   if (id === 'intervals') return 'Deload week: short reps at your 5K pace, about half the usual distance.'
   return `Deload week: runs ${Math.round((1 - deloadRunFactor(p, w)) * 100)}% shorter, same easy pace.`
@@ -1898,7 +1959,9 @@ export function program(p0: Profile, w: number, logs: Log[] = []): Program {
   if (race && wtr === 1) return { name, line: `Race next week: ${walk ? 'runs stay run-walk' : 'easy and long runs 30% shorter'}, ${mainSets} sets on main lifts, loads stay the same. You arrive fresh.` }
   if (deloadWeek(p, w)) {
     const run = walk ? 'run-walk as usual' : [runs.includes('easy') ? `easy runs ${fmtDur(runMin('easy'))}` : '', runs.includes('long') ? `long run ${fmtDur(runMin('long'))}` : ''].filter(Boolean).join(', ')
-    return { name, line: `Deload week: half the sets, loads at 80%${run ? `, ${run}` : ''}. ${mainSets} sets on main lifts with 4 reps left in the tank.` }
+    // Founder, Dec 18, 2026: a planned deload keeps the same weights; an early one runs at 80%
+    const early = earlyDeload(p, w) != null
+    return { name, line: `Deload week: half the sets, ${early ? 'loads at 80%' : 'same weights'}${run ? `, ${run}` : ''}. ${mainSets} sets on main lifts with ${early ? DELOAD.rirEarly : DELOAD.rir} reps left in the tank.` }
   }
   if (!hybrid) {
     return {
@@ -1978,7 +2041,7 @@ export function weekFocus(p0: Profile, w: number, logs: Log[]): string[] {
     else if (wtr >= 2 && priorityOf(p) === 'strength') out.push(`${race} in ${wtr} weeks. Strength stays first. ${wtr <= 10 ? 'Your easy run grows for the race' : 'Your easy run starts growing 10 weeks out'}, and leg moves drop 1 set from 4 weeks out.`)
     else if (wtr > 8) out.push(`${race} in ${wtr} weeks. The race block starts in ${wtr - 8} week${wtr - 8 > 1 ? 's' : ''}.`)
   }
-  if (cb) out.push(`Comeback week ${cb.week + 1} of ${cb.weeks}: ${cb.gap} days off, so loads and run time restart lower and climb back fast.`)
+  if (cb) out.push(cb.weeks > 1 ? `Comeback week ${cb.week + 1} of ${cb.weeks}: ${cb.gap} days off, so loads and run time restart lower and climb back fast.` : `Comeback week: ${cb.gap} days off, so loads and run time restart a little lower. Your full plan returns next week.`)
   if (p.focus?.length) out.push(focusActive(p, w, logs) ? `Your focus: ${p.focus.map((f) => f.label).join(' and ')}. A little more work on ${p.focus.length > 1 ? 'them' : 'it'} this week, set in Progress.` : `Your focus, ${p.focus.map((f) => f.label).join(' and ')}, pauses this week: recovery comes first.`)
   // The goal-change ramp comes last, so a race countdown, an early deload or a comeback keeps the first line
   const rr = rampNow(p, w, logs)

@@ -29,7 +29,16 @@ export interface Profile {
   race?: Race | null // optional target race
   runBase?: boolean // false = cannot run 30 min non-stop yet: run-walk until graduation
   block4?: number // first plan week of 4-week blocks (plan.ts blockPos); unset: 5-week blocks, as before v1.8 beta 12
-  deloads?: { w: number; why: string; at?: string }[] // deload weeks brought forward by the fatigue check (at: the day it fired, v1.8 beta 6)
+  // deload weeks brought forward by the fatigue check (at: the day it fired, v1.8 beta 6). left: planned sessions still to
+  // do that week when it fired (Dec 18, 2026): 2 or fewer keeps next week's calendar deload (plan.ts deloadWeek)
+  deloads?: { w: number; why: string; at?: string; left?: number }[]
+  // Founder, Dec 18, 2026 (CHG-16): "Still tired" fired on day `on` (ISO). For 7 days: no load increases, intervals run
+  // easy (coach.ts easyOnly). n: the tired or sore check-ins that fired it; why: over 14 days, or right after a deload
+  stillTired?: { on: string; n: number; why: 'streak' | 'deload' }
+  // Founder, Dec 18, 2026 (SEC-16): "Sick" with fever or chest symptoms on day `from` (ISO). Sessions pause until `to`,
+  // the symptom-free day she taps "Feeling better". Then as many easy-only days as days sick, 2 at least (coach.ts).
+  // Stays on the phone, like body data: never in support metadata or analytics
+  sick?: { from: string; to?: string }
   focus?: FocusTarget[] // up to 2 starred metrics that shape the sessions
   signup?: Signup // onboarding answers that do not drive the plan (segments, attribution)
   projection?: Projection[] // the week-12 estimate shown in onboarding: 1 or 2 panels
@@ -227,7 +236,8 @@ export interface CoachNote { k: NoteKind; text: string }
 /** Heart-rate inputs. The best available method is picked automatically. */
 export interface HrSetup { age?: number; max?: number; rest?: number; lthr?: number }
 
-export type Readiness = 'ready' | 'tired' | 'sore'
+// sick (Dec 18, 2026): above the neck only. Fever or chest symptoms log nothing: the day becomes rest (Profile.sick)
+export type Readiness = 'ready' | 'tired' | 'sore' | 'sick'
 
 export interface PlannedExercise {
   slot: string
@@ -237,9 +247,10 @@ export interface PlannedExercise {
   repMax: number
   rest: number
   main: boolean
-  hold?: boolean // readiness: no load increase today
+  hold?: boolean | 'easy' // readiness: no load increase today. 'easy': easy-only days, still tired or back from sick (Dec 18, 2026)
   lighter?: number // the week after a marathon (founder, Dec 18, 2026): leg moves at this share of the usual load
-  deload?: boolean // deload week: half the sets, 80% loads
+  deload?: boolean // deload week: half the sets. Planned: same loads, 3 reps left. Early (deloadEarly): 80% loads, 4 left
+  deloadEarly?: true // the deload was brought forward by the fatigue check (Dec 18, 2026)
   ret?: { factor: number; since: string; week: number; weeks: number; gap: number } // comeback ramp after a break
   pain?: BodyZone // move kept despite a painful zone: lighter, pain-free range
   painSwap?: { from: string; zone: BodyZone } // move swapped away from a painful zone
@@ -297,6 +308,7 @@ export interface PlannedSession {
   setup?: EquipmentSetup // equipment for this session (an away period can differ)
   away?: AwayKind // v1.8 beta 6: the session falls in a "This week is different" period (paused when its day is null)
   edited?: true // v1.8 beta 6: she edited this session (engine/edits.ts)
+  sick?: true // Dec 18, 2026: paused while she is sick with fever or chest symptoms (Profile.sick, day null)
 }
 
 export interface SetLog { w: number; r: number; done: boolean }
