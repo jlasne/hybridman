@@ -168,15 +168,34 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
 - **Code** : `src/engine/plan.ts` (`SPIKE`, `RUN_UP`, `easyPlan`, `weekPlan`), `src/engine/load.ts` (`LOAD`), `src/engine/edits.ts` (`SETS_MAX`, `editWarning`), `src/engine/away.ts` (`AWAY_MAX_DAYS`).
 
 ### SEC-15 · Les données de santé restent sur le téléphone
-- **Quand** : réponses de l'écran santé, données du corps (sexe, âge, taille, poids), check-in sous-alimentation.
+- **Quand** : réponses de l'écran santé, données du corps (sexe, âge, taille, poids), check-in sous-alimentation, réponse "Sick" et jours de maladie (SEC-16), carte "Still tired" (CHG-16).
 - **Le coach fait** :
   - Elles restent sur le téléphone, jamais dans les infos du support (commentaires du code).
   - Les réponses santé ne partent dans aucun appel réseau (commentaire de `HealthForm.tsx`).
   - L'écran santé et le check-in sont masqués à l'enregistrement de session (PostHog).
   - Une séance terminée n'envoie que son type à l'outil d'analyse : ni charges, ni séries, ni effort.
+  - Maladie : le "Yes" (fièvre ou poitrine) et "Feeling better" n'envoient aucun événement. Le "No" lance la séance comme d'habitude (son type seul). `Profile.sick` et `Profile.stillTired` restent sur le téléphone (18 déc. 2026).
 - **Source** : Non précisée dans le code (règle de confidentialité écrite dans les commentaires).
 - **Écran** : onboarding et Profile ("Stays on this phone.").
-- **Code** : `src/ui/HealthForm.tsx`, `src/ui/CheckInForm.tsx`, `src/support.ts` (`metadataOf`), `src/screens/Workout.tsx`, `src/screens/RunSession.tsx`.
+- **Code** : `src/ui/HealthForm.tsx`, `src/ui/CheckInForm.tsx`, `src/support.ts` (`metadataOf`), `src/screens/Workout.tsx`, `src/screens/RunSession.tsx`, `src/engine/types.ts` (`Profile.sick`).
+
+### SEC-16 · Maladie
+- **Quand** : la membre répond **Sick** ("A cold, the flu or a fever") au check-in avant la séance (CHG-09). L'app demande : "Fever or chest symptoms?"
+  - "Yes" : "Fever, a cough, a tight chest or aching all over".
+  - "No, above the neck only" : "A runny nose, sneezing or a sore throat".
+- **Le coach fait** :
+  - **Yes** : repos. La séance ne démarre pas. Aujourd'hui et les jours suivants, les séances prévues sont en pause ("Paused while you are sick. Nothing counts as missed."). Today affiche "Rest and recover" et un bouton "Feeling better", à toucher le 1er jour sans symptômes. Les séances en pause ne comptent jamais comme manquées.
+  - **No** : la séance du jour devient facile.
+    - Musculation : 2 séries par mouvement au plus, aucune hausse, les derniers mouvements retirés jusqu'à 30 min au plus. Chaque série à RPE 6 ou moins, 4 répétitions ou plus en réserve.
+    - Course : footing de 30 min au plus à RPE 6 ou moins. Un fractionné devient un footing.
+    - Consigne : "Feel worse once you start? Stop and rest: one session missed costs nothing."
+  - **Retour après un Yes** : autant de jours faciles que de jours malades, 2 au minimum, à partir de "Feeling better". Pendant ces jours : aucune hausse de charge, le fractionné devient un footing.
+  - **Reprise** : 7 jours pleins ou plus sans séance déclenchent aussi la reprise courte de CHG-11 (musculation 90 %, course 80 %, 1re séance de qualité au seuil avec 1 répétition de moins). Les 2 s'additionnent : jours faciles d'abord, rampe de reprise sur la semaine.
+  - "Sick" n'est pas un signal de fatigue (CHG-06).
+  - Pourquoi (décision fondateur, 18 déc. 2026) : jusqu'ici l'app n'avait aucune réponse pour une membre malade. La règle du cou (au-dessus du cou, effort léger ; fièvre ou poitrine, repos) se suit en 1 tap, et le retour passe par des jours faciles.
+- **Source** : décision fondateur, 18 déc. 2026 (règle du cou, 30 min, RPE 6, jours faciles = jours malades, 2 au minimum). Aucune étude citée dans le code.
+- **Écran** : check-in (4e réponse et question), Today (carte "Rest and recover", bouton "Feeling better"), Plan (séances "Paused while you are sick. Nothing counts as missed."), séance (notes "Sick, above the neck only: …", "No load increases: you are back from being sick. Easy days until …, then your plan picks up."), "How your plan works" (ligne "Sick").
+- **Code** : `src/engine/adapt.ts` (`READINESS`, `SICK_ASK`, `SICK_MAX_MIN`, `sick`), `src/engine/coach.ts` (`sickPaused`, `easyOnly`, `SICK_EASY_MIN`, `RAMPS`, `firstQualityBack`), `src/engine/plan.ts` (`weekPlan`, `baseExercises`, `rawRunPlan`), `src/App.tsx` (check-in), `src/screens/Today.tsx`, `Profile.sick`.
 
 ## Cas particuliers
 
@@ -185,7 +204,9 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
 | Douleur pendant la course-marche | Genou, cheville ou hanche : 30 % de répétitions en moins, même palier, consigne 3/10. La reprise ne change pas la course-marche. | SEC-05 |
 | Douleur au dos, à l'épaule ou au coude | Les courses restent comme prévu. Seule la musculation est protégée. | SEC-05 |
 | Douleur et reprise sur le même mouvement chargé | La plus légère des 2 l'emporte, sans cumul. Avant la pause 100 kg, reprise à 90 % et genou signalé : 80 kg, puce Protect. | SEC-04 |
-| Douleur en semaine de décharge | Musculation : 80 % de la dernière charge, comme la décharge, sans cumul. Course : −30 % en plus de la baisse de décharge. | SEC-04, SEC-05 |
+| Douleur en semaine de décharge | Musculation : 80 % de la dernière charge, sans cumul. En décharge planifiée (même charge), c'est 20 % sous la charge de décharge ; en décharge avancée, la même charge que la décharge. Course : −30 % en plus de la baisse de décharge. | SEC-04, SEC-05, CHG-03 |
+| Malade avec fièvre, puis une semaine sans séance | Pause jusqu'à "Feeling better", puis jours faciles. 7 jours pleins ou plus sans séance : reprise courte (CHG-11) en plus. | SEC-16, CHG-11 |
+| Malade au-dessus du cou un jour de fractionné | Footing de 30 min au plus à RPE 6 ou moins. | SEC-16 |
 | Mouvement au poids du corps gardé malgré la douleur | 20 % de répétitions en moins : 12 pompes la dernière fois, 10 aujourd'hui. | SEC-04 |
 | 1re fois sur un mouvement, zone douloureuse | Sans historique ni maximum connu, le départ léger s'applique sans baisse de 20 %. | SEC-04 |
 | "Sore or in pain" au check-in | Aucune zone enregistrée : pas d'échange automatique, pas de compteur kiné. | SEC-07 |

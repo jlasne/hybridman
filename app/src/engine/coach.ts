@@ -17,12 +17,19 @@ export function refDate(p: Profile, w: number, today = todayLocal()): string {
 // ---------- 1. Comeback after a break ----------
 // Strength fades slowly, tendons and bones adapt slower than heart and lungs:
 // running restarts lower than lifting. Loads climb back about 10% a week.
+// Founder, Dec 18, 2026: a week off (often an illness) gets a short ramp too: 1 week at 90% loads and 80% run time,
+// and the first quality run back is a threshold run with 1 fewer rep (firstQualityBack). Intervals stay.
+// Gaps count the days from one session to the next: 7 full days off is a gap of 8, so a member who trains once a week
+// on the same day never reads as coming back.
 const RAMPS = [
   { min: 42, strength: [0.6, 0.7, 0.8, 0.9], run: [0.4, 0.55, 0.7, 0.85], noIntervals: 2 },
   { min: 21, strength: [0.7, 0.8, 0.9], run: [0.5, 0.7, 0.85], noIntervals: 1 },
   { min: 12, strength: [0.8, 0.9], run: [0.7, 0.85], noIntervals: 1 },
+  { min: 8, strength: [0.9], run: [0.8], noIntervals: 0 },
 ]
-export const RETURN_MIN_GAP = 12
+export const RETURN_MIN_GAP = 8
+/** The gaps (days between 2 sessions) whose first quality run back is a threshold run, 1 fewer rep: 7 to 10 full days off. */
+export const QUALITY_BACK = { min: 8, max: 12 }
 
 export interface Comeback { gap: number; since: string; week: number; weeks: number; strength: number; run: number; noIntervals: boolean }
 
@@ -50,21 +57,76 @@ export function comeback(p: Profile, logs: Log[], w: number, today = todayLocal(
 // ---------- 2. Fatigue check (several signals, not one) ----------
 export const FATIGUE_WINDOW = 10 // days
 export const FATIGUE_THRESHOLD = 3 // signals in the window bring the deload forward
+export const FATIGUE_DAYS = 2 // ...from 2 different days at least
 
-export function fatigue(logs: Log[], today = iso(todayLocal())): { score: number; reasons: string[] } {
+/** A tired or sore check-in (the readiness answer before a session). */
+export const tiredCheckIn = (l: Log) => l.readiness === 'tired' || l.readiness === 'sore'
+
+/** Fatigue signals over the 10 days up to `today`. days: the different days they came from.
+ *  Founder, Dec 18, 2026: one bad day never brings the deload forward. A day gives 1 check-in signal at most, and the
+ *  signals must come from 2 different days (fatigueDue). */
+export function fatigue(logs: Log[], today = iso(todayLocal())): { score: number; reasons: string[]; days: number } {
   const from = iso(addDays(parseIso(today), -FATIGUE_WINDOW))
   const recent = logs.filter((l) => l.date > from && l.date <= today)
   const avg = (l: StrengthLog) => l.exercises.reduce((x, e) => x + e.rpe, 0) / Math.max(1, l.exercises.length)
-  const heavyLifts = recent.filter((l): l is StrengthLog => l.type === 'strength' && avg(l) >= 9.5).length
-  const hardEasy = recent.filter((l): l is RunLog => l.type === 'run' && l.sessionId !== 'intervals' && l.stage == null && l.rpe >= 7).length
-  const maxIntervals = recent.filter((l): l is RunLog => l.type === 'run' && l.sessionId === 'intervals' && l.rpe >= 9.5).length
-  const tired = recent.filter((l) => l.readiness === 'tired' || l.readiness === 'sore').length
+  const heavy = recent.filter((l): l is StrengthLog => l.type === 'strength' && avg(l) >= 9.5)
+  const hard = recent.filter((l): l is RunLog => l.type === 'run' && l.sessionId !== 'intervals' && l.stage == null && l.rpe >= 7)
+  const max = recent.filter((l): l is RunLog => l.type === 'run' && l.sessionId === 'intervals' && l.rpe >= 9.5)
+  const tiredDays = [...new Set(recent.filter(tiredCheckIn).map((l) => l.date))]
+  const heavyLifts = heavy.length, hardEasy = hard.length, maxIntervals = max.length, tired = tiredDays.length
   const reasons: string[] = []
   if (heavyLifts) reasons.push(`${heavyLifts} lifting session${heavyLifts > 1 ? 's' : ''} at RPE 9.5 or more`)
   if (hardEasy) reasons.push(`${hardEasy} easy run${hardEasy > 1 ? 's' : ''} that felt hard`)
   if (maxIntervals) reasons.push(`${maxIntervals} interval session${maxIntervals > 1 ? 's' : ''} at max effort`)
   if (tired) reasons.push(`${tired} check-in${tired > 1 ? 's' : ''} tired or sore`)
-  return { score: heavyLifts + hardEasy + maxIntervals + tired, reasons }
+  const days = new Set([...heavy, ...hard, ...max].map((l) => l.date).concat(tiredDays)).size
+  return { score: heavyLifts + hardEasy + maxIntervals + tired, reasons, days }
+}
+/** True when the fatigue signals bring the deload forward: 3 or more, from 2 different days at least. */
+export const fatigueDue = (f: { score: number; days: number }) => f.score >= FATIGUE_THRESHOLD && f.days >= FATIGUE_DAYS
+
+// ---------- 2b. Still tired, sick: easy-only days (founder, Dec 18, 2026) ----------
+/** "Still tired" (CHG-16): 4 tired or sore check-ins on different days within 14 days, or 2 in the 7 days right after a
+ *  deload. Then 7 easy-only days. */
+export const STILL_TIRED = { days: 14, n: 4, afterDeload: 2, easyDays: 7 }
+/** Sick with fever or chest symptoms (SEC-16): back with as many easy-only days as days sick, 2 at least. */
+export const SICK_EASY_MIN = 2
+
+/** Sessions pause on day `ref`: sick with fever or chest symptoms from `from`, until the symptom-free day `to`. */
+export const sickPaused = (p: Pick<Profile, 'sick'>, ref: string) => !!p.sick && ref >= p.sick.from && (!p.sick.to || ref < p.sick.to)
+
+/** The easy-only days around day `ref`, or null. No load increases, intervals run easy. until: the last easy day (ISO).
+ *  'tired': the 7 days after "Still tired" fired. 'sick': the days after a sick spell, as many as days sick (2 at least),
+ *  from the symptom-free day; also while sessions are paused (nothing runs then). */
+export function easyOnly(p: Pick<Profile, 'sick' | 'stillTired'>, ref: string): { why: 'tired' | 'sick'; until: string } | null {
+  const sk = p.sick
+  if (sk && ref >= sk.from) {
+    if (!sk.to) return { why: 'sick', until: ref }
+    const until = iso(addDays(parseIso(sk.to), Math.max(SICK_EASY_MIN, daysBetween(sk.from, sk.to)) - 1))
+    if (ref <= until) return { why: 'sick', until }
+  }
+  const st = p.stillTired
+  if (st && ref >= st.on) {
+    const until = iso(addDays(parseIso(st.on), STILL_TIRED.easyDays - 1))
+    if (ref <= until) return { why: 'tired', until }
+  }
+  return null
+}
+
+/** The first quality run back after 7 to 10 full days off (founder, Dec 18, 2026): no quality run logged since the break.
+ *  A threshold run with 1 fewer rep then. */
+export function firstQualityBack(logs: Log[], ref: string): boolean {
+  const dates = [...new Set(logs.map((l) => l.date))].filter((d) => d < ref).sort()
+  if (!dates.length) return false
+  let end: string | null = null
+  const lastGap = daysBetween(dates[dates.length - 1], ref)
+  if (lastGap >= QUALITY_BACK.min) end = lastGap < QUALITY_BACK.max ? dates[dates.length - 1] : null
+  else for (let i = dates.length - 1; i > 0; i--) {
+    const g = daysBetween(dates[i - 1], dates[i])
+    if (g >= QUALITY_BACK.min) { end = g < QUALITY_BACK.max ? dates[i - 1] : null; break }
+  }
+  if (!end) return false
+  return !logs.some((l) => l.type === 'run' && l.sessionId === 'intervals' && l.stage == null && !l.easy && l.date > end! && l.date < ref)
 }
 
 // ---------- 3. Pain ----------

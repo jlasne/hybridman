@@ -8,7 +8,7 @@ import { distNum, fmtLoad, fmtVolume, paceLabel, paceNum, type DistUnit, type Lo
 
 /** Reps left on the last set, the app's one scale (0 to 5+). A half RPE from an older log reads to the nearest rep. */
 const repsLeft = (rpe: number) => { const n = Math.round(10 - rpe); return n >= 5 ? '5+ reps left' : n <= 0 ? '0 reps left' : `${n} rep${n === 1 ? '' : 's'} left` }
-const FEEL: Record<string, string> = { ready: 'Ready', tired: 'Tired', sore: 'Sore or in pain' }
+const FEEL: Record<string, string> = { ready: 'Ready', tired: 'Tired', sore: 'Sore or in pain', sick: 'Sick, above the neck' }
 
 /** One line that sums up a logged session. */
 export function logSummary(l: Log, lu: LoadUnit = 'kg', du: DistUnit = 'km'): string {

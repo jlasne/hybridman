@@ -6,8 +6,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
 import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
 import { awayOn, isOff } from '../engine/away'
-import { baseRunCount, blockWeek, deloadWeek, EXTRA_ASK_AGAIN, planFor, EXTRA_NO_MAX, extraRunOffer, extraRunsPatch, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, META, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
-import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
+import { baseRunCount, blockWeek, deloadWeek, EXTRA_ASK_AGAIN, fatigueDeload, stillTiredDue, planFor, EXTRA_NO_MAX, extraRunOffer, extraRunsPatch, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, META, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
+import { easyOnly, RACE_FAMILY, RACE_LABEL, recurringPain, sickPaused, zoneLabel } from '../engine/coach'
 import { countdown, makeTarget, pendingRace } from '../engine/target'
 import { blockStory, type BlockStory } from '../engine/blockStory'
 import { firstSession, guideSteps, upcomingSessions } from '../engine/guide'
@@ -50,7 +50,7 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   const [later, setLater] = useState<string | null>(null)
   const [progOpen, setProgOpen] = useState<'program' | null>(null)
   const [demoChat, setDemoChat] = useState(false)
-  const [noteOpen, setNoteOpen] = useState<'adjusted' | 'physio' | 'review' | 'remind' | 'extra' | null>(null)
+  const [noteOpen, setNoteOpen] = useState<'adjusted' | 'physio' | 'review' | 'remind' | 'extra' | 'tired' | null>(null)
   // Coach messages on, but Android reset the permission to "ask" (an app unused for months): the prompt comes back
   const [perm, setPerm] = useState<string | null>(null)
   useEffect(() => { if (s.reminders?.on) notifPermission().then(setPerm) }, [s.reminders?.on])
@@ -70,16 +70,20 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
     if (ov) d({ t: 'week', w, ov })
   }, [w, tIdx, s.logs.length, skippedToday.length]) // eslint-disable-line
 
-  // Fatigue check: several signals over 10 days bring the deload forward, automatically
-  useEffect(() => {
-    if (w < 1 || deloadWeek(p, w) || deloadWeek(p, w - 1) || deloadWeek(p, w - 2) || comeback(p, s.logs, w)) return
-    const wtr = weeksToRace(p, w)
-    if (wtr != null && wtr >= -1 && wtr <= 1) return
-    const f = fatigue(s.logs)
-    if (f.score >= FATIGUE_THRESHOLD) d({ t: 'patch', p: { deloads: [...(p.deloads ?? []), { w, why: f.reasons.join(', '), at: iso(todayLocal()) }] } })
-  }, [w, s.logs.length]) // eslint-disable-line
-
   const plan = useMemo(() => weekPlan(p, w, s.weeks[w], s.logs), [p, w, s.weeks, s.logs])
+  // Fatigue check: several signals from 2 days or more over 10 days bring the deload forward, automatically. It saves
+  // the planned sessions still to do this week: 2 or fewer keep next week's calendar deload (Dec 18, 2026)
+  useEffect(() => {
+    const done = new Set(s.logs.map((l) => l.key))
+    const left = plan.filter((x) => x.day != null && x.day >= tIdx && !done.has(x.key)).length
+    const e = fatigueDeload(p, w, s.logs, todayIso, left)
+    if (e) d({ t: 'patch', p: { deloads: [...(p.deloads ?? []), e] } })
+  }, [w, s.logs.length]) // eslint-disable-line
+  // Still tired (founder, Dec 18, 2026, CHG-16): tiredness that lasts gets 7 easy days and a word on sleep
+  useEffect(() => {
+    const st = stillTiredDue(p, s.logs, todayIso)
+    if (st) d({ t: 'patch', p: { stillTired: { on: todayIso, ...st } } })
+  }, [w, s.logs.length]) // eslint-disable-line
   // The hard gate: no session until the numbers guide is done (engine/guide.ts). A v1.6 member with numbers or logs never
   // sees it.
   const steps = useMemo(() => guideSteps(p, s.logs), [p, s.logs])
@@ -159,8 +163,15 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   // Founder decision, Dec 17, 2026 (SEC-06): pregnancy ticked on the health screen asks her to check her training with a
   // professional, once. The answer stays on the phone: this reads local state only, nothing is tracked.
   const askPregnant = !!s.nutrition?.health?.flags.includes('pregnant') && !s.dismissed?.['pregnancy-training']
+  // Still tired (CHG-16): one card while its 7 easy days run, until closed. The letter training-twice-a-day's words
+  const tired = p.stillTired && easyOnly({ stillTired: p.stillTired }, todayIso)
+  const tiredKey = `still-tired:${p.stillTired?.on}`
+  const showTired = !!tired && !s.dismissed?.[tiredKey]
+  // Sick with fever or chest symptoms (SEC-16): today is rest until she taps "Feeling better"
+  const sickNow = sickPaused(p, todayIso)
+  const feelBetter = () => { haptic.win(); if (p.sick) d({ t: 'patch', p: { sick: { ...p.sick, to: todayIso } } }) }
   // One message at a time, most important first
-  const prompt = unitsLine ? 'units' : ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : askPregnant ? 'pregnant' : offer ? 'extra' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
+  const prompt = unitsLine ? 'units' : ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : showTired ? 'tired' : askPregnant ? 'pregnant' : offer ? 'extra' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
   /** "Today", "Tomorrow", else "Thu, Dec 10". */
   const when = (x: PlannedSession) => (x.day == null ? '' : x.week === w && x.day === tIdx ? 'Today' : x.week * 7 + x.day === w * 7 + tIdx + 1 ? 'Tomorrow' : fmtDay(dateOf(p.startDate, x.week, x.day)))
   const open = (x: PlannedSession) => { haptic.tap(); setPreview(x) }
@@ -270,6 +281,10 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
             onOpen={() => { haptic.tap(); setNoteOpen('remind') }}
             act={{ label: 'Turn on', go: turnOn }} onClose={closeRemind} closeLabel="Not now" />
         )}
+        {prompt === 'tired' && tired && (
+          <Banner tone="warn" icon="moon" t="Still tired" sub={`Easy days until ${fmtDay(tired.until)}.`} onOpen={() => { haptic.tap(); setNoteOpen('tired') }}
+            onClose={() => { haptic.tap(); d({ t: 'dismiss', key: tiredKey }) }} closeLabel="Got it" />
+        )}
         {prompt === 'pregnant' && (
           <Banner tone="warn" icon="warn" t="Training while pregnant" sub="Check your plan with your midwife or doctor before you train."
             onClose={() => { haptic.tap(); d({ t: 'dismiss', key: 'pregnancy-training' }) }} closeLabel="Got it" />
@@ -296,6 +311,15 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
             </div>
             <button className="btn lime" onClick={() => { haptic.hit(); onStart(first) }}>Set my numbers</button>
             {pendingFirst && first.week === w && first.day === tIdx && <button className="btn ghost" onClick={openLater}>Start another day</button>}
+          </div>
+        ) : sickNow ? (
+          // Sick with fever or chest symptoms: sessions paused until a day with no symptoms
+          <div className="td-hero td-rest">
+            <div className="td-photo" aria-hidden><img src="/media/gym.jpg" alt="" /></div>
+            <div className="td-hero-top"><span className="td-tag blue"><Icon n="moon" s={13} /> Rest</span></div>
+            <h2 className="td-title">Rest and recover</h2>
+            <p className="td-line">Your sessions are paused. Nothing counts as missed. Tap below on your first day with no symptoms.</p>
+            <button className="btn lime" onClick={feelBetter}>Feeling better</button>
           </div>
         ) : todo ? (
           <div className="td-hero press" onClick={() => open(todo)}>
@@ -367,6 +391,16 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
             <span className="eyebrow">Your body</span>
             <h3 className="display d-m">Book a physical therapist</h3>
             <Why tone="warn" icon="warn">Your {zones} came up in 3 sessions or more over 3 weeks. Pain that keeps coming back needs a real check. The plan keeps protecting it meanwhile.</Why>
+          </div>
+        )}
+        {noteOpen === 'tired' && tired && p.stillTired && (
+          <div className="stack gap-12">
+            <span className="eyebrow">Your recovery</span>
+            <h3 className="display d-m">Still tired</h3>
+            <p className="lead">{p.stillTired.n} tired or sore check-ins {p.stillTired.why === 'deload' ? 'since your deload' : 'in 2 weeks'}. Until {fmtDay(tired.until)}: no load increases, and intervals become easy runs.</p>
+            {/* Founder, Dec 18, 2026: the letter training-twice-a-day, word for word on sleep and the doctor */}
+            <Why tone="warn" icon="moon">A 2021 expert consensus calls under 7 hours a night short sleep. Sleep at least 7 hours. Still tired after 8 hours? Snore loudly, or lie awake for weeks? Talk to a doctor.</Why>
+            <button className="btn soft" onClick={() => { haptic.tap(); d({ t: 'dismiss', key: tiredKey }); setNoteOpen(null) }}>Got it</button>
           </div>
         )}
         {noteOpen === 'remind' && (

@@ -3,7 +3,7 @@ import { Icon, Qty, haptic, Gloss, type IconName } from '../ui/kit'
 import { useCountUp } from '../ui/fx'
 import { byId } from '../data/exercises'
 import { suggest, tagLabel } from '../engine/progress'
-import { blockLen, blockNum, blockWeek, deloadWeek, planFor, program, sessionsFor, weekPlan } from '../engine/plan'
+import { blockLen, blockNum, blockWeek, deloadWeek, earlyDeload, planFor, program, sessionsFor, weekPlan } from '../engine/plan'
 import { ShareStudio, type ScanRow, type ShareFrame, type ShareStat } from '../ui/ShareStudio'
 import { goalMetrics, goalView, goodOf } from '../engine/goals'
 import { ZONES } from '../engine/coach'
@@ -194,7 +194,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
                 <span className="tile-label">Next {lc(session.title)}</span>
                 {nextDate && <span className="sm-when">{nextDate}</span>}
               </div>
-              {nextDeload && <p className="sm-deload">Deload: half the sets, 80% loads.</p>}
+              {nextDeload && <p className="sm-deload">Deload: half the sets, {earlyDeload(p, nextW) ? '80% loads' : 'same weights'}.</p>}
               {nextSess.exercises.map((pe) => {
                 const sg = suggest(p, logs, pe, nextW)
                 const ex = byId(pe.exId)

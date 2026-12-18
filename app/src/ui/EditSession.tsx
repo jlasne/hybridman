@@ -301,7 +301,7 @@ function Dose({ e, lu, sg, usualSets, usualLoad, onBack, onSave }: {
           <div className="ed-field"><span className="tile-sub u-lbl">Load <UnitChip dim="load" onSwitch={(nu) => { if (load != null) setLoad(loadOnStep(load, nu, loadStep(ex, nu))) }} /></span><Stepper label="Load" value={load == null ? null : loadIn(load, lu)} step={loadStep(ex, lu)} next={(v, dir) => bumpLoad(ex, lu, v, dir)} decimals={1} placeholder="Coach picks" onChange={(v) => setLoad(v == null || v <= 0 ? null : loadFrom(v, lu))} /></div>
         )}
       </div>
-      {e.deload && <p className="small muted">Light week: you do half of these sets at 80%. Full sets come back next week.</p>}
+      {e.deload && <p className="small muted">Light week: you do half of these sets{e.deloadEarly ? ' at 80%' : ', same weights'}. Full sets come back next week.</p>}
       {lighter && <p className="small muted">{lighter}</p>}
       <p className="tiny dim">{ex.loadType === 'weight' ? 'Your load leads next session. Once you log it, the coach progresses from your sets.' : 'The coach progresses your reps from what you log.'}</p>
       <button className="btn lime" disabled={!ok} onClick={() => { if (ok) onSave(ch) }}>Save</button>

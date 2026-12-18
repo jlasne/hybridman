@@ -125,7 +125,8 @@ export function blockStory(p0: Profile, w: number, logs: Log[] = []): BlockStory
     if (ph === 'after') return { ...base, tag: 'Week after', line: 'Back to training after your race, runs a little shorter.', easy: true }
     if (dk) return {
       ...base, tag: 'Deload', easy: true,
-      line: `${dk === 'early' ? 'Brought forward: your recovery asked for it. ' : ''}Half the sets at 80% loads${n.runs ? ', shorter runs' : ''}. Your body absorbs the work: this is where the gains show.`,
+      // Founder, Dec 18, 2026: a planned deload keeps the same weights; an early one runs at 80%
+      line: `${dk === 'early' ? 'Brought forward: your recovery asked for it. Half the sets at 80% loads' : 'Half the sets, same weights'}${n.runs ? ', shorter runs' : ''}. Your body absorbs the work: this is where the gains show.`,
     }
     const i = b++
     if (ramp) return { ...base, tag: 'Ramp', line: `Ramping in, step ${ramp.k + 1} of ${ramp.weeks}: the load builds up gently after your goal change.`, easy: false }

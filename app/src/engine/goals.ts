@@ -8,7 +8,7 @@
 import { addDays, iso, parseIso, weekIndexOf } from './dates'
 import { blockNum, deloadWeek } from './plan'
 import { better, series, type Point } from './metrics'
-import { fatigue, daysBetween, FATIGUE_THRESHOLD } from './coach'
+import { fatigue, fatigueDue, daysBetween, FATIGUE_THRESHOLD, tiredCheckIn } from './coach'
 import { zones, zoneOf } from './hr'
 import type { AppState, Log, Profile, RunLog, SessionId, StrengthLog, TrackedMetric } from './types'
 
@@ -161,7 +161,8 @@ export function easyView(s: AppState, p: Profile, today: string): EasyView {
 
 // ---------- Recovery ----------
 export type RecState = 'learning' | 'calm' | 'building' | 'easy'
-export interface RecView { state: RecState; reasons: string[]; score: number; line: number[]; load: { s: number; r: number }[]; tired: boolean[]; early: string | null }
+/** due: the signals bring the deload forward (3 or more, from 2 different days). days: the days they came from. */
+export interface RecView { state: RecState; reasons: string[]; score: number; days: number; due: boolean; line: number[]; load: { s: number; r: number }[]; tired: boolean[]; early: string | null }
 /** 28 days: the fatigue signals of each day's 10-day window (coach.ts fatigue), the minutes trained each day, the tired
  *  or sore check-ins. 2 signals: building. 3: the engine brings the easy week forward on its own (plan.ts deloads). */
 export function recoveryView(s: AppState, p: Profile, cw: number, today: string): RecView {
@@ -172,11 +173,11 @@ export function recoveryView(s: AppState, p: Profile, cw: number, today: string)
     const ls = s.logs.filter((l) => l.date === d)
     return { s: ls.filter((l) => l.type === 'strength').reduce((a, l) => a + l.durationSec / 60, 0), r: ls.filter((l) => l.type === 'run').reduce((a, l) => a + l.durationSec / 60, 0) }
   })
-  const tired = days.map((d) => s.logs.some((l) => l.date === d && (l.readiness === 'tired' || l.readiness === 'sore')))
+  const tired = days.map((d) => s.logs.some((l) => l.date === d && tiredCheckIn(l)))
   const f = fatigue(s.logs, today)
   const early = (p.deloads ?? []).find((x) => x.w === cw)?.why ?? null
   const state: RecState = s.logs.length < 4 ? 'learning' : deloadWeek(p, cw) ? 'easy' : f.score >= 2 ? 'building' : 'calm'
-  return { state, reasons: f.reasons, score: f.score, line, load, tired, early }
+  return { state, reasons: f.reasons, score: f.score, days: f.days, due: fatigueDue(f), line, load, tired, early }
 }
 
 // ---------- Running and strength ----------

@@ -1,7 +1,7 @@
 // v1.8 beta 6 (founder R1): a session left half done is kept as a draft, a done session can be reopened or removed.
 // Logs drive the whole plan (loads, progression, deloads, the week, coach messages), so removing one is enough: every
 // screen re-reads the logs. Drafts live on this phone only, in AppState.drafts, one per session key.
-import { fatigue, FATIGUE_THRESHOLD } from './coach'
+import { fatigue, fatigueDue } from './coach'
 import type { AppState, BodyZone, Log, PlannedExercise, PlannedSession, Readiness, RunLog, StrengthLog } from './types'
 import type { LoadGrid } from './units'
 
@@ -69,7 +69,7 @@ export function removeLog(s: AppState, key: string): AppState {
  *  fired, and no session was logged in that week after it (a deload session done keeps it). Older entries (no day) stay. */
 export function undoEarlyDeload(p: NonNullable<AppState['profile']>, logs: Log[], gone: Log): NonNullable<AppState['profile']> {
   const ds = p.deloads ?? []
-  const keep = ds.filter((x) => !(x.at && gone.date <= x.at && fatigue(logs, x.at).score < FATIGUE_THRESHOLD && !logs.some((l) => l.week === x.w && l.date > x.at!)))
+  const keep = ds.filter((x) => !(x.at && gone.date <= x.at && !fatigueDue(fatigue(logs, x.at)) && !logs.some((l) => l.week === x.w && l.date > x.at!)))
   if (keep.length === ds.length) return p
   return { ...p, deloads: keep.length ? keep : undefined }
 }

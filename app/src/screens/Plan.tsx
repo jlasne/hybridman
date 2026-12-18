@@ -202,7 +202,7 @@ function DoAnother({ plan, done, tIdx, onStart }: { plan: PlannedSession[]; done
   const { s } = useStore()
   const [open, setOpen] = useState(false)
   // "No training" (founder R4): nothing to pick on a day off, and a paused session is not "Not in your week"
-  const left = plan.filter((x) => !done.has(x.key) && x.away !== 'off' && (x.day == null || x.day > tIdx)).sort((a, b) => (a.day ?? 7) - (b.day ?? 7))
+  const left = plan.filter((x) => !done.has(x.key) && x.away !== 'off' && !x.sick && (x.day == null || x.day > tIdx)).sort((a, b) => (a.day ?? 7) - (b.day ?? 7))
   if (!left.length || isOff(s.profile!, iso(todayLocal()))) return null
   const when = (x: PlannedSession) => x.day == null ? 'Not in your week' : DAY_LONG[x.day]
   return (
@@ -331,8 +331,10 @@ const rulesOf = (lu: LoadUnit): [string, string][] => [
   ['Load holds', 'All reps done but RPE 9 or more: same weight once more. Inside the range: same weight, add reps.'],
   ['Load steps back', 'Missed reps 2 sessions in a row at the same weight: −5%, one load step at least. One bad day is noise, two is a signal.'],
   ['Warm-up', 'Each session opens with a joint warm-up for the areas you train. The first main lift of each area (legs, push, pull) starts with 2 to 5 ramp-up sets, up to 75 to 85% of your work weight. Every other move gets one lighter set first: 60% of the work weight, same reps. The first time on a move: the empty bar, or a light weight. Session times include the ramp sets, plus 10 min of general warm-up.'],
-  ['Deload', 'Every 4th week: half the sets, loads at 80%, 4 reps left in the tank, runs 35% shorter (25% under 150 min a week). Brought forward if 3 fatigue signals stack up in 10 days: hard lifting sessions, easy runs that felt hard, intervals at max effort, tired or sore check-ins. Then runs are 40% shorter and easy only. No deload in the taper week, race week or week after.'],
-  ['Comeback', 'After 12 days off or more, loads restart at 60 to 80% of your usual and climb back about 10% a week. Runs restart at 40 to 70% and climb back 15 to 20% a week.'],
+  ['Deload', 'Every 4th week: half the sets, same weights, 3 reps left in the tank, runs 35% shorter (25% under 150 min a week). Brought forward if 3 fatigue signals stack up in 10 days, on 2 different days or more: hard lifting sessions, easy runs that felt hard, intervals at max effort, tired or sore check-ins. Then loads are at 80%, runs 40% shorter and easy only. No deload in the taper week, race week or week after.'],
+  ['Comeback', 'After 7 days off or more, loads restart at 60 to 90% of your usual and climb back about 10% a week. Runs restart at 40 to 80% and climb back 15 to 20% a week.'],
+  ['Still tired', 'Tired or sore at 4 check-ins in 2 weeks, or 2 in the week after a deload: 7 easy days. No load increases, intervals become easy runs.'],
+  ['Sick', 'Fever or chest symptoms: rest, your sessions pause until a day with no symptoms. Then as many easy days as days sick, 2 at least. Above the neck only: an easy session of 30 min at most.'],
   ['Pain', 'Report pain at the end of a session: moves that load the zone are swapped or lightened, runs shortened, until 2 sessions in a row are pain-free or 10 days pass with no new report. If a comeback and a pain both apply, the lighter load wins. 3 reports in 3 weeks: see a physical therapist.'],
   ['Lifting and running', 'The same muscle group never trains two days in a row, except when 5 or 6 days in a row leave no gap. No hard run within 48 hours of a leg day, before or after: a hard run on a leg day becomes a 30 min easy run. No legs the day after a long run. Easy runs go after leg days to help recovery.'],
   ['Running volume', 'Your plan starts from what you run today. Weekly run time grows 10% a week at most (20% under 10 km a week). One run is never more than 10% longer than your longest run of the last 30 days. Easy runs that felt hard or ran above zone 2: same duration next week.'],

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { Icon, Sheet, haptic, type IconName } from './ui/kit'
-import { READINESS, adapt } from './engine/adapt'
+import { READINESS, SICK_ASK, adapt } from './engine/adapt'
 import { StoreProvider, useStore } from './store'
 import { iso, todayLocal } from './engine/dates'
 import { freezePatch, planKey } from './engine/fuel'
@@ -56,6 +56,10 @@ function Shell() {
   const openEx = (id: string) => setExStack((xs) => [...xs, id])
   const closeEx = () => setExStack((xs) => xs.slice(0, -1))
   const [pending, setPending] = useState<PlannedSession | null>(null)
+  // "Sick" at the check-in asks one question first (founder, Dec 18, 2026). The answer stays on the phone: never tracked
+  const [sickFor, setSickFor] = useState<string | null>(null) // the session key whose check-in asks the sick question
+  const sickAsk = !!pending && sickFor === pending.key
+  const closeCheck = () => { setPending(null); setSickFor(null) }
   const [me, setMe] = useState(false) // profile, opened from the avatar on Today
   const [guide, setGuide] = useState(false) // the numbers guide, over everything
   // The paywall (docs/paywall.md): for a new member, the last screen of the first run, after the numbers guide and its
@@ -298,11 +302,31 @@ function Shell() {
       {active && (active.kind === 'run'
         ? <RunSession session={active} onClose={() => setActive(null)} />
         : <Workout session={active} onClose={() => setActive(null)} />)}
-      <Sheet open={!!pending} onClose={() => setPending(null)} name={pending && maxesToAsk(s.profile, s.logs, pending).length > 0 ? 'sheet_max_ask' : 'sheet_checkin'}>
+      <Sheet open={!!pending} onClose={closeCheck} name={pending && maxesToAsk(s.profile, s.logs, pending).length > 0 ? 'sheet_max_ask' : 'sheet_checkin'}>
         {/* v1.6 members: a main lift with no number gets 1 question first (2 at most), then the readiness check-in.
             v1.7 sign-ups answered it once, in the guide (maxesToAsk returns nothing for them). */}
         {pending && maxesToAsk(s.profile, s.logs, pending).length > 0 ? (
           <MaxAsk session={pending} ids={maxesToAsk(s.profile, s.logs, pending)} />
+        ) : pending && sickAsk ? (
+          <div className="stack gap-16">
+            <div className="stack gap-8">
+              <span className="eyebrow">{pending.title} · before you start</span>
+              <h3 className="display d-m">{SICK_ASK.q}</h3>
+            </div>
+            <div className="answer-list">
+              {/* Yes: today is rest and the plan pauses until a day with no symptoms (Today, "Feeling better") */}
+              <button className="answer-card" onClick={() => { haptic.tap(); d({ t: 'patch', p: { sick: { from: iso(todayLocal()) } } }); closeCheck() }}>
+                <span className="ico"><Icon n="warn" s={22} /></span>
+                <span className="t">{SICK_ASK.yes}<span className="s">{SICK_ASK.yesSub}</span></span>
+                <Icon n="chevron" s={16} />
+              </button>
+              <button className="answer-card" onClick={() => { haptic.win(); const a = adapt(s.profile!, pending, 'sick', s.logs); closeCheck(); track('session_started', { session_type: a.kind }); setActive(a) }}>
+                <span className="ico"><Icon n="heart" s={22} /></span>
+                <span className="t">{SICK_ASK.no}<span className="s">{SICK_ASK.noSub}</span></span>
+                <Icon n="chevron" s={16} />
+              </button>
+            </div>
+          </div>
         ) : pending && (
           <div className="stack gap-16">
             <div className="stack gap-8">
@@ -311,8 +335,8 @@ function Shell() {
             </div>
             <div className="answer-list">
               {READINESS.map((r) => (
-                <button key={r.k} className="answer-card" onClick={() => { haptic.win(); const a = adapt(s.profile!, pending, r.k, s.logs); setPending(null); track('session_started', { session_type: a.kind }); setActive(a) }}>
-                  <span className="ico"><Icon n={r.k === 'ready' ? 'bolt' : r.k === 'tired' ? 'moon' : 'warn'} s={22} /></span>
+                <button key={r.k} className="answer-card" onClick={() => { if (r.k === 'sick') { haptic.tap(); setSickFor(pending.key); return } haptic.win(); const a = adapt(s.profile!, pending, r.k, s.logs); setPending(null); track('session_started', { session_type: a.kind }); setActive(a) }}>
+                  <span className="ico"><Icon n={r.k === 'ready' ? 'bolt' : r.k === 'tired' ? 'moon' : r.k === 'sick' ? 'heart' : 'warn'} s={22} /></span>
                   <span className="t">{r.label}<span className="s">{r.sub}</span></span>
                   <Icon n="chevron" s={16} />
                 </button>
