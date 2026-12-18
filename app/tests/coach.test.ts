@@ -6,7 +6,7 @@ const META_KIND = (id: string) => (META as Record<string, { kind: string }>)[id]
 import { migrateBlocks } from '../src/store'
 import { guessExercise } from '../src/engine/focus'
 import { suggest, warmupFor, feelerFor, e1rm, startFrom, knownMax, maxesToAsk } from '../src/engine/progress'
-import { rampAt, rampKind, jointArea, warmupOf } from '../src/engine/warmup'
+import { rampAt, rampKind, jointArea, warmupOf, isPrimer } from '../src/engine/warmup'
 import { runKindOf, raceLabelOf } from '../src/engine/coach'
 import { GLOSSARY } from '../src/data/glossary'
 import { comeback, fatigue, FATIGUE_THRESHOLD, walkStage, activePain, learnedEasyPace, intervalTune, recurringPain, weeksToRace } from '../src/engine/coach'
@@ -33,6 +33,11 @@ import type { AppState, Away, PlannedSession } from '../src/engine/types'
 import { awayGonePatch, awayOn, currentAway, endAway, thisWeek, validAway, withAway } from '../src/engine/away'
 import { addOptions, addedDose, changeLine, editOf, editPatch, editSets, editWarning, nominalSets, patched, type EditChange, type EditScope } from '../src/engine/edits'
 import { asksLead, leadPatch } from '../src/engine/target'
+import { jointWarmup, jointWarmupSec, ranRecently } from '../src/engine/warmup'
+import { nutritionTarget as fuelTarget, weekLoads as fuelLoads, type NutritionState as FuelState } from '../src/engine/nutrition'
+import { syncPregnant } from '../src/engine/fuel'
+import { gridOf as gridOfT } from '../src/engine/units'
+import { DAY_LONG as DAY_LONG_T } from '../src/engine/dates'
 
 let pass = 0, fail = 0
 const ok = (name: string, cond: boolean, info: unknown = '') => { cond ? pass++ : fail++; console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${cond ? '' : '  -> ' + JSON.stringify(info)}`) }
@@ -49,7 +54,9 @@ const baseLU: Profile = { ...base, priority: 'strength' }
 const dIso = (w: number, d: number) => iso(dateOf(start, w, d))
 const sq = (w: number, d: number, weight: number, reps: number[], rpe = 8, extra: Partial<StrengthLog> = {}): StrengthLog => ({ type: 'strength', key: `${w}:lower`, week: w, sessionId: 'lower', date: dIso(w, d), durationSec: 3600, exercises: [{ exId: 'back-squat', rpe, sets: reps.map((r) => ({ w: weight, r, done: true })) }], ...extra })
 const run = (w: number, d: number, id: 'easy' | 'long' | 'intervals', min: number, km: number, rpe: number, extra: Partial<RunLog> = {}): RunLog => ({ type: 'run', key: `${w}:${id}`, week: w, sessionId: id, date: dIso(w, d), durationSec: min * 60, distanceKm: km, rpe, ...extra })
-const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower') => plannedExercises(p, id, w, logs)[0]
+// Founder, Dec 18, 2026: a balanced or running-first hybrid Lower opens with the jump primer: the lifts come after it
+const np = <T extends { exId: string }>(xs: T[]) => xs.filter((e) => !isPrimer(e))
+const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower') => np(plannedExercises(p, id, w, logs))[0]
 
 // 1. Comeback after 30 days
 {
@@ -153,7 +160,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   ok('race week: long run dropped or shakeout', wk0.filter((s) => s.id === 'long').every((s) => s.day == null || s.run!.totalMin <= 20), wk0.map((s) => [s.id, s.day, s.run?.totalMin]))
   const pb = { ...base, race: { kind: 'half' as const, date: dIso(W + 6, 6) } }
   ok('race block: long run longer than without race', baseMins(pb, 'long', W) > baseMins(base, 'long', W), [baseMins(pb, 'long', W), baseMins(base, 'long', W)])
-  ok('race block: lifting at maintenance (accessory 2 sets)', plannedExercises(pb, 'lower', W, [])[1].sets === 2, plannedExercises(pb, 'lower', W, [])[1].sets)
+  ok('race block: lifting at maintenance (accessory 2 sets)', np(plannedExercises(pb, 'lower', W, []))[1].sets === 2, np(plannedExercises(pb, 'lower', W, []))[1].sets)
 }
 // 10. Priority
 {
@@ -217,14 +224,14 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
 // 12. Blocks
 {
   const strW = 5 // block 2 = strength block for intermediates
-  const m = plannedExercises(base, 'lower', strW, [])[0]
+  const m = np(plannedExercises(base, 'lower', strW, []))[0]
   ok('strength block: main lift 4-6 reps', m.repMin === 4 && m.repMax === 6, [m.repMin, m.repMax])
   const logs: Log[] = [sq(3, 0, 100, [8, 8, 8, 8])]
   const sg = suggest(base, logs, m, strW)
   ok('new rep range: load re-based on estimated max (8 reps at 100 kg -> 6 reps at 100 kg)', sg.weight! >= 100 && sg.tag === 'start' && sg.reps === 6, sg)
-  const a0 = plannedExercises(base, 'lower', 0, [])[1].exId, a1 = plannedExercises(base, 'lower', 5, [])[1].exId
+  const a0 = np(plannedExercises(base, 'lower', 0, []))[1].exId, a1 = np(plannedExercises(base, 'lower', 5, []))[1].exId
   ok('accessory rotates between blocks', a0 !== a1, [a0, a1])
-  ok('main lift stays', plannedExercises(base, 'lower', 0, [])[0].exId === plannedExercises(base, 'lower', 5, [])[0].exId)
+  ok('main lift stays', np(plannedExercises(base, 'lower', 0, []))[0].exId === np(plannedExercises(base, 'lower', 5, []))[0].exId)
 }
 // 13. Travel week
 {
@@ -290,7 +297,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
 {
   const V = 12, S = 5, D = 4 // volume block (block 3, week 3), strength block (block 2, week 1), deload (block 1, week 5)
   const str: Profile = { ...base, mode: 'strength', fiveK: null }
-  const dose = (q: Profile, w: number, id: 'lower' | 'full_a' = 'lower') => { const m = plannedExercises(q, id, w, [])[0]; return `${m.sets} sets of ${m.repMin} to ${m.repMax} reps` }
+  const dose = (q: Profile, w: number, id: 'lower' | 'full_a' = 'lower') => { const m = np(plannedExercises(q, id, w, []))[0]; return `${m.sets} sets of ${m.repMin} to ${m.repMax} reps` }
   const vol = program(str, V)
   ok('strength only, volume block: name and the range of every main lift (deadlift 5 to 7)', vol.name === 'Volume block' && vol.line.includes('4 sets of 5 to 8 reps') && vol.line.includes('2.5 min rest'), vol)
   const hv = program(str, S)
@@ -305,16 +312,16 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const sfp = program(sf, V)
   ok('strength first: easy runs at 35 min or less, as planned', sfp.name === 'Strength first' && sfp.line.includes(dose(sf, V)) && sfp.line.includes('35 min') && baseMins(sf, 'easy', V) <= 35, sfp)
   const rf: Profile = { ...base, priority: 'run' }
-  const rfp = program(rf, V), fa = plannedExercises(rf, 'full_a', V, [])
+  const rfp = program(rf, V), fa = np(plannedExercises(rf, 'full_a', V, []))
   ok('running first: +5 and +10 min, lifting at maintenance sets from the plan', rfp.name === 'Running first' && rfp.line.includes(`${fa[0].sets} sets on main lifts, ${fa[1].sets} on the rest`) && baseMins(rf, 'easy', V) - baseMins(base, 'easy', V) === 5 && baseMins(rf, 'long', V) - baseMins(base, 'long', V) === 10, rfp)
   const wk = (n: number) => dIso(V + n, 6) // a Sunday race, n weeks after week V
   const rb: Profile = { ...base, days: [0, 1, 2, 3, 5], race: { kind: 'half', date: wk(6) } }
   const rbp = program(rb, V)
-  ok('race in 6 weeks, balanced: race block, long run bonus, maintenance', rbp.name === 'Half marathon race block' && rbp.line.includes('Race in 6 weeks') && rbp.line.includes(`Long run this week: ${fmtDurT(runPlan(rb, 'long', V, []).totalMin)}`) && rbp.line.includes(`${plannedExercises(rb, 'lower', V, [])[0].sets} sets on main lifts`), rbp)
+  ok('race in 6 weeks, balanced: race block, long run bonus, maintenance', rbp.name === 'Half marathon race block' && rbp.line.includes('Race in 6 weeks') && rbp.line.includes(`Long run this week: ${fmtDurT(runPlan(rb, 'long', V, []).totalMin)}`) && rbp.line.includes(`${np(plannedExercises(rb, 'lower', V, []))[0].sets} sets on main lifts`), rbp)
   const sfr: Profile = { ...sf, race: { kind: 'half', date: wk(6) } }
   ok('race in 6 weeks, strength first: name stays, the countdown is a week event', program(sfr, V).name === 'Strength first' && weekFocus(sfr, V, []).some((x) => x.includes('in 6 weeks')), [program(sfr, V), weekFocus(sfr, V, [])])
   const tp = program({ ...rb, race: { kind: 'half', date: wk(1) } }, V)
-  ok('race next week: taper, 30% shorter runs, sets from the plan', tp.name === 'Half marathon taper' && tp.line.includes('30% shorter') && tp.line.includes(`${plannedExercises({ ...rb, race: { kind: 'half', date: wk(1) } }, 'lower', V, [])[0].sets} sets on main lifts`), tp)
+  ok('race next week: taper, 30% shorter runs, sets from the plan', tp.name === 'Half marathon taper' && tp.line.includes('30% shorter') && tp.line.includes(`${np(plannedExercises({ ...rb, race: { kind: 'half', date: wk(1) } }, 'lower', V, []))[0].sets} sets on main lifts`), tp)
   const rw = program({ ...rb, race: { kind: 'half', date: wk(0) } }, V)
   ok('race week: race day named, no leg session in the 3 days before', rw.name === 'Half marathon race week' && rw.line.startsWith('Race on Sunday') && rw.line.includes('3 days before'), rw)
   ok('race week and race block: no duplicate countdown in the week events', !weekFocus({ ...rb, race: { kind: 'half', date: wk(0) } }, V, []).some((x) => /Half marathon/.test(x)) && !weekFocus(rb, V, []).some((x) => /Half marathon/.test(x)))
@@ -438,7 +445,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   // The light start at every level: "I don't know" gives a start weight, not "pick a weight"
   for (const experience of ['intermediate', 'advanced'] as const) {
     const p: Profile = { ...fresh({ experience }), maxSkip: { 'back-squat': true, deadlift: true } }
-    const s1 = suggest(p, [], plannedExercises(p, 'lower', 1)[0], 1)
+    const s1 = suggest(p, [], np(plannedExercises(p, 'lower', 1))[0], 1)
     const s2 = suggest({ ...p, mode: 'strength', days: [0, 1, 3, 4] }, [], plannedExercises({ ...p, mode: 'strength', days: [0, 1, 3, 4] }, 'lower_b', 1)[0], 1)
     ok(`${experience} "I don’t know": squat starts at 20 kg, deadlift at 40 kg`, s1.weight === 20 && s1.tag === 'calibrate' && s2.weight === 40, [s1.weight, s2.weight])
   }
@@ -462,7 +469,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const oldT = targetChoices(base, today) // a member still on 5-week blocks: her own deload weeks
   ok('a target on 5-week blocks ends on her own deload week', oldT[0].week === 19 && deloadWeek(base, 19) && oldT[0].deloads.join() === '10,15,20', oldT)
   const tg = (kind: TargetKind, o: Partial<Profile> = {}) => fresh({ ...o, target: makeTarget(mon, kind, 16) })
-  const lower = (p: Profile) => plannedExercises(p, 'full_a', 1) // the squat leads Full body A (balanced 4 days)
+  const lower = (p: Profile) => np(plannedExercises(p, 'full_a', 1)) // the squat leads Full body A (balanced 4 days), after the primer
   ok('Lift heavier: the squat goes first with 1 extra set', lower(tg('heavier'))[0].exId === 'back-squat' && lower(tg('heavier'))[0].focus === 'first' && lower(tg('heavier'))[0].sets === lower(fresh())[0].sets + 1, lower(tg('heavier'))[0])
   ok('Run faster: intervals get 1 extra rep', parseInt(runPlan(tg('faster'), 'intervals', 1).summary) === parseInt(runPlan(fresh(), 'intervals', 1).summary) + 1 && !!runPlan(tg('faster'), 'intervals', 1).notes?.some((n) => n.k === 'focus'), [runPlan(fresh(), 'intervals', 1).summary, runPlan(tg('faster'), 'intervals', 1).summary])
   const er = enduranceRun(fresh())
@@ -592,8 +599,9 @@ import { retarget, retargetPreview, rampOf, rampSteps, weekNumbers } from '../sr
   ok('time: a travel week stays 40 to 80 min', travel.every((x) => x.durationMin >= 40 && x.durationMin <= 80), travel.map((x) => x.durationMin))
   const lo = wk(hy).find((x) => x.id === 'lower')!
   const st = strengthTime(lo.exercises)
-  ok('time: the parts add up, 10 min warm-up, 3 warm-up sets on the main lift, 5 min cool-down', st.warmup === SESSION_TIME.warmup && st.cooldown === SESSION_TIME.cooldown && st.ramp === 3 * SESSION_TIME.rampSet
-    && st.total === st.warmup + st.ramp + st.sets + st.rest + st.change + st.cooldown && strengthMinutes(lo.exercises) === lo.durationMin, st)
+  // Founder, Dec 18, 2026: the warm-up is the joint screen's own time, 3 min of cardio and 1 min per drill (legs: 3)
+  ok('time: the parts add up, 6 min warm-up on legs, 3 warm-up sets on the main lift, 5 min cool-down', st.warmup === 180 + 3 * 60 && st.cooldown === SESSION_TIME.cooldown && st.ramp === 3 * SESSION_TIME.rampSet
+    && st.total === st.warmup + st.ramp + st.sets + st.rest + st.change + st.cooldown && strengthMinutes(lo.exercises, false, { p: hy, logs: [], w: 1 }) === lo.durationMin, st)
   ok('time: beginners do 2 warm-up sets', strengthTime(lo.exercises, true).ramp === 2 * SESSION_TIME.rampSet)
   const wt = weeklyTime(hy)
   ok('founder case: 3 lifts + 1 easy run is 3h or more a week, not "2.5 hours"', wt.weeklyMin >= 180 && wt.label === fmtDur(wt.roundedMin) && /^\dh(\d\d)?$/.test(wt.label) && wt.roundedMin % 15 === 0, wt)
@@ -1345,7 +1353,7 @@ import { NUDGE_DECK as DECK6 } from '../src/engine/nudgeCopy'
   const r5t = (x: number) => Math.max(10, Math.round(x / 5) * 5)
   const f5t = (x: number) => Math.max(10, Math.floor(x / 5) * 5)
   const str: Profile = { ...base, mode: 'strength', fiveK: null, days: [0, 1, 3, 4] } // lower, upper, lower_b, upper_b
-  const exs = (q: Profile, id: Parameters<typeof plannedExercises>[1], w: number, logs: Log[] = []) => plannedExercises(q, id, w, logs)
+  const exs = (q: Profile, id: Parameters<typeof plannedExercises>[1], w: number, logs: Log[] = []) => np(plannedExercises(q, id, w, logs))
   // Lifting: sets
   ok('deload v2: main 4 sets to 2, other moves 3 to 2', exs(str, 'lower', 3)[0].sets === 4 && exs(str, 'lower', 4)[0].sets === 2 && exs(str, 'lower', 3)[1].sets === 3 && exs(str, 'lower', 4)[1].sets === 2, exs(str, 'lower', 4).map((e) => e.sets))
   const beg: Profile = { ...str, experience: 'beginner' }
@@ -1481,7 +1489,7 @@ import { NUDGE_DECK as DECK6 } from '../src/engine/nudgeCopy'
   if (first.kind === 'strength') {
     const nf = norm.find((x) => x.id === first.id)!
     ok('away off: first session back, 1 fewer set and loads at 90%', first.exercises.every((e, i) => e.sets === Math.max(2, nf.exercises[i].sets - 1) && e.ret?.factor === 0.9), first.exercises.map((e) => [e.sets, e.ret?.factor]))
-    const sg = suggest(per('off'), [sq(X - 2, 3, 100, [8, 8, 8, 8])], first.exercises[0], X + 1)
+    const sg = suggest(per('off'), [sq(X - 2, 3, 100, [8, 8, 8, 8])], np(first.exercises)[0], X + 1)
     ok('away off: first squat back at 90 kg (90% of 100)', sg.weight === 90, sg)
   }
   ok('away off: only the first session back is lighter', back.filter((x) => x.notes?.some((n) => n.k === 'return')).length === 1)
@@ -2218,7 +2226,115 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   const lo = weekPlan(baseLU, 1, undefined, []).find((x) => x.id === 'lower')!
   const shown = lo.exercises.reduce((a, e, i) => a + (exById(e.exId).loadType === 'time' ? 0 : warmupOf(lo.exercises, i, exById(e.exId).loadType === 'weight' ? suggest(baseLU, [], e, 1).weight : null, suggest(baseLU, [], e, 1).reps, gridOf(exById(e.exId), 'kg')).length), 0)
   const st2 = PL.strengthTime(lo.exercises, false, { p: baseLU, logs: [], w: 1 })
-  ok('ECH-08: warm-up time = the ramp sets the session screen shows, 75 s each, plus 10 min general', st2.ramp === shown * 75 && st2.warmup === 600 && shown >= 4, [st2.ramp, shown])
+  ok('ECH-08: warm-up time = the ramp sets the session screen shows, 75 s each, plus the joint warm-up (6 min on legs)', st2.ramp === shown * 75 && st2.warmup === 360 && shown >= 4, [st2.ramp, shown])
+}
+
+// ---------- Warm-up, strength and fuel (18 Dec 2026) ----------
+{
+  const P = (exId: string, extra: Partial<PlannedExercise> = {}): PlannedExercise => ({ slot: `t.${exId}`, exId, sets: 3, repMin: 5, repMax: 8, rest: 120, main: false, ...extra })
+  const txt = (xs: PlannedExercise[], beginner = false, ran = false) => jointWarmup(xs, beginner, ran).map((r) => `${r.joint} · ${r.drill}`)
+  // ECH-01: 3 min of easy cardio, then 1 drill with a dose per joint
+  const legsW = txt([P('back-squat')])
+  ok('ECH-01: legs: easy cardio, then hips, knees and ankles, each with its drill', JSON.stringify(legsW) === JSON.stringify(['Easy cardio · 3 min', 'Hips · 10 leg swings a side', 'Knees · 10 bodyweight squats', 'Ankles · 10 knee-to-wall rocks a side']), legsW)
+  const upW = txt([P('bench')])
+  ok('ECH-01: upper body: shoulders, then elbows and wrists', JSON.stringify(upW) === JSON.stringify(['Easy cardio · 3 min', 'Shoulders · 15 arm circles, then 15 band pull-aparts or 10 scapular push-ups', 'Elbows and wrists · 10 wrist circles and 10 push-ups']), upW)
+  ok('ECH-01: a beginner does incline push-ups', txt([P('bench')], true)[2] === 'Elbows and wrists · 10 wrist circles and 10 incline push-ups', txt([P('bench')], true))
+  ok('ECH-01: full body: the 5 joints after the cardio', txt([P('back-squat'), P('bench')]).length === 6 && txt([P('back-squat'), P('bench')]).slice(1).map((x) => x.split(' · ')[0]).join() === 'Hips,Knees,Ankles,Shoulders,Elbows and wrists')
+  ok('ECH-01: about 5 min of drills after the cardio: legs 6 min, upper 5, full body 8 in all', jointWarmupSec([P('back-squat')]) === 360 && jointWarmupSec([P('bench')]) === 300 && jointWarmupSec([P('back-squat'), P('bench')]) === 480)
+  // ECH-01: no cardio row after a run in the last 2 hours
+  ok('ECH-01: after a recent run the cardio row goes', txt([P('back-squat')], false, true)[0] === 'Hips · 10 leg swings a side' && txt([P('back-squat')], false, true).length === 3)
+  const now = new Date('2026-12-18T12:00:00')
+  const rl = (startHm: string | undefined, min: number): RunLog => ({ type: 'run', key: `r${startHm}`, week: 0, sessionId: 'easy', date: '2026-12-18', durationSec: min * 60, distanceKm: 5, rpe: 5, ...(startHm ? { start: startHm } : {}) })
+  ok('ECH-01: a run ended 1 h ago counts as a warm-up', ranRecently([rl('10:30', 30)], now))
+  ok('ECH-01: a run ended 3.5 h ago does not, nor a run with no start time, nor a run not started yet', !ranRecently([rl('08:00', 30)], now) && !ranRecently([rl(undefined, 30)], now) && !ranRecently([rl('13:00', 30)], now))
+  // ECH-01: a painful zone gets 1 extra drill, right under its joint
+  const kneeW = txt([P('back-squat', { pain: 'knee' })])
+  ok('ECH-01: knee pain adds a wall sit under the knees row', kneeW[3] === 'Knees · 30 s wall sit' && kneeW[2] === 'Knees · 10 bodyweight squats' && kneeW.length === 5, kneeW)
+  const backW = txt([P('rdl', { painSwap: { from: 'deadlift', zone: 'back' } })])
+  ok('ECH-01: back pain adds a lower back row at the end', backW[backW.length - 1] === 'Lower back · 10 cat-cows' && backW.length === 5, backW)
+  ok('ECH-08: the extra drill counts 1 min in the session time', jointWarmupSec([P('back-squat', { pain: 'knee' })]) === 420)
+  // ECH-08: the painful zone's extra ramp set at 40%
+  const kg = (id: string) => gridOfT(exById(id), 'kg')
+  const sqPain = warmupOf([P('back-squat', { main: true, pain: 'knee' })], 0, 100, 5, kg('back-squat')).map((u) => `${u.w}x${u.r}`).join(' ')
+  ok('ECH-08: knee pain, squat at 100 kg: 1 more set at 40% (40 x 5) in the ramp', sqPain === '20x10 40x5 40x5 55x3 70x2 85x1', sqPain)
+  const rdlPain = warmupOf([P('back-squat', { main: true }), P('rdl', { pain: 'back' })], 1, 85, 10, kg('rdl')).map((u) => `${u.w}x${u.r}`).join(' ')
+  ok('ECH-08: back pain, RDL 85 kg after the squat: 35 x 10, then the lighter set', rdlPain === '35x10 50x10', rdlPain)
+  ok('ECH-08: only the first move of a painful zone gets it', warmupOf([P('back-squat', { main: true, pain: 'knee' }), P('leg-press', { pain: 'knee' })], 1, 150, 10, kg('leg-press')).length === 1)
+
+  // MUS-03 / MUS-17: calves for hybrid athletes
+  const wk = [W, W + 1, W + 2, W + 3].find((w) => !deloadWeek(base, w))!
+  const dl = [W, W + 1, W + 2, W + 3, W + 4, W + 5].find((w) => deloadWeek(base, w))
+  const sess = (p: Profile, id: string, w = wk, logs: Log[] = []) => weekPlan(p, w, undefined, logs).find((x) => x.id === id)
+  const fb = sess(base, 'full_b')!
+  const calf = fb.exercises[fb.exercises.length - 1]
+  ok('MUS-03: hybrid full body B ends with single-leg calf raises, 10 to 15 reps', calf.exId === 'single-leg-calf-raise' && calf.repMin === 10 && calf.repMax === 15 && calf.sets === 3, calf)
+  ok('MUS-03: hybrid strength first, full body B ends with calf raises too', sess(baseLU, 'full_b')?.exercises.at(-1)?.exId === 'single-leg-calf-raise', sess(baseLU, 'full_b')?.exercises.map((e) => e.exId))
+  const lb6 = weekPlan({ ...baseLU, days: [0, 1, 2, 3, 4, 5] }, wk, undefined, []).find((x) => x.id === 'lower_b')
+  ok('MUS-03: hybrid strength first on 6 days, lower body B ends with calf raises', lb6?.exercises.at(-1)?.exId === 'single-leg-calf-raise', lb6?.exercises.map((e) => e.exId))
+  const so: Profile = { ...base, mode: 'strength' }
+  ok('MUS-03: strength mode adds no calf raise', weekPlan(so, wk, undefined, []).every((x) => x.exercises.every((e) => e.exId !== 'single-leg-calf-raise')))
+  ok('MUS-07: the calf raise never rotates', [wk, wk + 3, wk + 6].every((w) => (weekPlan(base, w, undefined, []).find((x) => x.id === 'full_b')?.exercises ?? []).some((e) => e.exId === 'single-leg-calf-raise')))
+  ok('MUS-07: the calf raise has no video and still renders (cues, no media)', !exById('single-leg-calf-raise').video && exById('single-leg-calf-raise').cues!.length === 3)
+  const calfLog = (r: number, rpe: number): StrengthLog => ({ type: 'strength', key: 'c', week: wk - 1, sessionId: 'full_b', date: dIso(wk - 1, 3), durationSec: 3600, exercises: [{ exId: 'single-leg-calf-raise', rpe, sets: [r, r, r].map((x) => ({ w: 0, r: x, done: true })) }] })
+  const up = suggest(base, [calfLog(15, 8)], { ...calf, sets: 3 }, wk)
+  ok('MUS-17: 3 x 15 at body weight: a dumbbell in hand, back to 10 reps', up.tag === 'up' && up.weight === 2.5 && up.reps === 10 && up.why.startsWith('Dumbbell in hand: you hit 3 × 15 at body weight last time'), up)
+  ok('MUS-17: under 15 reps the calf raise adds reps', suggest(base, [calfLog(12, 8)], { ...calf, sets: 3 }, wk).weight == null)
+
+  // MUS-20: the jump primer
+  const fa = sess(base, 'full_a')!
+  ok('MUS-20: balanced, full body A opens with the primer, 2 sets of 5 squat jumps or 20 s of pogo hops', isPrimer(fa.exercises[0]) && fa.exercises[0].sets === 2 && ['squat-jump', 'pogo-hop'].includes(fa.exercises[0].exId), fa.exercises.map((e) => [e.exId, e.sets]))
+  ok('MUS-20: the main lift comes right after the primer', fa.exercises[1].main, fa.exercises.map((e) => e.exId))
+  ok('MUS-20: running first, full body A opens with the primer too', isPrimer(sess({ ...base, priority: 'run' }, 'full_a')!.exercises[0]))
+  ok('MUS-20: no primer in full body B', !sess(base, 'full_b')!.exercises.some(isPrimer))
+  ok('MUS-20: strength first: no primer in lower body', !weekPlan(baseLU, wk, undefined, []).some((x) => x.exercises.some(isPrimer)))
+  ok('MUS-20: primerOn holds for balanced, not for strength mode', PL.primerOn(base, wk) && !PL.primerOn(so, wk) && !PL.primerOn(baseLU, wk))
+  ok('MUS-20: no primer in run-walk', !PL.primerOn({ ...base, runBase: false }, wk))
+  ok('MUS-20: no primer in a deload week', dl != null && !PL.primerOn(base, dl) && !(sess(base, 'full_a', dl)?.exercises ?? []).some(isPrimer), dl)
+  const bg: Profile = { ...base, experience: 'beginner', planFrom: wk - 2 }
+  ok('MUS-20: no primer in a beginner\'s first 4 weeks, then yes', !PL.primerOn(bg, wk) && !PL.primerOn(bg, wk + 1) && PL.primerOn({ ...bg, planFrom: wk - 4 }, wk))
+  ok('MUS-20: no primer with knee or ankle pain, back pain keeps it', !PL.primerOn(base, wk, [sq(wk, 0, 100, [8, 8, 8], 8, { pain: ['knee'] })]) && !PL.primerOn(base, wk, [sq(wk, 0, 100, [8, 8, 8], 8, { pain: ['ankle'] })]) && PL.primerOn(base, wk, [sq(wk, 0, 100, [8, 8, 8], 8, { pain: ['back'] })]))
+  ok('MUS-20: no primer in pregnancy', !PL.primerOn({ ...base, pregnant: true }, wk))
+  const pr = suggest(base, [], fa.exercises[0], wk)
+  ok('MUS-20: the primer never climbs, "Primer" chip and its line', pr.tag === 'primer' && pr.weight == null && pr.sets === 2 && /^Primer: 2 × (5|20 s), fast and light, full rest between sets\.$/.test(pr.why), pr)
+  ok('MUS-20: no warm-up set before the primer, the squat after it keeps its full ramp', warmupOf(fa.exercises, 0, null, 5, kg(fa.exercises[0].exId)).length === 0 && rampKind(fa.exercises, 1) === 'full')
+  const sj = PL.strengthTime(fa.exercises, false, { p: base, logs: [], w: wk }), nj = PL.strengthTime(np(fa.exercises), false, { p: base, logs: [], w: wk })
+  ok('ECH-08 / MUS-20: the session time counts the primer and an 8 min warm-up on full body', sj.warmup === 480 && sj.total > nj.total, [sj, nj])
+  // The pregnancy flag reaches the plan through the profile, never through analytics
+  const stP = { profile: { ...base, body: { sex: 'female' } }, nutrition: { health: { flags: ['pregnant'], date: '2026-12-18' } } } as unknown as AppState
+  const synced = syncPregnant(stP)
+  ok('syncPregnant: the pregnant health flag sets profile.pregnant', synced.profile!.pregnant === true)
+  ok('syncPregnant: same state back when nothing changes', syncPregnant(synced) === synced)
+  const cleared = syncPregnant({ ...synced, nutrition: { health: { flags: [], date: '2026-12-18' } } } as unknown as AppState)
+  ok('syncPregnant: the flag removed clears it, a male body never sets it', !('pregnant' in cleared.profile!) && !syncPregnant({ ...stP, profile: { ...base, body: { sex: 'male' } } } as unknown as AppState).profile!.pregnant)
+
+  // NUT-03 / NUT-17: no cut on a big day
+  const S1 = '2026-11-30'
+  const ex1: Profile = { name: 'A', mode: 'hybrid', priority: 'balanced', days: [0, 1, 3, 5], experience: 'intermediate', setup: 'gym', fiveK: 1500, baselines: {}, startDate: S1, firstDay: null, swaps: {} }
+  const b1 = { sex: 'male' as const, age: 30, heightCm: 180, weightKg: 88, goalKg: 82 }
+  const ready = (extra: FuelState = {}): FuelState => ({ goalSet: S1, health: { flags: [], date: S1 }, checkIns: [{ date: S1, kg: 88, yes: false }], ...extra })
+  const wl = fuelLoads(ex1, 1)
+  const ivDay = wl.items.find((x) => x.id === 'intervals')!.day!, faDay = wl.items.find((x) => x.id === 'full_a')!.day!
+  const longWk = { ...wl, items: wl.items.map((x) => (x.id === 'intervals' ? { ...x, min: 105 } : x)) } // 1h45 of running that day
+  const at = (d: number) => iso(dateOf(S1, 1, d))
+  const big = fuelTarget(b1, ex1, 1, [], [], ready({ frozen: longWk, today: at(ivDay) }))
+  const rest = fuelTarget(b1, ex1, 1, [], [], ready({ frozen: longWk, today: at(2) }))
+  const plain = fuelTarget(b1, ex1, 1, [], [], ready({ frozen: wl, today: at(2) }))
+  ok('NUT-03: the plain week has no big day and a cut', plain.training!.heavyDays.length === 0 && plain.direction === 'lose' && plain.raw!.deficit > 0, plain.training!.heavyDays)
+  ok('NUT-03: a day with 1h45 of running: no cut, the target is maintenance', big.kcal === big.maintenance && big.kcal! > rest.kcal!, [big.kcal, big.maintenance, rest.kcal])
+  ok('NUT-03: the card says why', big.lines[1] === 'Big training day: no cut today, you eat at maintenance to fuel it.', big.lines)
+  ok('NUT-03: the why sheet names the other days\' number', big.why.includes(`Today is a big training day: no cut. Other days: ${(rest.maintenance! - rest.kcal!).toLocaleString('en-US')} kcal less, so about ${rest.kcal!.toLocaleString('en-US')} kcal.`), big.why)
+  ok('NUT-03: other days keep the same cut, nothing moved to them', rest.kcal === plain.kcal && rest.raw!.deficit === plain.raw!.deficit, [rest.kcal, plain.kcal])
+  ok('NUT-03: protein stays on the cut rate on the big day', big.proteinG === rest.proteinG && big.direction === 'lose')
+  ok('NUT-03 / NUT-14: the expected loss counts the 6 cut days only', Math.abs(big.raw!.expectedKgPerWeek - plain.raw!.expectedKgPerWeek * 6 / 7) < 1e-9, [big.raw!.expectedKgPerWeek, plain.raw!.expectedKgPerWeek])
+  ok('NUT-17: the tip says no cut that day', big.tips[0] === `${DAY_LONG_T[ivDay]}, 1h45 run: eat a carb-rich snack before and refuel after. No cut that day: you eat at maintenance.`, big.tips)
+  const twoWk = { ...wl, items: [...wl.items, { ...wl.items.find((x) => x.id === 'easy')!, day: faDay }] }
+  const two = fuelTarget(b1, ex1, 1, [], [], ready({ frozen: twoWk, today: at(faDay) }))
+  ok('NUT-03: 2 sessions on one day is a big day too', two.kcal === two.maintenance && two.tips[0] === `${DAY_LONG_T[faDay]}, 2 sessions: eat a carb-rich snack before and refuel after. No cut that day: you eat at maintenance.`, [two.kcal, two.maintenance, two.tips])
+  const live = fuelTarget(b1, ex1, 1, [], [], ready({ frozen: wl, today: at(ivDay) }))
+  ok('NUT-04: the big days come from the week frozen on Monday', live.kcal === plain.kcal && live.training!.heavyDays.length === 0)
+  const keep = fuelTarget({ ...b1, goalKg: 88 }, ex1, 1, [], [], ready({ frozen: longWk, today: at(ivDay) }))
+  const keepRest = fuelTarget({ ...b1, goalKg: 88 }, ex1, 1, [], [], ready({ frozen: longWk, today: at(2) }))
+  ok('NUT-17: at maintenance the number does not move and the tip says so', keep.kcal === keepRest.kcal && keep.tips[0].endsWith('refuel after. Your daily number stays the same.') && keep.lines[1] !== big.lines[1], [keep.kcal, keepRest.kcal, keep.tips])
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

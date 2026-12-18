@@ -83,6 +83,11 @@
 .ramp-then { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
 .ramp-list.two { display: grid; grid-template-columns: 1fr 1fr; }
 .ramp-row .ramp-joint { font-size: 17px; font-weight: 700; }
+/* The warm-up drills (founder Dec 18, 2026): "Hips · 10 leg swings a side", up to 8 rows, so a little tighter */
+.ramp-list.drills .ramp-row { min-height: 48px; }
+.ramp-row .ramp-drill { font-size: 15px; line-height: 1.3; color: var(--ink-2); }
+.ramp-row .ramp-drill .ramp-joint { color: var(--ink); }
+.wk-joint-chips .chip { height: auto; min-height: 32px; padding: 7px 13px; line-height: 1.3; white-space: normal; text-align: left; justify-content: flex-start; }
 
 /* List view warm-up (founder Dec 16, 2026): the joint card and the warm-up rows, as in the set view */
 .wk-joints { display: flex; flex-direction: column; gap: 10px; padding: 16px; border-color: var(--cyan); }

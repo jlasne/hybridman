@@ -3,19 +3,26 @@
 Avant chaque séance de musculation, le coach prépare les articulations, puis chaque mouvement avant ses séries de travail.
 Les séries d'échauffement se cochent, mais ne sont jamais enregistrées dans l'historique.
 
-Ordre dans une séance : articulations (ECH-01) → montée en charge sur le 1er gros mouvement de chaque zone (ECH-02) → une série plus légère sur chaque autre mouvement (ECH-03 à ECH-05) → séries de travail.
+Ordre dans une séance : cardio facile et articulations (ECH-01) → sauts d'activation en hybride (MUS-20, sans série d'échauffement) → montée en charge sur le 1er gros mouvement de chaque zone (ECH-02) → une série plus légère sur chaque autre mouvement (ECH-03 à ECH-05) → séries de travail.
 
 ## Règles
 
 ### ECH-01 · Échauffement articulaire
 - **Quand** : une nouvelle séance de musculation démarre. Pas sur une séance reprise en cours.
-- **Le coach fait** : un écran "Joints warmed up?" liste les articulations que la séance sollicite, à cocher.
-  - Jambes seulement : hanches, genoux, chevilles.
-  - Haut du corps seulement (poussée ou tirage) : épaules, coudes, poignets.
-  - Les deux : les 6 articulations.
-- **Source** : décision fondateur, 16 déc. 2026.
-- **Écran** : séance, avant le 1er mouvement (vue focus) ou en haut de la liste (vue séance entière).
-- **Code** : `src/engine/warmup.ts` (`JOINTS`, `jointArea`), `src/screens/Workout.tsx`.
+- **Le coach fait** : un écran "Warm-up" liste des lignes à cocher. 1re ligne "Easy cardio · 3 min", puis 1 exercice dosé par articulation que la séance sollicite, environ 5 min en tout :
+  - "Hips · 10 leg swings a side"
+  - "Knees · 10 bodyweight squats"
+  - "Ankles · 10 knee-to-wall rocks a side"
+  - "Shoulders · 15 arm circles, then 15 band pull-aparts or 10 scapular push-ups"
+  - "Elbows and wrists · 10 wrist circles and 10 push-ups" ("incline push-ups" pour une débutante)
+  - Jambes seulement : hanches, genoux, chevilles. Haut du corps seulement (poussée ou tirage) : épaules, coudes et poignets. Les deux : les 5 lignes.
+  - Course terminée il y a 2 h ou moins (heure de départ et durée enregistrées) : pas de ligne cardio.
+  - Zone douloureuse active (mouvement gardé avec la douleur ou remplacé à cause d'elle) : 1 exercice de plus, juste sous sa ligne, et 1 série de montée de plus à 40 % (ECH-02). Hanche "10 glute bridges", genou "30 s wall sit", cheville "15 slow calf raises", épaule "10 wall slides", coude "10 wrist rocks on all fours", dos "Lower back · 10 cat-cows" (en dernière ligne).
+  - Pas de phrase ni de citation sur l'écran : seulement les lignes et le bouton "Let’s go".
+  - Pourquoi (décision fondateur, 18 déc. 2026) : cocher "hanches, genoux" ne dit pas quoi faire. Un vrai exercice avec une dose rend l'échauffement faisable en 5 min. Après une course, le corps est déjà chaud. Une zone douloureuse a besoin d'un peu plus de préparation.
+- **Source** : décision fondateur, 16 déc. 2026, puis 18 déc. 2026.
+- **Écran** : séance, avant le 1er mouvement (vue focus) ou en haut de la liste (vue séance entière, en pastilles "Hips · 10 leg swings a side").
+- **Code** : `src/engine/warmup.ts` (`jointWarmup`, `JOINTS`, `jointArea`, `ranRecently`, `WARMUP_SEC`), `src/screens/Workout.tsx`.
 
 ### ECH-02 · Montée en charge complète
 - **Quand** : le 1er gros mouvement de chaque zone dans la séance (jambes, poussée, tirage), avec un poids de travail connu de 30 kg ou plus. Gros mouvement : un mouvement principal du plan, ou un polyarticulaire à la barre.
@@ -24,6 +31,8 @@ Ordre dans une séance : articulations (ECH-01) → montée en charge sur le 1er
   - 60 à 99 kg : barre vide × 10, 40 % × 5, 60 % × 3, 80 % × 1.
   - 100 kg et plus : barre vide × 10, 40 % × 5, 55 % × 3, 70 % × 2, 85 % × 1.
   - La barre vide n'existe que sur un mouvement à la barre. Les poids sont arrondis au pas du matériel (kg ou lb), jamais sous la barre.
+- **Zone douloureuse** : 1 série de plus à 40 % du poids de travail, sur le 1er mouvement qui porte la zone. 5 répétitions dans une montée complète, les répétitions de travail avant une série plus légère. Exemple : douleur au genou, squat 100 kg → barre vide × 10, 40 × 5, 40 × 5, 55 × 3, 70 × 2, 85 × 1. Douleur au dos, RDL 85 kg × 10 après le squat → 35 × 10, 50 × 10. Pas de série en plus si le poids est déjà au minimum.
+  - Pourquoi (décision fondateur, 18 déc. 2026) : une zone qui a fait mal monte plus doucement vers le poids de travail.
 - **Une seule fois par zone** : le squat ouvre la séance jambes et monte en charge, le hip thrust qui suit ne le refait pas. Le développé couché après les jambes monte en charge, car le haut du corps est encore froid.
 - **Source** : Fradkin et al., 2010 (échauffement et performance). Décision fondateur, 16 déc. 2026.
 - **Écran** : écran "Warm-up" avant la 1re série (vue focus), lignes "W" sous le mouvement (vue liste).
@@ -52,10 +61,10 @@ Ordre dans une séance : articulations (ECH-01) → montée en charge sur le 1er
 - **Le coach fait** : 1 série au poids du corps, pour la moitié des répétitions de travail (3 au minimum). Le poids ne peut pas baisser, ce sont donc les répétitions qui baissent.
 - **Code** : `src/engine/progress.ts` (`feelerFor`, cas poids du corps).
 
-### ECH-06 · Gainage et exercices en temps
-- **Quand** : planche et tout exercice tenu en secondes.
+### ECH-06 · Gainage, exercices en temps et sauts
+- **Quand** : planche et tout exercice tenu en secondes. Depuis le 18 déc. 2026, aussi les sauts d'activation (MUS-20), qui sont déjà un échauffement.
 - **Le coach fait** : pas de série d'échauffement.
-- **Code** : `src/engine/warmup.ts` (`rampKind` renvoie rien).
+- **Code** : `src/engine/warmup.ts` (`rampKind` renvoie rien, `isPrimer`).
 
 ### ECH-07 · Affichage et suivi
 - L'écran "Warm-up" s'affiche une seule fois par mouvement, avant sa 1re série, après la question de vue et l'écran articulations.
@@ -64,15 +73,16 @@ Ordre dans une séance : articulations (ECH-01) → montée en charge sur le 1er
 - **Code** : `src/screens/Workout.tsx` (`rampOf`, `wuDone`).
 
 ### ECH-08 · Temps de séance
-- La durée annoncée d'une séance de musculation compte 10 min d'échauffement général, puis 75 s par série de montée en charge.
+- La durée annoncée d'une séance de musculation compte l'échauffement articulaire tel que l'écran le montre : 3 min de cardio, puis 1 min par ligne (jambes 6 min, haut du corps 5 min, full body 8 min, 1 min de plus par zone douloureuse). Puis 75 s par série de montée en charge.
+  - Pourquoi (décision fondateur, 18 déc. 2026) : les 10 min fixes ne correspondaient plus à l'échauffement réel. La ligne cardio est toujours comptée, même quand elle disparaît après une course.
 - Les séries comptées sont celles que l'écran de séance montre (`warmupOf`), avec les charges de travail connues au moment du plan :
   - montée complète (ECH-02) : ses 2 à 5 séries ;
   - autre mouvement chargé (ECH-03) : 1 série plus légère ;
   - poids du corps et exercices en temps (ECH-05, ECH-06) : aucune.
-- Sans membre connue (aperçu générique) : 3 séries par mouvement principal chargé, 2 pour une débutante.
-- **Exemple** : full body A, squat 120 kg : 10 séries de montée, soit 12:30 au lieu de 3:45. Séance affichée 65 min au lieu de 60 (SEM-13).
+- Sans membre connue (aperçu générique) : 3 séries par mouvement principal chargé, 2 pour une débutante, plus 1 par zone douloureuse.
+- **Exemple** : full body A en hybride équilibré, squat 120 kg : 8 min d'échauffement articulaire, 2 séries de sauts, 10 séries de montée (12:30). Séance affichée 70 min (SEM-13).
 - **Source** : décision fondateur, 17 déc. 2026 (le temps compte les vraies séries).
-- **Code** : `src/engine/plan.ts` (`SESSION_TIME`, `rampCount`, `rampSets`, `strengthTime`), `src/engine/warmup.ts` (`warmupOf`, `rampKind`).
+- **Code** : `src/engine/plan.ts` (`SESSION_TIME`, `rampCount`, `rampSets`, `strengthTime`), `src/engine/warmup.ts` (`warmupOf`, `rampKind`, `jointWarmupSec`, `painExtraAt`).
 
 ### ECH-09 · Échauffement des courses
 - Fractionné, seuil, côtes : 10 min de footing très facile avant, 10 min de retour au calme après.
@@ -96,8 +106,12 @@ Ordre dans une séance : articulations (ECH-01) → montée en charge sur le 1er
 | Poids déjà au minimum | La série plus légère garde ce poids : "Empty bar" sur une barre. |
 | Semaine de décharge ou de voyage | Mêmes règles : l'échauffement suit le poids de travail du jour, donc il baisse avec lui. |
 | Unités en lb | Mêmes %, arrondis au pas en lb, barre de 45 lb. |
+| Course il y a moins de 2 h | Pas de ligne "Easy cardio". La durée annoncée la compte quand même. |
+| Zone douloureuse active | 1 exercice articulaire de plus et 1 série de montée de plus à 40 % (ECH-01, ECH-02). |
 
 ## Parcours (calculés avec le moteur, 17 déc. 2026)
+
+Depuis le 18 déc. 2026 : en hybride équilibré ou course d'abord, Full body A et Bas du corps commencent par 2 séries de sauts, sans échauffement (ECH-06). Les mollets en fin de Full body B et Bas du corps B prennent 1 série au poids du corps pour la moitié des répétitions (ECH-05).
 
 Les poids viennent du moteur de l'app, pas d'une estimation.
 

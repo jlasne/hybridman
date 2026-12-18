@@ -2,7 +2,7 @@
 // to be validated or replaced by Diogo (see docs/diogo-v1-inputs.md).
 
 export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight' | 'bench' | 'rack' | 'pullupbar' | 'dipbar' | 'sandbag' | 'rower'
-export type Pattern = 'squat' | 'hinge' | 'lunge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'core' | 'conditioning' | 'quad' | 'glute' | 'calf' | 'fly' | 'raise' | 'biceps' | 'triceps'
+export type Pattern = 'squat' | 'hinge' | 'lunge' | 'hpush' | 'vpush' | 'hpull' | 'vpull' | 'core' | 'conditioning' | 'quad' | 'glute' | 'calf' | 'fly' | 'raise' | 'biceps' | 'triceps' | 'plyo'
 export type LoadType = 'weight' | 'bodyweight' | 'time'
 
 export interface Exercise {
@@ -36,6 +36,7 @@ export const PATTERN_LABEL: Record<Pattern, string> = {
   raise: 'Shoulder raise',
   biceps: 'Biceps',
   triceps: 'Triceps',
+  plyo: 'Jumps',
 }
 
 export const EXERCISES: Exercise[] = [
@@ -112,6 +113,12 @@ export const EXERCISES: Exercise[] = [
   { id: 'pike-push-up', name: 'Pike Push-up', pattern: 'vpush', equipment: ['bodyweight'], loadType: 'bodyweight', increment: 1, compound: true, muscles: ['Shoulders', 'Triceps'], cues: ['Hips high, body in an upside-down V', 'Lower the head between the hands', 'Press back up to straight arms'] },
   { id: 'door-row', name: 'Doorframe Row', pattern: 'hpull', equipment: ['bodyweight'], loadType: 'bodyweight', increment: 1, compound: true, muscles: ['Back', 'Biceps'], cues: ['Hold both sides of a sturdy doorframe', 'Lean back, arms long, feet close', 'Pull the chest to the frame, squeeze the shoulder blades'] },
   { id: 'prone-pull', name: 'Prone Pull', pattern: 'vpull', equipment: ['bodyweight'], loadType: 'bodyweight', increment: 1, compound: false, muscles: ['Lats', 'Upper back'], cues: ['Lie face down, arms long overhead', 'Lift the arms, pull the elbows to the ribs', 'Pause 1 second, reach back out'] },
+  // Founder, Dec 18, 2026: calves and light jumps for hybrid athletes (docs/coaching/02-musculation.md MUS-03, MUS-17, MUS-20).
+  // No clip yet: the set screen and the library show the gym photo. The calf raise starts at body weight, then takes a
+  // dumbbell in hand at the top of its range (progress.ts ADDS_LOAD). The jumps are the 2-set primer of plan.ts.
+  { id: 'single-leg-calf-raise', name: 'Single-leg Calf Raise', pattern: 'calf', equipment: ['bodyweight'], loadType: 'bodyweight', increment: 1, compound: false, muscles: ['Calves'], cues: ['Ball of one foot on a step, a hand on the wall', 'Lower the heel below the step, pause', 'Rise as high as you can, squeeze 1 second'] },
+  { id: 'squat-jump', name: 'Squat Jump', pattern: 'plyo', equipment: ['bodyweight'], loadType: 'bodyweight', increment: 1, compound: false, muscles: ['Quads', 'Glutes', 'Calves'], cues: ['Quarter squat, arms back', 'Jump as high as you can', 'Land soft, reset, then the next rep'] },
+  { id: 'pogo-hop', name: 'Pogo Hops', pattern: 'plyo', equipment: ['bodyweight'], loadType: 'time', increment: 5, compound: false, muscles: ['Calves'], cues: ['Stand tall, knees almost straight', 'Bounce on the balls of your feet', 'Quick and light on the ground'] },
 ]
 
 export const byId = (id: string) => EXERCISES.find((e) => e.id === id)!
@@ -145,11 +152,12 @@ export const PATTERN_PREF: Record<Pattern, string[]> = {
   conditioning: ['row-erg'],
   quad: ['leg-extension'],
   glute: ['hip-thrust'],
-  calf: ['calf-raise'],
+  calf: ['calf-raise', 'single-leg-calf-raise'],
   fly: ['pec-deck', 'cable-fly'],
   raise: ['lateral-raise', 'cable-lateral-raise', 'machine-lateral-raise'],
   biceps: ['db-curl', 'hammer-curl', 'incline-db-curl', 'preacher-curl'],
   triceps: ['triceps-pushdown', 'overhead-extension', 'skull-crusher', 'db-kickback', 'bench-dip'],
+  plyo: ['squat-jump', 'pogo-hop'],
 }
 
 export const available = (ex: Exercise, eq: Equipment[]) => ex.equipment.every((e) => eq.includes(e))

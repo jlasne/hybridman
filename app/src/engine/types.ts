@@ -62,6 +62,9 @@ export interface Profile {
   // v1.8 beta 6: "Edit" on a session, "All next ones" (engine/edits.ts). Session type -> her changes, from week `from` on.
   // The coach keeps loads, progression, deloads and the taper on what she chose. "Just this session" lives in WeekOverride.edits.
   edits?: Partial<Record<SessionId, SessionEdit & { from: number }>>
+  // Founder, Dec 18, 2026: the plan leaves the jump primer out during a pregnancy (plan.ts primerOn). A copy of the
+  // health screen's answer (AppState.nutrition.health), kept in step by store.tsx syncPregnant. Stays on the phone.
+  pregnant?: true
 }
 
 /** One move changed by the member (founder R2, engine/edits.ts). Every field optional: a missing one keeps the coach's. */

@@ -3,7 +3,7 @@ import { ageAt, iso, mondayOf, todayLocal, addDays, dateOf, weekIndexOf } from '
 import { block4From, weekPlan } from './engine/plan'
 import { suggest } from './engine/progress'
 import { zones } from './engine/hr'
-import { applyFuel, fuelTarget, migrateFuel, startNutrition, type FuelPatch } from './engine/fuel'
+import { applyFuel, fuelTarget, migrateFuel, startNutrition, syncPregnant, type FuelPatch } from './engine/fuel'
 import { entryFrom, type FoodEntry } from './engine/food'
 import { applySched, formedFlag, localStamp, onRestore, recordDeliveries, recordOpen, recordSessionStart, recordTap, toScheduled, type Nudge } from './engine/nudge'
 import { dropDraft, putDraft, removeLog, type SessionDraft } from './engine/draft'
@@ -44,7 +44,10 @@ export type Action =
   | { t: 'logDel'; key: string } // the plan, the loads and the coach messages recompute from the logs left
   | { t: 'startSeen'; id: string }
 
-function reducer(s: AppState, a: Action): AppState {
+/** Every action, then Profile.pregnant in step with the health answer (engine/fuel.ts syncPregnant): a new member, a
+ *  restored backup, a health or body change all go through here. */
+const reducer = (s: AppState, a: Action): AppState => syncPregnant(reduce(s, a))
+function reduce(s: AppState, a: Action): AppState {
   switch (a.t) {
     // the sign-up visit is the first habit sample (coach messages, spec 2.1)
     case 'profile': return { ...EMPTY, profile: { ...a.p, block4: a.p.block4 ?? 0 }, ...(a.n ? { nutrition: a.n } : {}), nudge: recordOpen(undefined, localStamp(new Date())) }
@@ -92,7 +95,7 @@ export function migrateAge(s: AppState, today = iso(todayLocal())): AppState {
   if (b.age === age && (p.hr?.age == null || p.hr.age === age)) return s
   return { ...s, profile: { ...p, body: { ...b, age }, ...(p.hr ? { hr: { ...p.hr, age } } : {}) } }
 }
-export const upgrade = (s: AppState): AppState => migrateAge(migrateBlocks(migrateMetricLabels(migrateUnits(s))))
+export const upgrade = (s: AppState): AppState => syncPregnant(migrateAge(migrateBlocks(migrateMetricLabels(migrateUnits(s)))))
 
 function load(): AppState {
   try {

@@ -64,7 +64,7 @@ export interface TrainingKcal {
   sessions: SessionKcal[]
   race: RaceKind | null
   rough: boolean // hybrid race day: a proxy estimate
-  heavyDays: { day: number; min: number }[] // fueling tip days
+  heavyDays: { day: number; min: number; n: number }[] // big days, one per day: min = its planned run minutes, n = its sessions (fueling tips, no cut that day)
   loads: WeekLoads // store as NutritionState.frozen to keep the number fixed until next Monday
 }
 
@@ -164,7 +164,7 @@ export const PROTEIN_DEFICIT = 2.2, PROTEIN_BASE = 1.8 // g/kg, R11
 export const PROTEIN_RANGE_DEFICIT: [number, number] = [1.8, 2.4]
 export const PROTEIN_RANGE: [number, number] = [1.6, 2.2]
 export const RANGE = 0.15 // R12 after review: likely range +/- 15%
-export const HEAVY_RUN_MIN = 90 // R6 fueling tip, UNSOURCED
+export const HEAVY_RUN_MIN = 90 // R6 big day: fueling tip and no cut that day (founder, Dec 18, 2026), UNSOURCED
 // R13 weigh-in loop
 export const TREND_KEEP = 0.9 // smoothing: a = 1 - 0.9^days (Hacker's Diet, 10% a day)
 export const FRESH_DAYS = 14 // a weigh-in in the last 14 days: use the trend, else the predicted weight
@@ -289,11 +289,17 @@ export function exerciseKcalPerDay(p: Profile, w: number, kg: number, pal = PAL_
   const sessions: SessionKcal[] = loads.items.map((l) => ({ id: l.id, day: l.day, min: l.min, ...loadKcal(l, kg, pal) }))
   const addOnWeek = sessions.reduce((a, s) => a + s.addOn, 0)
   const grossWeek = sessions.reduce((a, s) => a + s.gross, 0)
-  const perDayCount = new Map<number, number>()
-  for (const l of loads.items) if (l.day != null) perDayCount.set(l.day, (perDayCount.get(l.day) ?? 0) + 1)
-  const heavyDays = loads.items
-    .filter((l) => l.day != null && l.id !== 'race' && ((l.met == null && l.min >= HEAVY_RUN_MIN) || (perDayCount.get(l.day) ?? 0) >= 2))
-    .map((l) => ({ day: l.day!, min: Math.round(l.min) }))
+  // Big days (R6, founder Dec 18, 2026): 90 min or more of planned running, or 2 sessions, on one day. One entry per day,
+  // read from the week as frozen on Monday, so a moved or missed session never changes them. The race is not counted.
+  const byDay = new Map<number, { min: number; n: number }>()
+  for (const l of loads.items) {
+    if (l.day == null || l.id === 'race') continue
+    const d = byDay.get(l.day) ?? { min: 0, n: 0 }
+    byDay.set(l.day, { min: d.min + (l.met == null ? l.min : 0), n: d.n + 1 })
+  }
+  const heavyDays = [...byDay.entries()].sort((a, b) => a[0] - b[0])
+    .filter(([, d]) => d.min >= HEAVY_RUN_MIN || d.n >= 2)
+    .map(([day, d]) => ({ day, min: Math.round(d.min), n: d.n }))
   return {
     week: w, planWeek: loads.planWeek, n: loads.items.filter((l) => l.id !== 'race').length,
     addOnWeek, grossWeek, perDay: addOnWeek / 7, grossPerDay: grossWeek / 7, sessions,
@@ -721,19 +727,28 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   const direction: Direction = deficit > 0 ? 'lose' : surplus > 0 ? 'gain' : 'maintain'
   const protein = (deficit > 0 ? PROTEIN_DEFICIT : PROTEIN_BASE) * refKg
   const floor = floorWith(protein)
-  let t = m - deficit + surplus
+  // Founder, Dec 18, 2026 (reverses the flat target): a big day (90 min or more of planned running, or 2 sessions) has no
+  // cut: that day's target is maintenance, as computed today. The other days keep their cut, nothing is moved onto them,
+  // so the week loses a little less. The screen still shows one number: today's. Big days come from the Monday freeze.
+  const dayIdx = daysBetween(iso(dateOf(p.startDate, Math.max(0, w), 0)), today)
+  const bigToday = deficit > 0 && training.heavyDays.some((d) => d.day === dayIdx)
+  const cutDays = 7 - training.heavyDays.length
+  let t = m - (bigToday ? 0 : deficit) + surplus
   if (c < 0) t = Math.max(t, floor) // a negative weigh-in correction never crosses the floor (review A10)
-  const expectedKgPerWeek = (surplus - deficit) / KCAL_PER_KG_WEEK
+  const tCut = c < 0 ? Math.max(m - deficit + surplus, floor) : m - deficit + surplus // a day with the cut
+  const expectedKgPerWeek = (surplus - (deficit * cutDays) / 7) / KCAL_PER_KG_WEEK
 
   // ----- R12 rounding and display -----
   const baseShown = r50(base), m0Shown = r50(m0), cShown = r50(c)
   const mShown = m0Shown + cShown
   const trainingShown = m0Shown - baseShown
-  let tShown = direction === 'maintain' ? mShown : r50(t)
+  let tShown = direction === 'maintain' || bigToday ? mShown : r50(t)
   if (deficit > 0 || c < 0) tShown = Math.max(tShown, c50(floor))
-  const deficitShown = direction === 'lose' ? Math.max(0, mShown - tShown) : 0
+  const deficitShown = direction === 'lose' ? Math.max(0, mShown - tShown) : 0 // today's: 0 on a big day
   const surplusShown = direction === 'gain' ? Math.max(0, tShown - mShown) : 0
-  const weeklyKg = r1((surplusShown - deficitShown) / KCAL_PER_KG_WEEK)
+  const tCutShown = direction === 'lose' ? Math.max(r50(tCut), c50(floor)) : tShown
+  const cutShown = direction === 'lose' ? Math.max(0, mShown - tCutShown) : 0 // the cut of the days that have one
+  const weeklyKg = r1((surplusShown - (cutShown * cutDays) / 7) / KCAL_PER_KG_WEEK)
   const calibrated = st.correction != null
   const kcalRange: [number, number] | null = calibrated || direction === 'lose' ? null : [r50((1 - RANGE) * t), r50((1 + RANGE) * t)]
   const kcalUpTo = !calibrated && direction === 'lose' ? r50((1 + RANGE) * t) : null
@@ -770,6 +785,7 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   else if (why === 'after') line2 = 'Week after your race: you eat at maintenance while your body recovers.'
   else if (why === 'meet-week' && meet) line2 = `Meet on ${fmtDay(meet.date)}: you eat at maintenance and drink as usual, to arrive fueled.`
   else if (why === 'race-block-long') line2 = raceLine('you eat at maintenance while your long run grows.')
+  else if (bigToday) line2 = 'Big training day: no cut today, you eat at maintenance to fuel it.'
   else if (why === 'race-block') line2 = raceLine(`you eat ${fmt(deficitShown)} kcal less a day, a smaller cut while your training peaks.`)
   else if (why === 'floor') line2 = `Your target stays at ${fmt(tShown)} to fuel your ${plural(n, 'session')}. Your pace is now ${wTxt(p, -weeklyKg)} a week.`
   else if (why === 'floor-zero') line2 = `Your training needs all of it: you eat at maintenance to fuel your ${plural(n, 'session')}.`
@@ -820,7 +836,8 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
     `Training: about ${fmt(trainingShown)} kcal a day, this week's ${plural(n, 'session')}${training.race ? ' and your race' : ''} spread over 7 days.`,
     ...(cShown ? [`Weigh-ins: ${cShown < 0 ? 'minus' : 'plus'} ${fmt(Math.abs(cShown))} kcal a day, from your weight trend.`] : []),
     // The sheet ends on the card's number: maintenance, then the cut or the surplus that takes it to the headline
-    ...(deficitShown > 0 ? [`Maintenance: about ${fmt(mShown)} kcal a day holds your weight.`, `Your cut: ${fmt(deficitShown)} kcal less a day, so about ${fmt(tShown)} kcal.`]
+    ...(bigToday ? [`Maintenance: about ${fmt(mShown)} kcal a day holds your weight.`, `Today is a big training day: no cut. Other days: ${fmt(cutShown)} kcal less, so about ${fmt(tCutShown)} kcal.`]
+      : deficitShown > 0 ? [`Maintenance: about ${fmt(mShown)} kcal a day holds your weight.`, `Your cut: ${fmt(deficitShown)} kcal less a day, so about ${fmt(tShown)} kcal.`]
       : surplusShown > 0 ? [`Maintenance: about ${fmt(mShown)} kcal a day holds your weight.`, `Your gain: ${fmt(surplusShown)} kcal more a day, so about ${fmt(tShown)} kcal.`]
       : [`Total: about ${fmt(mShown)} kcal a day holds your weight.`]),
     ...(training.rough ? ['Race day is a rough estimate: no study has measured the energy cost of this race yet.'] : []),
@@ -851,7 +868,9 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   // number hidden by the Settings toggle, the tips stay but never mention "your number".
   const tips: string[] = []
   if (!noNumber && !ed) {
-    for (const d of training.heavyDays) tips.push(`${DAY_LONG[d.day]}, ${fmtDur(d.min)} run: eat a carb-rich snack before and refuel after.${kcalHidden ? '' : ' Your daily number stays the same.'}`)
+    // Founder, Dec 18, 2026: in a cut, a big day has no cut, and the tip says so
+    const after = kcalHidden ? '' : cutShown > 0 ? ' No cut that day: you eat at maintenance.' : ' Your daily number stays the same.'
+    for (const d of training.heavyDays) tips.push(`${DAY_LONG[d.day]}, ${d.min >= HEAVY_RUN_MIN ? `${fmtDur(d.min)} run` : `${d.n} sessions`}: eat a carb-rich snack before and refuel after.${after}`)
     if (wtr === 0 && p.race && LONG_RACES.includes(p.race.kind)) {
       tips.push(`For the 2 days before your race, eat about ${fmt(r50(10 * refKg))} to ${fmt(r50(12 * refKg))} g of carbs a day.${kcalHidden ? '' : ' Eating above your number on these days is planned.'}`)
       tips.push('During the race: 30 to 60 g of carbs an hour, up to 90 g if you run longer than 2h30.')

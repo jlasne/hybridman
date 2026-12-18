@@ -77,7 +77,7 @@ export const zoneLabel = (z: BodyZone) => ZONES.find((x) => x.k === z)!.label.to
 const PATTERN_STRESS: Record<Exercise['pattern'], BodyZone[]> = {
   squat: ['knee', 'hip', 'back'], hinge: ['back', 'hip'], lunge: ['knee', 'hip', 'ankle'], quad: ['knee'], glute: ['hip'], calf: ['ankle'],
   hpush: ['shoulder', 'elbow'], vpush: ['shoulder', 'elbow'], fly: ['shoulder'], raise: ['shoulder'],
-  hpull: ['back', 'elbow'], vpull: ['shoulder', 'elbow'], biceps: ['elbow'], triceps: ['elbow'], core: ['back'], conditioning: ['back'],
+  hpull: ['back', 'elbow'], vpull: ['shoulder', 'elbow'], biceps: ['elbow'], triceps: ['elbow'], core: ['back'], conditioning: ['back'], plyo: ['knee', 'ankle'],
 }
 const EX_STRESS: Record<string, BodyZone[]> = {
   'leg-press': ['knee', 'hip'], 'hack-squat': ['knee', 'hip'], 'goblet-squat': ['knee', 'hip'], 'leg-curl': ['knee'],

@@ -385,6 +385,18 @@ export function deleteWeighInPatch(s: AppState, date: string): FuelPatch {
 const daysBetweenIso = (a: string, b: string) => Math.round((parseIso(b).getTime() - parseIso(a).getTime()) / 86_400_000)
 
 /** The store reducer's 'fuel' case: applies a FuelPatch to the state. */
+/** Profile.pregnant follows the health screen (founder, Dec 18, 2026: no jump primer in pregnancy, plan.ts primerOn):
+ *  set while 'pregnant' is ticked and the sex answer offers it (not 'male', as nutritionTarget reads it), gone otherwise.
+ *  The same state comes back when nothing changes. */
+export function syncPregnant(s: AppState): AppState {
+  const p = s.profile
+  if (!p) return s
+  const on = p.body?.sex !== 'male' && !!s.nutrition?.health?.flags.includes('pregnant')
+  if (!!p.pregnant === on) return s
+  const { pregnant: _p, ...rest } = p
+  return { ...s, profile: on ? { ...p, pregnant: true } : rest }
+}
+
 export function applyFuel(s: AppState, f: FuelPatch): AppState {
   let out = s
   if (f.body !== undefined && s.profile) {

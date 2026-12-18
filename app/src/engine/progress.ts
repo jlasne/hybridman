@@ -7,7 +7,7 @@ import { blockNum, DELOAD, deloadWeek } from './plan'
 import type { ExerciseLog, Log, PlannedExercise, PlannedSession, Profile, StrengthLog } from './types'
 import { ADDED_STEP_OF, BAR, fmtLoad, fmtMax, gridOf, isDumbbellMove, LB_PER_KG, loadFrom, loadNum, loadUnitOf, offKg, START_LOADS, type LoadGrid, type LoadUnit } from './units'
 
-export type Tag = 'up' | 'hold' | 'reps' | 'down' | 'calibrate' | 'start' | 'deload' | 'return' | 'protect'
+export type Tag = 'up' | 'hold' | 'reps' | 'down' | 'calibrate' | 'start' | 'deload' | 'return' | 'protect' | 'primer'
 
 export interface Suggestion {
   weight: number | null
@@ -148,9 +148,12 @@ export const bwStart = (max: number, repMax: number) => Math.max(1, Math.min(rep
 // weight in Profile.addedMax. The percentage math runs on the TOTAL load she moves (body weight + added): a set of
 // +20 kg × 5 at 80 kg body weight is a 117 kg estimated max, and the working load is that share minus her body weight.
 // A Suggestion's weight on these moves is the ADDED kg (null: body weight only). Logged sets keep w = added kg.
-/** The bodyweight moves that can carry a load on a belt. */
-export const ADDS_LOAD = ['pull-up', 'dip']
+/** The bodyweight moves that can carry a load on a belt, and the single-leg calf raise with a dumbbell in hand.
+ *  Founder, Dec 18, 2026: the calf raise starts at body weight, then holds a dumbbell once every set reaches 15. */
+export const ADDS_LOAD = ['pull-up', 'dip', 'single-leg-calf-raise']
 export const addsLoad = (exId: string) => ADDS_LOAD.includes(exId)
+/** Moves loaded by a dumbbell held in the hand, not a belt: the coach's words say dumbbell and step. */
+const HELD = ['single-leg-calf-raise']
 /** The smallest load step on a belt: a 2.5 kg plate (kg). In lb: a 5 lb plate (addedStepKg). */
 export const ADDED_STEP = 2.5
 /** The belt step in kg for her unit: 2.5 kg, or 5 lb as exact kg. */
@@ -226,6 +229,10 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   const deload = !!pe.deload
   const time = ex.loadType === 'time'
   const unit = time ? ' s' : ' reps'
+
+  // Founder, Dec 18, 2026: the jump primer (plan.ts primerOn) stays 2 short sets, fast and light, every session. It
+  // never climbs: its job is to wake the legs up before the squat, not to tire them.
+  if (ex.pattern === 'plyo') return { weight: null, reps: pe.repMax, sets: pe.sets, tag: 'primer', why: `Primer: ${pe.sets} × ${time ? `${pe.repMax} s` : pe.repMax}, fast and light, full rest between sets.` }
 
   if (ex.loadType !== 'weight') {
     const bl = last ?? dlOnly
@@ -417,6 +424,7 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
 function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefined, prev?: ExerciseLog): Suggestion | null {
   const deload = !!pe.deload
   const u = loadUnitOf(p), step = addedStepKg(u)
+  const held = HELD.includes(pe.exId), plate = held ? 'step' : 'plate'
   if (!last) {
     const k = (pe.pain ? 0.8 : 1) * (deload ? DELOAD.load : 1)
     const st = addedStart(p, pe.exId, pe, k)
@@ -434,7 +442,7 @@ function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefine
     // A body-weight setup has no belt: the reps hold at the top (core body-weight branch).
     if (p.setup === 'bodyweight' || pe.ret || pe.pain || deload || pe.hold || !done.length) return null
     if (done.length < pe.sets || !done.every((s) => s.r >= pe.repMax) || last.rpe > 8.5) return null
-    return { weight: step, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `Belt on: you hit ${done.length} × ${pe.repMax} at body weight last time, at RPE ${last.rpe}. Start at ${addedText(step, u)} and build the reps back up.` }
+    return { weight: step, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `${held ? 'Dumbbell in hand' : 'Belt on'}: you hit ${done.length} × ${pe.repMax} at body weight last time, at RPE ${last.rpe}. Start at ${addedText(step, u)} and build the reps back up.` }
   }
   const bw = bodyKg(p)
   const share = (k: number) => toAdded((bw + lastW) * k, bw, u)
@@ -453,9 +461,9 @@ function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefine
   if (belowMin >= 2 || (belowMin >= 1 && last.rpe >= 9.5)) {
     const pd = prev?.sets.filter((s) => s.done) ?? []
     const prevMissed = pd.length > 0 && Math.max(0, ...pd.map((s) => s.w ?? 0)) === lastW && pd.some((s) => s.w === lastW && s.r < pe.repMin)
-    if (!prevMissed) return out(lastW, pe.repMin, 'hold', `Tough day last time: ${repsList(last)} at ${addedText(lastW, u)}. Same load, aim for ${pe.repMin} reps on every set. If it happens twice in a row, one plate comes off.`)
+    if (!prevMissed) return out(lastW, pe.repMin, 'hold', `Tough day last time: ${repsList(last)} at ${addedText(lastW, u)}. Same load, aim for ${pe.repMin} reps on every set. If it happens twice in a row, one ${plate} comes off.`)
     const w = lastW - step >= step ? snapAdded(lastW - step, u) : null
-    return out(w, pe.repMin, 'down', `One plate off, ${load(w)}: ${belowMin} set${belowMin > 1 ? 's' : ''} fell under ${pe.repMin} reps at RPE ${last.rpe}. A small step back to rebuild clean reps.`)
+    return out(w, pe.repMin, 'down', `One ${plate} off, ${load(w)}: ${belowMin} set${belowMin > 1 ? 's' : ''} fell under ${pe.repMin} reps at RPE ${last.rpe}. A small step back to rebuild clean reps.`)
   }
   const t = Math.min(pe.repMax, minReps + 1)
   return out(lastW, t, 'reps', `Same load, chase reps: last time ${repsList(last)} at ${addedText(lastW, u)}. Reach ${pe.repMax} on every set and the load goes up.`)
@@ -466,7 +474,7 @@ export const lightStart = (p: Profile, pe: Pick<PlannedExercise, 'exId' | 'main'
   p.experience === 'beginner' || !!p.maxSkip?.[pe.exId] || (pe.main && p.signup?.v === 3)
 
 export const TAG_LABEL: Record<Tag, string> = {
-  up: 'Load up', hold: 'Hold', reps: 'Add reps', down: 'Step back', calibrate: 'First time', start: 'Start', deload: 'Deload', return: 'Comeback', protect: 'Protect',
+  up: 'Load up', hold: 'Hold', reps: 'Add reps', down: 'Step back', calibrate: 'First time', start: 'Start', deload: 'Deload', return: 'Comeback', protect: 'Protect', primer: 'Primer',
 }
 /** The chip a move shows: a hold (plank, side plank, a timed carry) adds seconds, never reps (founder 2026-12-12). */
 export const tagLabel = (tag: Tag, ex: { loadType: string }) => (tag === 'reps' && ex.loadType === 'time' ? 'Add time' : TAG_LABEL[tag])
