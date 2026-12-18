@@ -34,6 +34,7 @@ How the 2 daily runs use it (docs/autopilot.md section 1):
 | 18 | hyrox 12 week training plan (260) | HYROX 12-week training plan, week by week | plans |
 | 19 | hyrox simulation workout (210) | HYROX simulation workout: a full race at home or in the gym | plans |
 | 20 | running and lifting same day (210) | Running and lifting on the same day: which order? | made-for-you |
+| 21 | race time predictor, race equivalency calculator, 5k to 10k time, marathon time predictor | Race time predictor: your 5K, 10K, half and marathon equivalents | tools · published: /resources/tools/race-time-predictor · volume next Friday |
 
 Blocked: hyrox times (1,300) and hyrox average time (390). No official finish-time bands yet (content/PLAN.md section 4, item 3).
 
