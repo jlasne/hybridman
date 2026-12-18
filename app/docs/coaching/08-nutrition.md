@@ -38,17 +38,19 @@ Ordre de calcul : qui reçoit un chiffre (NUT-01) → dépense (NUT-02, NUT-03, 
 - **Code** : `src/engine/nutrition.ts` (`bmr`, `tenHaaf`, `mifflin`, `palBase`, `PAL_TEN_HAAF`, `PAL_MIFFLIN`, `ACTIVITY_ADD`, `FRESH_DAYS`).
 - **Exemple** : homme, 30 ans, 180 cm, 88 kg, intermédiaire : repos 2 085 kcal, vie quotidienne 2 900 kcal.
 
-### NUT-03 · Les séances de la semaine, réparties sur 7 jours
+### NUT-03 · Les séances de la semaine, réparties sur 7 jours, sans déficit les grosses journées
 - **Quand** : à chaque calcul, à partir des séances prévues de la semaine.
 - **Le coach fait** :
   - Il ajoute seulement ce que chaque séance brûle au-dessus de la vie quotidienne : jambes et full body 5 MET, haut du corps 3,5 MET, course 1 kcal par kg et par km (marche 0,6), moins la part déjà comptée.
-  - Le total de la semaine est divisé par 7 : un jour d'entraînement et un jour de repos ont la même cible.
+  - Le total de la semaine est divisé par 7 : un jour d'entraînement et un jour de repos ont le même maintien.
+  - Grosse journée (90 min de course prévues ou plus ce jour-là, ou 2 séances le même jour) en période de perte : pas de déficit ce jour-là, la cible est le maintien de la semaine (calculé comme aujourd'hui, depuis les séances figées le lundi). Les autres jours gardent le déficit habituel, rien n'est reporté sur eux. L'écran montre toujours un seul chiffre : celui du jour. Planchers et exclusions inchangés. La perte attendue par semaine ne compte que les jours avec déficit, pour que les pesées (NUT-14) ne reportent pas l'écart sur les autres jours. Sur Fuel : "Big training day: no cut today, you eat at maintenance to fuel it." Dans "Why this number" : "Today is a big training day: no cut. Other days: {cut} kcal less, so about {T} kcal."
+  - Pourquoi (décision fondateur, 18 déc. 2026) : une longue sortie ou une double journée en déficit vide les réserves et gâche la séance. On mange au maintien ces jours-là sans compenser ailleurs : la perte est un peu plus lente, l'entraînement est protégé.
   - Semaine d'inscription : les séances de la semaine 1. Semaine de course : la course est ajoutée (allure de footing, ateliers HYROX comptés à 7,5 MET pendant 0,55 h). Compétitions de force et physique : rien d'ajouté.
   - Pas de "calories brûlées" de la montre, pas de bonus après l'effort.
 - **Source** : R4, R5, R6 (Compendium 2024, ACSM, Hall 2011, Brandt 2025).
 - **Écran** : Fuel (la cible du jour).
-- **Code** : `src/engine/nutrition.ts` (`weekLoads`, `loadKcal`, `exerciseKcalPerDay`, `MET`, `RUN_KCAL_KG_KM`, `STATION_MET`).
-- **Exemple** : le même homme, équilibré 4 jours : +250 kcal par jour, maintien 3 150 kcal. En force seule 3 jours : +150, maintien 3 050.
+- **Code** : `src/engine/nutrition.ts` (`weekLoads`, `loadKcal`, `exerciseKcalPerDay`, `MET`, `RUN_KCAL_KG_KM`, `STATION_MET`, `HEAVY_RUN_MIN`, `nutritionTarget` : `bigToday`, `cutDays`).
+- **Exemple** : le même homme, équilibré 4 jours : +250 kcal par jour, maintien 3 150 kcal. En force seule 3 jours : +150, maintien 3 050. En perte de 500 kcal, un jour avec une sortie longue de 1h45 : environ 3 150 ce jour-là, environ 2 650 les autres jours.
 
 ### NUT-04 · Le chiffre est figé le lundi
 - **Quand** : la 1re ouverture de l'app dans une nouvelle semaine.
@@ -231,9 +233,10 @@ Ordre de calcul : qui reçoit un chiffre (NUT-01) → dépense (NUT-02, NUT-03, 
 - **Code** : `src/engine/nutrition.ts` (`redsQuestions`, `CHECKIN_DAYS`, `GRACE_DAYS`, `RESTART_DOCTOR_DAYS`), `src/engine/fuel.ts` (`checkInPatch`, `checkInStatus`, `checkInDueDate`, `fuelNotice`), `src/ui/CheckInForm.tsx`.
 
 ### NUT-17 · Journées lourdes et courses
-- **Quand** : une course de 90 min ou plus, 2 séances le même jour, ou une semaine de semi ou marathon.
+- **Quand** : 90 min de course ou plus le même jour, 2 séances le même jour, ou une semaine de semi ou marathon.
 - **Le coach fait** :
-  - Journée lourde : conseil d'en-cas riche en glucides avant et de recharge après. La cible ne change pas.
+  - Journée lourde : "{Day}, {1h45 run | 2 sessions}: eat a carb-rich snack before and refuel after." En perte, la phrase finit par "No cut that day: you eat at maintenance." (NUT-03). Sans déficit : "Your daily number stays the same."
+  - Pourquoi (décision fondateur, 18 déc. 2026) : la cible de ces jours-là n'a plus de déficit en perte, le conseil le dit au lieu de promettre la même cible.
   - Semi et marathon, semaine de course : 10 à 12 g de glucides par kg les 2 jours avant, 30 à 60 g par heure pendant, jusqu'à 90 g au-delà de 2h30.
   - Pas de conseil avec un trouble alimentaire, sous 18 ans ou pendant une grossesse.
   - Fuel montre les conseils des journées lourdes à partir d'aujourd'hui, et ceux de la course. Un jour passé disparaît.
@@ -255,7 +258,7 @@ Ordre de calcul : qui reçoit un chiffre (NUT-01) → dépense (NUT-02, NUT-03, 
 
 | Situation | Ce qui se passe | Règle |
 |---|---|---|
-| Jour de repos | Même cible que les jours d'entraînement : la semaine est répartie sur 7 jours. | NUT-03 |
+| Jour de repos | Même cible que les jours d'entraînement : la semaine est répartie sur 7 jours. En perte, seule une grosse journée (90 min de course ou 2 séances) monte au maintien. | NUT-03 |
 | Séance manquée ou déplacée | La cible du jour ne baisse pas avant le lundi suivant. | NUT-04 |
 | Objectif à 2 % du poids ou moins | Maintien (recomposition). | NUT-05 |
 | Objectif de perte sans check-in | Maintien, "Answer a few quick health questions to start your cut." | NUT-16 |

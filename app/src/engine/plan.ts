@@ -8,7 +8,7 @@ import { AWAY_BACK, KIT_TEXT, awayDays, awayOn, awayProfile, awayRange, awaySetu
 import { applyDays, applyEdit, editOf, editSwaps, hasEdit } from './edits'
 import { distUnitOf, gridOf, loadUnitOf, pacePer, unitsOf } from './units'
 import { EFFORT, loadCap, weekLoad } from './load'
-import { rampKind, warmupOf } from './warmup'
+import { isPrimer, jointWarmupSec, painExtraAt, painZones, rampKind, warmupOf } from './warmup'
 import { backStep, suggest } from './progress'
 import type { BodyZone, CoachNote, FocusTarget, Log, PlannedExercise, PlannedSession, Priority, Profile, RaceKind, RunLog, RunPlan, RunStep, SessionId, WeekOverride } from './types'
 
@@ -187,7 +187,13 @@ export const liftOf = (p: Profile, id: SessionId): SessionId | null => (liftRuns
 /** An added run (she said yes), not a run that follows a lift on 2 days. */
 const added = (p: Profile, id: SessionId) => isExtra(id) && !liftOf(p, id)
 
-interface Slot { pattern: Pattern; repMin: number; repMax: number; main?: boolean; prefer?: string[]; acc?: boolean }
+/** primer: the jump primer, in hybrid running-first and balanced plans only (primerOn), shown first. hybrid: in hybrid
+ *  mode only. keep: never rotates between blocks (MUS-08). Conditional slots stay last, so the other slot keys hold. */
+interface Slot { pattern: Pattern; repMin: number; repMax: number; main?: boolean; prefer?: string[]; acc?: boolean; primer?: true; hybrid?: true; keep?: true }
+// Founder, Dec 18, 2026: hybrid athletes get calves (single-leg calf raise in Full B and Lower B, any priority) and, in
+// balanced and running-first plans, a 2-set jump primer that opens Full A and Lower (Støren 2008, Paavolainen 1999).
+const CALF: Slot = { pattern: 'calf', repMin: 10, repMax: 15, prefer: ['single-leg-calf-raise'], hybrid: true, keep: true }
+const PRIMER_SLOT: Slot = { pattern: 'plyo', repMin: 5, repMax: 5, primer: true }
 
 const TEMPLATES: Partial<Record<SessionId, Slot[]>> = {
   lower: [
@@ -195,12 +201,14 @@ const TEMPLATES: Partial<Record<SessionId, Slot[]>> = {
     { pattern: 'hinge', repMin: 8, repMax: 10 },
     { pattern: 'lunge', repMin: 10, repMax: 12 },
     { pattern: 'core', repMin: 30, repMax: 45 },
+    PRIMER_SLOT,
   ],
   lower_b: [
     { pattern: 'hinge', repMin: 5, repMax: 7, main: true, prefer: ['deadlift', 'db-rdl'] },
     { pattern: 'squat', repMin: 8, repMax: 10, prefer: ['leg-press', 'hack-squat', 'goblet-squat', 'back-squat'] },
     { pattern: 'lunge', repMin: 8, repMax: 10, prefer: ['bulgarian', 'db-lunge', 'reverse-lunge'] },
     { pattern: 'core', repMin: 8, repMax: 12, prefer: ['hanging-knee', 'plank'] },
+    CALF,
   ],
   upper: [
     { pattern: 'hpush', repMin: 6, repMax: 8, main: true },
@@ -222,12 +230,14 @@ const TEMPLATES: Partial<Record<SessionId, Slot[]>> = {
     { pattern: 'hpush', repMin: 6, repMax: 8 },
     { pattern: 'hpull', repMin: 8, repMax: 10 },
     { pattern: 'core', repMin: 30, repMax: 45 },
+    PRIMER_SLOT,
   ],
   full_b: [
     { pattern: 'hinge', repMin: 6, repMax: 8, main: true },
     { pattern: 'vpush', repMin: 8, repMax: 10 },
     { pattern: 'vpull', repMin: 8, repMax: 10 },
     { pattern: 'lunge', repMin: 10, repMax: 12 },
+    CALF,
   ],
 }
 
@@ -236,6 +246,8 @@ const OWN_RANGE: Record<string, [number, number]> = {
   'pull-up': [5, 10], 'push-up': [10, 20], 'reverse-lunge': [10, 14], 'hanging-knee': [8, 15], plank: [30, 60], 'row-erg': [240, 480],
   // bodyweight weeks (engine/away.ts): the single-leg RDL counts each leg
   'air-squat': [15, 25], 'single-leg-rdl': [8, 12], 'pike-push-up': [6, 12], 'door-row': [10, 15], 'prone-pull': [10, 15],
+  // Founder, Dec 18, 2026: the calf raise counts each leg; the primer is 5 squat jumps or 20 s of pogo hops a set
+  'single-leg-calf-raise': [10, 15], 'squat-jump': [5, 5], 'pogo-hop': [20, 20],
 }
 
 // Hybrid split per priority. Running and lifting share one recovery budget: when one grows, the other holds.
@@ -487,7 +499,7 @@ function choose(s: Slot, eq: ReturnType<typeof eqOf>, blk: number, gone?: Set<st
   const kept = gone?.size ? all.filter((e) => !gone.has(e.id)) : all
   const c = kept.length ? kept : all
   if (!c.length) return pickFor(s.pattern, eq, s.prefer)
-  if (s.main || c.length < 2) return c[0]
+  if (s.main || s.keep || c.length < 2) return c[0]
   return c[blk % 2]
 }
 
@@ -509,11 +521,27 @@ function weightRange(p: Profile, w: number, s: Slot): [number, number] {
   return s.main && blockKind(p, w) === 'strength' ? [Math.max(3, s.repMin - 2), Math.max(5, s.repMax - 2)] : [s.repMin, s.repMax]
 }
 
+/** Founder, Dec 18, 2026: the jump primer (2 sets, 5 squat jumps or 20 s of pogo hops) opens Full A and Lower in
+ *  balanced and running-first hybrid plans. Left out: run-walk, a beginner's first 4 weeks, deload weeks, a recent knee
+ *  or ankle (Achilles, calf, shin) pain, the week after a half marathon, HYROX or marathon, and a pregnancy answered on the health screen (Profile.care, pregnantOf). */
+export const PRIMER = { sets: 2, beginnerWeeks: 4, pain: ['knee', 'ankle'] as BodyZone[] }
+export function primerOn(p: Profile, w: number, logs: Log[] = []): boolean {
+  if (p.mode !== 'hybrid' || priorityOf(p) === 'strength' || pregnantOf(p)) return false
+  if (walkStage(p, logs, refDate(p, w)) != null || deloadWeek(p, w)) return false
+  // The week after a half marathon, HYROX or marathon: the legs recover, no jumps
+  const ar = afterRace(p, w)
+  if (ar?.k === 1 && ar.rule.legSet) return false
+  if (p.experience === 'beginner' && w < (p.planFrom ?? 0) + PRIMER.beginnerWeeks) return false
+  return !activePain(logs, refDate(p, w)).some((z) => PRIMER.pain.includes(z))
+}
+
 function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], setup?: EquipmentSetup): PlannedExercise[] {
   const maint = maintenance(p, w)
   const deload = deloadWeek(p, w)
-  // Accessories (acc slots, always last in a template, so the other slot keys hold) leave in maintenance and deload weeks
-  const slots = (TEMPLATES[id] ?? []).filter((s) => !s.acc || (!maint && !deload && priorityOf(p) !== 'run'))
+  // Accessories (acc slots, always last in a template, so the other slot keys hold) leave in maintenance and deload weeks.
+  // The calf slot is hybrid only, the primer follows primerOn: both last too.
+  const primer = (TEMPLATES[id] ?? []).some((s) => s.primer) && primerOn(p, w, logs)
+  const slots = (TEMPLATES[id] ?? []).filter((s) => (!s.acc || (!maint && !deload && priorityOf(p) !== 'run')) && (!s.hybrid || p.mode === 'hybrid') && (!s.primer || primer))
   const eq = eqOf(setup ?? p.setup)
   const cb = comeback(p, logs, w)
   const ref = refDate(p, w)
@@ -528,7 +556,7 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
   const used = new Set<string>(gone) // pain swaps skip them too
   const drops = p.custom?.drops ?? []
   // Build your own: removed moves go, main lifts never (the slot index stays the template's, so keys hold)
-  return slots.map((s, i) => ({ s, i })).filter(({ s, i }) => s.main || !drops.includes(`${id}.${i}`)).map(({ s, i }) => {
+  const out = slots.map((s, i) => ({ s, i })).filter(({ s, i }) => s.main || !drops.includes(`${id}.${i}`)).map(({ s, i }) => {
     const slot = `${id}.${i}`
     const swapped = p.swaps[slot] ? byId(p.swaps[slot]) : null
     let ex = swapped && available(swapped, eq) && !gone.has(swapped.id) ? swapped : choose(s, eq, blockNum(p, w), gone)
@@ -548,7 +576,7 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
     // a marathon they also lift 90% of the usual load
     const raceCut = leg && ar?.k === 1 && ar.rule.legSet
     const sets0 = setsFor(p, w, !!s.main, cb?.week === 0) - (legPrep(p, w) && leg ? 1 : 0)
-    const sets = raceCut ? Math.max(2, sets0 - 1) : sets0
+    const sets = s.primer ? PRIMER.sets : raceCut ? Math.max(2, sets0 - 1) : sets0
     const rest = s.main ? (heavy ? 180 : 150) : ex.compound ? 120 : 60
     return {
       slot, exId: ex.id, sets, repMin: range[0], repMax: range[1], rest, main: !!s.main, deload,
@@ -559,6 +587,9 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
       ...(raceCut && ar.rule.load && ex.loadType === 'weight' ? { lighter: ar.rule.load } : {}),
     }
   })
+  // The primer opens the session, right after the joint warm-up (its slot key stays the template's last)
+  const k = out.findIndex(isPrimer)
+  return k > 0 ? [out[k], ...out.slice(0, k), ...out.slice(k + 1)] : out
 }
 
 // ---------- Focus: starred metrics ----------
@@ -629,7 +660,7 @@ export function liftBonuses(p: Profile, w: number, logs: Log[], setup?: Equipmen
   const pain = activePain(logs, refDate(p, w))
   const ids = strengthIds(p)
   const base = Object.fromEntries(ids.map((id) => [id, baseExercises(p, id, w, logs, setup)])) as Record<SessionId, PlannedExercise[]>
-  let budget = Math.max(2, Math.round(ids.reduce((a, id) => a + base[id].reduce((b, e) => b + e.sets, 0), 0) * FOCUS_SHARE))
+  let budget = Math.max(2, Math.round(ids.reduce((a, id) => a + base[id].reduce((b, e) => b + (isPrimer(e) ? 0 : e.sets), 0), 0) * FOCUS_SHARE)) // jumps are no hard sets
   const get = (id: SessionId) => (out[id] ??= { first: [], finish: [] })
   for (const f of fl) {
     if (f.kind !== 'lift') continue
@@ -659,7 +690,7 @@ export function plannedExercises(p0: Profile, id: SessionId, w: number, logs: Lo
 export function setCuts(p: Profile, w: number, logs: Log[] = [], setup?: EquipmentSetup): Record<string, number> | null {
   const c = rampCap(p, w, 'sets')
   if (!c) return null
-  const all = strengthIds(p).map((id) => rawExercises(p, id, w, logs, setup))
+  const all = strengthIds(p).map((id) => rawExercises(p, id, w, logs, setup).filter((e) => !isPrimer(e))) // the 2 primer sets are no hard sets
   let need = all.flat().reduce((a, e) => a + e.sets, 0) - c.cap
   if (need <= 0) return null
   const items = all.flatMap((xs, j) => xs.map((e, i) => ({ e, j, back: xs.length - 1 - i })))
@@ -686,7 +717,8 @@ function rawExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], se
   for (const exId of [...b.first].reverse()) {
     const i = xs.findIndex((e) => e.exId === exId)
     if (i < 0) continue
-    xs = [{ ...xs[i], sets: xs[i].sets + 1, focus: 'first' as const }, ...xs.filter((_, k) => k !== i)]
+    const rest = xs.filter((_, k) => k !== i), lead = rest[0] && isPrimer(rest[0]) ? 1 : 0 // the primer stays first
+    xs = [...rest.slice(0, lead), { ...xs[i], sets: xs[i].sets + 1, focus: 'first' as const }, ...rest.slice(lead)]
   }
   b.finish.forEach((exId, k) => {
     const ex = byId(exId)
@@ -1233,8 +1265,9 @@ const round1 = (x: number) => Math.round(x * 10) / 10
 // ---------- Session time (v1.8) ----------
 // The time to set aside for a lifting session, start to finish: what a real gym session takes, not only the sets.
 // Runs keep their planned time (runPlan totalMin): it already counts the warm-up and cool-down jogs.
+// Founder, Dec 18, 2026: the warm-up counts what the joint screen shows (warmup.ts jointWarmup): 3 min of easy cardio
+// and 1 min per drill row (5 rows on a full body: 8 min), no longer a flat 10 min.
 export const SESSION_TIME = {
-  warmup: 600, // general warm-up: 10 min of light cardio and mobility
   rampSet: 75, // one warm-up set before a main lift: a few reps plus loading the bar
   work: 40, // one working set (timed moves: their own seconds)
   change: 90, // moving to the next exercise: set up, load, adjust
@@ -1268,7 +1301,8 @@ function rampCount(exercises: PlannedExercise[], c: TimeCtx): number {
   const unit = () => loadUnitOf(withUnits(c.p))
   return exercises.reduce((a, e, i) => {
     const kind = rampKind(exercises, i)
-    if (kind !== 'full') return a + (kind ? 1 : 0) // 1 lighter set, whatever the weight: no suggestion to read
+    // 1 lighter set, whatever the weight: no suggestion to read. A painful zone's extra set needs the work weight.
+    if (kind !== 'full' && !(kind && painExtraAt(exercises, i))) return a + (kind ? 1 : 0)
     const wk = workOf(c, e)
     return a + warmupOf(exercises, i, wk.w, wk.r, gridOf(byId(e.exId), unit())).length
   }, 0)
@@ -1278,13 +1312,15 @@ function rampCount(exercises: PlannedExercise[], c: TimeCtx): number {
  *  is shorter on its own. ctx: the warm-up sets are the real ones (rampCount); without it, rampSets per main lift. */
 export function strengthTime(exercises: PlannedExercise[], beginner = false, ctx?: TimeCtx): { warmup: number; ramp: number; sets: number; rest: number; change: number; cooldown: number; total: number } {
   const T = SESSION_TIME
-  const ramp = (ctx ? rampCount(exercises, ctx) : exercises.filter((e) => e.main && byId(e.exId).loadType === 'weight').length * rampSets(beginner)) * T.rampSet
+  // Without the member: the main lifts' sets, plus 1 extra set for each painful zone (warmup.ts painExtraAt)
+  const ramp = (ctx ? rampCount(exercises, ctx) : exercises.filter((e) => e.main && byId(e.exId).loadType === 'weight').length * rampSets(beginner) + painZones(exercises).length) * T.rampSet
+  const warmup = jointWarmupSec(exercises)
   const workOf = (e: PlannedExercise) => (byId(e.exId).loadType === 'time' ? (e.repMin + e.repMax) / 2 : T.work)
   const sets = exercises.reduce((a, e) => a + e.sets * workOf(e), 0)
   const rest = exercises.reduce((a, e) => a + e.sets * e.rest, 0)
   const change = exercises.length * T.change
-  const total = T.warmup + ramp + sets + rest + change + T.cooldown
-  return { warmup: T.warmup, ramp, sets, rest, change, cooldown: T.cooldown, total }
+  const total = warmup + ramp + sets + rest + change + T.cooldown
+  return { warmup, ramp, sets, rest, change, cooldown: T.cooldown, total }
 }
 
 /** PlannedSession.durationMin of a lifting session: strengthTime in minutes, rounded to 5. */

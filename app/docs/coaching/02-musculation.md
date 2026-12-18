@@ -42,11 +42,14 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - Upper body B : poussée verticale (principal) · tirage vertical · poussée horizontale · tirage horizontal · biceps (accessoire) · triceps (accessoire).
   - Full body A : squat (principal) · poussée horizontale · tirage horizontal · gainage.
   - Full body B : charnière (principal) · poussée verticale · tirage vertical · fente.
+  - Hybride (toutes priorités) : Full body B et Lower body B finissent par des mollets, 3 × 10 à 15 "Single-leg Calf Raise", au poids du corps puis un haltère en main (MUS-17). Pas en force seule.
+  - Hybride équilibré ou course d'abord : Full body A et Lower body commencent par 2 séries de sauts (MUS-20).
+  - Pourquoi (décision fondateur, 18 déc. 2026) : les mollets et le tendon d'Achille encaissent chaque foulée. Un travail direct des mollets protège la course, sans machine.
 - **Accessoires** : élévations, biceps, triceps. Retirés en semaine de décharge, en priorité course d'abord et en phase d'entretien (équilibré dans les 8 semaines avant une course).
 - **Mouvement principal** : il ne tourne jamais, ne se supprime jamais (il peut seulement être remplacé).
 - **Source** : Non précisée dans le code.
 - **Écran** : aperçu de séance, séance, Plan/Program (onglet Exercises).
-- **Code** : `src/engine/plan.ts` (`TEMPLATES`, `baseExercises`, `dropAllowed`).
+- **Code** : `src/engine/plan.ts` (`TEMPLATES`, `CALF`, `PRIMER_SLOT`, `baseExercises`, `dropAllowed`).
 
 ### MUS-04 · Nombre de séries
 - **Quand** : chaque mouvement de chaque séance.
@@ -71,6 +74,7 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - 8 à 12 : poussée horizontale du Upper B.
   - 10 à 12 : fentes du Lower et du Full B, tirage horizontal, biceps et triceps du Upper B.
   - 12 à 15 : élévations latérales.
+  - 10 à 15 : mollets sur une jambe (18 déc. 2026).
   - Poids du corps et gainage : fourchette propre au mouvement (MUS-16).
 - **Source** : Williams et al., 2017 (périodisation, coaching-engine.md).
 - **Écran** : aperçu de séance, séance, ligne du programme ("Volume block", "Strength block"), glossaire.
@@ -94,10 +98,12 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - Exemples d'ordre : squat (squat barre, presse, hack squat, goblet) · charnière (RDL, RDL haltères, leg curl) · poussée horizontale (développé couché, haltères, incliné, machine, pompes, dips) · tirage vertical (tractions, tirage poulie, machine, pullover, négatives).
   - Un mouvement marqué "Not in my gym" sort des plans suivants, sauf s'il ne reste rien d'autre : un emplacement n'est jamais vide.
   - Le kit "Bodyweight" existe seulement pendant une période "This week is different".
+  - Mollets (18 déc. 2026) : "Single-leg Calf Raise" sur une marche, avec tout matériel. Il ne tourne pas au changement de bloc (MUS-08). Pas de vidéo : la fiche montre l'image par défaut et les consignes.
+  - Pourquoi (décision fondateur, 18 déc. 2026) : un mouvement sans machine, faisable partout, que la membre garde d'un bloc à l'autre pour voir sa progression.
 - **Exemple** : Lower body en haltères seulement : goblet squat (principal), RDL haltères, fentes haltères, planche.
 - **Source** : Non précisée dans le code.
 - **Écran** : onboarding (question matériel), Profile, aperçu de séance.
-- **Code** : `src/data/exercises.ts` (`SETUP_EQUIPMENT`, `PATTERN_PREF`, `candidatesFor`, `pickFor`), `src/engine/plan.ts` (`choose`).
+- **Code** : `src/data/exercises.ts` (`SETUP_EQUIPMENT`, `PATTERN_PREF`, `candidatesFor`, `pickFor`), `src/engine/plan.ts` (`choose`, `Slot.keep`).
 
 ### MUS-08 · Rotation des accessoires à chaque bloc
 - **Quand** : chaque nouveau bloc, sur tout emplacement qui n'est pas le principal.
@@ -212,7 +218,7 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
 - **Écran** : guide des chiffres (écrans tractions et dips), séance.
 - **Code** : `src/engine/progress.ts` (`core`, `bwMax`, `bwStart`, `NEGATIVE`), `src/engine/plan.ts` (`OWN_RANGE`), `src/engine/guide.ts` (`bwAnswer`, `easierPull`, `DIP_SLOT_MIN`).
 
-### MUS-17 · Charge ajoutée sur tractions et dips
+### MUS-17 · Charge ajoutée sur tractions, dips et mollets
 - **Quand** : la membre a donné une série lestée dans le guide, ou enregistre des séries avec un poids à la ceinture.
 - **Le coach fait** : le calcul porte sur la charge totale (poids du corps + lest). Sans poids du corps connu : 75 kg.
   - 1re fois : il cherche, du haut au bas de la fourchette, le plus de répétitions qui portent au moins 1 disque (2,5 kg ou 5 lb), avec le facteur 0,92.
@@ -221,10 +227,12 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - Séries au poids du corps : la ceinture arrive (1 disque) quand toutes les séries atteignent le haut à RPE 8,5 ou moins, pour toute membre, sauf en installation poids du corps (la cible reste alors au haut).
   - 2 séances de suite sous la fourchette au même lest : 1 disque de moins (2,5 kg ou 5 lb). Sous 1 disque : poids du corps. Une seule séance ratée : même lest, bas de la fourchette.
   - Zone douloureuse : 80 % de la dernière charge totale sans douleur. Zone libérée : 90 % puis 100 % de la charge totale d'avant la douleur. Grossesse : pas de disque en plus (ni de ceinture) à RPE 8 ou plus (décision fondateur, 18 déc. 2026).
+  - Mollets sur une jambe (18 déc. 2026) : mêmes règles, la charge est un haltère tenu en main, pas une ceinture. À 3 × 15 au poids du corps à RPE 8,5 ou moins : "Dumbbell in hand: you hit 3 × 15 at body weight last time, at RPE 8. Start at +2.5 kg and build the reps back up." Puis +2,5 kg (5 lb) par pas. Les phrases de recul disent "one step comes off" et "One step off".
+  - Pourquoi (décision fondateur, 18 déc. 2026) : au poids du corps puis avec un haltère, la progression reste simple et sans machine.
 - **Exemple** : +20 kg × 5 à 80 kg de poids du corps = max estimé de 117 kg.
 - **Source** : décision 1.8 beta 5. Ceinture pour toutes et recul d'1 disque : décision du 17 déc. 2026.
 - **Écran** : guide des chiffres ("Your best weighted pull-up?"), séance (colonne "+kg").
-- **Code** : `src/engine/progress.ts` (`addedStart`, `addedNext`, `ADDS_LOAD`, `ADDED_STEP`, `bodyKg`).
+- **Code** : `src/engine/progress.ts` (`addedStart`, `addedNext`, `ADDS_LOAD`, `HELD`, `ADDED_STEP`, `bodyKg`).
 
 ### MUS-18 · Remplacer un mouvement
 - **Quand** : la membre change un mouvement, dans la séance ou avant.
@@ -239,13 +247,25 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
 - **Code** : `src/engine/swap.ts` (`rankAlternatives`, `altSuggest`, `carry`, `swapPlanned`, `notInGymPatch`), `src/data/exercises.ts` (`alternatives`), `src/engine/edits.ts` (`addedDose`).
 
 ### MUS-19 · Ce que la membre voit
-- **Pastilles** : Load up, Hold, Add reps (Add time sur un gainage), Step back, First time, Start, Deload, Comeback, Protect.
+- **Pastilles** : Load up, Hold, Add reps (Add time sur un gainage), Step back, First time, Start, Deload, Comeback, Protect, Primer (sauts, MUS-20).
   - Séance, vue liste : toutes les pastilles. Un tap sur la pastille ouvre la raison du coach (17 déc. 2026). Vue focus : la 1re série d'un mouvement protégé dit "Pain-free range only. Stop the set if pain goes above 3 out of 10." ; celle d'une journée allégée dit "Lighter day: no load increase today." Aperçu de séance : Load up, Add reps, Step back, Deload. Fin de séance ("Next …") : Load up, Add reps, Step back.
 - **Ligne du programme** : en force seule, "Strength foundation" (débutante), "Volume block" (2 min 30 de repos), "Strength block" (3 min de repos), avec les séries et la fourchette des principaux de la semaine.
 - **Ligne de séance** : "Main lift: <mouvement>, <séries> sets of <fourchette>".
 - **Source** : décision fondateur, 12 déc. 2026 (une ligne par mouvement, le "pourquoi" attend dans la séance).
 - **Écran** : Today, Plan/Program, aperçu de séance, séance, fin de séance.
 - **Code** : `src/engine/progress.ts` (`TAG_LABEL`, `tagLabel`), `src/engine/plan.ts` (`program`, `sessionFocus`), `src/screens/SessionPreview.tsx`, `src/screens/Summary.tsx`.
+
+### MUS-20 · Sauts d'activation en hybride
+- **Quand** : hybride équilibré ou course d'abord, Full body A et Lower body.
+- **Le coach fait** : après l'échauffement articulaire, avant la montée en charge du squat, 2 séries de sauts. Elles comptent dans la durée de la séance, pas dans le budget de séries dures.
+  - "Squat Jump" 2 × 5, ou "Pogo Hops" 2 × 20 s. Les 2 alternent à chaque bloc (MUS-08).
+  - Jamais de charge, jamais de progression : pastille "Primer", ligne "Primer: 2 × 5, fast and light, full rest between sets." (ou "2 × 20 s"). Pas de série d'échauffement (ECH-06), pas de question d'effort à la fin.
+  - Pas de sauts en course-marche, pour une débutante dans ses 4 premières semaines, en semaine de décharge, avec une douleur active au genou ou à la cheville (Achille et mollet compris), ou en cas de grossesse déclarée dans Fuel.
+  - Écran Plan, "How your plan works" : ligne "Calves and jumps".
+  - Pourquoi (décision fondateur, 18 déc. 2026) : quelques sauts courts réveillent les jambes et entraînent la raideur du tendon utile à la course (lettre "Strength training for runners", séance B). 2 séries suffisent, sans fatiguer le squat qui suit.
+- **Source** : décision fondateur, 18 déc. 2026.
+- **Écran** : aperçu de séance, séance, Plan/Program (onglet Exercises).
+- **Code** : `src/engine/plan.ts` (`PRIMER`, `PRIMER_SLOT`, `primerOn`, `baseExercises`), `src/engine/progress.ts` (`core`, pastille `primer`), `src/engine/warmup.ts` (`isPrimer`), `src/data/exercises.ts` (`squat-jump`, `pogo-hop`), `src/engine/fuel.ts` (`syncPregnant`).
 
 ## Cas particuliers
 
@@ -256,7 +276,8 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
 | Séries à des poids différents | Seules les séries au poids le plus lourd comptent pour monter, garder ou reculer | MUS-13 |
 | Effort non renseigné | RPE 8 par défaut : une séance au haut de la fourchette fait monter la charge | MUS-13 |
 | Mouvement remplacé dans un emplacement | Le remplacement bloque la rotation de cet emplacement : il garde le mouvement choisi à chaque bloc | MUS-08, MUS-18 |
-| Hip thrust, leg extension, mollets, pec deck, trap bar | Jamais choisis par le coach. Ils arrivent seulement par un remplacement ou un ajout dans "Edit session" | MUS-07 |
+| Hip thrust, leg extension, mollets à la machine, pec deck, trap bar | Jamais choisis par le coach. Ils arrivent seulement par un remplacement ou un ajout dans "Edit session". Depuis le 18 déc. 2026, le coach choisit les mollets sur une jambe en hybride (MUS-03) | MUS-07 |
+| Hybride, douleur au genou ou à la cheville | Pas de sauts tant que la zone est active. Les mollets restent, avec les règles de douleur | MUS-20 |
 | Couché du Full body A en hybride 3 jours | Pas un principal, sa famille n'est pas demandée si aucun principal de la semaine n'est un couché : fenêtre "First time", puis départ léger | MUS-09, MUS-11 |
 | "I don't know" au squat | Toute la famille démarre légère : squat barre, presse, goblet | MUS-11 |
 | Pompes à 20, planche à 60 s | La cible reste au haut de la fourchette, avec une consigne : descente en 3 s, ou gainage strict | MUS-16 |

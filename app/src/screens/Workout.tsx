@@ -3,7 +3,7 @@ import { Icon, Ring, Sheet, Stepper, Toast, haptic, useNow, type IconName } from
 import { UnitChip } from '../ui/UnitChip'
 import { byId, isPerHand, type Exercise } from '../data/exercises'
 import { addsLoad, bestE1rm, e1rm, history, startWeight, suggest, tagLabel, type Suggestion } from '../engine/progress'
-import { JOINTS, jointArea, warmupOf } from '../engine/warmup'
+import { isPrimer, jointWarmup, ranRecently, warmupOf } from '../engine/warmup'
 import { startNext, startWord, strengthLogOf, type StartWord, type StrengthDraft } from '../engine/draft'
 import { completesWeek } from '../engine/plan'
 import { dateOf, fmtClock, iso, todayLocal } from '../engine/dates'
@@ -86,6 +86,9 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
   const wuTick = (slot: string, k: number) => { haptic.pick(); setWuDone((m) => { const d = m[slot] ?? []; return { ...m, [slot]: d.includes(k) ? d.filter((v) => v !== k) : [...d, k] } }) }
   const jointTick = (j: string) => { haptic.pick(); setJointsDone((d) => (d.includes(j) ? d.filter((v) => v !== j) : [...d, j])) }
   const [jointsDone, setJointsDone] = useState<string[]>([])
+  // Founder, Dec 18, 2026: one drill per joint after 3 min of easy cardio, the cardio row gone after a run in the last 2 h
+  const [warm] = useState(() => ranRecently(prior, new Date()))
+  const warmRows = () => jointWarmup(items.map((x) => x.pe), p.experience === 'beginner', warm)
   const ramped = useRef<Set<string>>(new Set())
   const bests = useMemo(() => Object.fromEntries(items.map((x) => [x.pe.exId, bestE1rm(history(prior, x.pe.exId))])), []) // eslint-disable-line
   const prs = useRef<Set<string>>(new Set())
@@ -208,7 +211,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
     const res = toggleSet(ci, cj, true)
     // no weight yet: the weight stepper stays open under the toast, so the next tap sets it
     setEdit(res === 'blocked' ? 'w' : null)
-    if (res === 'last' && byId(items[ci].pe.exId).loadType !== 'time') setEffortFor(ci)
+    if (res === 'last' && byId(items[ci].pe.exId).loadType !== 'time' && !isPrimer(items[ci].pe)) setEffortFor(ci) // the primer never climbs: no effort question
   }
   const pickEffort = (i: number, v: number) => {
     haptic.pick()
@@ -327,28 +330,22 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
         onW={(v) => setW(ci, cj, v)} onR={(v) => setR(ci, cj, v)} onDone={logSet}
         onSwap={() => { haptic.tap(); setEdit(null); setAlt({ i: ci, reason: null }) }} />}
 
-      {/* A new session: the joints first, the ones today's moves load (engine/warmup.ts jointArea), checked off */}
-      {phase === 'joints' && (() => {
-        const a = jointArea(items.map((x) => x.pe))
-        const tick = jointTick
-        return (
-          <div className="set-body ramp-body" key="joints">
-            <span className="set-eyebrow">{a === 'legs' ? 'Legs today' : a === 'upper' ? 'Upper body today' : 'Full body today'}</span>
-            <h2 className="display d-l set-name">Joints warmed up?</h2>
-            <div className={`ramp-list ${JOINTS[a].length > 3 ? 'two' : ''}`}>
-              {JOINTS[a].map((j) => (
-                <button key={j} className={`ramp-row ${jointsDone.includes(j) ? 'on' : ''}`} onClick={() => tick(j)} aria-pressed={jointsDone.includes(j)}>
-                  <span className="ramp-joint">{j}</span>
-                  <span className="grow" />
-                  <span className={`check ${jointsDone.includes(j) ? 'on' : ''}`}><Icon n="check" s={16} w={2.6} /></span>
-                </button>
-              ))}
-            </div>
-            <p className="set-tip">It matters: a joint warm-up helps prevent injuries.</p>
-            <button className="btn lime" onClick={() => { haptic.tap(); setJointOpen(false) }}>Yes, let’s go</button>
+      {/* A new session: the warm-up first (engine/warmup.ts jointWarmup), cardio then 1 drill per joint, checked off */}
+      {phase === 'joints' && (
+        <div className="set-body ramp-body" key="joints">
+          <h2 className="display d-l set-name">Warm-up</h2>
+          <div className="ramp-list drills">
+            {warmRows().map((r) => (
+              <button key={r.k} className={`ramp-row ${jointsDone.includes(r.k) ? 'on' : ''}`} onClick={() => jointTick(r.k)} aria-pressed={jointsDone.includes(r.k)}>
+                <span className="ramp-drill"><span className="ramp-joint">{r.joint}</span> · {r.drill}</span>
+                <span className="grow" />
+                <span className={`check ${jointsDone.includes(r.k) ? 'on' : ''}`}><Icon n="check" s={16} w={2.6} /></span>
+              </button>
+            ))}
           </div>
-        )
-      })()}
+          <button className="btn lime" onClick={() => { haptic.tap(); setJointOpen(false) }}>Let’s go</button>
+        </div>
+      )}
 
       {phase === 'ramp' && (() => {
         const x = items[ci], ex = byId(x.pe.exId), steps = rampOf(ci), w = ex.loadType === 'weight' ? x.rows[cj].w ?? x.sg.weight ?? 0 : 0
@@ -462,21 +459,16 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
             <span className="display d-m">{session.title}</span>
             <span className="qty q-s"><span className="num">{doneSets}</span><span className="u">of {totalSets} sets</span></span>
           </div>
-          {/* The joint warm-up, as in the set view: the joints today's moves load, checked off, then gone */}
-          {jointOpen && !askView && (() => {
-            const a = jointArea(items.map((x) => x.pe))
-            return (
-              <div className="ex-card wk-joints">
-                <span className="small muted">{a === 'legs' ? 'Legs today' : a === 'upper' ? 'Upper body today' : 'Full body today'}</span>
-                <span className="display d-s">Joints warmed up?</span>
-                <div className="wk-joint-chips">
-                  {JOINTS[a].map((j) => <button key={j} className={`chip ${jointsDone.includes(j) ? 'on' : ''}`} aria-pressed={jointsDone.includes(j)} onClick={() => jointTick(j)}>{jointsDone.includes(j) && <Icon n="check" s={12} w={2.6} />} {j}</button>)}
-                </div>
-                <p className="small muted">It matters: a joint warm-up helps prevent injuries.</p>
-                <button className="btn lime sm" onClick={() => { haptic.tap(); setJointOpen(false) }}>Yes, let’s go</button>
+          {/* The warm-up, as in the set view: cardio then 1 drill per joint, checked off, then gone */}
+          {jointOpen && !askView && (
+            <div className="ex-card wk-joints">
+              <span className="display d-s">Warm-up</span>
+              <div className="wk-joint-chips">
+                {warmRows().map((r) => <button key={r.k} className={`chip ${jointsDone.includes(r.k) ? 'on' : ''}`} aria-pressed={jointsDone.includes(r.k)} onClick={() => jointTick(r.k)}>{jointsDone.includes(r.k) && <Icon n="check" s={12} w={2.6} />} {r.joint} · {r.drill}</button>)}
               </div>
-            )
-          })()}
+              <button className="btn lime sm" onClick={() => { haptic.tap(); setJointOpen(false) }}>Let’s go</button>
+            </div>
+          )}
 
           {items.map((x, i) => {
             const ex = byId(x.pe.exId)
@@ -537,7 +529,7 @@ export default function Workout({ session, onClose }: { session: PlannedSession;
                 <div className="row" style={{ padding: '4px 14px 12px' }}>
                   <button className="chip" onClick={() => update(i, (y) => ({ ...y, rows: [...y.rows, { ...y.rows[y.rows.length - 1], done: false }] }))}><Icon n="plus" s={12} w={2.4} /> Add set</button>
                 </div>
-                {allDone && byId(x.pe.exId).loadType !== 'time' && (
+                {allDone && byId(x.pe.exId).loadType !== 'time' && !isPrimer(x.pe) && (
                   <div className="stack gap-8 fade-in" style={{ padding: '4px 14px 14px', borderTop: '1px solid var(--line)' }}>
                     <span className="small" style={{ paddingTop: 10 }}>Reps left on your last set?</span>
                     <div className="rpe-row rpe-six">
