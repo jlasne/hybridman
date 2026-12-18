@@ -49,6 +49,7 @@ The calculator takes your goal time, removes your station time and your Roxzone 
 - **Your station time:** time yourself on each station in training, at your [race weight](/resources/tools/hyrox-weights). 80 seconds off on stations moves your run pace by 10 seconds per km.
 - **The Roxzone:** you cross it 16 times. Lose 15 seconds per crossing, and that's 4 minutes gone. Walk in with a plan for each station.
 - **Already raced?** Start from your real splits: [how to look up your HYROX results](/resources/made-for-you/hyrox-results).
+- **Is your pace realistic?** Check your fresh 1 km and 8 km times from a recent 5K or 10K in our [race time predictor](/resources/tools/race-time-predictor).
 
 > **Fun fact:** 98% of HYROX athletes cross the finish line, per HYROX. Your pace decides how strong you finish, so plan it before race day.
 

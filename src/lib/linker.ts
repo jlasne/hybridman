@@ -14,6 +14,7 @@ const TERMS: Term[] = [
   { href: "/resources/side-by-side/hyrox-doubles", phrases: ["HYROX Doubles", "Mixed Doubles", "You Go, I Go"] },
   { href: "/resources/stations/hyrox-wall-balls", phrases: ["HYROX wall balls", "wall ball target", "100 wall balls"] },
   { href: "/resources/stations/hyrox-sled-push-and-pull", phrases: ["HYROX sled push", "HYROX sled pull", "sled push and pull"] },
+  { href: "/resources/tools/race-time-predictor", phrases: ["race time predictor", "race equivalents", "Riegel formula"] },
   { href: "/resources/made-for-you/hyrox-world-championships-2027", phrases: ["HYROX World Championships", "World Championships"] },
   { href: "/resources/stations/the-8-hyrox-stations", phrases: ["8 HYROX stations", "the 8 stations", "8 stations", "each station"] },
   { href: "/resources/side-by-side/hyrox-open-vs-pro", phrases: ["Open vs Pro", "Pro division", "Open and Pro", "Open or Pro"] },
