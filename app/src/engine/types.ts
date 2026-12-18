@@ -62,7 +62,13 @@ export interface Profile {
   // v1.8 beta 6: "Edit" on a session, "All next ones" (engine/edits.ts). Session type -> her changes, from week `from` on.
   // The coach keeps loads, progression, deloads and the taper on what she chose. "Just this session" lives in WeekOverride.edits.
   edits?: Partial<Record<SessionId, SessionEdit & { from: number }>>
+  // Founder, Dec 18, 2026 (SEC-09): the training side of the health screen. Stays on the phone, never sent to any SDK
+  care?: Care
 }
+
+/** Pregnancy and birth for training (coach.ts). pregnant and nursing mirror AppState.nutrition.health (store.tsx syncCare,
+ *  never for the male formula); baby is her answer to "Baby born in the last 12 weeks?" (at: the answer date). */
+export interface Care { pregnant?: true; nursing?: true; baby?: { yes: boolean; at: string } }
 
 /** One move changed by the member (founder R2, engine/edits.ts). Every field optional: a missing one keeps the coach's. */
 export interface MoveEdit {
@@ -236,6 +242,9 @@ export interface PlannedExercise {
   ret?: { factor: number; since: string; week: number; weeks: number; gap: number } // comeback ramp after a break
   pain?: BodyZone // move kept despite a painful zone: lighter, pain-free range
   painSwap?: { from: string; zone: BodyZone } // move swapped away from a painful zone
+  // Founder, Dec 18, 2026: a zone this move loads was released (coach.ts painTrack). since: its first report, end: its
+  // last protected day, ease: in the 7-day step. The load climbs back 90% then 100% of the pre-pain load (progress.ts)
+  back?: { zone: BodyZone; since: string; end: string; ease: boolean }
   focus?: 'first' | 'finisher' // starred metric: moved first with 1 extra set, or added at the end
   load?: number // v1.8 beta 6: the kg she picked in "Edit" (progress.ts suggest builds from it until she logs the move)
   edited?: true // v1.8 beta 6: she changed or added this move (engine/edits.ts)

@@ -132,7 +132,7 @@ export function EditSession({ sess, onDone }: { sess: PlannedSession; onDone: (l
     const add = ed?.adds.find((a) => a.slot === e.slot)
     const usualSets = ed?.moves[e.slot]?.sets ?? add?.m.sets ?? nominalSets(p, w, e.main) + (e.focus === 'first' ? 1 : 0)
     const usualLoad = byId(e.exId).loadType !== 'weight' ? null
-      : e.load ?? suggest(p, s.logs, { ...e, deload: undefined, ret: undefined, pain: undefined, hold: undefined }, w).weight
+      : e.load ?? suggest(p, s.logs, { ...e, deload: undefined, ret: undefined, pain: undefined, back: undefined, hold: undefined }, w).weight
     return <Dose key={e.slot} lu={lu} e={e} sg={suggest(p, s.logs, e, w)} usualSets={usualSets} usualLoad={usualLoad} onBack={() => go({ k: 'list' })}
       onSave={(ch) => go({ k: 'scope', ch: { k: 'dose', slot: e.slot, ...ch }, back: view })} />
   }

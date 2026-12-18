@@ -7,7 +7,7 @@ import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
 import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
 import { awayOn, isOff } from '../engine/away'
 import { baseRunCount, blockWeek, deloadWeek, EXTRA_ASK_AGAIN, planFor, EXTRA_NO_MAX, extraRunOffer, extraRunsPatch, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, META, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
-import { comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
+import { asksBaby, comeback, fatigue, FATIGUE_THRESHOLD, RACE_FAMILY, RACE_LABEL, recurringPain, weeksToRace, zoneLabel } from '../engine/coach'
 import { countdown, makeTarget, pendingRace } from '../engine/target'
 import { blockStory, type BlockStory } from '../engine/blockStory'
 import { firstSession, guideSteps, upcomingSessions } from '../engine/guide'
@@ -159,8 +159,12 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
   // Founder decision, Dec 17, 2026 (SEC-06): pregnancy ticked on the health screen asks her to check her training with a
   // professional, once. The answer stays on the phone: this reads local state only, nothing is tracked.
   const askPregnant = !!s.nutrition?.health?.flags.includes('pregnant') && !s.dismissed?.['pregnancy-training']
+  // Founder, Dec 18, 2026 (SEC-09): breastfeeding ticked asks once if the baby came in the last 12 weeks. Yes restarts
+  // running as run-walk (coach.ts postpartum). Stored on the phone only, nothing is tracked.
+  const askBaby = asksBaby(p)
+  const answerBaby = (yes: boolean) => { haptic.tap(); d({ t: 'patch', p: { care: { ...p.care, baby: { yes, at: todayIso } } } }) }
   // One message at a time, most important first
-  const prompt = unitsLine ? 'units' : ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : askPregnant ? 'pregnant' : offer ? 'extra' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
+  const prompt = unitsLine ? 'units' : ov && !ov.seen && ov.note ? 'adjusted' : physio.length ? 'physio' : askPregnant ? 'pregnant' : askBaby ? 'baby' : offer ? 'extra' : showRecap ? 'review' : askRemind ? 'remind' : askBackup ? 'backup' : null
   /** "Today", "Tomorrow", else "Thu, Dec 10". */
   const when = (x: PlannedSession) => (x.day == null ? '' : x.week === w && x.day === tIdx ? 'Today' : x.week * 7 + x.day === w * 7 + tIdx + 1 ? 'Tomorrow' : fmtDay(dateOf(p.startDate, x.week, x.day)))
   const open = (x: PlannedSession) => { haptic.tap(); setPreview(x) }
@@ -271,8 +275,11 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
             act={{ label: 'Turn on', go: turnOn }} onClose={closeRemind} closeLabel="Not now" />
         )}
         {prompt === 'pregnant' && (
-          <Banner tone="warn" icon="warn" t="Training while pregnant" sub="Check your plan with your midwife or doctor before you train."
+          <Banner tone="warn" icon="warn" t="Training while pregnant" sub="Check your plan with your midwife or doctor before you train." priv
             onClose={() => { haptic.tap(); d({ t: 'dismiss', key: 'pregnancy-training' }) }} closeLabel="Got it" />
+        )}
+        {prompt === 'baby' && (
+          <Banner icon="heart" t="Baby born in the last 12 weeks?" priv act={{ label: 'Yes', go: () => answerBaby(true) }} alt={{ label: 'No', go: () => answerBaby(false) }} />
         )}
         {prompt === 'backup' && (
           <Banner icon="download" t="Save a backup" sub={`${s.logs.length} sessions, on this phone only.`}
@@ -461,9 +468,10 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
 
 /** A one-line prompt: an icon, a title and one clipped line, then a small action or a close. A tap on the words opens
  *  the full text when there is more to read. Never lime: the hero keeps the one next action. */
-function Banner({ icon, t, sub, tone, onOpen, act, onClose, closeLabel }: {
+function Banner({ icon, t, sub, tone, onOpen, act, alt, onClose, closeLabel, priv }: {
   icon: IconName; t: string; sub?: string; tone?: 'warn'; onOpen?: () => void
-  act?: { label: string; go: () => void }; onClose?: () => void; closeLabel?: string
+  act?: { label: string; go: () => void }; alt?: { label: string; go: () => void }; onClose?: () => void; closeLabel?: string
+  priv?: true // health answers: kept out of session replay
 }) {
   const body = (
     <>
@@ -475,9 +483,10 @@ function Banner({ icon, t, sub, tone, onOpen, act, onClose, closeLabel }: {
     </>
   )
   return (
-    <div className={`tile td-banner ${tone === 'warn' ? 'warn' : ''}`}>
+    <div className={`tile td-banner ${tone === 'warn' ? 'warn' : ''}${priv ? ' ph-no-capture' : ''}`}>
       {onOpen ? <button className="td-banner-main" onClick={onOpen}>{body}{!onClose && <Icon n="chevron" s={14} />}</button> : <div className="td-banner-main">{body}</div>}
       {act && <button className="btn soft sm" onClick={act.go}>{act.label}</button>}
+      {alt && <button className="btn soft sm" onClick={alt.go}>{alt.label}</button>}
       {onClose && <button className="td-x" onClick={onClose} aria-label={closeLabel ?? 'Close'}><Icon n="close" s={14} /></button>}
     </div>
   )

@@ -167,10 +167,15 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - **Add reps** : tous les autres cas → même poids, objectif la série la plus faible + 1, plafonné au haut.
   - Check-in "Tired" ou "Sore", semaine d'affûtage ou de course : jamais de hausse, "Hold" à la place de "Load up".
   - Un poids choisi dans "Edit session" passe avant tout, jusqu'à ce que la membre enregistre ce mouvement en semaine normale.
-  - Zone douloureuse, reprise, décharge : voir SEC et CHG.
-- **Source** : double progression avec garde RPE (commentaire du code). Règle des 2 ratés : 1.3, "une mauvaise séance est du bruit, deux sont un signal" (coaching-engine.md).
+  - Zone douloureuse : 80 % de la dernière charge enregistrée sans douleur active sur la zone, jamais 80 % d'une charge déjà protégée, jamais sous la charge de départ (barre vide). Détail : SEC-04.
+  - Zone libérée (SEC-02) : retour à la charge d'avant la douleur en 2 séances. 90 % pendant les 7 jours d'étape et à la 1re séance du mouvement après eux, puis 100 % à la séance suivante. Chaque étape seulement si le RPE de la dernière séance est 8 ou moins ; sinon les règles habituelles, sans dépasser 90 % pendant l'étape. Une séance à 100 % ou plus termine le retour. Pastilles : Protect (90 %), Load up (100 %).
+  - Décharge pendant le retour : 80 % de la charge d'avant la douleur, jamais une baisse sur une baisse.
+  - Grossesse cochée (SEC-09) : pas de hausse dès que la dernière série est à RPE 8 ou plus ("Hold"). RPE 7,5 ou moins : la hausse habituelle.
+  - Reprise, décharge : voir CHG.
+- **Exemple** : squat 100 kg × 8, genou signalé. Séances protégées : 80 kg, 80 kg. Genou libéré : 90 kg à RPE 8, puis 100 kg. À RPE 9 sur les 90 kg : règles habituelles à 90 kg.
+- **Source** : double progression avec garde RPE (commentaire du code). Règle des 2 ratés : 1.3, "une mauvaise séance est du bruit, deux sont un signal" (coaching-engine.md). Pourquoi (décision fondateur, 18 déc. 2026) : la baisse pour douleur s'empilait (100, 80, 64, 51 kg) et la charge remontait d'un coup à 100 % ; une seule baisse et un retour en 2 marches. Grossesse : l'effort reste à 7/10.
 - **Écran** : pastille sur la séance, l'aperçu de séance et "Next …" en fin de séance. Texte "How your plan works".
-- **Code** : `src/engine/progress.ts` (`core`, `history`, `TAG_LABEL`), `src/engine/draft.ts` (`strengthLogOf`), `src/engine/adapt.ts` (`adapt`), `src/engine/edits.ts` (`applyEdit`).
+- **Code** : `src/engine/progress.ts` (`core`, `history`, `TAG_LABEL`, `painFreeEntry`, `protectLoad`, `backStep`), `src/engine/plan.ts` (`baseExercises`, champ `back`), `src/engine/draft.ts` (`strengthLogOf`), `src/engine/adapt.ts` (`adapt`), `src/engine/edits.ts` (`applyEdit`).
 
 ### MUS-14 · Nouveau bloc : poids recalculé
 - **Quand** : 1re séance d'un nouveau bloc, si la moyenne des répétitions de la dernière séance sort de la nouvelle fourchette (exemple : 8 répétitions, puis bloc force 4 à 6).
@@ -199,7 +204,8 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - 1re fois sans max : le bas de la fourchette, 2 à 3 répétitions en réserve (planche : le bas en secondes).
   - Ensuite : la série la plus faible + 1 répétition (planche + 5 s, rameur + 30 s), jusqu'au haut de la fourchette, puis la cible reste au haut avec une consigne (descente en 3 s, ou gainage strict).
   - Même cible si l'effort était à RPE 9,5 ou plus, ou si le check-in dit Tired ou Sore.
-  - Zone douloureuse : 20 % de répétitions (ou de secondes) en moins, pastille Protect.
+  - Zone douloureuse : 20 % de répétitions (ou de secondes) en moins que la dernière séance sans douleur, jamais 20 % de moins qu'une séance déjà protégée, pastille Protect. Zone libérée : 90 % puis 100 % des répétitions d'avant la douleur, comme MUS-13 (décision fondateur, 18 déc. 2026).
+  - Grossesse cochée : même cible dès que l'effort est à RPE 8 ou plus.
   - Tractions "I can't yet" : tirage poulie si la poulie existe, sinon négatives lentes (descente en 5 s), 3 par série. À 5 négatives sur chaque série, une ligne propose d'essayer 1 traction stricte.
   - Dips à 5 répétitions ou plus (ou lestés), en salle : ils prennent l'emplacement triceps.
 - **Source** : décision 1.8 (guide, tractions et dips). Pastille "Add time" sur un gainage : décision fondateur, 12 déc. 2026. Plafond, effort, check-in et douleur : décision du 17 déc. 2026 (mêmes règles de sécurité que les mouvements chargés).
@@ -214,6 +220,7 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - Ensuite : +2,5 kg (5 lb) quand toutes les séries atteignent le haut de la fourchette à RPE 8,5 ou moins. Au haut à RPE 9 ou plus : même lest. Sinon même lest, +1 répétition.
   - Séries au poids du corps : la ceinture arrive (1 disque) quand toutes les séries atteignent le haut à RPE 8,5 ou moins, pour toute membre, sauf en installation poids du corps (la cible reste alors au haut).
   - 2 séances de suite sous la fourchette au même lest : 1 disque de moins (2,5 kg ou 5 lb). Sous 1 disque : poids du corps. Une seule séance ratée : même lest, bas de la fourchette.
+  - Zone douloureuse : 80 % de la dernière charge totale sans douleur. Zone libérée : 90 % puis 100 % de la charge totale d'avant la douleur. Grossesse : pas de disque en plus (ni de ceinture) à RPE 8 ou plus (décision fondateur, 18 déc. 2026).
 - **Exemple** : +20 kg × 5 à 80 kg de poids du corps = max estimé de 117 kg.
 - **Source** : décision 1.8 beta 5. Ceinture pour toutes et recul d'1 disque : décision du 17 déc. 2026.
 - **Écran** : guide des chiffres ("Your best weighted pull-up?"), séance (colonne "+kg").
@@ -258,6 +265,8 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
 | Semaine construite par la membre | Le coach ne vérifie que le budget de récupération : un groupe peut n'être travaillé qu'une fois | MUS-02 |
 | Unités en lb | Mêmes règles, pas et départs en lb, la charge reste stockée en kg exacts (225 lb se relit 225) | MUS-15 |
 | Métrique en focus ou objectif "Lift heavier" | Le mouvement passe en 1er avec 1 série de plus (voir CMP) | MUS-04 |
+| Mouvement remplacé pendant la douleur, genou libéré | Pas de séance protégée : retour depuis la dernière séance d'avant la douleur, 90 % puis 100 % | MUS-13 |
+| Retour après douleur, mouvement repris 3 semaines plus tard | Les 2 marches s'appliquent quand même : 90 %, puis 100 % | MUS-13 |
 
 ## Écarts entre le code et la doc
 

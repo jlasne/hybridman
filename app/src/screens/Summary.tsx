@@ -228,7 +228,7 @@ export function Summary({ log, session, prs, onClose }: { log: Log; session: Pla
 
           <div className="tile sm-pain">
             <span className="tile-title">Any pain?</span>
-            <span className="tile-sub">The plan protects a sore zone until 2 sessions in a row are pain-free.</span>
+            <span className="tile-sub">The plan protects a sore zone until 2 sessions that load it are pain-free.</span>
             <div className="chip-row">
               <button className={`chip ${pain.length ? '' : 'on'}`} aria-pressed={!pain.length} onClick={() => togglePain(null)}>No pain</button>
               {ZONES.map((z) => <button key={z.k} className={`chip ${pain.includes(z.k) ? 'red' : ''}`} aria-pressed={pain.includes(z.k)} onClick={() => togglePain(z.k)}>{z.label}</button>)}

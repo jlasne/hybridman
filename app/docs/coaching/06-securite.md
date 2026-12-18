@@ -16,13 +16,22 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
 - **Code** : `src/screens/Summary.tsx`, `src/engine/coach.ts` (`ZONES`), `src/ui/LogDetail.tsx`.
 
 ### SEC-02 · Combien de temps une zone reste protégée
-- **Quand** : une zone a été cochée dans l'une des 2 dernières séances enregistrées, il y a 10 jours ou moins.
+- **Quand** : une zone a été cochée, et ni 2 séances qui la sollicitent sans douleur, ni 10 jours sans nouveau signalement ne l'ont libérée.
 - **Le coach fait** : la zone est "active" et le plan la protège (SEC-03 à SEC-05).
-  - Elle se libère après 2 séances de suite sans douleur, quelle que soit la séance (course ou musculation).
+  - Seule une séance qui sollicite la zone compte comme séance sans douleur : une course ou une course-marche pour le genou, la cheville et la hanche, ou une séance de musculation avec un mouvement fait qui sollicite la zone (carte de SEC-03).
+  - Elle se libère après 2 séances de ce type sans douleur. Une séance qui ne la sollicite pas (un développé couché pour le genou) ne compte pas.
   - Elle se libère aussi après 10 jours sans la signaler à nouveau, même sans séance.
-- **Source** : Non précisée dans le code.
-- **Écran** : séance (note "Back to normal after 2 pain-free sessions"), résumé de fin de séance.
-- **Code** : `src/engine/coach.ts` (`activePain`, `PAIN_MEMORY`, `PAIN_MAX_AGE`).
+  - Après la libération, 7 jours d'étape intermédiaire, puis le plan normal :
+    - Course : footing et sortie longue × 0,85 (−15 %). Course-marche : 15 % de répétitions en moins, même palier.
+    - Fractionné et course + ateliers : version contrôlée, même allure, 25 % de répétitions en moins et au moins 1 de moins. La répétition en plus du focus attend la fin de l'étape.
+    - Mouvements qui sollicitent la zone : 90 % de la charge d'avant la douleur (MUS-13).
+    - Pas de hausse invisible du volume de course pendant l'étape (CHG).
+  - La libération par l'âge (10 jours) passe aussi par cette étape de 7 jours, jamais directement au plan complet.
+  - Note affichée : "Your knee is pain-free again: run time 15% shorter until Dec 24." (et "… 3 reps instead of 4, same pace, until …", "… Back Squat at 90% of your usual load at most until …").
+- **Exemple** : genou signalé lundi sur un squat. Mardi et jeudi, 2 séances du haut du corps : le genou reste protégé. Samedi et dimanche, 2 footings sans douleur : libéré dimanche, étape de 7 jours jusqu'au dimanche suivant.
+- **Source** : Non précisée dans le code. Pourquoi (décision fondateur, 18 déc. 2026) : une séance qui ne sollicite pas la zone ne prouve rien, et un saut direct de la protection à 100 % est le moment où la douleur revient.
+- **Écran** : séance (note "Back after 2 pain-free sessions that load it, or 10 days with no new report"), résumé de fin de séance ("until 2 sessions that load it are pain-free"), "How your plan works" (Pain).
+- **Code** : `src/engine/coach.ts` (`painTrack`, `loadsZone`, `activePain`, `easingPain`, `PAIN_MEMORY`, `PAIN_MAX_AGE`, `PAIN_EASE`, `PAIN_EASE_RUN`, `PAIN_EASE_LOAD`), `src/engine/plan.ts` (`rawRunPlan`, `easyPlan`, `intervalsPlan`, `stationsPlan`, `walkPlan`, `easeReps`, `baseExercises` champ `back`).
 
 ### SEC-03 · Musculation : changer de mouvement
 - **Quand** : un mouvement du jour sollicite une zone active.
@@ -38,15 +47,19 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
 
 ### SEC-04 · Musculation : garder le mouvement, plus léger
 - **Quand** : aucun mouvement de remplacement n'épargne la zone.
-- **Le coach fait** : le mouvement reste, à 80 % de la dernière charge (−20 %), en bas de la fourchette de répétitions. Amplitude sans douleur seulement.
+- **Le coach fait** : le mouvement reste, à 80 % de la dernière charge enregistrée sans douleur active sur cette zone (−20 %), en bas de la fourchette de répétitions. Amplitude sans douleur seulement.
+  - Jamais 80 % d'une charge déjà protégée : 100 kg puis douleur, la charge reste à 80 kg tant que la zone est protégée, pas 64 puis 51. La séance qui a signalé la douleur compte comme sans douleur (faite avant de la connaître).
+  - Jamais sous la charge de départ du mouvement (barre vide, `startWeight`). Squat à 20 kg : 20 kg, pas 15.
+  - Toutes les séances du mouvement faites sous protection : même charge, pas de hausse.
   - Consigne affichée sur la 1re série du mouvement : "Pain-free range only. Stop the set if pain goes above 3 out of 10."
-  - Mouvement au poids du corps : 20 % de répétitions (ou de secondes) en moins, pas de hausse.
+  - Mouvement au poids du corps : 20 % de répétitions (ou de secondes) en moins que la dernière séance sans douleur, pas de hausse. Tractions et dips lestés : 80 % de la dernière charge totale sans douleur.
+  - Zone libérée : 90 % puis 100 % de la charge d'avant la douleur (SEC-02, MUS-13).
   - Reprise sur le même mouvement : la plus légère des 2 charges (reprise ou −20 %).
   - Charge choisie dans "Edit" : −20 % aussi. Tractions et dips lestés : −20 % de la charge totale (corps + lest).
   - Mouvement fait seulement en décharge : −20 % sur le poids de reprise.
-- **Source** : Silbernagel et al., 2007 (le modèle 0 à 10 autorise une douleur légère ; Hybridman garde une limite plus stricte de 3/10). Poids du corps, reprise et ligne de la 1re série : décision du 17 déc. 2026.
+- **Source** : Silbernagel et al., 2007 (le modèle 0 à 10 autorise une douleur légère ; Hybridman garde une limite plus stricte de 3/10). Poids du corps, reprise et ligne de la 1re série : décision du 17 déc. 2026. Pourquoi (décision fondateur, 18 déc. 2026) : la baisse s'empilait (100, 80, 64, 51 kg) alors qu'une baisse de 20 % suffit à protéger ; le plancher évite une charge plus légère que la barre vide.
 - **Écran** : séance (puce "Protect", 1re série), aperçu de séance (note "Your knee hurt recently: Back squat stays, 20% lighter, pain-free range only.").
-- **Code** : `src/engine/progress.ts` (`core`, `addedNext`, tag `protect`), `src/engine/plan.ts` (`baseExercises`, champ `pain`).
+- **Code** : `src/engine/progress.ts` (`core`, `addedNext`, `painFreeEntry`, `protectLoad`, tag `protect`), `src/engine/coach.ts` (`painSince`), `src/engine/plan.ts` (`baseExercises`, champ `pain`).
 
 ### SEC-05 · Course : genou, cheville ou hanche
 - **Quand** : une zone active parmi genou, cheville (ou tibia) et hanche. Dos, épaule et coude ne changent pas les courses.
@@ -56,19 +69,21 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
   - Consigne : "Stop and walk if the pain goes above 3 out of 10 or changes how you run."
   - La baisse de 30 % s'ajoute aux autres baisses du jour : décharge, reprise, affûtage.
   - Course-marche : 30 % de répétitions en moins (2 au minimum), même palier, même consigne (décision du 17 déc. 2026).
-- **Source** : Silbernagel et al., 2007 (limite de 3/10).
+  - Zone libérée : 7 jours d'étape (courses × 0,85, fractionné contrôlé), voir SEC-02.
+- **Source** : Silbernagel et al., 2007 (limite de 3/10). Pourquoi (décision fondateur, 18 déc. 2026) : les courses passaient de × 0,7 à 100 % avec fractionné d'un jour à l'autre ; l'étape de 7 jours remet la charge en 2 temps.
 - **Écran** : Today et Plan, aperçu de séance, séance de course (note "Your knee hurt recently: run time cut by 30%.").
 - **Code** : `src/engine/coach.ts` (`RUN_STRESS`), `src/engine/plan.ts` (`rawRunPlan`, `easyPlan`).
 
 ### SEC-06 · Conseiller un professionnel
-- **Quand** : la même zone signalée dans 3 séances ou plus sur les 21 derniers jours.
+- **Quand** : la même zone signalée dans 3 séances ou plus sur les 21 derniers jours, ou signalée à nouveau dans les 14 jours qui suivent sa libération (SEC-02).
 - **Le coach fait** : un bandeau "Book a physical therapist" sur Today. En l'ouvrant : "Pain that keeps coming back needs a real check. The plan keeps protecting it meanwhile."
+  - Rechute dans les 14 jours après la libération : le bandeau s'affiche dès ce signalement, sans attendre le 3e. Il reste 21 jours, comme le compteur.
   - Le bandeau passe après 2 messages plus urgents : changement d'unités, semaine réorganisée.
-  - Grossesse cochée sur l'écran santé : un message sur Today, une fois, "Training while pregnant. Check your plan with your midwife or doctor before you train." (décision du 17 déc. 2026). Il passe après le bandeau kiné.
+  - Grossesse cochée sur l'écran santé : un message sur Today, une fois, "Training while pregnant. Check your plan with your midwife or doctor before you train." (décision du 17 déc. 2026). Il passe après le bandeau kiné. Il n'apparaît pas à l'enregistrement de session.
   - Autres renvois vers un professionnel : fin de séance ("Sharp pain, swelling or pain at rest: see a physical therapist"), check-in sous-alimentation ("Please see a doctor"), écran santé (SEC-09). Ces 2 derniers relèvent du domaine NUT.
-- **Source** : Non précisée dans le code.
+- **Source** : Non précisée dans le code. Pourquoi (décision fondateur, 18 déc. 2026) : une douleur qui revient juste après sa libération est un signal plus fort que 3 signalements espacés.
 - **Écran** : Today.
-- **Code** : `src/engine/coach.ts` (`recurringPain`), `src/screens/Today.tsx`.
+- **Code** : `src/engine/coach.ts` (`recurringPain`, `painTrack` champ `relapse`, `PAIN_RELAPSE`), `src/screens/Today.tsx`.
 
 ### SEC-07 · Check-in "Sore or in pain" avant la séance
 - **Quand** : la membre répond "Sore or in pain" à "How do you feel today?".
@@ -96,12 +111,20 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
 - **Le coach fait** : un choix multiple, rien de coché d'avance, "Continue" bloqué tant qu'il n'y a pas de réponse.
   - Options : Pregnant, Breastfeeding (pas proposées au profil homme), Eating disorder now or in the past, Kidney disease, Diabetes on insulin or tablets, Weight or diet managed by a doctor (médicaments de perte de poids compris).
   - "None of these" efface les autres réponses, et l'inverse.
-  - Effets, nutrition seulement : pas d'objectif de poids avec grossesse ou trouble alimentaire, calories de maintien selon le cas, attente d'un "My doctor said OK" pour diabète ou suivi médical. Détail : domaine NUT.
-  - Le plan d'entraînement ne change pas.
+  - Effets sur la nutrition : pas d'objectif de poids avec grossesse ou trouble alimentaire, calories de maintien selon le cas, attente d'un "My doctor said OK" pour diabète ou suivi médical. Détail : domaine NUT.
+  - Effets sur l'entraînement (décision fondateur, 18 déc. 2026), grossesse cochée :
+    - Effort plafonné à 7/10 : pas de hausse de charge (ni de répétitions au poids du corps, ni de lest) dès que l'effort de la dernière série est à RPE 8 ou plus. Note de séance : "Pregnancy: effort 7 out of 10 at most, 3 or more reps left on each set. No load increase after a set at 8 out of 10."
+    - Fractionné : efforts contrôlés à RPE 7 ou moins, sans allure, test de la parole ("7 out of 10 at most: you can still say a short sentence"). Course + ateliers HYROX aussi.
+    - Pas de sauts ni de burpees : l'atelier "Burpee broad jumps" sort de la rotation HYROX. La bibliothèque de musculation n'en contient pas.
+    - Course : +0 % par semaine (plafond hebdomadaire au niveau d'une semaine récente). Note : "During pregnancy, weekly running stays at that level."
+  - Allaitement coché (profil hybride) : Today demande une fois "Baby born in the last 12 weeks?", Yes ou No, réponse gardée sur le téléphone avec sa date.
+    - Yes : la course reprend en course-marche au palier 1 (seules les courses-marches après la réponse comptent), avec une ligne : "After birth: stop if you feel leaking, heaviness or pelvic pain, and see a pelvic health physical therapist."
+    - Les 12 semaines comptent depuis la date de la réponse. La ligne s'affiche pendant ces 12 semaines. La course-marche commencée pendant ces 12 semaines continue jusqu'au palier final ; sans aucune course-marche dans les 12 semaines, la course redevient normale.
+  - Ces réponses restent sur le téléphone (`Profile.care`, recopié depuis l'écran santé) : jamais envoyées à Superwall, PostHog ou Reception, bandeaux masqués à l'enregistrement de session.
   - Mention en bas : "Stays on this phone. Not medical advice. If you have a health condition, talk to a doctor or dietitian before changing how you eat."
-- **Source** : docs/nutrition.md section 3 (cité dans le code). Décision fondateur : l'écran est pour tout le monde.
-- **Écran** : onboarding, Profile.
-- **Code** : `src/screens/Onboarding.tsx` (étape `health`), `src/ui/HealthForm.tsx`, `src/engine/fuel.ts` (`HEALTH_ORDER`, `healthOptions`, `toggleHealth`), `src/engine/nutrition.ts` (`nutritionTarget`).
+- **Source** : docs/nutrition.md section 3 (cité dans le code). Décision fondateur : l'écran est pour tout le monde. Pourquoi (décision fondateur, 18 déc. 2026) : grossesse et post-partum changent ce qui est sûr à l'entraînement, pas seulement l'assiette ; le plan suivait comme si rien n'était coché.
+- **Écran** : onboarding, Profile, Today (question bébé, bandeau grossesse), séance (notes).
+- **Code** : `src/screens/Onboarding.tsx` (étape `health`), `src/ui/HealthForm.tsx`, `src/engine/fuel.ts` (`HEALTH_ORDER`, `healthOptions`, `toggleHealth`), `src/engine/nutrition.ts` (`nutritionTarget`), `src/engine/coach.ts` (`syncCare`, `pregnantOf`, `postpartum`, `newBaby`, `asksBaby`, `walkStage`), `src/store.tsx` (`reducer`, `upgrade`), `src/engine/progress.ts` (`core`, `addedNext`), `src/engine/plan.ts` (`controlled`, `stationsFor`, `runRate`, `walkPlan`), `src/screens/Today.tsx` (`askBaby`).
 
 ### SEC-10 · Âge
 - **Quand** : la date de naissance à l'onboarding.
@@ -109,10 +132,10 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
   - Hybridman accepte de 16 à 80 ans. Hors de cette plage : "Hybridman is for 16 to 80.", et le bouton reste bloqué.
   - Moins de 18 ans : pas d'objectif de poids, pas de check-in sous-alimentation (domaine NUT).
   - L'âge se recalcule à chaque lancement depuis la date de naissance.
-  - L'entraînement est le même à tout âge.
-- **Source** : docs/nutrition.md R1 pour les 18 ans. Décision fondateur, 12 déc. 2026 (date de naissance).
+  - 60 ans ou plus : la course progresse de +5 % par semaine au plus au lieu de +10 % (aussi sous 10 km par semaine, au lieu de +20 %). Le reste de l'entraînement est le même à tout âge.
+- **Source** : docs/nutrition.md R1 pour les 18 ans. Décision fondateur, 12 déc. 2026 (date de naissance). Pourquoi (décision fondateur, 18 déc. 2026) : tendons et os s'adaptent plus lentement avec l'âge, la course monte donc moitié moins vite.
 - **Écran** : onboarding.
-- **Code** : `src/screens/Onboarding.tsx` (étape `age`), `src/engine/nutrition.ts` (`ADULT_AGE`), `src/store.tsx` (`migrateAge`).
+- **Code** : `src/screens/Onboarding.tsx` (étape `age`), `src/engine/nutrition.ts` (`ADULT_AGE`), `src/store.tsx` (`migrateAge`), `src/engine/coach.ts` (`olderOf`, `OLDER_AGE`), `src/engine/plan.ts` (`RUN_UP`, `runRate`).
 
 ### SEC-11 · Protections des débutantes
 - **Quand** : niveau débutant, ou départ sous 10 km de course par semaine pour la course.
@@ -157,7 +180,7 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
 - **Quand** : toujours. Ces plafonds limitent ce que le coach ou la membre peuvent ajouter.
 - **Le coach fait** :
   - Une course jamais plus de 10 % plus longue que la plus longue des 30 derniers jours, 20 min au minimum (COU).
-  - Minutes de course de la semaine : +10 % au plus, +20 % sous 10 km par semaine (COU).
+  - Minutes de course de la semaine : +10 % au plus, +20 % sous 10 km par semaine, +5 % à 60 ans ou plus, +0 % pendant une grossesse (COU, SEC-09, SEC-10).
   - Charge d'entraînement de la semaine : +10 % sur son historique, 24 points au plus (COU).
   - Budget de récupération selon les jours (CHG-10).
   - "Edit session" : 1 à 8 séries par mouvement. Ligne bleue au-delà de 25 % de séries en plus que le plan du coach, ou de plus de séances que de jours d'entraînement.
@@ -185,13 +208,20 @@ Ce domaine réunit aussi les garde-fous qui protègent la membre : écran santé
 | Douleur pendant la course-marche | Genou, cheville ou hanche : 30 % de répétitions en moins, même palier, consigne 3/10. La reprise ne change pas la course-marche. | SEC-05 |
 | Douleur au dos, à l'épaule ou au coude | Les courses restent comme prévu. Seule la musculation est protégée. | SEC-05 |
 | Douleur et reprise sur le même mouvement chargé | La plus légère des 2 l'emporte, sans cumul. Avant la pause 100 kg, reprise à 90 % et genou signalé : 80 kg, puce Protect. | SEC-04 |
-| Douleur en semaine de décharge | Musculation : 80 % de la dernière charge, comme la décharge, sans cumul. Course : −30 % en plus de la baisse de décharge. | SEC-04, SEC-05 |
+| Douleur en semaine de décharge | Musculation : 80 % de la dernière charge sans douleur, comme la décharge, sans cumul. Course : −30 % en plus de la baisse de décharge. | SEC-04, SEC-05 |
+| Douleur qui dure plusieurs séances | 100 kg, douleur au genou : 80 kg à chaque séance protégée, jamais 64 puis 51. | SEC-04 |
+| Zone libérée, décharge pendant l'étape | 80 % de la charge d'avant la douleur, pas 80 % de la charge protégée. | SEC-02, MUS-13 |
+| Genou signalé, puis 2 séances du haut du corps | Elles ne sollicitent pas le genou : il reste protégé jusqu'à 2 courses ou séances de jambes sans douleur, ou 10 jours. | SEC-02 |
+| Même zone signalée 8 jours après sa libération | Bandeau kiné tout de suite, au 2e signalement. | SEC-06 |
+| Grossesse et course + ateliers HYROX | Efforts contrôlés au test de la parole, sans burpees. | SEC-09 |
 | Mouvement au poids du corps gardé malgré la douleur | 20 % de répétitions en moins : 12 pompes la dernière fois, 10 aujourd'hui. | SEC-04 |
 | 1re fois sur un mouvement, zone douloureuse | Sans historique ni maximum connu, le départ léger s'applique sans baisse de 20 %. | SEC-04 |
 | "Sore or in pain" au check-in | Aucune zone enregistrée : pas d'échange automatique, pas de compteur kiné. | SEC-07 |
 | Bandeau kiné et autre message en même temps | Un seul message à la fois sur Today : changement d'unités et semaine réorganisée passent avant. | SEC-06 |
 | Membre de 16 ou 17 ans | Même entraînement qu'une adulte. Seule la nutrition change. | SEC-10 |
-| Grossesse cochée | Nutrition adaptée. Entraînement inchangé, avec un message sur Today, une fois : "Training while pregnant. Check your plan with your midwife or doctor before you train." | SEC-06, SEC-09 |
+| Grossesse cochée | Nutrition adaptée. Entraînement à 7/10 au plus, fractionné contrôlé, pas de sauts, course +0 %, avec un message sur Today, une fois : "Training while pregnant. Check your plan with your midwife or doctor before you train." | SEC-06, SEC-09 |
+| Allaitement, bébé né il y a moins de 12 semaines | Course-marche au palier 1 et ligne périnée. "No" : rien ne change. Profil force seule : la question n'est pas posée. | SEC-09 |
+| Membre de 62 ans | Course +5 % par semaine au plus. Musculation inchangée. | SEC-10 |
 
 ## Écarts entre le code et la doc
 

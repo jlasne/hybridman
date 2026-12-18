@@ -1,7 +1,7 @@
 // Plan engine. Every rule here is a default suggestion that Diogo validates.
 import { alternatives, available, byId, candidatesFor, pickFor, SETUP_EQUIPMENT, type EquipmentSetup, type Exercise, type Pattern } from '../data/exercises'
 import { addDays, DAY_LONG, dateOf, fmtDur, fmtShort, iso, lc, parseIso, weekday, weekIndexOf } from './dates'
-import { activePain, comeback, intervalTune, learnedEasyPace, raceLabelOf, RACE_LONG_BONUS, RACE_LONG_CAP, raceDay, refDate, RUN_STRESS, stressOf, TARGET_LABEL, TARGET_TRAINS, WALK_STAGES, walkStage, weeksToRace, zoneLabel, type Comeback } from './coach'
+import { activePain, comeback, daysBetween, easeUntil, intervalTune, newBaby, olderOf, PAIN_EASE, PAIN_EASE_RUN, painTrack, pregnantOf, type ZonePain, learnedEasyPace, raceLabelOf, RACE_LONG_BONUS, RACE_LONG_CAP, raceDay, refDate, RUN_STRESS, stressOf, TARGET_LABEL, TARGET_TRAINS, WALK_STAGES, walkStage, weeksToRace, zoneLabel, type Comeback } from './coach'
 import { zones } from './hr'
 import { hardRoom, qGoal, qSpec, RACE_K, RACE_Q, repWorkSec, ROTATION, type QKind, type QSpec } from './quality'
 import { AWAY_BACK, KIT_TEXT, awayDays, awayOn, awayProfile, awayRange, awaySetup, awayWeekLine, backFrom } from './away'
@@ -9,7 +9,7 @@ import { applyDays, applyEdit, editOf, editSwaps, hasEdit } from './edits'
 import { distUnitOf, gridOf, loadUnitOf, pacePer, unitsOf } from './units'
 import { EFFORT, loadCap, weekLoad } from './load'
 import { rampKind, warmupOf } from './warmup'
-import { suggest } from './progress'
+import { backStep, suggest } from './progress'
 import type { BodyZone, CoachNote, FocusTarget, Log, PlannedExercise, PlannedSession, Priority, Profile, RunLog, RunPlan, RunStep, SessionId, WeekOverride } from './types'
 
 // ---------- Goal change (v1.8): which settings shape week w ----------
@@ -466,7 +466,11 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
   const slots = (TEMPLATES[id] ?? []).filter((s) => !s.acc || (!maint && !deload && priorityOf(p) !== 'run'))
   const eq = eqOf(setup ?? p.setup)
   const cb = comeback(p, logs, w)
-  const pain = activePain(logs, refDate(p, w))
+  const ref = refDate(p, w)
+  const track = painTrack(logs, ref)
+  const pain = track.filter((t) => !t.end).map((t) => t.zone)
+  // Founder, Dec 18, 2026: released zones, latest first. A move that loads one climbs back 90% then 100% (progress.ts)
+  const freed = track.filter((t) => t.end).sort((a, b) => b.end!.localeCompare(a.end!))
   const wtr = weeksToRace(p, w)
   const heavy = blockKind(p, w) === 'strength'
   const gone = new Set((p.notInGym ?? []).map((n) => n.exId)) // v1.8 beta 5: marked "Not in my gym" in a session
@@ -485,6 +489,8 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
       if (alt) { painSwap = { from: ex.id, zone: hit }; ex = alt } else painKeep = hit
     }
     used.add(ex.id)
+    const fz = !hit ? freed.find((t) => stressOf(ex).includes(t.zone)) : undefined
+    const back = fz ? { zone: fz.zone, since: fz.since, end: fz.end!, ease: daysBetween(fz.end!, ref) <= PAIN_EASE } : undefined
     const range: [number, number] = ex.loadType === 'weight' ? weightRange(p, w, s) : OWN_RANGE[ex.id] ?? [8, 15]
     const sets = setsFor(p, w, !!s.main, cb?.week === 0) - (legPrep(p, w) && LOWER.includes(s.pattern) && !cb ? 1 : 0)
     const rest = s.main ? (heavy ? 180 : 150) : ex.compound ? 120 : 60
@@ -492,6 +498,7 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
       slot, exId: ex.id, sets, repMin: range[0], repMax: range[1], rest, main: !!s.main, deload,
       ...(cb ? { ret: { factor: cb.strength, since: cb.since, week: cb.week, weeks: cb.weeks, gap: cb.gap } } : {}),
       ...(painSwap ? { painSwap } : {}), ...(painKeep ? { pain: painKeep } : {}),
+      ...(back && backStep(p, logs, ex.id, back) ? { back } : {}),
       ...(wtr === 0 || wtr === 1 ? { hold: true } : {}),
     }
   })
@@ -654,8 +661,10 @@ export const runStartMin = (p: Profile): number | null => (p.runWeek == null ? n
 /** 10 km a week in her minutes: under it, the weekly cap allows +20% (Nielsen 2014: under 30% over 2 weeks), from it +10%. */
 export const LOW_KM = 10
 const lowMin = (p: Profile) => (LOW_KM * easyPaceOf(p)) / 60
-export const RUN_UP = { low: 1.2, high: 1.1 } as const
-export const runRate = (p: Profile, ref: number) => (ref < lowMin(p) ? RUN_UP.low : RUN_UP.high)
+// Founder, Dec 18, 2026 (SEC-09, SEC-10): pregnancy holds weekly running (+0%), 60 and over grows it +5% a week.
+// Tendons and bones adapt slower with age; pregnancy is no time to build volume.
+export const RUN_UP = { low: 1.2, high: 1.1, older: 1.05, pregnant: 1 } as const
+export const runRate = (p: Profile, ref: number) => (pregnantOf(p) ? RUN_UP.pregnant : olderOf(p) ? RUN_UP.older : ref < lowMin(p) ? RUN_UP.low : RUN_UP.high)
 /** A starting point under 10 km a week: the first block runs easy only, like a beginner's. */
 export const lowStart = (p: Profile) => { const d = runStartMin(p); return d != null && d < lowMin(p) }
 /** Experienced runners keep their volume: easy and long runs scale up to her starting point, 1.5 times the coach's
@@ -726,7 +735,7 @@ export function runPlan(p0: Profile, id: SessionId, w: number, logs: Log[] = [],
  *  intervals (20 min) stay whole. 0.5 at least, as a comeback restarts running. null without a cap, or in run-walk. */
 export function runRamp(p: Profile, w: number, logs: Log[] = []): { scale: number; cap: number; why: string } | null {
   const c = rampCap(p, w, 'run')
-  if (!c || walkStage(p, logs) != null) return null
+  if (!c || walkStage(p, logs, refDate(p, w)) != null) return null
   const runs = sessionsFor(p).filter((id) => META[id].kind === 'run').map((id) => rawRunPlan(p, id, w, logs))
   const total = runs.reduce((a, x) => a + x.totalMin, 0)
   const fixed = runs.filter((x) => x.type === 'intervals').length * 20
@@ -736,14 +745,19 @@ export function runRamp(p: Profile, w: number, logs: Log[] = []): { scale: numbe
 }
 
 function rawRunPlan(p: Profile, id: SessionId, w: number, logs: Log[] = [], o: RunOpts = {}): RunPlan {
-  const stage = walkStage(p, logs)
+  const ref = refDate(p, w)
+  const stage = walkStage(p, logs, ref)
   const deload = deloadWeek(p, w)
-  if (stage != null) return walkPlan(id, stage, deload, activePain(logs, refDate(p, w)).find((z) => RUN_STRESS.includes(z)))
+  const track = painTrack(logs, ref).filter((t) => RUN_STRESS.includes(t.zone))
+  const pain = track.filter((t) => !t.end).map((t) => t.zone)
+  // Founder, Dec 18, 2026 (SEC-05): a knee, ankle or hip that just cleared runs its 7-day step before the full plan
+  const ease = pain.length ? undefined : track.find((t) => t.end && daysBetween(t.end, ref) <= PAIN_EASE)
+  if (stage != null) return walkPlan(id, stage, deload, pain[0], ease, newBaby(p, ref))
   const notes: CoachNote[] = []
   const early = deload && earlyDeload(p, w) != null
   const cb = comeback(p, logs, w)
-  const pain = activePain(logs, refDate(p, w)).filter((z) => RUN_STRESS.includes(z))
   const wtr = weeksToRace(p, w)
+  const care = (r: RunPlan) => (pregnantOf(p) ? controlled(r) : r)
   let type: 'easy' | 'long' | 'intervals' = id === 'long' ? 'long' : id === 'intervals' ? 'intervals' : 'easy'
   let strides = false
   if (type === 'intervals') {
@@ -756,15 +770,35 @@ function rawRunPlan(p: Profile, id: SessionId, w: number, logs: Log[] = [], o: R
     else if (!hardWeek(p, w)) { type = 'easy'; strides = true; notes.push({ k: 'mix', text: 'Your first block: easy runs with 4 short strides. Your legs get used to running before the first quality run.' }) }
   }
   const rf = runFocus(p, w, logs)
-  if (type === 'intervals' && stationsWeek(p, w)) return stationsPlan(p, w, o)
+  if (type === 'intervals' && stationsWeek(p, w)) return care(stationsPlan(p, w, o, ease))
   if (type === 'intervals') {
-    const q = intervalsPlan(p, w, logs, deload, wtr, notes, rf?.run === 'speed' ? rf : undefined, o)
-    if (q) return q
+    const q = intervalsPlan(p, w, logs, deload, wtr, notes, rf?.run === 'speed' ? rf : undefined, o, ease)
+    if (q) return care(q)
     // 80/20 leaves no room for a useful quality run this week
     type = 'easy'; strides = true
     notes.push({ k: 'mix', text: 'An easy run with 4 short strides this week: hard running stays at 20% of your run time at most, and this week is too short for a full quality run.' })
   }
-  return easyPlan(p, type, w, logs, deload, cb, pain, wtr, notes, isExtra(id) ? { ...o, extra: true } : o, rf?.run === 'endurance' && id === enduranceRun(p) ? rf : undefined, strides)
+  return easyPlan(p, type, w, logs, deload, cb, pain, wtr, notes, isExtra(id) ? { ...o, extra: true } : o, rf?.run === 'endurance' && id === enduranceRun(p) ? rf : undefined, strides, ease)
+}
+
+// Founder, Dec 18, 2026 (SEC-05): the 7-day step after a zone clears. Intervals keep their pace with 25% fewer reps, 1
+// fewer at least.
+const EASE_REPS = 0.75
+const easeReps = (n: number) => Math.max(1, Math.min(n - 1, Math.round(n * EASE_REPS)))
+const easeNote = (t: ZonePain, what: string): CoachNote => ({ k: 'pain', text: `Your ${zoneLabel(t.zone)} is pain-free again: ${what} until ${fmtShort(easeUntil(t))}.` })
+
+// Founder, Dec 18, 2026 (SEC-09): pregnancy caps effort at 7 out of 10. Intervals (and run + stations) become controlled
+// efforts by the talk test, with no pace.
+const TALK = '7 out of 10 at most: you can still say a short sentence'
+function controlled(r: RunPlan): RunPlan {
+  if (r.type !== 'intervals') return r
+  return {
+    ...r, ...(r.stations ? {} : { name: 'Controlled efforts' }), lead: 'hr', zone: 3,
+    steps: r.steps.map((x) => (x.kind === 'run' ? { ...x, pace: undefined, zone: 3, effort: TALK } : x.kind === 'station' ? { ...x, zone: 3, effort: `${TALK}. ${x.effort}` } : x)),
+    goal: 'Controlled efforts, 7 out of 10 at most. Talk test: you can still say a short sentence during each rep.',
+    paceWhy: 'By effort, no pace: slow down as soon as a short sentence gets hard to say.',
+    notes: [...(r.notes ?? []), { k: 'hold', text: 'Pregnancy: intervals become controlled efforts, 7 out of 10 at most.' }],
+  }
 }
 
 /** Weekly run minutes of the build week a deload is cut from: easy and long runs at their build minutes (baseMins
@@ -808,20 +842,21 @@ export function stationsWeek(p: Profile, w: number): boolean {
   return wtr != null && wtr >= 2 && wtr <= STATIONS_FROM && qualityKind(p, w) !== 'vo2'
 }
 
-interface Station { label: string; reps?: number; m?: number; effort: string; sec: number; kit?: 'dumbbell' | 'rower' }
+interface Station { label: string; reps?: number; m?: number; effort: string; sec: number; kit?: 'dumbbell' | 'rower'; jump?: true }
 /** Stations by kit, in the order a session rotates them. Reps are the intermediate dose; beginners do about 60%.
  *  Cues are the book's transition rules. */
-function stationsFor(setup: EquipmentSetup): Station[] {
+function stationsFor(setup: EquipmentSetup, pregnant = false): Station[] {
   const eq = SETUP_EQUIPMENT[setup]
   const lunge = eq.includes('sandbag') ? 'Sandbag lunges' : eq.includes('dumbbell') ? 'Dumbbell lunges' : 'Walking lunges'
   const all: Station[] = [
-    { label: 'Burpee broad jumps', reps: 10, sec: 60, effort: 'Steady rhythm you could hold for 80 m. Step back instead of jumping back if needed, never stop.' },
+    { label: 'Burpee broad jumps', reps: 10, sec: 60, jump: true, effort: 'Steady rhythm you could hold for 80 m. Step back instead of jumping back if needed, never stop.' },
     { label: lunge, reps: 20, sec: 75, effort: 'Back knee touches the floor. After: short quick steps for the first 100 m of the run.' },
     { label: 'Dumbbell thrusters', reps: 15, sec: 60, kit: 'dumbbell', effort: 'Your wall-ball stand-in: deep squat, drive up, arms finish overhead. Walk 10 s after, then build to pace.' },
     { label: 'Row', m: 500, sec: 120, kit: 'rower', effort: 'Strong legs, long strokes, steady pace. Stand up slowly before you run.' },
     { label: 'Farmers carry', m: 50, sec: 45, kit: 'dumbbell', effort: 'Heavy dumbbells, tall chest, quick steps. Grip is what fails first in the race.' },
   ]
-  return all.filter((x) => !x.kit || eq.includes(x.kit))
+  // Founder, Dec 18, 2026 (SEC-09): no jumps or burpees in pregnancy. The burpee broad jumps leave the rotation
+  return all.filter((x) => (!x.kit || eq.includes(x.kit)) && !(pregnant && x.jump))
 }
 
 /** HYROX race pace: about 15% slower than 5K pace, as each run starts on tired legs. */
@@ -829,7 +864,7 @@ export const HYROX_PACE = 1.15
 const STATION_RUN_M = 1000 // the race distance between stations
 const ROUND_REST = 90 // book: 60 to 90 s between rounds
 
-function stationsPlan(p: Profile, w: number, o: RunOpts = {}): RunPlan {
+function stationsPlan(p: Profile, w: number, o: RunOpts = {}, ease?: ZonePain): RunPlan {
   const beg = p.experience === 'beginner'
   const notes: CoachNote[] = []
   const p5 = p.fiveK ? p.fiveK / 5 : null
@@ -838,8 +873,9 @@ function stationsPlan(p: Profile, w: number, o: RunOpts = {}): RunPlan {
   // 4 rounds, 5 from the second block; beginners 1 fewer at 800 m (book: beginners 50 to 80% of the volume)
   let rounds = 4 - (beg ? 1 : 0) + Math.min(blockNum(p, w), 1)
   if (o.reps && o.reps < 1) { const was = rounds; rounds = Math.max(2, Math.round(rounds * o.reps)); if (rounds < was && o.repsWhy) notes.push({ k: 'cap', text: o.repsWhy }) }
+  if (ease) { const was = rounds; rounds = easeReps(rounds); notes.push(easeNote(ease, `${rounds} rounds instead of ${was}, same pace,`)) }
   const runM = beg ? 800 : STATION_RUN_M
-  const list = stationsFor(p.setup)
+  const list = stationsFor(p.setup, pregnantOf(p))
   const steps: RunStep[] = [{ label: 'Warm-up jog', kind: 'warmup', durationSec: 600, pace: p5 ? p5 * 1.3 : undefined, effort: 'Very easy, then 3 short pickups', zone: 2 }]
   let stationSec = 0
   for (let i = 0; i < rounds; i++) {
@@ -893,7 +929,7 @@ const repText = (s: { repSec?: number; repM?: number }) => (s.repM ? `${s.repM >
 
 /** The quality run of a build, taper or race week, or null when 80/20 leaves no room for one (an easy run with
  *  strides then, rawRunPlan). */
-function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr: number | null, notes: CoachNote[], focus?: FocusTarget, o: RunOpts = {}): RunPlan | null {
+function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr: number | null, notes: CoachNote[], focus?: FocusTarget, o: RunOpts = {}, ease?: ZonePain): RunPlan | null {
   const blk = blockNum(p, Math.max(0, w)), beg = p.experience === 'beginner'
   const p5 = p.fiveK ? p.fiveK / 5 : null
   const du = distUnitOf(p) // paces in the copy: per km or per mile (5 s steps in miles); reps stay in meters
@@ -916,7 +952,9 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   if (deload) {
     // Planned deload: 400 m reps at 5 km pace, about half of week 4's interval distance, 4 to 8 reps (beginners 4)
     const [r4, d4] = buildIntervals(p, w)
-    const reps = beg ? DELOAD.repsMin : Math.min(DELOAD.repsMax, Math.max(DELOAD.repsMin, Math.round((r4 * d4) / 2 / DELOAD.repM)))
+    const full = beg ? DELOAD.repsMin : Math.min(DELOAD.repsMax, Math.max(DELOAD.repsMin, Math.round((r4 * d4) / 2 / DELOAD.repM)))
+    const reps = ease ? easeReps(full) : full
+    if (ease) notes.push(easeNote(ease, `${reps} reps instead of ${full}, same pace,`))
     const pace = p5 ?? undefined
     return {
       type: 'intervals', name: 'Short reps', ...build(reps, { repM: DELOAD.repM }, 120, pace, 'Fast but relaxed, finish with more in the tank', 3),
@@ -966,8 +1004,9 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
     if (n < reps) notes.push({ k: 'mix', text: `${n} reps this week: hard running stays at 20% of your run time at most, 80% stays easy.` })
     reps = n
   }
-  // Her focus (a starred 5K time, the Run faster target) adds its rep on top: her own choice
-  if (focus) { reps += 1; notes.push({ k: 'focus', text: focusNote(p, focus, '1 extra rep.') }) }
+  if (ease) { const was = reps; reps = easeReps(reps); notes.push(easeNote(ease, `${reps} reps instead of ${was}, same pace,`)) }
+  // Her focus (a starred 5K time, the Run faster target) adds its rep on top: her own choice. It waits for a zone's 7-day step
+  else if (focus) { reps += 1; notes.push({ k: 'focus', text: focusNote(p, focus, '1 extra rep.') }) }
   const pace = p5 && spec.k ? p5 * spec.k * paceK : undefined
   const hill = spec.k == null
   return {
@@ -979,7 +1018,7 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   }
 }
 
-function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deload: boolean, cb: Comeback | null, pain: BodyZone[], wtr: number | null, notes: CoachNote[], o: RunOpts, focus?: FocusTarget, strides = false): RunPlan {
+function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deload: boolean, cb: Comeback | null, pain: BodyZone[], wtr: number | null, notes: CoachNote[], o: RunOpts, focus?: FocusTarget, strides = false, ease?: ZonePain): RunPlan {
   const isLong = id === 'long'
   const p5 = p.fiveK ? p.fiveK / 5 : null
   const du = distUnitOf(p)
@@ -1005,7 +1044,7 @@ function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deloa
   }
   // Load growth (load.ts, weekPlan): her history leaves room, so the easy and long runs grow, invisibly. A hold, a
   // race week or a comeback keep the minutes; the run-time cap and the single-run guard below still bound them.
-  if (o.grow && o.grow > 1 && !deload && !cb && !pain.length && wtr !== 0 && wtr !== 1 && wtr !== -1 && !notes.some((n) => n.k === 'hold')) {
+  if (o.grow && o.grow > 1 && !deload && !cb && !pain.length && !ease && wtr !== 0 && wtr !== 1 && wtr !== -1 && !notes.some((n) => n.k === 'hold')) {
     mins = Math.max(mins, Math.min(growTop(p, isLong, bigRunner(logs, w)), f5(mins * o.grow)))
   }
   if (focus) { mins = r5(mins * 1.1); notes.push({ k: 'focus', text: focusNote(p, focus, 'this run is 10% longer.') }) }
@@ -1014,6 +1053,7 @@ function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deloa
   else if (wtr === -1) { mins = r5(mins * 0.6); notes.push({ k: 'race', text: 'Week after your race: 40% less running, all easy. The race tired you more than it feels.' }) }
   if (cb) { mins = deload ? Math.min(mins, r5(base * cb.run)) : r5(mins * cb.run); notes.push({ k: 'return', text: `Comeback week ${cb.week + 1} of ${cb.weeks} after ${cb.gap} days off: ${Math.round(cb.run * 100)}% of your usual run time. Tendons and bones adapt slower than heart and lungs.` }) }
   if (pain.length) { mins = r5(mins * 0.7); notes.push({ k: 'pain', text: `Your ${zoneLabel(pain[0])} hurt recently: run time cut by 30%. Stop and walk if the pain goes above 3 out of 10 or changes how you run.` }) }
+  else if (ease) { mins = r5(mins * PAIN_EASE_RUN); notes.push(easeNote(ease, 'run time 15% shorter')) }
   if (o.scale && o.scale < 1) { mins = r5(mins * o.scale); if (o.scaleWhy) notes.push({ k: 'cap', text: o.scaleWhy }) }
   if (o.easy) mins = Math.min(mins, o.easy.max)
   // One run never more than 10% longer than her longest run of the last 30 days (Frandsen 2025, 5,200 runners: a
@@ -1058,12 +1098,13 @@ function easyPlan(p: Profile, id: 'easy' | 'long', w: number, logs: Log[], deloa
   }
 }
 
-function walkPlan(id: SessionId, stage: number, deload = false, pain?: BodyZone): RunPlan {
+function walkPlan(id: SessionId, stage: number, deload = false, pain?: BodyZone, ease?: ZonePain, baby = false): RunPlan {
   const [run, walk, r0] = WALK_STAGES[stage]
   const full = id === 'long' ? Math.round(r0 * 1.3) : r0
   // Deload: same stage, 25% fewer repeats, 2 at least. Stage moves stay log-driven.
   // A painful knee, ankle or hip: 30% fewer repeats too, as runs are 30% shorter (founder decision, Dec 17, 2026)
-  const k = (deload ? DELOAD.walk : 1) * (pain ? 0.7 : 1)
+  // Founder, Dec 18, 2026: the 7-day step after the zone clears, 15% fewer repeats, as runs are 15% shorter
+  const k = (deload ? DELOAD.walk : 1) * (pain ? 0.7 : ease ? PAIN_EASE_RUN : 1)
   const reps = k < 1 ? Math.max(2, Math.round(full * k)) : full
   const steps: RunStep[] = [{ label: 'Brisk walk', kind: 'warmup', durationSec: 300, effort: 'Walk briskly to warm up', zone: 1 }]
   for (let i = 0; i < reps; i++) {
@@ -1080,7 +1121,10 @@ function walkPlan(id: SessionId, stage: number, deload = false, pain?: BodyZone)
     goal: 'Build up to 30 minutes of running without stopping. Jog slow enough to talk, walk briskly between runs. Speed does not matter yet: time on your feet does.',
     paceWhy: `Run-walk stage ${stage + 1} of ${n}. Rate the session honestly at the end: 2 sessions at 6/10 or easier unlock the next stage, 9/10 or more steps back one. After stage ${n}, you run 30 minutes non-stop.`,
     notes: [{ k: 'walk', text: `Run-walk stage ${stage + 1} of ${n}: ${reps} × ${dur(run)} running, ${dur(walk)} walking between.${deload ? ' Deload week: 25% fewer repeats, same stage.' : ''}` },
-      ...(pain ? [{ k: 'pain' as const, text: `Your ${zoneLabel(pain)} hurt recently: 30% fewer runs, same stage. Walk if pain goes above 3 out of 10.` }] : [])],
+      ...(pain ? [{ k: 'pain' as const, text: `Your ${zoneLabel(pain)} hurt recently: 30% fewer runs, same stage. Walk if pain goes above 3 out of 10.` }] : []),
+      ...(!pain && ease ? [easeNote(ease, '15% fewer runs, same stage,')] : []),
+      // Founder, Dec 18, 2026 (SEC-09): after a birth, one pelvic-health line for 12 weeks
+      ...(baby ? [{ k: 'hold' as const, text: 'After birth: stop if you feel leaking, heaviness or pelvic pain, and see a pelvic health physical therapist.' }] : [])],
   }
 }
 
@@ -1374,7 +1418,7 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
   }
 
   // Weekly run-time guard
-  const cap = deload || wtr === 0 || wtr === -1 || comeback(p, logs, w) || walkStage(p, logs) != null ? null : runCap(p, w, ids, logs)
+  const cap = deload || wtr === 0 || wtr === -1 || comeback(p, logs, w) || walkStage(p, logs, refDate(p, w)) != null ? null : runCap(p, w, ids, logs)
   let opts: RunOpts = {}
   if (cap) {
     // The cap reads the whole week: a quality run counts as it is, the easy runs (an intervals day run easy included) scale
@@ -1385,13 +1429,17 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
     if (planned + fixed + doneMin > cap.cap && planned > 0) {
       const scale = Math.max(0.4, (cap.cap - doneMin - fixed) / planned)
       const up = Math.round((runRate(p, cap.ref) - 1) * 100)
+      // Founder, Dec 18, 2026 (SEC-09): pregnancy holds the weekly run time (+0%)
+      const hold = 'During pregnancy, weekly running stays at that level.'
       opts = { scale, scaleWhy: cap.start && Math.round(cap.ref / 5) === 0
         // "Not running now": she starts from zero, the 40 min floor holds until her logged runs lift it
         ? `Run time capped at ${fmtDur(cap.cap, 5)} this week: you start with short runs, and the cap grows with each run you log. Sudden jumps in running are the top cause of running injuries.`
         : cap.start
-        ? `Run time capped at ${fmtDur(cap.cap, 5)} this week: you run about ${fmtDur(cap.ref, 5)} a week now, and running grows ${up}% a week at most. Sudden jumps in running are the top cause of running injuries.`
+        ? up === 0 ? `Run time capped at ${fmtDur(cap.cap, 5)} this week: you run about ${fmtDur(cap.ref, 5)} a week now. ${hold}`
+          : `Run time capped at ${fmtDur(cap.cap, 5)} this week: you run about ${fmtDur(cap.ref, 5)} a week now, and running grows ${up}% a week at most. Sudden jumps in running are the top cause of running injuries.`
         : cap.ref > 0
-        ? `Run time capped at ${fmtDur(cap.cap, 5)} this week: ${up}% above the ${fmtDur(cap.ref, 5)} you ran in a recent week. Sudden jumps in running are the top cause of running injuries.`
+        ? up === 0 ? `Run time capped at ${fmtDur(cap.cap, 5)} this week: the ${fmtDur(cap.ref, 5)} you ran in a recent week. ${hold}`
+          : `Run time capped at ${fmtDur(cap.cap, 5)} this week: ${up}% above the ${fmtDur(cap.ref, 5)} you ran in a recent week. Sudden jumps in running are the top cause of running injuries.`
         : 'Your recent runs were missed: run time restarts at base level and builds again from there.' }
     }
   }
@@ -1400,7 +1448,7 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
   // history x 1.10. Over it: the easy and long runs shorten. Under it, with a run-time cap in place: they grow, with no
   // note (the member just progresses). Strength first keeps its short runs. A light week, a comeback or run-walk skip it.
   const lightW = (k: number) => deloadWeek(p, k) || [0, 1, -1].includes(weeksToRace(p, k) ?? 9)
-  const lc = !deload && wtr !== 0 && wtr !== 1 && wtr !== -1 && !comeback(p, logs, w) && walkStage(p, logs) == null ? loadCap(logs, w, lightW) : null
+  const lc = !deload && wtr !== 0 && wtr !== 1 && wtr !== -1 && !comeback(p, logs, w) && walkStage(p, logs, refDate(p, w)) == null ? loadCap(logs, w, lightW) : null
   if (lc) {
     const open = ids.filter((id) => !doneIds.has(id) && !raceDrop[id] && !paused.has(id))
     const runs = open.filter((id) => META[id].kind === 'run').map((id) => ({ id, r: runPlan(p, id, w, logs) }))
@@ -1488,9 +1536,13 @@ export function weekPlan(p0: Profile, w: number, ov: WeekOverride | undefined, l
       if (id === backId && back) notes.push({ k: 'return', text: `First session back after ${back.gap} days off: loads at ${Math.round(AWAY_BACK.load * 100)}%, 1 fewer set. Your full plan returns next session.` })
       else if (ret) notes.push({ k: 'return', text: `Comeback week ${ret.week + 1} of ${ret.weeks} after ${ret.gap} days off: loads start at ${Math.round(ret.factor * 100)}% of what you lifted before${ret.week === 0 ? ', 1 fewer set' : ''}. They climb back about 10% a week.` })
       for (const e of exercises) {
-        if (e.painSwap) notes.push({ k: 'pain', text: `Your ${zoneLabel(e.painSwap.zone)} hurt recently: ${byId(e.painSwap.from).name} becomes ${byId(e.exId).name}. Back to normal after 2 pain-free sessions, or 10 days with no new report.` })
+        if (e.painSwap) notes.push({ k: 'pain', text: `Your ${zoneLabel(e.painSwap.zone)} hurt recently: ${byId(e.painSwap.from).name} becomes ${byId(e.exId).name}. Back after 2 pain-free sessions that load it, or 10 days with no new report.` })
         else if (e.pain) notes.push({ k: 'pain', text: `Your ${zoneLabel(e.pain)} hurt recently: ${byId(e.exId).name} stays, ${byId(e.exId).loadType === 'weight' ? '20% lighter' : '20% fewer reps'}, pain-free range only.` })
+        // Founder, Dec 18, 2026 (SEC-02): the 7-day step after the zone clears
+        else if (e.back?.ease) notes.push({ k: 'pain', text: `Your ${zoneLabel(e.back.zone)} is pain-free again: ${byId(e.exId).name} at 90% of your usual ${byId(e.exId).loadType === 'weight' ? 'load' : 'reps'} at most until ${fmtShort(easeUntil(e.back))}.` })
       }
+      // Founder, Dec 18, 2026 (SEC-09): pregnancy caps effort at 7 out of 10 (RPE 7 = 3 reps left)
+      if (pregnantOf(p)) notes.push({ k: 'hold', text: 'Pregnancy: effort 7 out of 10 at most, 3 or more reps left on each set. No load increase after a set at 8 out of 10.' })
       if (wtr === 1 || wtr === 0) notes.push({ k: 'taper', text: `${wtr === 0 ? 'Race this week' : 'Race next week'}: 1 fewer set, loads stay the same. Strength holds while your legs freshen up.` })
       for (const e of exercises.filter((x) => x.focus)) {
         const f = focusList(p, w).find((x) => x.kind === 'lift' && x.exIds.includes(e.exId))
@@ -1560,7 +1612,7 @@ export function program(p0: Profile, w: number, logs: Log[] = []): Program {
   const mainSets = setsFor(p, w, true), restSets = setsFor(p, w, false)
   const lifts = `${mainSets} sets of ${lo} to ${hi} reps`
   const holds = `Lifting holds: ${mainSets} sets on main lifts, ${restSets} on the rest.`
-  const walk = runs.length > 0 && walkStage(p, logs) != null
+  const walk = runs.length > 0 && walkStage(p, logs, refDate(p, w)) != null
   const raceBlock = race != null && pr !== 'strength' && wtr != null && wtr >= 2 && wtr <= 8
 
   const name = !hybrid ? (beg ? 'Strength foundation' : heavy ? 'Strength block' : 'Volume block')
@@ -1767,7 +1819,7 @@ export function extraRunOffer(p0: Profile, w: number, logs: Log[]): { n: 1 | 2; 
   const cur = p.extraRuns?.n ?? 0
   if (cur >= 2 || blockNum(p, Math.max(0, w)) === 0) return null
   if (p.extraNo && (p.extraNo.n >= EXTRA_NO_MAX || w - p.extraNo.w < EXTRA_ASK_AGAIN)) return null
-  if (deloadWeek(p, w) || [0, 1, -1].includes(weeksToRace(p, w) ?? 9) || comeback(p, logs, w) || walkStage(p, logs) != null) return null
+  if (deloadWeek(p, w) || [0, 1, -1].includes(weeksToRace(p, w) ?? 9) || comeback(p, logs, w) || walkStage(p, logs, refDate(p, w)) != null) return null
   const runIds = sessionsFor(p).filter((id) => META[id].kind === 'run')
   const did = (k: number) => logs.filter((l) => l.type === 'run' && l.week === k).length >= runIds.length
   if (!did(w - 1) || !did(w - 2)) return null

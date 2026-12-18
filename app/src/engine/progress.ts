@@ -1,10 +1,10 @@
 // Load progression engine: double progression with RPE guard.
 // Each suggestion carries a one-sentence explanation built from the member's own numbers.
 import { byId, type Exercise } from '../data/exercises'
-import { zoneLabel } from './coach'
+import { easeUntil, PAIN_EASE_LOAD, painSince, pregnantOf, zoneLabel } from './coach'
 import { lc } from './dates'
 import { blockNum, DELOAD, deloadWeek } from './plan'
-import type { ExerciseLog, Log, PlannedExercise, PlannedSession, Profile, StrengthLog } from './types'
+import type { BodyZone, ExerciseLog, Log, PlannedExercise, PlannedSession, Profile, StrengthLog } from './types'
 import { ADDED_STEP_OF, BAR, fmtLoad, fmtMax, gridOf, isDumbbellMove, LB_PER_KG, loadFrom, loadNum, loadUnitOf, offKg, START_LOADS, type LoadGrid, type LoadUnit } from './units'
 
 export type Tag = 'up' | 'hold' | 'reps' | 'down' | 'calibrate' | 'start' | 'deload' | 'return' | 'protect'
@@ -216,6 +216,51 @@ export const bwDeloadReps = (n: number) => { const r = Math.max(1, Math.round(n 
 export const deloadLoad = (ex: Exercise, lastW: number, u: LoadUnit = 'kg') => Math.min(lastW, Math.max(startWeight(ex, u), gridOf(ex, u).round(lastW * DELOAD.load)))
 const DELOAD_EFFORT = 'Stop every set with 4 or more reps left.'
 
+// ---- Pain loads (founder, Dec 18, 2026: SEC-04, MUS-13) ----
+// Founder, Dec 18, 2026: the pain cut never stacks. A protected move takes 80% of its last pain-free load (never 80% of
+// an earlier protected one: 100, 80, 64, 51 kg), never under its light start. Once the zone clears: 90%, then 100% of the
+// pre-pain load over the next 2 sessions, each step only after an RPE of 8 or less.
+const PROTECT = 0.8
+const maxW = (h: HistoryEntry) => Math.max(0, ...h.log.sets.filter((s) => s.done).map((s) => s.w ?? 0))
+const minR = (h: HistoryEntry) => Math.min(...h.log.sets.filter((s) => s.done).map((s) => s.r))
+/** What a step compares on a move: kg on a loaded move, the belt kg on a pull-up or dip that carried one, else reps. */
+const measureOf = (ex: Exercise, ref: HistoryEntry) => (ex.loadType === 'weight' || (addsLoad(ex.id) && maxW(ref) > 0) ? maxW : minR)
+
+/** The move's last session logged with no active pain on the zone: on or before the zone's first report (that session
+ *  was done before the pain was known). undefined: every session on the move was protected. With no report in the logs
+ *  (a protected move read alone), the last session. */
+function painFreeEntry(logs: Log[], hist: HistoryEntry[], zone: BodyZone): { e: HistoryEntry | undefined; known: boolean } {
+  const since = painSince(logs, zone)
+  if (!since) return { e: hist[hist.length - 1], known: false }
+  const pre = hist.filter((h) => h.date <= since)
+  return { e: pre[pre.length - 1], known: true }
+}
+
+/** The protect load: 80% of the pain-free load, never under the move's light start, never above that load. */
+const protectLoad = (ex: Exercise, free: number, u: LoadUnit) => Math.min(free, Math.max(startWeight(ex, u), gridOf(ex, u).round(free * PROTECT)))
+
+/** The step a move takes back to its pre-pain load after its zone cleared: k 0.9 (the 7-day step and the 1st session
+ *  after it), then k 1 (the next session). null: no pre-pain session, both steps done, or the pre-pain load reached. */
+export function backStep(p: Profile, logs: Log[], exId: string, back: NonNullable<PlannedExercise['back']>): { free: HistoryEntry; P: number; k: number } | null {
+  const hist = history(logs, exId).filter((h) => !deloadWeek(p, h.week))
+  const pre = hist.filter((h) => h.date <= back.since)
+  const free = pre[pre.length - 1]
+  if (!free) return null
+  const m = measureOf(byId(exId), free), P = m(free)
+  if (P <= 0) return null
+  const post = hist.filter((h) => h.date > back.end)
+  if (post.some((h) => m(h) >= P)) return null
+  if (back.ease) return { free, P, k: PAIN_EASE_LOAD }
+  const winEnd = easeUntil(back)
+  const inWin = post.filter((h) => h.date <= winEnd).length
+  const taken = Math.min(1, inWin) + (post.length - inWin)
+  return taken === 0 ? { free, P, k: PAIN_EASE_LOAD } : taken === 1 ? { free, P, k: 1 } : null
+}
+const stepWhy = (zone: BodyZone, k: number, what: string, usual: string) => k < 1
+  ? `Your ${zoneLabel(zone)} is pain-free again: ${what}, 90% of your pain-free ${usual}.`
+  : `Your ${zoneLabel(zone)} is pain-free again: back to your ${usual}.`
+const PREG_HOLD = 'Pregnancy: the load goes up only after sets under 8 out of 10.'
+
 function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Suggestion {
   const ex = byId(pe.exId)
   const all = history(logs, pe.exId)
@@ -227,9 +272,14 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   const time = ex.loadType === 'time'
   const unit = time ? ' s' : ' reps'
 
+  const preg = pregnantOf(p)
+  // Founder, Dec 18, 2026: a released zone's 2-step return (90%, then 100% of the pre-pain load)
+  const step = pe.back && !pe.pain ? backStep(p, logs, pe.exId, pe.back) : null
+  const pf = pe.pain ? painFreeEntry(logs, hist, pe.pain) : null
+
   if (ex.loadType !== 'weight') {
     const bl = last ?? dlOnly
-    const loaded = addsLoad(ex.id) ? addedNext(p, pe, bl, last ? hist[hist.length - 2]?.log : undefined) : null
+    const loaded = addsLoad(ex.id) ? addedNext(p, pe, bl, last ? hist[hist.length - 2]?.log : undefined, { pf, step }) : null
     if (loaded) return loaded
     if (!bl) {
       // v1.8: pull-ups and dips from the numbers guide. A max: about 70% of it per set. "I can't yet": slow negatives.
@@ -261,11 +311,27 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     // Founder, Dec 17, 2026: body-weight moves and holds follow the same safety and effort rules as loaded moves.
     // A painful zone: 20% fewer reps (or seconds), no increase. Tired or sore check-in: same reps. RPE 9.5 or more: same
     // reps. The reps climb to the top of the slot's range, then hold there (pull-ups and dips: the belt comes next).
+    // Founder, Dec 18, 2026: 20% under the last pain-free session, never under an earlier protected one
     if (pe.pain) {
-      const r = Math.max(1, Math.round(minDone * 0.8))
-      return { weight: null, reps: r, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${r}${unit}, 20% under your last ${minDone}. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
+      const free = pf?.e ? minR(pf.e) : null
+      if (free == null) return { weight: null, reps: minDone, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: same ${minDone}${unit}, no increase. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
+      const r = Math.max(1, Math.round(free * PROTECT))
+      return { weight: null, reps: r, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${r}${unit}, 20% under your last${pf!.known ? ' pain-free' : ''} ${free}. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
+    }
+    if (step && last && measureOf(ex, step.free) === minR) {
+      const target = Math.max(1, Math.round(step.P * step.k))
+      const ok8 = last.rpe <= 8 && !(pe.hold && target > minDone)
+      if (ok8) return { weight: null, reps: target, sets: pe.sets, tag: step.k < 1 ? 'protect' : 'reps', why: stepWhy(pe.back!.zone, step.k, `${target}${unit}`, `${step.P}${unit}`) }
+      if (pe.back!.ease) {
+        // RPE 9 or more: the usual rules, never above the 90% step while the zone settles
+        const n = core(p, logs, { ...pe, back: undefined }, week)
+        if (n.reps > target) return { ...n, reps: target, tag: 'protect', why: stepWhy(pe.back!.zone, step.k, `${target}${unit}`, `${step.P}${unit}`) }
+        return n
+      }
     }
     if (pe.hold) return { weight: null, reps: minDone, sets: pe.sets, tag: 'hold', why: `Lighter day: same ${minDone}${unit}, the increase waits for your next session.` }
+    // Founder, Dec 18, 2026 (SEC-09): pregnancy caps effort at 7 out of 10, so a set at 8 or more holds the reps
+    if (preg && bl.rpe >= 8 && ex.id !== NEGATIVE) return { weight: null, reps: Math.min(minDone, pe.repMax), sets: pe.sets, tag: 'hold', why: `Same ${Math.min(minDone, pe.repMax)}${unit}: RPE ${bl.rpe} last time. ${PREG_HOLD}` }
     if (ex.id === NEGATIVE && minDone >= NEG_GRADUATE) return { weight: null, reps: minDone + ex.increment, sets: pe.sets, tag: 'reps', why: `${minDone} slow negatives on every set: try 1 strict pull-up first today. Got it? Swap back to Pull-up in Program.` }
     if (bl.rpe >= 9.5) return { weight: null, reps: minDone, sets: pe.sets, tag: 'hold', why: `Same ${minDone}${unit}: RPE ${bl.rpe} was close to max. Own it once more before adding ${time ? 'time' : 'reps'}.` }
     if (ex.id !== NEGATIVE && minDone >= pe.repMax) return { weight: null, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Top of the range: ${pe.repMax}${unit} on every set. ${time ? 'Keep the hold strict, no sagging.' : 'Lower each rep in 3 s to keep it hard.'}` }
@@ -287,7 +353,7 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
       return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'return', why: `Comeback: ${g.fmt(w)}, ${Math.round((w / mine) * 100)}% of the ${g.fmt(mine)} you picked. Easy reps today, the load climbs back fast.` }
     }
     if (pe.pain) {
-      const w = g.round(mine * 0.8)
+      const w = protectLoad(ex, mine, u)
       return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${g.fmt(w)}, 20% under the ${g.fmt(mine)} you picked. Pain-free range only.` }
     }
     return { weight: mine, reps: pe.repMin, sets: pe.sets, tag: 'start', why: `Your pick: ${g.fmt(mine)}. Log your sets and the coach sets every next load from there.` }
@@ -300,7 +366,7 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     const w = g.floor(dw / DELOAD.load)
     // A painful zone or a comeback still take their share of it
     if (pe.pain) {
-      const pw = g.round(w * 0.8)
+      const pw = protectLoad(ex, w, u)
       return { weight: pw, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${g.fmt(pw)}, 20% under your usual ${g.fmt(w)}. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
     }
     if (pe.ret) {
@@ -315,9 +381,9 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     const km = knownMax(p, ex.id)
     if (km) {
       const full = startFrom(km.orm, pe, g)
-      const k = (pe.pain ? 0.8 : 1) * (deload ? DELOAD.load : 1)
+      const k = (pe.pain ? PROTECT : 1) * (deload ? DELOAD.load : 1)
       const cut = k < 1 ? g.round(full * k) : full
-      const w = deload ? Math.max(cut, Math.min(full, startWeight(ex, u))) : cut // a deload never goes under the empty bar
+      const w = k < 1 ? Math.max(cut, Math.min(full, startWeight(ex, u))) : cut // a deload or a pain cut never goes under the empty bar
       const cuts = [pe.pain ? `20% lighter for your ${zoneLabel(pe.pain)}` : '', deload ? '20% lighter for the deload' : ''].filter(Boolean).join(' and ')
       return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'start', why: `Starting at ${g.fmt(w)}, from ${km.from}${cuts ? `, ${cuts}` : ''}. ${pe.repMax} reps should leave ${k < 1 ? '4 or more' : 'about 3'} in the tank.` }
     }
@@ -341,9 +407,10 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
       const normal = after.length ? core(p, logs, { ...pe, ret: undefined }, week).weight ?? 0 : 0
       const w0 = Math.min(preW, Math.max(target, normal))
       // A painful zone too: 20% under her last load when that is lighter than the comeback load (founder, Dec 17, 2026)
+      // Founder, Dec 18, 2026: from her last pain-free load, never from an earlier protected one
       if (pe.pain) {
-        const lw = Math.max(...last.sets.filter((s) => s.done).map((s) => s.w)), pw = g.round(lw * 0.8)
-        if (pw < w0) return { weight: pw, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${g.fmt(pw)}, 20% under your last ${g.fmt(lw)}, lighter than your comeback load. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
+        const fe = pf?.e ?? hist[hist.length - 1], lw = maxW(fe), pw = protectLoad(ex, lw, u)
+        if (pw < w0) return { weight: pw, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${g.fmt(pw)}, 20% under your last${pf?.known && pf.e ? ' pain-free' : ''} ${g.fmt(lw)}, lighter than your comeback load. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
       }
       const w = w0
       return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'return', why: `Comeback: ${g.fmt(w)}, ${Math.round((w / preW) * 100)}% of the ${g.fmt(preW)} you lifted before your ${pe.ret.gap}-day break. Easy reps today, the load climbs back fast.` }
@@ -359,9 +426,31 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   // hold says which dumbbell to take instead of "Same weight".
   const lastSaid = g.say ? g.say(lastW) : g.fmt(lastShow)
   const sameW = lastSaid === g.fmt(lastShow) ? 'Same weight' : `${g.fmt(lastShow)}, the closest dumbbell`
+  // Founder, Dec 18, 2026 (SEC-04): 80% of the last pain-free load, never 80% of an earlier protected one, never under
+  // the light start. Every session on the move protected: the same load, no increase.
   if (pe.pain) {
-    const w = g.round(lastW * 0.8)
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${g.fmt(w)}, 20% under your last ${g.fmt(lastW)}. Pain-free range only, stop the set if pain goes above 3 out of 10.` }
+    const limit = 'Pain-free range only, stop the set if pain goes above 3 out of 10.'
+    if (!pf?.e) return { weight: lastShow, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${sameW === 'Same weight' ? `same ${lastSaid}` : sameW}, no increase. ${limit}` }
+    const free = maxW(pf.e), w = protectLoad(ex, free, u)
+    const what = w > g.round(free * PROTECT) ? `${g.fmt(w)}, ${ex.equipment.includes('barbell') ? 'the empty bar' : 'the lightest start'}` : `${g.fmt(w)}, 20% under your last${pf.known ? ' pain-free' : ''} ${g.fmt(free)}`
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'protect', why: `Your ${zoneLabel(pe.pain)} hurt recently: ${what}. ${limit}` }
+  }
+  // Founder, Dec 18, 2026 (SEC-02, MUS-13): the zone cleared. 90% of the pre-pain load for the 7 days after and the 1st
+  // session after them, then 100%, each step only after an RPE of 8 or less; else the usual rules, under 90% while the
+  // zone settles. A deload takes 80% of the pre-pain load: no cut on top of a cut.
+  if (step && measureOf(ex, step.free) === maxW) {
+    const usual = g.fmt(step.P)
+    if (deload) {
+      const w = deloadLoad(ex, step.P, u)
+      return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'deload', why: `Deload: ${g.fmt(w)}, 80% of your pain-free ${usual}, half the sets. ${DELOAD_EFFORT}` }
+    }
+    const target = step.k < 1 ? g.round(step.P * step.k) : step.P
+    if (last.rpe <= 8 && !(pe.hold && target > lastW)) return { weight: target, reps: pe.repMin, sets: pe.sets, tag: step.k < 1 ? 'protect' : 'up', why: stepWhy(pe.back!.zone, step.k, g.fmt(target), usual) }
+    if (pe.back!.ease) {
+      const n = core(p, logs, { ...pe, back: undefined }, week)
+      if ((n.weight ?? 0) > target) return { ...n, weight: target, tag: 'protect', why: stepWhy(pe.back!.zone, step.k, g.fmt(target), usual) }
+      return n
+    }
   }
   // New rep range (block change): convert the load through the estimated max
   const lastAvg = done.reduce((a, s) => a + s.r, 0) / Math.max(1, done.length)
@@ -381,6 +470,10 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     const w = deloadLoad(ex, lastW, u)
     const what = w >= lastW ? `same ${g.fmt(lastShow)}, already light` : w > g.round(lastW * DELOAD.load) ? `${g.fmt(w)}, ${ex.equipment.includes('barbell') ? 'the empty bar' : 'the lightest start'}` : `${g.fmt(w)}, 80% of your ${g.fmt(lastW)}`
     return { weight: w >= lastW ? lastShow : w, reps: pe.repMin, sets: pe.sets, tag: 'deload', why: `Deload: ${what}, half the sets. ${DELOAD_EFFORT}` }
+  }
+  // Founder, Dec 18, 2026 (SEC-09): pregnancy caps effort at 7 out of 10: no load increase after a set at RPE 8 or more
+  if (allAtMax && preg && rpe >= 8) {
+    return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `${sameW}: all reps done at ${lastSaid}, at RPE ${rpe}. ${PREG_HOLD}` }
   }
   if (allAtMax && rpe <= 8.5 && pe.hold) {
     return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `Lighter day: you earned ${g.upText(lastW)}, but you said you feel off today. ${sameW === 'Same weight' ? `Same ${g.fmt(lastShow)}` : sameW}, the increase waits for your next session.` }
@@ -414,8 +507,10 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
 /** A pull-up or dip with a load on the belt. First time: from her added-load max (addedStart). After a session with added
  *  weight: double progression on the added kg (+2.5 kg once every set hits the top of the range at RPE 8.5 or less);
  *  deload, pain and comeback take their share of the TOTAL load. null: no added load in play, the reps rules apply. */
-function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefined, prev?: ExerciseLog): Suggestion | null {
+function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefined, prev?: ExerciseLog,
+  ctx: { pf?: { e: HistoryEntry | undefined; known: boolean } | null; step?: { free: HistoryEntry; P: number; k: number } | null } = {}): Suggestion | null {
   const deload = !!pe.deload
+  const preg = pregnantOf(p)
   const u = loadUnitOf(p), step = addedStepKg(u)
   if (!last) {
     const k = (pe.pain ? 0.8 : 1) * (deload ? DELOAD.load : 1)
@@ -433,7 +528,7 @@ function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefine
     // Founder, Dec 17, 2026: the belt comes for every member at the top of the range, not only after an added-load answer.
     // A body-weight setup has no belt: the reps hold at the top (core body-weight branch).
     if (p.setup === 'bodyweight' || pe.ret || pe.pain || deload || pe.hold || !done.length) return null
-    if (done.length < pe.sets || !done.every((s) => s.r >= pe.repMax) || last.rpe > 8.5) return null
+    if (done.length < pe.sets || !done.every((s) => s.r >= pe.repMax) || last.rpe > 8.5 || (preg && last.rpe >= 8)) return null
     return { weight: step, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `Belt on: you hit ${done.length} × ${pe.repMax} at body weight last time, at RPE ${last.rpe}. Start at ${addedText(step, u)} and build the reps back up.` }
   }
   const bw = bodyKg(p)
@@ -441,12 +536,26 @@ function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefine
   const out = (w: number | null, reps: number, tag: Tag, why: string): Suggestion => ({ weight: w, reps, sets: pe.sets, tag, why })
   const load = (w: number | null) => (w != null ? addedText(w, u) : 'body weight')
   if (pe.ret) { const w = share(pe.ret.factor); return out(w, pe.repMin, 'return', `Comeback: ${load(w)}, about ${Math.round(pe.ret.factor * 100)}% of the total you moved before your ${pe.ret.gap}-day break. Easy reps today, the load climbs back fast.`) }
-  if (pe.pain) { const w = share(0.8); return out(w, pe.repMin, 'protect', `Your ${zoneLabel(pe.pain)} hurt recently: ${load(w)}, 20% under your last total. Pain-free range only, stop the set if pain goes above 3 out of 10.`) }
+  // Founder, Dec 18, 2026: 80% of the last pain-free total, never of an earlier protected one (body weight at least)
+  if (pe.pain) {
+    const free = ctx.pf ? (ctx.pf.e ? maxW(ctx.pf.e) : null) : lastW
+    if (free == null) return out(lastW, pe.repMin, 'protect', `Your ${zoneLabel(pe.pain)} hurt recently: same ${load(lastW)}, no increase. Pain-free range only, stop the set if pain goes above 3 out of 10.`)
+    const w = toAdded((bw + free) * PROTECT, bw, u)
+    return out(w != null && w > free ? free : w, pe.repMin, 'protect', `Your ${zoneLabel(pe.pain)} hurt recently: ${load(w != null && w > free ? free : w)}, 20% under your last${ctx.pf?.known ? ' pain-free' : ''} total. Pain-free range only, stop the set if pain goes above 3 out of 10.`)
+  }
+  // Founder, Dec 18, 2026: the zone cleared, 90% then 100% of the pre-pain total (deload: 80% of it)
+  const st = ctx.step && maxW(ctx.step.free) > 0 ? ctx.step : null
+  if (st && deload) { const w = toAdded((bw + st.P) * DELOAD.load, bw, u); return out(w, pe.repMin, 'deload', `Deload: ${load(w)}, 80% of your pain-free total, half the sets. ${DELOAD_EFFORT}`) }
+  if (st && !deload) {
+    const w = st.k < 1 ? toAdded((bw + st.P) * st.k, bw, u) : st.P
+    if (last.rpe <= 8 && !(pe.hold && (w ?? 0) > lastW)) return out(w, pe.repMin, st.k < 1 ? 'protect' : 'up', st.k < 1 ? `Your ${zoneLabel(pe.back!.zone)} is pain-free again: ${load(w)}, 90% of your pain-free total.` : stepWhy(pe.back!.zone, 1, '', addedText(st.P, u)))
+  }
   if (deload) { const w = share(DELOAD.load); return out(w, pe.repMin, 'deload', `Deload: ${load(w)}, 80% of your last total load, half the sets. ${DELOAD_EFFORT}`) }
   const atW = done.filter((s) => s.w === lastW)
   const allAtMax = atW.length >= Math.min(pe.sets, done.length) && atW.every((s) => s.r >= pe.repMax)
   const minReps = Math.min(...atW.map((s) => s.r))
-  if (allAtMax && last.rpe <= 8.5 && !pe.hold) { const w = snapAdded(lastW + step, u); return out(w, pe.repMin, 'up', `${addedText(step, u)}: you hit ${atW.length} × ${pe.repMax} at ${addedText(lastW, u)} last time, at RPE ${last.rpe}. Time to go heavier.`) }
+  if (allAtMax && last.rpe <= 8.5 && !pe.hold && !(preg && last.rpe >= 8)) { const w = snapAdded(lastW + step, u); return out(w, pe.repMin, 'up', `${addedText(step, u)}: you hit ${atW.length} × ${pe.repMax} at ${addedText(lastW, u)} last time, at RPE ${last.rpe}. Time to go heavier.`) }
+  if (allAtMax && preg && last.rpe >= 8 && last.rpe <= 8.5 && !pe.hold) return out(lastW, pe.repMax, 'hold', `Same load: all reps done at ${addedText(lastW, u)}, at RPE ${last.rpe}. ${PREG_HOLD}`)
   if (allAtMax) return out(lastW, pe.repMax, 'hold', pe.hold ? `Lighter day: same ${addedText(lastW, u)}, the increase waits for your next session.` : `Same load: all reps done at ${addedText(lastW, u)}, but RPE ${last.rpe} was close to max. Own it once more before adding weight.`)
   // 2 missed sessions in a row at the same belt load: one plate off (founder, Dec 17, 2026), as on loaded moves
   const belowMin = atW.filter((s) => s.r < pe.repMin).length

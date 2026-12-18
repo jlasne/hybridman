@@ -2221,5 +2221,116 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   ok('ECH-08: warm-up time = the ramp sets the session screen shows, 75 s each, plus 10 min general', st2.ramp === shown * 75 && st2.warmup === 600 && shown >= 4, [st2.ramp, shown])
 }
 
+// ==== Pain and profiles (18 Dec 2026) ====
+import { painTrack, easingPain, postpartum, asksBaby, syncCare, newBaby } from '../src/engine/coach'
+{
+  // Dates from today, all in weeks 5 to 8 of base (no deload week)
+  const at = (n: number) => iso(addDays(today, n))
+  const wkOf = (n: number) => weekIndexOf(start, parseIso(at(n)))
+  const sqAt = (n: number, kg: number, reps: number[], rpe = 8, pain?: ('knee' | 'shoulder')[]): StrengthLog => ({ type: 'strength', key: `sq${n}`, week: wkOf(n), sessionId: 'lower', date: at(n), durationSec: 3600, exercises: [{ exId: 'back-squat', rpe, sets: reps.map((r) => ({ w: kg, r, done: true })) }], ...(pain ? { pain } : {}) })
+  const benchAt = (n: number): StrengthLog => ({ type: 'strength', key: `bn${n}`, week: wkOf(n), sessionId: 'upper', date: at(n), durationSec: 3600, exercises: [{ exId: 'bench', rpe: 7, sets: [{ w: 60, r: 8, done: true }] }] })
+  const puAt = (n: number, reps: number, pain?: 'shoulder'): StrengthLog => ({ type: 'strength', key: `pu${n}`, week: wkOf(n), sessionId: 'upper', date: at(n), durationSec: 1800, exercises: [{ exId: 'push-up', rpe: 7, sets: [reps, reps, reps].map((r) => ({ w: 0, r, done: true })) }], ...(pain ? { pain: [pain] } : {}) })
+  const runAt = (n: number, min = 60, extra: Partial<RunLog> = {}): RunLog => ({ type: 'run', key: `r${n}${extra.stage ?? ''}`, week: wkOf(n), sessionId: 'easy', date: at(n), durationSec: min * 60, distanceKm: min / 6, rpe: 4, ...extra })
+  const SQ = { slot: 'x', exId: 'back-squat', sets: 4, repMin: 6, repMax: 8, rest: 150, main: true }
+
+  // ---- 1. Pain zone release (SEC-02, SEC-05) ----
+  const kneeSq = sqAt(-12, 100, [8, 8, 8, 8], 8, ['knee'])
+  ok('SEC-02: 2 bench sessions do not load the knee, the knee stays protected', activePain([kneeSq, benchAt(-10), benchAt(-8)], at(-7)).includes('knee'))
+  const freed: Log[] = [kneeSq, benchAt(-10), runAt(-6), runAt(-5)]
+  ok('SEC-02: 2 runs load the knee and release it', !activePain(freed, at(-5)).includes('knee'))
+  ok('SEC-02: 7-day step after the release, then full', easingPain(freed, at(-5)).includes('knee') && easingPain(freed, at(2)).includes('knee') && !easingPain(freed, at(3)).includes('knee'))
+  const old: Log[] = [sqAt(-15, 100, [8, 8, 8, 8], 8, ['knee'])]
+  ok('SEC-02: 10 days with no loaded session still protect, day 11 goes to the 7-day step, not straight to full', activePain(old, at(-5)).includes('knee') && !activePain(old, at(-4)).includes('knee') && easingPain(old, at(-4)).includes('knee') && easingPain(old, at(2)).includes('knee') && !easingPain(old, at(3)).includes('knee'))
+  // Runs in the 7-day step: x0.85, intervals keep their pace with 25% fewer reps
+  const calm: Log[] = [{ ...kneeSq, pain: undefined }, benchAt(-10), runAt(-6), runAt(-5)]
+  const e0 = runPlan(base, 'easy', W, calm), e1 = runPlan(base, 'easy', W, freed)
+  ok('SEC-05: easy run x0.85 in the 7-day step, with its note', e1.totalMin === Math.max(10, Math.round((e0.totalMin * 0.85) / 5) * 5) && e1.totalMin < e0.totalMin && !!e1.notes?.some((n) => n.k === 'pain' && n.text.includes('pain-free again') && n.text.includes('15% shorter')), [e0.totalMin, e1.totalMin, e1.notes])
+  const reps = (r: ReturnType<typeof runPlan>) => r.steps.filter((x) => x.kind === 'run').length
+  const i0 = runPlan(base, 'intervals', W, calm), i1 = runPlan(base, 'intervals', W, freed)
+  const want = Math.max(1, Math.min(reps(i0) - 1, Math.round(reps(i0) * 0.75)))
+  ok('SEC-05: intervals stay intervals in the 7-day step, 25% fewer reps, 1 fewer at least, same pace', i0.type === 'intervals' && i1.type === 'intervals' && reps(i1) === want && reps(i1) < reps(i0) && i1.steps.find((x) => x.kind === 'run')!.pace === i0.steps.find((x) => x.kind === 'run')!.pace, [reps(i0), reps(i1), i1.notes])
+  ok('SEC-05: an active knee still turns intervals into an easy run', runPlan(base, 'intervals', W, [kneeSq]).type === 'easy')
+  // Moves that load the zone: 90% of the pre-pain load in the 7-day step
+  const lowE = plannedExercises(baseLU, 'lower', W, freed).find((e) => e.exId === 'back-squat')
+  ok('SEC-02: the squat carries the 7-day step', !!lowE?.back?.ease && lowE.back.zone === 'knee', lowE)
+  ok('SEC-02: squat at 90% of the pain-free 100 kg (90 kg) in the 7-day step', !!lowE && suggest(baseLU, freed, lowE, W).weight === 90 && suggest(baseLU, freed, lowE, W).tag === 'protect', lowE && suggest(baseLU, freed, lowE, W))
+  ok('SEC-02: the session says the move is at 90% until the step ends', weekPlan(baseLU, W, undefined, freed).some((s) => s.notes?.some((n) => n.text.includes('is pain-free again: Back Squat at 90%'))))
+  // Relapse within 14 days of the release: physio banner on the 2nd report
+  const rel: Log[] = [sqAt(-20, 100, [8, 8, 8, 8], 8, ['knee']), runAt(-19), runAt(-18), runAt(-10, 60, { pain: ['knee'] })]
+  ok('SEC-06: the same zone back 8 days after its release shows the physio banner at once', recurringPain(rel, at(0)).includes('knee') && painTrack(rel, at(0)).find((t) => t.zone === 'knee')!.relapse === at(-10), recurringPain(rel, at(0)))
+  const late: Log[] = [sqAt(-20, 100, [8, 8, 8, 8], 8, ['knee']), runAt(-19), runAt(-18), runAt(-2, 60, { pain: ['knee'] })]
+  ok('SEC-06: back 16 days after its release, 2 reports: no banner yet', !recurringPain(late, at(0)).includes('knee'), recurringPain(late, at(0)))
+
+  // ---- 2. The pain cut never stacks (SEC-04, MUS-13) ----
+  const stack: Log[] = [sqAt(-12, 100, [8, 8, 8, 8], 8, ['knee']), sqAt(-8, 80, [6, 6, 6, 6], 7), sqAt(-4, 80, [6, 6, 6, 6], 7, ['knee'])]
+  const st = suggest(baseLU, stack, { ...SQ, pain: 'knee' }, W)
+  ok('SEC-04: protect load = 80% of the last pain-free 100 kg (80 kg), never 80% of 80 (64)', st.weight === 80 && st.tag === 'protect' && st.why.includes('pain-free 100 kg'), st)
+  const bar = suggest(baseLU, [sqAt(-12, 20, [8, 8, 8, 8], 8, ['knee'])], { ...SQ, pain: 'knee' }, W)
+  ok('SEC-04: never under the start weight (empty bar 20 kg, not 15)', bar.weight === 20, bar)
+  const PU = { slot: 'x', exId: 'push-up', sets: 3, repMin: 10, repMax: 20, rest: 60, main: false }
+  const bw = suggest(base, [puAt(-12, 12, 'shoulder'), puAt(-8, 10)], { ...PU, pain: 'shoulder' }, W)
+  ok('SEC-04: body weight, 80% of the last pain-free 12 reps (10), never 80% of the protected 10 (8)', bw.reps === 10 && bw.tag === 'protect', bw)
+  // The 2-step return: 90% in the 7-day step and the 1st session after it, then 100%, each after RPE 8 or less
+  const pre = [sqAt(-20, 100, [8, 8, 8, 8], 8, ['knee']), sqAt(-16, 80, [6, 6, 6, 6], 7)]
+  const bk = (ease: boolean) => ({ zone: 'knee' as const, since: at(-20), end: at(-14), ease })
+  ok('MUS-13: the zone cleared, the 1st session on the move after the step: 90% (90 kg)', suggest(baseLU, pre, { ...SQ, back: bk(false) }, W).weight === 90)
+  const in90 = [...pre, sqAt(-10, 90, [6, 6, 6, 6], 8)]
+  const s100 = suggest(baseLU, in90, { ...SQ, back: bk(false) }, W)
+  ok('MUS-13: after a 90% session at RPE 8: back to 100 kg, tag Load up', s100.weight === 100 && s100.tag === 'up', s100)
+  const hard = suggest(baseLU, [...pre, sqAt(-10, 90, [6, 6, 6, 6], 9)], { ...SQ, back: bk(false) }, W)
+  ok('MUS-13: after a 90% session at RPE 9: the usual rules from 90 kg, no jump to 100', hard.weight === 90 && hard.tag !== 'up', hard)
+  ok('MUS-13: both steps done: the usual rules', suggest(baseLU, [...in90, sqAt(-5, 100, [8, 8, 8, 8], 8)], { ...SQ, back: bk(false) }, W).weight === 105)
+  const dl = suggest(baseLU, pre, { ...SQ, back: bk(true), deload: true }, W)
+  ok('MUS-13: a deload in the step takes 80% of the pain-free 100 kg (80), not 80% of the protected 80', dl.weight === 80 && dl.tag === 'deload', dl)
+  const bwBack = suggest(base, [puAt(-20, 12, 'shoulder'), puAt(-16, 10)], { ...PU, back: { zone: 'shoulder', since: at(-20), end: at(-14), ease: false } }, W)
+  ok('MUS-16: body weight climbs back the same way: 90% of 12 reps (11)', bwBack.reps === 11, bwBack)
+
+  // ---- 3. Pregnancy, birth, age 60+ (SEC-09, SEC-10) ----
+  const preg: Profile = { ...baseLU, care: { pregnant: true } }
+  const top8 = [sqAt(-5, 100, [8, 8, 8, 8], 8)]
+  ok('SEC-09: not pregnant, all reps at RPE 8: load up', suggest(baseLU, top8, SQ, W).tag === 'up')
+  const ph = suggest(preg, top8, SQ, W)
+  ok('SEC-09: pregnant, all reps at RPE 8: same 100 kg, tag hold', ph.weight === 100 && ph.tag === 'hold' && ph.why.includes('Pregnancy'), ph)
+  ok('SEC-09: pregnant, all reps at RPE 7.5: load up', suggest(preg, [sqAt(-5, 100, [8, 8, 8, 8], 7.5)], SQ, W).tag === 'up')
+  ok('SEC-09: pregnant, push-ups at RPE 8: same reps', suggest({ ...base, care: { pregnant: true } }, [puAt(-5, 12)].map((l) => ({ ...l, exercises: l.exercises.map((e) => ({ ...e, rpe: 8 })) })), PU, W).reps === 12)
+  const pb: Profile = { ...base, care: { pregnant: true } }
+  const iv = runPlan(pb, 'intervals', W, [])
+  ok('SEC-09: pregnant intervals become controlled efforts, no pace, talk test', iv.type === 'intervals' && iv.name === 'Controlled efforts' && iv.steps.filter((x) => x.kind === 'run').every((x) => x.pace == null && x.zone === 3 && x.effort.includes('short sentence')) && !!iv.notes?.some((n) => n.text.startsWith('Pregnancy')), iv)
+  ok('SEC-09: the strength session says effort 7 out of 10 at most', weekPlan(preg, W, undefined, []).filter((s) => s.kind === 'strength').every((s) => s.notes?.some((n) => n.text.startsWith('Pregnancy: effort 7 out of 10'))))
+  const hx: Profile = { ...base, block4: 0, race: { kind: 'hyrox', date: iso(dateOf(start, 12, 5)) } }
+  const labels = (p: Profile) => [5, 6].flatMap((w) => runPlan(p, 'intervals', w, []).steps.map((x) => x.label))
+  ok('SEC-09: pregnant HYROX: no burpee broad jumps in the stations', labels(hx).includes('Burpee broad jumps') && !labels({ ...hx, care: { pregnant: true } }).includes('Burpee broad jumps'), labels({ ...hx, care: { pregnant: true } }))
+  ok('SEC-09, SEC-10: weekly run growth +10%, +5% from 60, +0% pregnant', runRateT(base, 1000) === 1.1 && runRateT({ ...base, body: { sex: 'female', age: 62, heightCm: 165, weightKg: 60 } }, 1000) === 1.05 && runRateT(pb, 1000) === 1)
+  const capLogs: Log[] = [run(W - 1, 3, 'easy', 30, 5, 4)]
+  const capNote = weekPlan(pb, W, undefined, capLogs).flatMap((s) => s.notes ?? []).find((n) => n.k === 'cap')
+  ok('SEC-09: pregnant, the weekly cap holds the recent week and says why', !!capNote && capNote.text.includes('During pregnancy'), capNote)
+  // Breastfeeding, baby born in the last 12 weeks: run-walk from stage 1, the pelvic-health line
+  const pp: Profile = { ...base, care: { nursing: true, baby: { yes: true, at: at(-10) } } }
+  ok('SEC-09: baby yes: run-walk from stage 1, even for a runner', walkStage(pp, [], at(0)) === 0 && walkStage(base, [], at(0)) === null)
+  const ppRun = runPlan(pp, 'easy', W, [])
+  ok('SEC-09: the run-walk says the pelvic-health line', ppRun.walk === 0 && !!ppRun.notes?.some((n) => n.text.includes('pelvic health physical therapist')), ppRun.notes)
+  const before: Log[] = []
+  for (let s = 0; s < 8; s++) before.push(runAt(-40 + s * 2, 25, { stage: s, key: `b${s}a` }), runAt(-39 + s * 2, 25, { stage: s, key: `b${s}b` }))
+  ok('SEC-09: run-walks before her answer do not count: stage 1 again', walkStage(pp, before, at(0)) === 0)
+  const after: Log[] = []
+  for (let s = 0; s < 8; s++) after.push(runAt(-9 + s, 25, { stage: s, key: `a${s}a` }), runAt(-9 + s, 25, { stage: s, key: `a${s}b` }))
+  ok('SEC-09: graduated after her answer: normal runs', walkStage(pp, after, at(0)) === null)
+  const lapsed: Profile = { ...base, care: { nursing: true, baby: { yes: true, at: at(-100) } } }
+  ok('SEC-09: 12 weeks after the answer with no run-walk: normal runs, no pelvic line', postpartum(lapsed, [], at(0)) === null && !newBaby(lapsed, at(0)) && walkStage(lapsed, [], at(0)) === null)
+  ok('SEC-09: run-walk started in the 12 weeks continues until graduation', walkStage(lapsed, [runAt(-95, 20, { stage: 0 })], at(0)) === 0)
+  ok('SEC-09: baby no: normal runs', walkStage({ ...base, care: { nursing: true, baby: { yes: false, at: at(-10) } } }, [], at(0)) === null)
+  ok('SEC-09: the baby question: breastfeeding ticked, not answered, hybrid only', asksBaby({ ...base, care: { nursing: true } }) && !asksBaby(pp) && !asksBaby({ ...base, mode: 'strength', care: { nursing: true } }) && !asksBaby(base))
+  // Profile.care follows the health screen, stays local
+  const s0: AppState = { version: 1, profile: { ...base, body: { sex: 'female', age: 31, heightCm: 165, weightKg: 60 } }, logs: [], weeks: {}, skipped: {} }
+  const s1 = syncCare({ ...s0, nutrition: { health: { flags: ['pregnant', 'breastfeeding'], date: at(0) } } })
+  ok('SEC-09: pregnancy and breastfeeding ticked reach Profile.care', !!s1.profile!.care?.pregnant && !!s1.profile!.care?.nursing)
+  ok('SEC-09: no change, same state', syncCare(s1) === s1)
+  const s2 = syncCare({ ...s1, profile: { ...s1.profile!, care: { ...s1.profile!.care, baby: { yes: true, at: at(0) } } }, nutrition: { health: { flags: [], date: at(0) } } })
+  ok('SEC-09: flags cleared: care keeps only the baby answer', !s2.profile!.care?.pregnant && !s2.profile!.care?.nursing && s2.profile!.care?.baby?.yes === true, s2.profile!.care)
+  const sm = syncCare({ ...s0, profile: { ...s0.profile!, body: { ...s0.profile!.body!, sex: 'male' } }, nutrition: { health: { flags: ['pregnant'], date: at(0) } } })
+  ok('SEC-09: the male formula never gets pregnancy care', !sm.profile!.care)
+  ok('SEC-09: support metadata ignores Profile.care', JSON.stringify(metadataOf(s1)) === JSON.stringify(metadataOf(s0)))
+}
+
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) process.exitCode = 1

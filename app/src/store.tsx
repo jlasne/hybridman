@@ -9,6 +9,7 @@ import { applySched, formedFlag, localStamp, onRestore, recordDeliveries, record
 import { dropDraft, putDraft, removeLog, type SessionDraft } from './engine/draft'
 import { keepUnitsNote, migrateUnits } from './engine/units'
 import { migrateMetricLabels } from './engine/metrics'
+import { syncCare } from './engine/coach'
 import type { AppState, Log, Profile, WeekOverride, SessionId, ExerciseLog, TrackedMetric, MetricEntry, NutritionData } from './engine/types'
 
 const KEY = 'hybridman.v1'
@@ -44,7 +45,11 @@ export type Action =
   | { t: 'logDel'; key: string } // the plan, the loads and the coach messages recompute from the logs left
   | { t: 'startSeen'; id: string }
 
-function reducer(s: AppState, a: Action): AppState {
+// Founder, Dec 18, 2026 (SEC-09): the health screen's pregnancy and breastfeeding answers reach the plan through
+// Profile.care, kept in step after every action. Local only: nothing here is sent anywhere.
+const reducer = (s: AppState, a: Action): AppState => syncCare(reduce(s, a))
+
+function reduce(s: AppState, a: Action): AppState {
   switch (a.t) {
     // the sign-up visit is the first habit sample (coach messages, spec 2.1)
     case 'profile': return { ...EMPTY, profile: { ...a.p, block4: a.p.block4 ?? 0 }, ...(a.n ? { nutrition: a.n } : {}), nudge: recordOpen(undefined, localStamp(new Date())) }
@@ -92,7 +97,7 @@ export function migrateAge(s: AppState, today = iso(todayLocal())): AppState {
   if (b.age === age && (p.hr?.age == null || p.hr.age === age)) return s
   return { ...s, profile: { ...p, body: { ...b, age }, ...(p.hr ? { hr: { ...p.hr, age } } : {}) } }
 }
-export const upgrade = (s: AppState): AppState => migrateAge(migrateBlocks(migrateMetricLabels(migrateUnits(s))))
+export const upgrade = (s: AppState): AppState => syncCare(migrateAge(migrateBlocks(migrateMetricLabels(migrateUnits(s)))))
 
 function load(): AppState {
   try {

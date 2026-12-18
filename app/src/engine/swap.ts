@@ -37,7 +37,7 @@ export function swapPlanned(p: Profile, session: Pick<PlannedSession, 'id' | 'we
   // A focus finisher or a pain swap moved the slot: keep pe's shape, with a range that suits the new kind of load
   const from = byId(pe.exId), to = byId(exId)
   const range: [number, number] = to.loadType === from.loadType ? [pe.repMin, pe.repMax] : to.loadType === 'weight' ? [6, 10] : to.loadType === 'time' ? [30, 60] : [8, 15]
-  const { painSwap: _ps, pain: _p, ...rest } = pe
+  const { painSwap: _ps, pain: _p, back: _b, ...rest } = pe
   return { ...rest, exId, repMin: range[0], repMax: range[1] }
 }
 
