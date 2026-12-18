@@ -79,7 +79,7 @@
 .ramp-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border-radius: 16px; background: rgba(20, 22, 24, 0.82); border: 1px solid var(--line); color: var(--ink); text-align: left; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .ramp-row.on { border-color: var(--lime); }
 .ramp-row.on .num { color: var(--lime); }
-.ramp-row .check { width: 30px; height: 30px; }
+.ramp-row .check { width: 30px; height: 30px; flex: none; }
 .ramp-then { margin: 2px 0 0; font-size: 15px; color: var(--muted); }
 .ramp-list.two { display: grid; grid-template-columns: 1fr 1fr; }
 .ramp-row .ramp-joint { font-size: 17px; font-weight: 700; }
