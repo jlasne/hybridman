@@ -46,9 +46,26 @@ const fmt = (s: number) => {
   const sec = r % 60;
   return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
 };
-// "25:00", "1:55:00" or "25" (minutes) → seconds; NaN if unreadable.
+// Reads "25:00", "1:55:00", "1h42", "1h42m05", "42min30", "4'30", "25" (minutes)
+// → seconds; NaN if unreadable.
+const UNIT: Record<string, number> = { h: 3600, m: 60, min: 60, mn: 60, "'": 60, s: 1, sec: 1, '"': 1, "''": 1 };
 const parse = (txt: string) => {
-  const parts = txt.trim().split(/[:.,'\s]+/).filter(Boolean).map(Number);
+  const t = txt.trim().toLowerCase().replace(/\s+/g, "");
+  if (/[a-z'"]/.test(t)) {
+    const tokens = [...t.matchAll(/(\d+(?:[.,]\d+)?)(h|min|mn|m|sec|s|''|'|")?/g)];
+    if (!tokens.length || tokens.map((x) => x[0]).join("") !== t) return NaN;
+    let total = 0;
+    let prev = 0;
+    for (const [, num, u] of tokens) {
+      // A number with no unit takes the next unit down: "1h42" = 1 h 42 min, "4m30" = 4 min 30 s.
+      const mult = u ? UNIT[u] : prev === 3600 ? 60 : prev === 60 ? 1 : 60;
+      if (prev && mult >= prev) return NaN;
+      total += parseFloat(num.replace(",", ".")) * mult;
+      prev = mult;
+    }
+    return total;
+  }
+  const parts = t.split(/[:.,]+/).filter(Boolean).map(Number);
   if (!parts.length || parts.some((n) => !Number.isFinite(n) || n < 0)) return NaN;
   if (parts.length === 1) return parts[0] * 60;
   if (parts.length === 2) return parts[0] * 60 + parts[1];
@@ -64,7 +81,11 @@ function TimeField({ label, value, onChange, step, unit }: { label: string; valu
       <span className="tfield__label">{label}</span>
       <span className={`tfield__box${Number.isFinite(s) && s > 0 ? "" : " is-bad"}`}>
         <button type="button" onClick={() => bump(-step)} aria-label={`${label}: ${step} seconds less`}>−</button>
-        <input value={value} onChange={(e) => onChange(e.target.value)} inputMode="numeric" autoComplete="off" spellCheck={false} aria-label={label} />
+        <input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={() => Number.isFinite(s) && s > 0 && onChange(fmt(s))}
+          inputMode="text" autoComplete="off" spellCheck={false} aria-label={label} />
         {unit ? <em>{unit}</em> : null}
         <button type="button" onClick={() => bump(step)} aria-label={`${label}: ${step} seconds more`}>+</button>
       </span>
@@ -185,7 +206,7 @@ export default function PredictorTool() {
           ) : null}
         </>
       ) : (
-        <p className="tool__warn">{mode === "race" ? "Type a time like 25:00 or 1:55:00, slower than 2:30 per km." : "Type 2 paces like 6:00 and 6:45, slower than 3:00 per km."}</p>
+        <p className="tool__warn">{mode === "race" ? "Type a time like 25:00, 1:42:00 or 1h42, slower than 2:30 per km." : "Type 2 paces like 6:00 and 6:45, slower than 3:00 per km."}</p>
       )}
       <p className="tool__foot">
         {mode === "race"
