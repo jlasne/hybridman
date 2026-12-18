@@ -2,7 +2,7 @@
 // Run: npm run test:nutrition (this file, then tests/fuel.test.ts: the app glue in src/engine/fuel.ts)
 import {
   nutritionTarget, weighInCheck, exerciseKcalPerDay, weekLoads, bmr, tenHaaf, mifflin, deficitPlan, surplusPlan, weightTrend, weightSlope,
-  redsQuestions, goalAllowed, ageAt, ffmFor, loadKcal, RACE_KM, goalEstimate, goalEstimateLine, tipsAhead, NEW_MEMBER_FEEDBACK, NO_FEEDBACK_DEFICIT,
+  redsQuestions, goalAllowed, ageAt, ffmFor, loadKcal, RACE_KM, goalEstimate, goalEstimateLine, tipsAhead, weeksTo, projectKg, cutShareOf, NEW_MEMBER_FEEDBACK, NO_FEEDBACK_DEFICIT,
   type NutritionBody, type NutritionState, type NutritionTarget, type WeighIn,
 } from '../src/engine/nutrition'
 import { addDays, iso, parseIso } from '../src/engine/dates'
@@ -370,6 +370,14 @@ const b4: NutritionBody = { sex: 'female', age: 19, heightCm: 165, weightKg: 52,
   const g1 = goalEstimate({ ...ex1, experience: 'beginner' }, 70, 76, S1)!, g3 = goalEstimate({ ...ex1, experience: 'advanced' }, 70, 76, S1)!
   ok('gain: the pace of her level (0.5% beginner, 0.25% advanced), no 3-week wait', near(g1.full, 0.35, 0.001) && near(g3.full, 0.175, 0.001) && g1.first === g1.full && g3.weeks! > g1.weeks!, [g1, g3])
   ok('inside the 2% band: no estimate (maintenance)', goalEstimate(ex1, 88, 87, S1) === null)
+  // Dec 18, 2026: big days have no cut, so the goal date, the milestone and the plan line lose only on the other days
+  const five = cutShareOf([{}, {}])
+  ok('cut share: 2 big days leave 5 of 7 days with the cut', near(five, 5 / 7, 1e-9) && cutShareOf() === 1 && cutShareOf([]) === 1, five)
+  const wAll = weeksTo(ex1, 'lose', 88, 0, 82, Infinity)!, wFive = weeksTo(ex1, 'lose', 88, 0, 82, Infinity, null, undefined, five)!
+  ok('goal date with 2 big days: about 7/5 as long (88 to 82 kg)', wFive > wAll && near(wFive / wAll, 7 / 5, 0.12), [wAll, wFive])
+  const kAll = projectKg(ex1, 'lose', 88, 0, 4, 0, Infinity), kFive = projectKg(ex1, 'lose', 88, 0, 4, 0, Infinity, null, undefined, five)
+  ok('4-week projection with 2 big days: 5/7 of the loss', near((88 - kFive) / (88 - kAll), 5 / 7, 0.01), [kAll, kFive])
+  ok('a gain ignores big days (no cut to skip)', weeksTo(ex1, 'gain', 70, 0, 76, Infinity) === weeksTo(ex1, 'gain', 70, 0, 76, Infinity, null, undefined, five))
   // The target's own feedback weeks: off, the 21-day wait, then counting
   const fbOf = (wi: WeighIn[], st: NutritionState) => T(b1, ex1, 2, [], wi, { ...ready(S1, 88), today: day(S1, 14), feedbackSpan: true, ...st }).feedbackWeeks
   ok('target feedback weeks: weigh-ins off, none', fbOf([], { log: false }) === 0)

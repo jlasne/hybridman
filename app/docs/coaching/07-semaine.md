@@ -72,7 +72,7 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
   - Ce sont des pénalités, pas des interdictions : si les jours de la membre l'imposent, 2 jours de suite restent possibles.
   - Jambes 2 jours de suite quand même (ex. week-end seulement : full A samedi, full B dimanche) : la 2e séance s'allège.
     - Sa fente devient un gainage, ou un mouvement accessoire du haut du corps quand la séance a déjà du gainage (élévations latérales). Mêmes séries.
-    - Son mouvement principal garde ses séries, sans hausse de charge (mécanisme "hold").
+    - Son mouvement principal garde ses séries, sans hausse de charge (mécanisme "hold"). La raison dit "Legs yesterday too: you earned {charge}. Same weight, the increase waits for your next session." (18 déc. 2026, avant : "you said you feel off today", faux sans check-in).
     - Note : "Legs yesterday too: {fente} becomes {nouveau mouvement}, and {mouvement principal} gets no load increase today. Your legs get a lighter day."
     - Pourquoi (décision fondateur, 18 déc. 2026) : la pénalité de +8 laissait la membre du week-end faire full A puis full B complet (charnière 6 à 8, fentes 10 à 12) le lendemain des squats.
 - **Source** : lettre Hybridman "lifting-and-running-same-week" (48 h). Décision fondateur, 13 déc. 2026 (jamais le même groupe 2 jours de suite). Décision fondateur, 16 déc. 2026 (72 h plutôt que 48 h). Décision fondateur, 18 déc. 2026 (jambes 2 jours de suite : la 2e séance s'allège).

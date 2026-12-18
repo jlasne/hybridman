@@ -248,7 +248,7 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
 
 ### MUS-19 · Ce que la membre voit
 - **Pastilles** : Load up, Hold, Add reps (Add time sur un gainage), Step back, First time, Start, Deload, Comeback, Protect, Primer (sauts, MUS-20).
-  - Séance, vue liste : toutes les pastilles. Un tap sur la pastille ouvre la raison du coach (17 déc. 2026). Vue focus : la 1re série d'un mouvement protégé dit "Pain-free range only. Stop the set if pain goes above 3 out of 10." ; celle d'une journée allégée dit "Lighter day: no load increase today." Aperçu de séance : Load up, Add reps, Step back, Deload. Fin de séance ("Next …") : Load up, Add reps, Step back.
+  - Séance, vue liste : toutes les pastilles. Un tap sur la pastille ouvre la raison du coach (17 déc. 2026). Vue focus : la 1re série d'un mouvement protégé dit "Pain-free range only. Stop the set if pain goes above 3 out of 10." ; celle d'une journée allégée dit "Lighter day: no load increase today." après un check-in, "Legs yesterday too: no load increase." le lendemain d'une séance jambes, "Race soon: no load increase." la semaine de course et celle d'avant, "Easy days: no load increase." pendant les jours faciles (18 déc. 2026) Aperçu de séance : Load up, Add reps, Step back, Deload. Fin de séance ("Next …") : Load up, Add reps, Step back.
 - **Ligne du programme** : en force seule, "Strength foundation" (débutante), "Volume block" (2 min 30 de repos), "Strength block" (3 min de repos), avec les séries et la fourchette des principaux de la semaine.
 - **Ligne de séance** : "Main lift: <mouvement>, <séries> sets of <fourchette>".
 - **Source** : décision fondateur, 12 déc. 2026 (une ligne par mouvement, le "pourquoi" attend dans la séance).

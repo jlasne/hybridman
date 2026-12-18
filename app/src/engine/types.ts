@@ -230,6 +230,8 @@ export interface Race { kind: RaceKind; date: string; km?: number; trail?: true 
 export type BodyZone = 'knee' | 'back' | 'shoulder' | 'ankle' | 'hip' | 'elbow'
 
 /** One coaching adjustment applied to a session, with its reason. */
+/** Why a planned move keeps its load without a readiness check-in (PlannedExercise.hold). */
+export type HoldKind = 'easy' | 'race' | 'legs'
 export type NoteKind = 'deload' | 'return' | 'pain' | 'taper' | 'race' | 'cap' | 'hold' | 'walk' | 'travel' | 'block' | 'tune' | 'focus' | 'mix'
 export interface CoachNote { k: NoteKind; text: string }
 
@@ -247,7 +249,8 @@ export interface PlannedExercise {
   repMax: number
   rest: number
   main: boolean
-  hold?: boolean | 'easy' // readiness: no load increase today. 'easy': easy-only days, still tired or back from sick (Dec 18, 2026)
+  hold?: boolean | HoldKind // true: readiness (tired, sore, sick), no load increase today. A kind says why (Dec 18, 2026): 'easy' easy-only
+  // days (still tired, back from sick), 'race' the race week and the week before, 'legs' a leg session the day after another
   lighter?: number // the week after a marathon (founder, Dec 18, 2026): leg moves at this share of the usual load
   deload?: boolean // deload week: half the sets. Planned: same loads, 3 reps left. Early (deloadEarly): 80% loads, 4 left
   deloadEarly?: true // the deload was brought forward by the fatigue check (Dec 18, 2026)

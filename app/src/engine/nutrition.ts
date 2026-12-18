@@ -344,13 +344,20 @@ const hasFb = (fb: FeedbackWeeks, k: number) => (typeof fb === 'number' ? k < fb
 
 const crossed = (mode: Direction, kg: number, stopKg: number) => (mode === 'lose' ? kg <= stopKg : mode === 'gain' ? kg >= stopKg : true)
 
+/** Share of the week's days that keep the cut: big days have none (R6, founder Dec 18, 2026), so 2 big days give 5/7. */
+export const cutShareOf = (heavyDays: readonly unknown[] = []) => (7 - Math.min(7, heavyDays.length)) / 7
+
+/** A week's weight change at a planned rate, kg: a cut only runs on cutShare of the days (big days have none). */
+const weekKg = (rate: number, cutShare: number) => (rate < 0 ? rate * cutShare : rate) / KCAL_PER_KG_WEEK
+
 /** Weight after `weeks` weeks at the planned pace, recomputed weekly, stopping at stopKg. Floors are left out,
- *  so the prediction runs ahead of a floor-limited cut: the deficit stops early, the safe direction. */
-export function projectKg(p: Profile, mode: Direction, kg0: number, w0: number, weeks: number, stopKg: number, feedbackWeeks: FeedbackWeeks, meet: Meet | null = null, from?: string): number {
+ *  so the prediction runs ahead of a floor-limited cut: the deficit stops early, the safe direction. cutShare: the share
+ *  of days with the cut (cutShareOf), this week's big days carried forward. */
+export function projectKg(p: Profile, mode: Direction, kg0: number, w0: number, weeks: number, stopKg: number, feedbackWeeks: FeedbackWeeks, meet: Meet | null = null, from?: string, cutShare = 1): number {
   let kg = kg0
   for (let k = 0; k < weeks && !crossed(mode, kg, stopKg); k++) {
     const rate = planRate(p, mode, kg, w0 + k, hasFb(feedbackWeeks, k), meet, from ? iso(addDays(parseIso(from), 7 * k)) : iso(dateOf(p.startDate, w0 + k, 0)))
-    kg += rate / KCAL_PER_KG_WEEK
+    kg += weekKg(rate, cutShare)
     if (crossed(mode, kg, stopKg)) kg = stopKg
   }
   return kg
@@ -363,14 +370,14 @@ export function goalPace(p: Profile, kg: number, dir: 'lose' | 'gain'): number {
   return kcal / KCAL_PER_KG_WEEK
 }
 
-/** Weeks to reach targetKg at the planned pace (goal date, milestone). null after 3 years. */
-export function weeksTo(p: Profile, mode: Direction, kg0: number, w0: number, targetKg: number, feedbackWeeks: FeedbackWeeks, meet: Meet | null = null, from?: string): number | null {
+/** Weeks to reach targetKg at the planned pace (goal date, milestone). null after 3 years. cutShare as in projectKg. */
+export function weeksTo(p: Profile, mode: Direction, kg0: number, w0: number, targetKg: number, feedbackWeeks: FeedbackWeeks, meet: Meet | null = null, from?: string, cutShare = 1): number | null {
   if (mode === 'maintain') return null
   let kg = kg0
   for (let k = 0; k <= 156; k++) {
     if (crossed(mode, kg, targetKg)) return k
     const rate = planRate(p, mode, kg, w0 + k, hasFb(feedbackWeeks, k), meet, from ? iso(addDays(parseIso(from), 7 * k)) : iso(dateOf(p.startDate, w0 + k, 0)))
-    kg += rate / KCAL_PER_KG_WEEK
+    kg += weekKg(rate, cutShare)
   }
   return null
 }
@@ -387,9 +394,16 @@ export function goalEstimate(p: Profile, kg: number, goalKg: number, today: stri
   const mode = pickMode(goalKg, kg)
   if (mode === 'maintain') return null
   const w = Math.max(0, weekIndexOf(p.startDate, parseIso(today)))
-  const full = goalPace(p, kg, mode)
-  const first = mode === 'lose' && !hasFb(fb, 0) ? Math.min(full, NO_FEEDBACK_DEFICIT / KCAL_PER_KG_WEEK) : full
-  return { mode, weeks: weeksTo(p, mode, kg, w, goalKg, fb, null, today), first, full }
+  // A cut skips this week's big days (R6), so the weeks and the kg a week both use the share of cut days
+  const share = mode === 'lose' ? weekCutShare(p, w, kg) : 1
+  const full = goalPace(p, kg, mode) * share
+  const first = mode === 'lose' && !hasFb(fb, 0) ? Math.min(full, (NO_FEEDBACK_DEFICIT * share) / KCAL_PER_KG_WEEK) : full
+  return { mode, weeks: weeksTo(p, mode, kg, w, goalKg, fb, null, today, share), first, full }
+}
+
+/** This week's share of cut days from the planned sessions (cutShareOf). 1 when the plan cannot be read yet. */
+export function weekCutShare(p: Profile, w: number, kg: number): number {
+  try { return cutShareOf(exerciseKcalPerDay(p, w, kg).heavyDays) } catch { return 1 }
 }
 
 /** The estimate in one line, in her unit: "About 22 weeks: 0.2 kg a week for 3 weeks, then 0.4 kg." A pace that never
@@ -444,11 +458,11 @@ function planRate(p: Profile, mode: Direction, kg: number, w: number, feedback: 
 
 /** Where the safe pace stands on the arrival date, day by day in weekly steps (the last step may be shorter). Floors are
  *  left out, as in projectKg. feedbackWeeks: weeks with weigh-in feedback (R8 cap lifted). */
-function meetReach(p: Profile, mode: 'lose' | 'gain', kg0: number, w: number, today: string, meet: Meet, feedbackWeeks: FeedbackWeeks, stopKg: number): number {
+function meetReach(p: Profile, mode: 'lose' | 'gain', kg0: number, w: number, today: string, meet: Meet, feedbackWeeks: FeedbackWeeks, stopKg: number, cutShare: number): number {
   let kg = kg0, on = today
   for (let k = 0; on < meet.arrive && !crossed(mode, kg, stopKg) && k < 160; k++) {
     const step = Math.min(7, daysBetween(on, meet.arrive))
-    kg += (planRate(p, mode, kg, w + k, hasFb(feedbackWeeks, k), null, on) / KCAL_PER_KG_WEEK) * (step / 7)
+    kg += weekKg(planRate(p, mode, kg, w + k, hasFb(feedbackWeeks, k), null, on), cutShare) * (step / 7)
     if (crossed(mode, kg, stopKg)) kg = stopKg
     on = iso(addDays(parseIso(on), step))
   }
@@ -457,15 +471,15 @@ function meetReach(p: Profile, mode: 'lose' | 'gain', kg0: number, w: number, to
 
 /** R15 check: can the safe pace bring kg to the class weight by the meet? Pure, for the engine and the goal screens'
  *  preview (onboarding, Profile), which assume weekly weigh-ins as the goal pace line does (goalPace). */
-export function meetPlan(p: Profile, kg: number, meet: Meet, w: number, today: string, feedbackWeeks: FeedbackWeeks = Infinity, floorKg = 0, dir?: 'lose' | 'gain'): MeetPlan | null {
+export function meetPlan(p: Profile, kg: number, meet: Meet, w: number, today: string, feedbackWeeks: FeedbackWeeks = Infinity, floorKg = 0, dir?: 'lose' | 'gain', cutShare = 1): MeetPlan | null {
   const mode = dir ?? pickMode(meet.kg, kg)
   if (mode === 'maintain') return null
   const stop = mode === 'lose' ? Math.max(meet.kg, floorKg) : meet.kg
-  const reachKg = meetReach(p, mode, kg, w, today, meet, feedbackWeeks, stop)
+  const reachKg = meetReach(p, mode, kg, w, today, meet, feedbackWeeks, stop, cutShare)
   const ok = mode === 'lose' ? reachKg <= meet.kg + 0.05 : reachKg >= meet.kg - 0.05
   let later: string | null = null
   if (!ok) {
-    const wk = weeksTo(p, mode, kg, w, stop, feedbackWeeks)
+    const wk = weeksTo(p, mode, kg, w, stop, feedbackWeeks, null, undefined, cutShare)
     later = wk != null ? iso(addDays(parseIso(today), wk * 7 + MEET_ARRIVE_DAYS)) : null
   }
   return { ...meet, mode, reachKg, ok, later }
@@ -853,15 +867,17 @@ export function nutritionTarget(body: NutritionBody | null | undefined, p: Profi
   const waitFrom = entries.filter((e) => daysBetween(e.date, today) <= 56)[0]
   const waitLeft = waiting ? Math.max(1, Math.ceil((21 - (waitFrom ? daysBetween(waitFrom.date, today) : 0)) / 7)) : 0
   const fbWeeks: FeedbackWeeks = feedback ? Infinity : waiting ? { after: waitLeft } : 0
-  const goalWeeks = goalMove !== 'maintain' ? weeksTo(p, goalMove, kg, w, stopKg, fbWeeks, meet, today) : null
+  // Big days carry no cut, so the goal date and milestone use this week's share of cut days (Dec 18, 2026)
+  const share = cutShareOf(training.heavyDays)
+  const goalWeeks = goalMove !== 'maintain' ? weeksTo(p, goalMove, kg, w, stopKg, fbWeeks, meet, today, share) : null
   // R15: can the safe pace make the class weight by the meet? Said plainly when it cannot, with a heavier (or lighter)
   // class or a later meet.
-  const meetP = meet && goalMove !== 'maintain' ? meetPlan(p, kg, meet, w, today, fbWeeks, floorKg, goalMove) : null
+  const meetP = meet && goalMove !== 'maintain' ? meetPlan(p, kg, meet, w, today, fbWeeks, floorKg, goalMove, share) : null
   let meetLine = meetP ? meetLineOf(p, meetP) : null
-  if (meetP && !meetP.ok && !logOn && meetPlan(p, kg, meet!, w, today, Infinity, floorKg, meetP.mode)?.ok) meetLine = `${meetLine} Weekly weigh-ins allow a faster safe pace.`
+  if (meetP && !meetP.ok && !logOn && meetPlan(p, kg, meet!, w, today, Infinity, floorKg, meetP.mode, share)?.ok) meetLine = `${meetLine} Weekly weigh-ins allow a faster safe pace.`
   const goalMonth = goalWeeks != null ? monthOf(addDays(parseIso(today), goalWeeks * 7)) : null
   const mile = goalMove === 'lose' && goal! < 0.9 * startKg && kg > 0.9 * startKg ? r1(0.9 * startKg) : null
-  const milestoneWeeks = mile != null ? weeksTo(p, 'lose', kg, w, mile, fbWeeks) : null
+  const milestoneWeeks = mile != null ? weeksTo(p, 'lose', kg, w, mile, fbWeeks, null, undefined, share) : null
 
   // Fueling tips (R6 and race week): they never change the number. None without a number (under 18: the plan fuels growth;
   // pregnancy: the midwife or doctor sets nutrition) and none with an eating disorder (no gram targets for food). With the

@@ -6,7 +6,7 @@
 // days), the plan as a band. No new weight projection: the plan line only covers the days already past.
 import { addDays, iso, mondayOf, parseIso, weekIndexOf } from './dates'
 import { fuelState, fuelTarget } from './fuel'
-import { KCAL_PER_KG_WEEK, bmiFloor, meetOf, projectKg, weightTrend, type Direction, type TrendPoint } from './nutrition'
+import { KCAL_PER_KG_WEEK, bmiFloor, cutShareOf, meetOf, projectKg, weightTrend, type Direction, type TrendPoint } from './nutrition'
 import { loggedDays, type StoredWeighIn } from './food'
 import type { AppState } from './types'
 
@@ -52,10 +52,12 @@ export function weightSummary(s: AppState, today: string): WeightSummary {
     // R15: a goal paced to a strength meet draws the paced plan (nutrition.ts meetPace). The meet is read as of the goal
     // date, so once the meet is past the history band still shows the pace she was given (after it, the usual pace)
     const meet = meetOf(p, fuelState(n, today), goal, n.goalSet)
+    // Big days carry no cut (R6): the plan line uses this week's share of cut days, as the goal date does
+    const share = cutShareOf(fuelTarget(s, today)?.target.training?.heavyDays)
     const at = (d: string) => {
       const wk = days(n.goalSet!, d) / 7
-      const a = projectKg(p, dir, n.goalStartKg!, w0, Math.floor(wk), stop, fb, meet, n.goalSet)
-      const b = projectKg(p, dir, n.goalStartKg!, w0, Math.floor(wk) + 1, stop, fb, meet, n.goalSet)
+      const a = projectKg(p, dir, n.goalStartKg!, w0, Math.floor(wk), stop, fb, meet, n.goalSet, share)
+      const b = projectKg(p, dir, n.goalStartKg!, w0, Math.floor(wk) + 1, stop, fb, meet, n.goalSet, share)
       return a + (b - a) * (wk - Math.floor(wk))
     }
     const start = first && first.date > n.goalSet ? first.date : n.goalSet

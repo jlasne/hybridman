@@ -625,7 +625,7 @@ function baseExercises(p: Profile, id: SessionId, w: number, logs: Log[] = [], s
       ...(cb ? { ret: { factor: cb.strength, since: cb.since, week: cb.week, weeks: cb.weeks, gap: cb.gap } } : {}),
       ...(painSwap ? { painSwap } : {}), ...(painKeep ? { pain: painKeep } : {}),
       ...(back && backStep(p, logs, ex.id, back) ? { back } : {}),
-      ...(easy ? { hold: 'easy' as const } : wtr === 0 || wtr === 1 ? { hold: true } : {}),
+      ...(easy ? { hold: 'easy' as const } : wtr === 0 || wtr === 1 ? { hold: 'race' as const } : {}),
       ...(raceCut && ar.rule.load && ex.loadType === 'weight' ? { lighter: ar.rule.load } : {}),
     }
   })
@@ -1880,7 +1880,7 @@ function backToBack(p: Profile, id: SessionId, w: number, xs: PlannedExercise[],
   const at = li < 0 ? -1 : xs.findIndex((e) => e.slot === `${id}.${li}`)
   const main = xs.find((e) => e.main)
   let swap: { from: string; to: string } | null = null
-  let out = xs.map((e) => (e.main ? { ...e, hold: true } : e))
+  let out = xs.map((e) => (e.main ? { ...e, hold: e.hold ?? ('legs' as const) } : e))
   if (at >= 0) {
     const pattern: Pattern = tpl.some((s) => s.pattern === 'core') ? 'raise' : 'core'
     const eq = eqOf(setup)

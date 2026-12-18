@@ -6,7 +6,7 @@ import { byId, isPerHand } from '../data/exercises'
 import { RACE_LABEL, raceLabelOf, RACE_TRAINS, TARGET_LABEL, weeksToRace } from './coach'
 import { addDays, dateOf, fmtClock, fmtShort, iso, mondayOf, parseIso, weekIndexOf } from './dates'
 import { fuelTarget } from './fuel'
-import { goalPace, projectKg } from './nutrition'
+import { cutShareOf, goalPace, projectKg } from './nutrition'
 import { HORIZON, projection, type Panel } from './onboarding'
 import { blockKind, blockLen, blockNum, deloadWeek, racePhase, weekPlan } from './plan'
 import { knownMax, suggest } from './progress'
@@ -383,7 +383,7 @@ export function weightGoal(s: AppState, today: string): WeightGoal | null {
   const row: DreamRow = { key: 'weight', label: 'Weight', now: n(kg), goal: n(goal), unit, tag: `about ${f.target.goalMonth}`, alt: null, projected: true }
   const atEnd = (end: string): DreamRow | null => {
     if (date <= end) return row
-    const k = projectKg(p, lose ? 'lose' : 'gain', kg, f.week, Math.floor(daysBetween(today, end) / 7), goal, f.target.logOn ? Infinity : 0, f.target.meet, today)
+    const k = projectKg(p, lose ? 'lose' : 'gain', kg, f.week, Math.floor(daysBetween(today, end) / 7), goal, f.target.logOn ? Infinity : 0, f.target.meet, today, cutShareOf(f.target.training?.heavyDays))
     // Rounded toward the start weight: the smaller change
     const shown = lb ? (lose ? Math.ceil(k * LB_PER_KG) : Math.floor(k * LB_PER_KG)) : (lose ? Math.ceil(k * 2 - 1e-9) / 2 : Math.floor(k * 2 + 1e-9) / 2)
     const now = lb ? kgToLb(kg) : kg

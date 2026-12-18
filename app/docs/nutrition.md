@@ -111,7 +111,7 @@ Sources: https://pmc.ncbi.nlm.nih.gov/articles/PMC11994925/ · https://pacompend
 - Big days: 90 min or more of planned running that day (UNSOURCED threshold), or 2 sessions on one day. They get a fueling tip.
 - **18 Dec 2026 (founder decision): no cut on a big day.** In a cut, a big day's target is maintenance (the week's number above, from the loads frozen on Monday): no deficit that day. Other days keep the usual cut; nothing is moved to them. The screen still shows one number, today's. Floors and exclusions are unchanged. The expected weekly loss counts the cut days only (cut x days without a big day / 7), so the weigh-in loop does not push the gap onto the other days. Maintain and gain members see no change.
 - Copy on a big day: "Big training day: no cut today, you eat at maintenance to fuel it." Tip in a cut: "{Day}, {1h45 run | 2 sessions}: eat a carb-rich snack before and refuel after. No cut that day: you eat at maintenance." Without a cut the tip ends "Your daily number stays the same."
-- Not adjusted: the goal date and the milestone still use the regular-day cut.
+- Goal date, milestone, the Weight plan line, the Goals projection, the meet check and the goal editors' estimate (18 Dec 2026): a cut week loses cut x (7 - big days) / 7, with this week's big days carried forward. 2 big days make the goal about 7/5 as far. A gain is unchanged.
 
 Why: body weight follows the average balance over weeks (Hall 2011). Simple rules keep people going: perceived complexity was the strongest predictor of quitting (Mata 2010). Recomputing from the new weight tracks the drop in expenditure as weight falls (Hall and Chow 2011, DERIVED). Fuel for the work required (ACSM/AND/DC 2016, Impey 2018).
 

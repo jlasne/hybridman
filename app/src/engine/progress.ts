@@ -4,7 +4,7 @@ import { byId, type Exercise } from '../data/exercises'
 import { easeUntil, PAIN_EASE_LOAD, painSince, pregnantOf, zoneLabel } from './coach'
 import { lc } from './dates'
 import { blockNum, DELOAD, deloadWeek, raceLighter } from './plan'
-import type { BodyZone, ExerciseLog, Log, PlannedExercise, PlannedSession, Profile, StrengthLog } from './types'
+import type { BodyZone, ExerciseLog, HoldKind, Log, PlannedExercise, PlannedSession, Profile, StrengthLog } from './types'
 import { ADDED_STEP_OF, BAR, fmtLoad, fmtMax, gridOf, isDumbbellMove, LB_PER_KG, loadFrom, loadNum, loadUnitOf, offKg, START_LOADS, type LoadGrid, type LoadUnit } from './units'
 
 export type Tag = 'up' | 'hold' | 'reps' | 'down' | 'calibrate' | 'start' | 'deload' | 'return' | 'protect' | 'primer'
@@ -235,6 +235,12 @@ const deloadEffort = (early: boolean) => `Stop every set with ${early ? DELOAD.r
 const workReps = (sets: { r: number }[], pe: Pick<PlannedExercise, 'repMax'>) => Math.max(1, Math.min(pe.repMax, ...sets.map((s) => s.r)))
 /** Easy-only days (founder, Dec 18, 2026): still tired, or back from sick. The increase waits until they end. */
 const EASY_WAIT = 'the increase comes back after your easy days.'
+/** A held move's reason in the member's words (Dec 18, 2026): readiness (true) is what she said; a kind is the plan's. */
+const HOLD_LEAD: Record<HoldKind, string> = { easy: 'Easy days', race: 'Race soon', legs: 'Legs yesterday too' }
+const HOLD_WAIT: Record<HoldKind, string> = { easy: EASY_WAIT, race: 'the increase comes back after your race.', legs: 'the increase waits for your next session.' }
+const holdKind = (h: PlannedExercise['hold']): HoldKind | null => (typeof h === 'string' ? h : null)
+/** Set 1's tip on a held move (Workout). */
+export const holdTip = (h: PlannedExercise['hold']): string | null => { const k = holdKind(h); return k ? `${HOLD_LEAD[k]}: no load increase.` : h ? 'Lighter day: no load increase today.' : null }
 
 // ---- Pain loads (founder, Dec 18, 2026: SEC-04, MUS-13) ----
 // Founder, Dec 18, 2026: the pain cut never stacks. A protected move takes 80% of its last pain-free load (never 80% of
@@ -361,7 +367,7 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
         return n
       }
     }
-    if (pe.hold) return { weight: null, reps: minDone, sets: pe.sets, tag: 'hold', why: pe.hold === 'easy' ? `Easy days: same ${minDone}${unit}, ${EASY_WAIT}` : `Lighter day: same ${minDone}${unit}, the increase waits for your next session.` }
+    if (pe.hold) return { weight: null, reps: minDone, sets: pe.sets, tag: 'hold', why: holdKind(pe.hold) ? `${HOLD_LEAD[holdKind(pe.hold)!]}: same ${minDone}${unit}, ${HOLD_WAIT[holdKind(pe.hold)!]}` : `Lighter day: same ${minDone}${unit}, the increase waits for your next session.` }
     // Founder, Dec 18, 2026 (SEC-09): pregnancy caps effort at 7 out of 10, so a set at 8 or more holds the reps
     if (preg && bl.rpe >= 8 && ex.id !== NEGATIVE) return { weight: null, reps: Math.min(minDone, pe.repMax), sets: pe.sets, tag: 'hold', why: `Same ${Math.min(minDone, pe.repMax)}${unit}: RPE ${bl.rpe} last time. ${PREG_HOLD}` }
     if (ex.id === NEGATIVE && minDone >= NEG_GRADUATE) return { weight: null, reps: minDone + ex.increment, sets: pe.sets, tag: 'reps', why: `${minDone} slow negatives on every set: try 1 strict pull-up first today. Got it? Swap back to Pull-up in Program.` }
@@ -517,7 +523,7 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   }
   if (allAtMax && rpe <= 8.5 && pe.hold) {
     const same = sameW === 'Same weight' ? `Same ${g.fmt(lastShow)}` : sameW
-    return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: pe.hold === 'easy' ? `Easy days: you earned ${g.upText(lastW)}. ${same}, ${EASY_WAIT}` : `Lighter day: you earned ${g.upText(lastW)}, but you said you feel off today. ${same}, the increase waits for your next session.` }
+    return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: holdKind(pe.hold) ? `${HOLD_LEAD[holdKind(pe.hold)!]}: you earned ${g.upText(lastW)}. ${same}, ${HOLD_WAIT[holdKind(pe.hold)!]}` : `Lighter day: you earned ${g.upText(lastW)}, but you said you feel off today. ${same}, the increase waits for your next session.` }
   }
   if (allAtMax && rpe <= 8.5) {
     const w = g.add(lastW)
@@ -600,7 +606,7 @@ function addedNext(p: Profile, pe: PlannedExercise, last: ExerciseLog | undefine
   const minReps = Math.min(...atW.map((s) => s.r))
   if (allAtMax && last.rpe <= 8.5 && !pe.hold && !(preg && last.rpe >= 8)) { const w = snapAdded(lastW + step, u); return out(w, pe.repMin, 'up', `${addedText(step, u)}: you hit ${atW.length} × ${pe.repMax} at ${addedText(lastW, u)} last time, at RPE ${last.rpe}. Time to go heavier.`) }
   if (allAtMax && preg && last.rpe >= 8 && last.rpe <= 8.5 && !pe.hold) return out(lastW, pe.repMax, 'hold', `Same load: all reps done at ${addedText(lastW, u)}, at RPE ${last.rpe}. ${PREG_HOLD}`)
-  if (allAtMax) return out(lastW, pe.repMax, 'hold', pe.hold === 'easy' ? `Easy days: same ${addedText(lastW, u)}, ${EASY_WAIT}` : pe.hold ? `Lighter day: same ${addedText(lastW, u)}, the increase waits for your next session.` : `Same load: all reps done at ${addedText(lastW, u)}, but RPE ${last.rpe} was close to max. Own it once more before adding weight.`)
+  if (allAtMax) return out(lastW, pe.repMax, 'hold', holdKind(pe.hold) ? `${HOLD_LEAD[holdKind(pe.hold)!]}: same ${addedText(lastW, u)}, ${HOLD_WAIT[holdKind(pe.hold)!]}` : pe.hold ? `Lighter day: same ${addedText(lastW, u)}, the increase waits for your next session.` : `Same load: all reps done at ${addedText(lastW, u)}, but RPE ${last.rpe} was close to max. Own it once more before adding weight.`)
   // 2 missed sessions in a row at the same belt load: one plate off (founder, Dec 17, 2026), as on loaded moves
   const belowMin = atW.filter((s) => s.r < pe.repMin).length
   if (belowMin >= 2 || (belowMin >= 1 && last.rpe >= 9.5)) {

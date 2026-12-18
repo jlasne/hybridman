@@ -2429,7 +2429,14 @@ import { walkBridge as walkBridgeT, walkRunSec as walkRunSecT, WALK_STAGES as WA
   const second = ww.find((x) => x.day === 6)!, first = ww.find((x) => x.day === 5)!
   const tplLunge = second.exercises.find((e) => e.slot === 'full_b.3')
   ok('SEM-05 weekend only: the day after legs, lunges become a core or upper body move', second.id === 'full_b' && !!tplLunge && !['lunge', 'squat', 'hinge'].includes(exById(tplLunge.exId).pattern), [second.id, tplLunge && exById(tplLunge.exId).pattern])
-  ok('SEM-05: its main lift keeps its sets, no load increase (hold), with the reason', second.exercises[0].main && second.exercises[0].hold === true && second.exercises[0].sets === plannedExercises(we, 'full_b', 1)[0].sets && !!second.notes?.some((n) => n.text.startsWith('Legs yesterday too:')), second.notes)
+  ok('SEM-05: its main lift keeps its sets, no load increase (hold), with the reason', second.exercises[0].main && second.exercises[0].hold === 'legs' && second.exercises[0].sets === plannedExercises(we, 'full_b', 1)[0].sets && !!second.notes?.some((n) => n.text.startsWith('Legs yesterday too:')), second.notes)
+  // Dec 18, 2026: a held move says why in the plan's words, never "you said you feel off today" without a check-in
+  const m0 = second.exercises[0]
+  const heldLog: StrengthLog = { ...sq(0, 5, 60, [8, 8, 8], 7), exercises: [{ exId: m0.exId, rpe: 7, sets: [8, 8, 8].map((r) => ({ w: 60, r, done: true })) }] }
+  const whyOf = (hold: true | 'legs' | 'race') => suggest(we, [heldLog], { ...m0, repMin: 6, repMax: 8, hold }, 1).why
+  ok('hold copy: legs yesterday says so, never a check-in', whyOf('legs').startsWith('Legs yesterday too:') && !whyOf('legs').includes('feel off'), whyOf('legs'))
+  ok('hold copy: race weeks wait until after the race', whyOf('race').startsWith('Race soon:') && whyOf('race').includes('after your race') && !whyOf('race').includes('feel off'), whyOf('race'))
+  ok('hold copy: a readiness hold keeps what she said', whyOf(true).includes('you said you feel off today'), whyOf(true))
   ok('SEM-05: the first leg day is unchanged', !first.exercises.some((e) => e.hold) && !first.notes?.some((n) => n.text.startsWith('Legs yesterday')))
   const spreadW = weekPlan({ ...nw, mode: 'strength', days: [0, 2, 4] }, 1, undefined, [])
   ok('SEM-05: no back-to-back legs, no change', !spreadW.some((x) => x.exercises.some((e) => e.hold)))

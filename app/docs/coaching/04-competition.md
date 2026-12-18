@@ -108,7 +108,7 @@ Les règles de course au quotidien (types, allures, plafonds) sont dans [03-cour
 - **Le coach fait** :
   - Footings et sorties longues : 30 % plus courts, même effort. Note : "Race next week: run time cut by 30%, effort unchanged."
   - Qualité : la séance de la course visée, 1 répétition de moins, sans limite 80/20. 5K : 1 km. 10K : 2 km allure 10K. Semi : 2 km allure semi. Marathon : allure marathon. HYROX, ATHX, DEKA FIT, DEKA MILE : km allure HYROX. Autres : 4 × 4 min.
-  - Musculation : 1 série de moins, charges inchangées. Note : "Race next week: 1 fewer set, loads stay the same."
+  - Musculation : 1 série de moins, charges inchangées. Note : "Race next week: 1 fewer set, loads stay the same." Raison sur une charge gagnée (18 déc. 2026) : "Race soon: you earned {charge}. Same weight, the increase comes back after your race."
   - Le plafond hebdomadaire de course s'applique. La charge et sa croissance, non.
 - **Source** : Mujika et Padilla, 2003 (affûtage de 2 semaines, volume −40 à 60 %, intensité gardée).
 - **Écran** : séance, Plan, Today.
@@ -119,7 +119,7 @@ Les règles de course au quotidien (types, allures, plafonds) sont dans [03-cour
 - **Le coach fait** :
   - Footings : moitié du temps, tout en facile. Sortie longue : footing de 20 min. Note : "Race week: the long run becomes a 20-min shakeout."
   - Qualité : 4 × 1 min à allure de course, 2 min de récupération. Allure : 5K × 1, 10K × 1,04, semi × 1,09, marathon et HYROX × 1,15.
-  - Musculation : 1 série de moins, charges inchangées.
+  - Musculation : 1 série de moins, charges inchangées. Même raison "Race soon" qu'en CMP-09.
   - Le jour de la course : la séance prévue disparaît, "Race day: the race is your session."
   - Après la course : les séances disparaissent, "After your race: rest."
   - Les 3 jours avant : les séances de jambes (bas du corps, full body) disparaissent.
