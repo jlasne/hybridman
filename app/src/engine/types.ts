@@ -232,6 +232,7 @@ export interface PlannedExercise {
   rest: number
   main: boolean
   hold?: boolean // readiness: no load increase today
+  lighter?: number // the week after a marathon (founder, Dec 18, 2026): leg moves at this share of the usual load
   deload?: boolean // deload week: half the sets, 80% loads
   ret?: { factor: number; since: string; week: number; weeks: number; gap: number } // comeback ramp after a break
   pain?: BodyZone // move kept despite a painful zone: lighter, pain-free range

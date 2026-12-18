@@ -15,11 +15,17 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
   - Hybride, équilibré : 2 jours full A et B · 3 jours full A, fractionné, full B · 4 jours full A, full B, footing, fractionné · 5 jours + sortie longue · 6 jours full A, full B, haut du corps, footing, fractionné, sortie longue.
   - Hybride, course d'abord : 2 jours full A et B · 3 jours full A, full B, sortie longue · 4 jours full A, full B, fractionné, sortie longue · 5 jours full A, footing, fractionné, sortie longue, full B · 6 jours les mêmes + haut du corps.
   - Débutante : le fractionné devient un footing à 3 jours en équilibré et à 4 jours en course d'abord. Ailleurs, la liste garde "fractionné" (voir Cas particuliers).
-  - Hybride sur 2 jours : aucune course. Un 3e jour ajoute la course.
+  - Hybride sur 2 jours sans course : aucune course. Un 3e jour ajoute la course.
+  - Hybride sur 2 jours avec une course (datée, ou "No date yet", d'un type que le plan entraîne) : chaque full body finit par un footing juste après la musculation, quelle que soit la priorité.
+    - Durée : le footing du plan type moins 10 min, 20 min au minimum. Il part de 20 min et grandit avec les blocs et la préparation de course, sous le plafond hebdomadaire et le garde-fou d'une sortie (COU-11, COU-12).
+    - Sans course enregistrée depuis 30 jours : 20 min, puis 10 % de plus par course au plus.
+    - Pas de course ajoutée (4e ou 5e) : aucun jour libre. "Runs a week" ne s'affiche pas dans Profile.
+    - Le footing suit son full body quand celui-ci change de jour (déplacement, séance manquée).
+    - Pourquoi (décision fondateur, 18 déc. 2026, annule "2 jours : pas de course" du 13 déc.) : avec une course à préparer, 2 jours sans course n'entraînent pas le moteur. Un footing après la musculation garde chaque groupe musculaire 2 fois par semaine.
   - Les courses ajoutées (4e et 5e) s'ajoutent à la liste en équilibré et course d'abord (SEM-11).
-- **Source** : décision fondateur, 13 déc. 2026 ("chaque groupe musculaire au moins 2 fois par semaine, toute l'année"). Décision fondateur, 16 déc. 2026 (course d'abord sur 4 jours : une séance de qualité et la sortie longue).
+- **Source** : décision fondateur, 13 déc. 2026 ("chaque groupe musculaire au moins 2 fois par semaine, toute l'année"). Décision fondateur, 16 déc. 2026 (course d'abord sur 4 jours : une séance de qualité et la sortie longue). Décision fondateur, 18 déc. 2026 (2 jours avec une course : un footing après chaque full body).
 - **Écran** : onboarding (étape des jours), Plan (semaine), Today.
-- **Code** : `src/engine/plan.ts` (`sessionsFor`).
+- **Code** : `src/engine/plan.ts` (`sessionsFor`, `liftRunsOn`, `liftOf`, `liftRunMins`, `placeLiftRuns`, `reconcile`), `src/screens/Profile.tsx`.
 
 ### SEM-02 · Le contenu de chaque type de séance de musculation
 - **Quand** : une séance de musculation est construite.
@@ -49,6 +55,7 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
 ### SEM-04 · Phase de maintien avant une course
 - **Quand** : course d'abord, avec une course datée qui s'entraîne (5K, 10K, semi, marathon, HYROX et similaires), les 4 semaines avant la course, semaine de course comprise. Jamais sur un programme construit par la membre.
 - **Le coach fait** : il garde 1 seul full body par semaine, plus toutes les courses. S'il n'y a aucune course dans la liste, il ajoute un footing.
+  - Sur 2 jours avec une course (SEM-01) : full A et son footing le même jour, le footing de full B sur l'autre jour.
 - **Source** : décision fondateur, 13 déc. 2026 (1 séance par semaine maintient la force quelques semaines, jamais toute l'année).
 - **Écran** : Plan, Today.
 - **Code** : `src/engine/plan.ts` (`maintPhase`, `phaseSessions`).
@@ -63,9 +70,14 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
   - Même groupe musculaire à 2 jours d'écart (48 h) : +1, pour préférer 72 h quand la semaine le permet.
   - Footing le lendemain de jambes : -1 (bonus). Sortie longue le samedi ou le dimanche : -2 (bonus).
   - Ce sont des pénalités, pas des interdictions : si les jours de la membre l'imposent, 2 jours de suite restent possibles.
-- **Source** : lettre Hybridman "lifting-and-running-same-week" (48 h). Décision fondateur, 13 déc. 2026 (jamais le même groupe 2 jours de suite). Décision fondateur, 16 déc. 2026 (72 h plutôt que 48 h).
+  - Jambes 2 jours de suite quand même (ex. week-end seulement : full A samedi, full B dimanche) : la 2e séance s'allège.
+    - Sa fente devient un gainage, ou un mouvement accessoire du haut du corps quand la séance a déjà du gainage (élévations latérales). Mêmes séries.
+    - Son mouvement principal garde ses séries, sans hausse de charge (mécanisme "hold").
+    - Note : "Legs yesterday too: {fente} becomes {nouveau mouvement}, and {mouvement principal} gets no load increase today. Your legs get a lighter day."
+    - Pourquoi (décision fondateur, 18 déc. 2026) : la pénalité de +8 laissait la membre du week-end faire full A puis full B complet (charnière 6 à 8, fentes 10 à 12) le lendemain des squats.
+- **Source** : lettre Hybridman "lifting-and-running-same-week" (48 h). Décision fondateur, 13 déc. 2026 (jamais le même groupe 2 jours de suite). Décision fondateur, 16 déc. 2026 (72 h plutôt que 48 h). Décision fondateur, 18 déc. 2026 (jambes 2 jours de suite : la 2e séance s'allège).
 - **Écran** : Plan (semaine), Today (bande des jours).
-- **Code** : `src/engine/plan.ts` (`assign`, `weekScore`, `pairPenalty`, `baseAssign`, `coreAssign`).
+- **Code** : `src/engine/plan.ts` (`assign`, `weekScore`, `pairPenalty`, `baseAssign`, `coreAssign`, `backToBack`).
 - **Exemple** : équilibré 4 jours (lun, mar, jeu, sam) : full A lundi, footing mardi, full B jeudi, fractionné samedi.
 
 ### SEM-06 · 48 h entre fractionné et jambes lourdes
@@ -77,15 +89,17 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
 - **Exemple** : équilibré sur lun, mar, mer, jeu : full A lundi, footing mardi, full B jeudi. Le fractionné du mercredi, veille du full B, devient un footing de 30 min.
 
 ### SEM-07 · Deux séances le même jour
-- **Quand** : une course et une musculation tombent le même jour (course ajoutée, choix de la membre).
+- **Quand** : une course et une musculation tombent le même jour (course ajoutée, 2 jours avec une course, choix de la membre).
 - **Le coach fait** :
-  - Équilibré et course d'abord : la course en premier, la musculation au moins 6 h plus tard.
-  - Force d'abord et force seule : la musculation en premier, footing après, au moins 6 h plus tard.
-  - Une seule note, sur la 1re séance : "2 sessions today: run first, lift at least 6 hours later." (ou l'inverse).
-  - Le coach ne pose jamais lui-même 2 séances le même jour, sauf une course ajoutée (SEM-11).
-- **Source** : lettres Hybridman "lift-or-run-first" et "lifting-and-running-same-week".
+  - Footing (footing, course ajoutée, fractionné devenu footing) : la musculation en premier, le footing juste après ou plus tard dans la journée. Note : "Lift first, then your easy run right after, or later today."
+  - Course d'abord avec une séance de jambes (bas du corps, full body) : le footing en premier, 30 min au plus. Note : "Easy run first, 30 min at most, then your lift right after or later today. A longer run before legs costs you reps." Sur 2 jours avec une course, le footing suit toujours la musculation (SEM-01).
+  - Fractionné, course + ateliers, sortie longue : équilibré et course d'abord, la course en premier, la musculation au moins 6 h plus tard ("2 sessions today: run first, lift at least 6 hours later."). Force d'abord : la musculation en premier ("2 sessions today: lift first, run easy after, at least 6 hours later.").
+  - Une seule note, sur la 1re séance. L'ordre d'affichage suit la note.
+  - Le coach ne pose lui-même 2 séances le même jour que pour une course ajoutée (SEM-11) et sur 2 jours avec une course (SEM-01).
+  - Pourquoi (décision fondateur, 18 déc. 2026) : chaque jour partagé disait "6 h après". Les lettres disent qu'un footing peut suivre la musculation, et qu'une course avant les jambes reste facile et sous 30 min.
+- **Source** : lettres Hybridman "lift-or-run-first" ("Keep a run before legs easy and under 30 minutes") et "lifting-and-running-same-week" ("An easy run can follow a lift"). Décision fondateur, 18 déc. 2026.
 - **Écran** : Today, Plan, aperçu de séance.
-- **Code** : `src/engine/plan.ts` (`weekPlan`, note `mix`).
+- **Code** : `src/engine/plan.ts` (`weekPlan`, `easyFirst`, note `mix`).
 
 ### SEM-08 · Explication du placement montrée à la membre
 - **Quand** : chaque séance placée reçoit une phrase "pourquoi ce jour".
@@ -100,6 +114,7 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
   - Semaine sans course : la phrase parle du nombre de jours depuis la dernière séance jambes, jamais de course.
   - Haut du corps : "your legs rest from yesterday while you train push and pull" ou "with legs fully at rest".
   - Séance sans jour : "Your first week starts mid-week: this one joins from Monday." la 1re semaine, sinon "No free day left this week."
+  - Footing après la musculation sur 2 jours avec une course : "Easy run right after full body A: tired legs can still jog at talking pace, and your engine grows for the race." Une course ajoutée lit la phrase du footing, jamais celle du haut du corps.
 - **Source** : principe "chaque changement dit pourquoi" (`docs/coaching-engine.md`, section 0).
 - **Écran** : aperçu de séance (Today, Plan).
 - **Code** : `src/engine/plan.ts` (`why`, `weekPlan`).
@@ -140,6 +155,7 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
   - La course ajoutée commence la semaine suivante, à 30 min de footing.
   - Elle va sur un jour d'entraînement libre d'abord (le premier dans sa liste).
   - Sinon, après une musculation du même jour : haut du corps d'abord, puis full body, puis bas du corps. Jamais un jour qui a déjà une course, jamais 2 courses ajoutées le même jour.
+  - Le même jour qu'une musculation : la note de SEM-07 ("Lift first, then your easy run right after, or later today."), ou le footing d'abord en course d'abord avant des jambes, 30 min au plus.
   - Une semaine encore vide (avant la 1re séance) n'en reçoit pas.
 - **Source** : décision fondateur, 16 déc. 2026. Lettre Hybridman "lifting-and-running-same-week" (un footing peut suivre la musculation).
 - **Écran** : Today, Plan, Profile.
@@ -219,7 +235,8 @@ Ordre : choix des séances (SEM-01 à SEM-04) → placement sur les jours (SEM-0
 
 | Situation | Ce qui se passe | Règle |
 |---|---|---|
-| Hybride sur 2 jours | Full A et full B, aucune course, quelle que soit la priorité. | SEM-01 |
+| Hybride sur 2 jours | Sans course : full A et full B, aucune course, quelle que soit la priorité. Avec une course : un footing juste après chaque full body. | SEM-01 |
+| Week-end seulement (samedi, dimanche) | Full B le lendemain de full A : fente remplacée par un gainage, mouvement principal sans hausse de charge. | SEM-05 |
 | Débutante en équilibré 4 jours | La liste garde "fractionné", mais le 1er bloc le remplace par un footing avec accélérations (domaine COU). | SEM-01 |
 | Force seule sur 5 ou 6 jours | Le placement ne peut pas éviter le même groupe 2 jours de suite (ex. 6 jours : full A lundi, bas mardi). | SEM-05 |
 | Jours consécutifs (lun à jeu) en équilibré | Le fractionné du mercredi, veille du full B, devient un footing de 30 min. | SEM-06 |

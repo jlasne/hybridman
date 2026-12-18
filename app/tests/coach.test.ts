@@ -2021,13 +2021,14 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   const legDays = spread.filter((x) => x.id === 'lower' || x.id === 'full_a' || x.id === 'full_b').map((x) => x.day!)
   const ivDay = spread.find((x) => x.id === 'intervals')!.day!
   ok('48 h: with room, the coach places intervals 2 days or more from heavy legs', legDays.every((d) => Math.min(Math.abs(d - ivDay), 7 - Math.abs(d - ivDay)) >= 2) && spread.find((x) => x.id === 'intervals')!.run!.type === 'intervals', spread.map((x) => `${x.day}:${x.id}`))
-  // same day: run first unless strength leads; the order note is said once, on the first session
+  // same day: the order note is said once, on the first session. Founder, Dec 18, 2026: an easy run (here intervals run
+  // easy next to heavy legs) comes after the lift; run first + 6 h stays for hard runs (Running, races and week block)
   const same = weekPlan(nw, 1, { assign: { intervals: 0 }, note: '', seen: true }, [])
   const d0 = same.filter((x) => x.day === 0)
-  ok('same day: run first, lift at least 6 h later, said once', d0.map((x) => x.kind).join() === 'run,strength' && d0[0].notes!.some((n) => n.text.startsWith('2 sessions today: run first')) && !d0[1].notes!.some((n) => n.text.startsWith('2 sessions today')), d0.map((x) => [x.id, x.notes]))
-  ok('same day: intervals next to heavy legs run easy, 30 min at most', d0[0].run!.type === 'easy' && d0[0].durationMin <= 30)
+  ok('same day: an easy run comes after the lift, said once', d0.map((x) => x.kind).join() === 'strength,run' && d0[0].notes!.some((n) => n.text === 'Lift first, then your easy run right after, or later today.') && !d0[1].notes!.some((n) => n.k === 'mix' && n.text.startsWith('Lift first')), d0.map((x) => [x.id, x.notes]))
+  ok('same day: intervals next to heavy legs run easy, 30 min at most', d0[1].run!.type === 'easy' && d0[1].durationMin <= 30)
   const st = weekPlan({ ...nw, priority: 'strength', mode: 'hybrid' }, 1, { assign: { easy: 0 }, note: '', seen: true }, []).filter((x) => x.day === 0)
-  ok('same day, strength first: lift first, run easy after', st.length === 2 && st[0].kind === 'strength' && st[0].notes!.some((n) => n.text.startsWith('2 sessions today: lift first')), st.map((x) => [x.id, x.notes]))
+  ok('same day, strength first: lift first, easy run after', st.length === 2 && st[0].kind === 'strength' && st[0].notes!.some((n) => n.text === 'Lift first, then your easy run right after, or later today.'), st.map((x) => [x.id, x.notes]))
 }
 
 // ============ HYROX: run + stations (v1.8 beta 13; Sub-1:15 Blueprint, 100 HYROX Workouts) ============
@@ -2219,6 +2220,117 @@ import { loadOnStep, repaceText, perDist as perDist11 } from '../src/engine/unit
   const shown = lo.exercises.reduce((a, e, i) => a + (exById(e.exId).loadType === 'time' ? 0 : warmupOf(lo.exercises, i, exById(e.exId).loadType === 'weight' ? suggest(baseLU, [], e, 1).weight : null, suggest(baseLU, [], e, 1).reps, gridOf(exById(e.exId), 'kg')).length), 0)
   const st2 = PL.strengthTime(lo.exercises, false, { p: baseLU, logs: [], w: 1 })
   ok('ECH-08: warm-up time = the ramp sets the session screen shows, 75 s each, plus 10 min general', st2.ramp === shown * 75 && st2.warmup === 600 && shown >= 4, [st2.ramp, shown])
+}
+
+// Running, races and week (18 Dec 2026)
+import { walkBridge as walkBridgeT, walkRunSec as walkRunSecT, WALK_STAGES as WALK_STAGES_T } from '../src/engine/coach'
+{
+  const nw: Profile = { ...base, block4: 0 } // 4-week blocks from week 0: deloads in weeks 3, 7, 11
+  // ---- COU-20: run-walk graduation bridge ----
+  const rw: Profile = { ...nw, runBase: false, fiveK: null }
+  const wsec = (st: number) => { const [r, wk, n] = WALK_STAGES_T[st]; return 600 + n * r + (n - 1) * wk }
+  // 16 comfortable run-walks, 2 per stage, 4 a week in weeks 0 to 3: stage 8 done on Saturday of week 3
+  const walks: Log[] = Array.from({ length: 16 }, (_, i) => ({ ...run(Math.floor(i / 4), [0, 1, 3, 5][i % 4], 'easy', 0, 3, 5), durationSec: wsec(Math.floor(i / 2)), key: `rw${i}`, stage: Math.floor(i / 2) }) as RunLog)
+  ok('COU-20 guard: a stage 8 run-walk counts 30 min of running', walkRunSecT(walks[15] as RunLog) === 1800 && walkRunSecT({ ...(walks[15] as RunLog), durationSec: 600 + 3 * 900 + 2 * 60 } as RunLog) === 1800, walkRunSecT(walks[15] as RunLog))
+  ok('COU-20 bridge: weeks 4 to 7 after stage 8 in week 3 (its rest reads as week 1)', walkStage(rw, walks) == null && walkBridgeT(rw, walks, 3) === 1 && walkBridgeT(rw, walks, 4) === 1 && walkBridgeT(rw, walks, 7) === 4 && walkBridgeT(rw, walks, 8) == null && walkBridgeT({ ...rw, runBase: true }, walks, 4) == null)
+  const e4 = runPlan(rw, 'easy', 4, walks), i4 = runPlan(rw, 'intervals', 4, walks)
+  ok('COU-20 bridge week 1: the easy run is 30 min non-stop', e4.totalMin === 30 && e4.walk == null, [e4.totalMin, e4.notes])
+  ok('COU-20 bridge: no quality, an easy run with 4 strides and the reason', i4.type === 'easy' && i4.steps.filter((x) => x.label.startsWith('Stride')).length === 4 && !!i4.notes?.some((n) => n.k === 'walk' && n.text.startsWith('Week 1 of 4 after run-walk')), [i4.type, i4.notes])
+  ok('COU-20 bridge: no quality for a beginner either, nor in week 4', runPlan({ ...rw, experience: 'beginner' }, 'intervals', 5, walks).type === 'easy' && runPlan(rw, 'intervals', 6, walks).type === 'easy')
+  const w4: Log[] = [...walks, run(4, 0, 'easy', 30, 4, 5), run(4, 3, 'intervals', 30, 4, 5, { easy: true })]
+  const e5 = runPlan(rw, 'easy', 5, w4)
+  ok('COU-20 bridge week 2: the run grows 10% through the single-run guard (30 to 33 min)', e5.totalMin === 33 && !!e5.notes?.some((n) => n.k === 'cap' && n.text.includes('10% longer')), [e5.totalMin, e5.notes])
+  ok('COU-20 after the bridge: the quality run is back (no bridge note)', !runPlan(rw, 'intervals', 9, w4).notes?.some((n) => n.k === 'walk'))
+  ok('COU-12: a run-walk log now counts in the single-run guard', runPlan({ ...rw, runBase: true }, 'easy', 4, walks).totalMin <= 33, runPlan({ ...rw, runBase: true }, 'easy', 4, walks).totalMin)
+
+  // ---- CMP-11: recovery by race distance (race on Sunday of week 12) ----
+  const R = 12
+  const rp = (kind: RaceKind): Profile => ({ ...nw, days: [0, 1, 2, 3, 4], race: { kind, date: dIso(R, 6) } })
+  const easyAfter = (kind: RaceKind, w: number) => runPlan(rp(kind), 'easy', w, [])
+  const noRace: Profile = { ...nw, days: [0, 1, 2, 3, 4] }
+  const easyNo = (w: number) => runPlan(noRace, 'easy', w, []).totalMin
+  const near5 = (x: number, y: number) => Math.abs(x - y) <= 5
+  const k5 = rp('5k')
+  ok('CMP-11 5K: the week after, runs 20% shorter', near5(easyAfter('5k', R + 1).totalMin, easyNo(R + 1) * 0.8) && !!easyAfter('5k', R + 1).notes?.some((n) => n.text.startsWith('Week after your race: 20% less running.')), [easyAfter('5k', R + 1).totalMin, easyNo(R + 1)])
+  const q5 = (d: number) => runPlan(k5, 'intervals', R + 1, [], { day: d, easyMin: 240 })
+  ok('CMP-11 5K: day 1 an easy run, day 3 easy with 4 strides, day 5 the quality run', q5(0).type === 'easy' && !q5(0).steps.some((x) => x.label.startsWith('Stride')) && q5(2).type === 'easy' && q5(2).steps.some((x) => x.label.startsWith('Stride')) && q5(4).type === 'intervals', [q5(0).notes, q5(2).notes, q5(4).type])
+  ok('CMP-11 5K: lifting normal the week after', plannedExercises(k5, 'full_a', R + 1)[0].sets === plannedExercises(noRace, 'full_a', R + 1)[0].sets)
+  const k10 = rp('10k')
+  ok('CMP-11 10K: as before, runs 40% shorter, no quality, nothing 2 weeks after', near5(easyAfter('10k', R + 1).totalMin, easyNo(R + 1) * 0.6) && runPlan(k10, 'intervals', R + 1, []).type === 'easy' && PL.afterRace(k10, R + 2) == null)
+  const hm = rp('half')
+  const hw = weekPlan(hm, R + 1, undefined, [])
+  const legDays = hw.filter((x) => x.kind === 'strength' && (x.id === 'full_a' || x.id === 'full_b' || x.id === 'lower')).map((x) => x.day)
+  ok('CMP-11 half: no leg session in the 2 days after the race (Monday, Tuesday)', legDays.every((d) => d == null || d >= 2), hw.map((x) => [x.id, x.day]))
+  const moved = hw.find((x) => x.notes?.some((n) => n.text.startsWith('Moved from')))
+  ok('CMP-11 half: a leg session moved out says why', !!moved, hw.map((x) => [x.id, x.day, x.notes]))
+  const fa = plannedExercises(hm, 'full_a', R + 1), fa0 = plannedExercises(noRace, 'full_a', R + 1)
+  ok('CMP-11 half: leg moves 1 set lighter the week after, upper body unchanged', fa[0].sets === fa0[0].sets - 1 && fa[1].sets === fa0[1].sets && !fa[0].lighter, [fa.map((e) => e.sets), fa0.map((e) => e.sets)])
+  ok('CMP-11 half: 2 weeks after, runs 20% shorter, threshold or sub-threshold only', near5(easyAfter('half', R + 2).totalMin, easyNo(R + 2) * 0.8) && Array.from({ length: 6 }, (_, k) => qualityKindT({ ...hm, race: { kind: 'half', date: dIso(R + k, 6) } }, R + k + 2)).every((q) => q === 'thr' || q === 'sub' || q === 'sub10'))
+  ok('CMP-11 HYROX, ATHX, DEKA recover like a half marathon', ['hyrox', 'athx', 'deka-fit'].every((k) => PL.afterRace(rp(k as RaceKind), R + 2)?.q === 'thr' && PL.afterRace(rp(k as RaceKind), R + 1)?.rule.noLegs === 2))
+  const mr = rp('marathon')
+  const mw = weekPlan(mr, R + 1, undefined, [])
+  ok('CMP-11 marathon: no leg session in the 3 days after the race', mw.filter((x) => x.kind === 'strength').every((x) => x.day == null || x.day >= 3), mw.map((x) => [x.id, x.day]))
+  ok('CMP-11 marathon: runs 60%, 40%, then 20% shorter', near5(easyAfter('marathon', R + 1).totalMin, easyNo(R + 1) * 0.4) && near5(easyAfter('marathon', R + 2).totalMin, easyNo(R + 2) * 0.6) && near5(easyAfter('marathon', R + 3).totalMin, easyNo(R + 3) * 0.8) && PL.afterRace(mr, R + 4) == null, [1, 2, 3].map((k) => [easyAfter('marathon', R + k).totalMin, easyNo(R + k)]))
+  const m2 = runPlan(mr, 'intervals', R + 2, [], { easyMin: 240 })
+  ok('CMP-11 marathon: week+2 strides only, week+3 sub-threshold only', m2.type === 'easy' && m2.steps.some((x) => x.label.startsWith('Stride')) && ['sub', 'sub10'].includes(qualityKindT(mr, R + 3)))
+  const mfa = plannedExercises(mr, 'full_a', R + 1)
+  ok('CMP-11 marathon: leg moves 1 set lighter at 90% load the week after', mfa[0].sets === fa0[0].sets - 1 && mfa[0].lighter === 0.9 && !mfa[1].lighter)
+  const sqLog: Log[] = [{ type: 'strength', key: 'm1', week: R - 3, sessionId: 'full_a', date: dIso(R - 3, 0), durationSec: 3600, exercises: [{ exId: mfa[0].exId, rpe: 8, sets: [100, 100, 100].map((x) => ({ w: x, r: 6, done: true })) }] }]
+  const sg9 = suggest(mr, sqLog, mfa[0], R + 1), sgN = suggest(mr, sqLog, { ...mfa[0], lighter: undefined }, R + 1)
+  ok('CMP-11 marathon: the suggested load is 90% of the usual one, with the reason', sgN.weight != null && sg9.weight === gridOf(exById(mfa[0].exId), 'kg').round(sgN.weight * 0.9) && sg9.why.startsWith('Week after your race'), [sg9, sgN.weight])
+  const after90: Log[] = [...sqLog, { ...(sqLog[0] as StrengthLog), key: 'm2', week: R + 1, date: dIso(R + 1, 4), exercises: [{ exId: mfa[0].exId, rpe: 6, sets: [90, 90].map((x) => ({ w: x, r: 6, done: true })) }] }]
+  const back = suggest(mr, after90, plannedExercises(mr, 'full_a', R + 4)[0], R + 4)
+  ok('CMP-11 marathon: the 90% week never lowers the next loads', (back.weight ?? 0) >= 100, back)
+  // weekly cap: 200 min in the last build week, light weeks after it
+  const capLogs: Log[] = [[R - 2, 70], [R - 1, 35], [R, 20], [R + 1, 20]].flatMap(([k, m]) => [0, 2, 4].map((d) => run(k, d, d === 4 ? 'long' : 'easy', m, m / 6, 5, { key: `c${k}${d}` })))
+  const capNote = (p: Profile, w: number) => weekPlan(p, w, undefined, capLogs).flatMap((x) => x.notes ?? []).find((n) => n.k === 'cap' && n.text.startsWith('Run time capped'))
+  ok('CMP-11 cap: after a 10K the cap reads the last build week, so it no longer drags', !capNote(k10, R + 2), capNote(k10, R + 2)?.text)
+
+  // ---- SEM-07 / SEM-11: easy run and legs on a shared day ----
+  const rf: Profile = { ...nw, priority: 'run', days: [0, 1, 2, 3, 4] } // full A, easy, intervals, long, full B
+  const fDay = weekPlan(rf, 1, undefined, []).find((x) => x.id === 'full_a')!.day!
+  const same = (p: Profile, id: 'easy' | 'long') => weekPlan(p, 1, { assign: { [id]: fDay }, note: '', seen: true }, []).filter((x) => x.day === fDay)
+  const bEasy = same({ ...nw, days: [0, 1, 2, 3, 4] }, 'easy')
+  ok('SEM-07 balanced: an easy run on a leg day comes after the lift', bEasy.map((x) => x.kind).join() === 'strength,run' && !!bEasy[0].notes?.some((n) => n.text === 'Lift first, then your easy run right after, or later today.'), bEasy.map((x) => [x.id, x.notes]))
+  const rEasy = same(rf, 'easy')
+  ok('SEM-07 running first: an easy run before legs goes first, 30 min at most', rEasy.map((x) => x.kind).join() === 'run,strength' && rEasy[0].durationMin <= 30 && !!rEasy[0].notes?.some((n) => n.text.startsWith('Easy run first, 30 min at most')), rEasy.map((x) => [x.id, x.durationMin, x.notes]))
+  const rLong = same(rf, 'long')
+  ok('SEM-07: the long run keeps run first, lift 6 hours later', rLong[0].kind === 'run' && !!rLong[0].notes?.some((n) => n.text === '2 sessions today: run first, lift at least 6 hours later.'), rLong.map((x) => [x.id, x.notes]))
+  const ex1: Profile = { ...nw, extraRuns: { n: 1, from: 0 } }
+  const exDay = weekPlan(ex1, 1, undefined, []).find((x) => x.id === 'easy_b')!
+  const exLift = weekPlan(ex1, 1, undefined, []).find((x) => x.kind === 'strength' && x.day === exDay.day)
+  ok('SEM-11: an added run after a lift reads "Lift first", never "Upper body today"', !exLift || (!!exLift.notes?.some((n) => n.text.startsWith('Lift first')) && !exDay.why.startsWith('Upper body')), [exDay.day, exDay.why, exLift?.notes])
+
+  // ---- SEM-05: back-to-back leg days ----
+  const we: Profile = { ...nw, mode: 'strength', days: [5, 6] }
+  const ww = weekPlan(we, 1, undefined, [])
+  const second = ww.find((x) => x.day === 6)!, first = ww.find((x) => x.day === 5)!
+  const tplLunge = second.exercises.find((e) => e.slot === 'full_b.3')
+  ok('SEM-05 weekend only: the day after legs, lunges become a core or upper body move', second.id === 'full_b' && !!tplLunge && !['lunge', 'squat', 'hinge'].includes(exById(tplLunge.exId).pattern), [second.id, tplLunge && exById(tplLunge.exId).pattern])
+  ok('SEM-05: its main lift keeps its sets, no load increase (hold), with the reason', second.exercises[0].main && second.exercises[0].hold === true && second.exercises[0].sets === plannedExercises(we, 'full_b', 1)[0].sets && !!second.notes?.some((n) => n.text.startsWith('Legs yesterday too:')), second.notes)
+  ok('SEM-05: the first leg day is unchanged', !first.exercises.some((e) => e.hold) && !first.notes?.some((n) => n.text.startsWith('Legs yesterday')))
+  const spreadW = weekPlan({ ...nw, mode: 'strength', days: [0, 2, 4] }, 1, undefined, [])
+  ok('SEM-05: no back-to-back legs, no change', !spreadW.some((x) => x.exercises.some((e) => e.hold)))
+
+  // ---- SEM-01 / SEM-04: 2 training days with a race ----
+  const two: Profile = { ...nw, days: [1, 4], race: { kind: 'half', date: dIso(30, 6) } }
+  const tw = weekPlan(two, 1, undefined, [])
+  const dayOf = (id: string) => tw.find((x) => x.id === id)?.day
+  ok('SEM-01 2 days with a race: full A, full B, each with an easy run the same day', sessionsFor(two).join() === 'full_a,full_b,easy,easy_b' && dayOf('easy') === dayOf('full_a') && dayOf('easy_b') === dayOf('full_b') && dayOf('full_a') != null, tw.map((x) => [x.id, x.day]))
+  const er = tw.find((x) => x.id === 'easy')!, fl = tw.find((x) => x.id === 'full_a')!
+  ok('SEM-01 2 days: the run starts at 20 min, right after the lift', er.durationMin === 20 && er.run!.type === 'easy' && er.why.startsWith('Easy run right after full body A') && !!fl.notes?.some((n) => n.text === 'Lift first, then your easy run right after, or later today.'), [er.durationMin, er.why, fl.notes])
+  ok('SEM-01 2 days: no race, no planned race, or a strength meet: no run', sessionsFor({ ...nw, days: [1, 4] }).join() === 'full_a,full_b' && sessionsFor({ ...nw, days: [1, 4], race: { kind: 'powerlifting', date: dIso(30, 6) } }).join() === 'full_a,full_b')
+  ok('SEM-01 2 days: a planned race (no date yet) adds the runs too', sessionsFor({ ...nw, days: [1, 4], plannedRace: '10k' }).length === 4)
+  ok('SEM-01 2 days: the run grows with the blocks, from 20 min', PL.liftRunMins(two, 0) === 20 && PL.liftRunMins(two, 9) > PL.liftRunMins(two, 1), [PL.liftRunMins(two, 0), PL.liftRunMins(two, 9)])
+  const ran: Log[] = [run(0, 1, 'easy', 20, 3, 5), run(0, 4, 'easy', 20, 3, 5, { sessionId: 'easy_b', key: '0:easy_b' })]
+  const g2 = runPlan(two, 'easy', 2, ran)
+  ok('SEM-01 2 days: it grows under the single-run guard (20 to 22 min)', g2.totalMin <= 22, [g2.totalMin, g2.notes])
+  const rfTwo = weekPlan({ ...two, priority: 'run' }, 1, undefined, []).find((x) => x.id === 'full_a')!
+  ok('SEM-01 2 days, running first: still lift first, the run after', !!rfTwo.notes?.some((n) => n.text.startsWith('Lift first')), rfTwo.notes)
+  const mp: Profile = { ...two, priority: 'run', race: { kind: 'half', date: dIso(3, 6) } }
+  const mpw = weekPlan(mp, 1, undefined, [])
+  ok('SEM-04 2 days, maintenance phase: 1 full body with its run, the other run on the free day', mpw.filter((x) => x.kind === 'strength').length === 1 && mpw.filter((x) => x.kind === 'run' && x.day != null).length === 2 && new Set(mpw.filter((x) => x.day != null).map((x) => x.day)).size === 2, mpw.map((x) => [x.id, x.day]))
+  ok('SEM-01 2 days: no added-run offer', PL.extraRunOffer(two, 6, []) == null)
 }
 
 console.log(`\n${pass} passed, ${fail} failed`)

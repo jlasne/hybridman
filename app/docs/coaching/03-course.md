@@ -157,14 +157,17 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
   - La qualité compte telle quelle. Les footings et sorties longues rétrécissent ensemble, jusqu'à 40 % de leur durée au minimum.
   - Note : "Run time capped at X this week: 10% above the Y you ran in a recent week."
   - Départ à zéro ("Not running now") : plafond de 40 min. Note : "Run time capped at 40 min this week: you start with short runs, and the cap grows with each run you log."
+  - Après une course : tant que les 2 semaines lues contiennent la semaine de course ou une semaine de récupération, la référence devient la dernière semaine de construction complète avant la course × le facteur de récupération de la semaine (CMP-11). Note : "Run time capped at X this week, from your last full week before the race. Running builds back step by step."
+  - Pourquoi (décision fondateur, 18 déc. 2026) : la référence lisait les 2 semaines légères autour de la course, et le plafond freinait le retour pendant environ 5 semaines.
 - **Source** : Buist, 2008 (pas d'effet protecteur de la règle des 10 % chez les débutants). Nielsen, 2014 (moins de 30 % sur 2 semaines). Décision fondateur, 16 déc. 2026 (20 % sous 10 km).
 - **Écran** : séance (note du coach).
-- **Code** : `src/engine/plan.ts` (`runCap`, `runRate`, `RUN_UP`, `LOW_KM`, `START_FLOOR`, `weekPlan`).
+- **Code** : `src/engine/plan.ts` (`runCap`, `postRaceRef`, `runRate`, `RUN_UP`, `LOW_KM`, `START_FLOOR`, `weekPlan`).
 
 ### COU-12 · Garde-fou sur une seule sortie
 - **Quand** : un footing, une sortie longue ou une course ajoutée, dès qu'une course a été enregistrée dans les 30 derniers jours.
 - **Le coach fait** : la sortie ne dépasse pas sa plus longue course des 30 derniers jours + 10 %, avec un plancher de 20 min.
-  - Toutes les courses enregistrées comptent, qualité comprise. La course-marche ne compte pas.
+  - Toutes les courses enregistrées comptent, qualité comprise. Une course-marche compte son temps de course (répétitions × durée de course, au plus celles du footing de l'étape) : 30 min à l'étape 8, sortie longue comprise.
+  - Pourquoi (décision fondateur, 18 déc. 2026) : la course-marche ne comptait pas, et la 1re course continue après l'étape 8 n'avait aucune référence. Elle part maintenant des 30 min déjà courues.
   - La qualité n'est pas concernée.
   - Note : "X this time: 10% longer than your longest run of the last 30 days (Y) at most."
 - **Source** : Frandsen, 2025 (5 200 coureurs : une sortie 10 à 30 % au-dessus de la plus longue des 30 jours augmente le risque de blessure de 64 %).
@@ -275,17 +278,22 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
   - Sortie longue : 30 % de répétitions en plus. Décharge : 25 % de répétitions en moins (2 au minimum), même étape.
   - 5 min de marche rapide avant, 5 min de marche après.
   - 2 séances notées 6/10 ou moins à l'étape en cours : étape suivante. Une séance à 9/10 ou plus : 1 étape en arrière.
-  - Après l'étape 8 : courses normales.
+  - Après l'étape 8 : 4 semaines de transition, puis le plan complet.
+    - La fin de la semaine de l'étape 8 compte comme semaine 1. Les 4 semaines de transition sont 4 semaines complètes.
+    - Semaine 1 : footings et sorties longues à 30 min sans s'arrêter.
+    - Semaines 2 à 4 : chaque course grandit de 10 % au plus par le garde-fou d'une sortie (COU-12) : 30, 33, 36 min. Le plan type reste le plafond, 30 min au minimum.
+    - Pas de qualité pendant les 4 semaines, quel que soit le niveau en musculation : footing avec 4 lignes droites. Note : "Week N of 4 after run-walk: an easy run with 4 short strides. Your legs get used to running non-stop before the first quality run."
+    - Pourquoi (décision fondateur, 18 déc. 2026) : après l'étape 8, la membre recevait tout le plan d'un coup, avec la qualité pour une non-débutante. Le pont laisse les jambes s'habituer à courir sans pause.
 - **Source** : logique Couch-to-5K (environ 8 semaines jusqu'à 30 min), citée dans coaching-engine.md.
 - **Écran** : séance, Plan, Profile, guide des chiffres.
-- **Code** : `src/engine/coach.ts` (`WALK_STAGES`, `walkStage`), `src/engine/plan.ts` (`walkPlan`), `src/engine/guide.ts` (`runAnswer`, `RUN_ANSWERS`, `RUN_ANSWER_LABEL`), `src/screens/Profile.tsx`.
+- **Code** : `src/engine/coach.ts` (`WALK_STAGES`, `walkStage`, `walkBridge`, `BRIDGE`, `walkRunSec`), `src/engine/plan.ts` (`walkPlan`, `rawRunPlan`, `easyPlan`), `src/engine/guide.ts` (`runAnswer`, `RUN_ANSWERS`, `RUN_ANSWER_LABEL`), `src/screens/Profile.tsx`.
 
 ## Cas particuliers
 
 | Situation | Ce qui se passe | Règle |
 |---|---|---|
 | Qualité la veille, le jour ou le lendemain de jambes lourdes | Elle devient un footing de 30 min au plus, avec la raison | Planning de la semaine (SEM) |
-| Course et musculation le même jour | Course d'abord, musculation 6 h après au moins. Force d'abord : musculation d'abord | SEM |
+| Course et musculation le même jour | Footing : musculation d'abord, footing juste après ou plus tard. Course d'abord avec jambes : footing d'abord, 30 min au plus. Qualité, course + ateliers, sortie longue : course d'abord, musculation 6 h après au moins (force d'abord : musculation d'abord) | SEM-07 |
 | Check-in "Tired" ou "Sore" avant une qualité | Elle devient un footing complet en zone 2 | CHG |
 | Check-in "Tired" ou "Sore" avant un footing | 75 % de la durée. Le résumé suit : "1h15 long run" devient "56 min long run" | CHG |
 | Check-in sur une course-marche | Rien ne change, le texte conseille de marcher plus longtemps | COU-20 |
@@ -296,7 +304,7 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
 | "Not running now" au guide | Plafond de 40 min par semaine jusqu'à la 1re course enregistrée : sorties de 10 à 20 min. La note dit "you start with short runs" | COU-03, COU-11 |
 | Aucune séance enregistrée la semaine passée | Pas de plafond hebdomadaire cette semaine. Le garde-fou d'une sortie reste | COU-11 |
 | Musculation enregistrée mais aucune course la semaine passée | Plafond au niveau de la semaine type, texte "Your recent runs were missed" | COU-11 |
-| Course-marche | Pas de plafond hebdomadaire, pas de charge, pas de garde-fou d'une sortie, pas de course ajoutée | COU-20 |
+| Course-marche | Pas de plafond hebdomadaire, pas de charge, pas de garde-fou d'une sortie, pas de course ajoutée. Après l'étape 8 : 4 semaines de transition sans qualité | COU-20 |
 | Changement d'objectif | Semaines de rampe : toutes les courses rétrécissent pour tenir le plafond de rampe (50 % au minimum) | CHG |
 | Membre en miles | Allures par mile, répétitions en mètres | COU-07 |
 | Aucun 5K connu | Allures à l'effort, distances estimées à 6:30 par km | COU-07 |
