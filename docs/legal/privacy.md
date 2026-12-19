@@ -2,7 +2,7 @@
 
 **Hybridman: muscles & miles**
 
-Last updated: December 14, 2026
+Last updated: December 18, 2026
 
 ## 1. Who we are
 
@@ -15,7 +15,7 @@ Contact for privacy questions and requests: **diogo@hybridman.app**
 ## 2. The short version
 
 - The app has no account and no login.
-- Your training, body, health and nutrition data stay on your phone. We never receive them.
+- Your training logs, body, health and nutrition data stay on your phone. We never receive them.
 - We receive only 3 things: what you write in the support chat, your subscription status, and app usage analytics.
 - We never sell your data and never use it for advertising.
 - You can turn analytics off in the app settings.
