@@ -8,10 +8,10 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 ## Léa · Débutante
 
 - **Profil** : Hybride, équilibré · salle · 3 jours (lun, mer, ven) · "I don't know" à tous les maxima · court 8 km par semaine · 28 ans, 68 kg, objectif 62 kg.
-- **À retenir** : Charges de travail (hors décharge) : Back Squat 45 → 90 kg · Romanian Deadlift 45 → 90 kg.
+- **À retenir** : Charges de travail (hors décharge) : Back Squat 42,5 → 65 kg · Romanian Deadlift 42,5 → 65 kg.
 - **À retenir** : Course par semaine : 40 min en semaine 1, 1 h 15 au plus haut, 1 h 15 en semaine 12.
 - **À retenir** : Décharges : semaines 8.
-- **À retenir** : Nutrition : 1 850 à 1 900 kcal par jour, 150 g de protéines en semaine 1. Perte de poids.
+- **À retenir** : Nutrition : 1 800 à 1 850 kcal par jour, 150 g de protéines en semaine 1. Perte de poids.
 
 | Sem. | Phase | Séances | Course | Nutrition | Ce que le coach fait |
 |---|---|---|---|---|---|
@@ -21,8 +21,8 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 | 4 | Bloc 1 · volume | Lun Full body A · Mer Easy run · Ven Full body B | 52 min | 1 850 kcal · 150 g | Sortie plafonnée : +10 % max sur la plus longue sortie des 30 derniers jours |
 | 5 | Bloc 2 · volume | Lun Full body A · Mer Easy run · Ven Full body B | 57 min | 1 850 kcal · 145 g | Sortie plafonnée : +10 % max sur la plus longue sortie des 30 derniers jours |
 | 6 | Bloc 2 · volume | Lun Full body A · Mer Easy run · Ven Full body B | 1 h 02 | 1 850 kcal · 145 g | Sortie plafonnée : +10 % max sur la plus longue sortie des 30 derniers jours |
-| 7 | Bloc 2 · volume | Lun Full body A · Mer Easy run · Ven Full body B | 1 h 08 | 1 900 kcal · 145 g | Sortie plafonnée : +10 % max sur la plus longue sortie des 30 derniers jours |
-| 8 | Bloc 2 · volume · Décharge | Lun Full body A · Mer Easy run · Ven Full body B | 40 min | 1 850 kcal · 145 g | Décharge : moitié des séries, charges identiques, courses 25 % plus courtes |
+| 7 | Bloc 2 · volume | Lun Full body A · Mer Easy run · Ven Full body B | 1 h 08 | 1 850 kcal · 145 g | Sortie plafonnée : +10 % max sur la plus longue sortie des 30 derniers jours |
+| 8 | Bloc 2 · volume · Décharge | Lun Full body A · Mer Easy run · Ven Full body B | 40 min | 1 800 kcal · 145 g | Décharge : moitié des séries, charges identiques, courses 25 % plus courtes |
 | 9 | Bloc 3 · volume | Lun Full body A · Mer Easy run · Ven Full body B | 1 h 14 | 1 850 kcal · 145 g | Sortie plafonnée : +10 % max sur la plus longue sortie des 30 derniers jours |
 | 10 | Bloc 3 · volume | Lun Full body A · Mer Easy run · Ven Full body B | 1 h 15 | 1 850 kcal · 145 g | Semaine normale |
 | 11 | Bloc 3 · volume | Lun Full body A · Mer Easy run · Ven Full body B | 1 h 15 | 1 850 kcal · 145 g | Semaine normale |
@@ -35,69 +35,69 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 - **Nutrition** : 1 850 kcal · 150 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 2 · Bloc 1 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 6 · 45 kg (charge +) · Bench Press 3 × 7 · 30 kg (rep +) · Barbell Row 3 × 9 · 30 kg (rep +) · Plank 3 × 35 s (rep +)
+- **Lun · Full body A · 55 min** : Back Squat 3 × 6 · 42,5 kg (charge +) · Bench Press 3 × 7 · 30 kg (rep +) · Barbell Row 3 × 9 · 30 kg (rep +) · Plank 3 × 35 s (rep +)
 - **Mer · Easy run · 44 min** : 5,6 km
-- **Ven · Full body B · 65 min** : Romanian Deadlift 3 × 6 · 45 kg (charge +) · Overhead Press 3 × 9 · 20 kg (rep +) · Pull-up 3 × 6 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 20 kg (rep +) · Single-leg Calf Raise 3 × 11 · poids du corps (rep +)
+- **Ven · Full body B · 65 min** : Romanian Deadlift 3 × 6 · 42,5 kg (charge +) · Overhead Press 3 × 9 · 20 kg (rep +) · Pull-up 3 × 6 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 20 kg (rep +) · Single-leg Calf Raise 3 × 11 · poids du corps (rep +)
 - **Nutrition** : 1 850 kcal · 150 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 3 · Bloc 1 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 6 · 50 kg (charge +) · Bench Press 3 × 8 · 30 kg (rep +) · Barbell Row 3 × 10 · 30 kg (rep +) · Plank 3 × 40 s (rep +)
+- **Lun · Full body A · 55 min** : Back Squat 3 × 6 · 45 kg (charge +) · Bench Press 3 × 8 · 30 kg (rep +) · Barbell Row 3 × 10 · 30 kg (rep +) · Plank 3 × 40 s (rep +)
 - **Mer · Easy run · 48 min** : 6,1 km
-- **Ven · Full body B · 65 min** : Romanian Deadlift 3 × 6 · 50 kg (charge +) · Overhead Press 3 × 10 · 20 kg (rep +) · Pull-up 3 × 7 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 20 kg (rep +) · Single-leg Calf Raise 3 × 12 · poids du corps (rep +)
+- **Ven · Full body B · 65 min** : Romanian Deadlift 3 × 6 · 45 kg (charge +) · Overhead Press 3 × 10 · 20 kg (rep +) · Pull-up 3 × 7 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 20 kg (rep +) · Single-leg Calf Raise 3 × 12 · poids du corps (rep +)
 - **Nutrition** : 1 850 kcal · 150 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 4 · Bloc 1 · volume
-- **Lun · Full body A · 55 min** : Back Squat 3 × 6 · 55 kg (charge +) · Bench Press 3 × 6 · 32,5 kg (charge +) · Barbell Row 3 × 8 · 32,5 kg (charge +) · Plank 3 × 45 s (rep +)
+- **Lun · Full body A · 55 min** : Back Squat 3 × 6 · 47,5 kg (charge +) · Bench Press 3 × 6 · 32,5 kg (charge +) · Barbell Row 3 × 8 · 32,5 kg (charge +) · Plank 3 × 45 s (rep +)
 - **Mer · Easy run · 52 min** : 6,6 km
-- **Ven · Full body B · 65 min** : Romanian Deadlift 3 × 6 · 55 kg (charge +) · Overhead Press 3 × 8 · 22,5 kg (charge +) · Pull-up 3 × 8 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 10 · 25 kg (charge +) · Single-leg Calf Raise 3 × 13 · poids du corps (rep +)
+- **Ven · Full body B · 65 min** : Romanian Deadlift 3 × 6 · 47,5 kg (charge +) · Overhead Press 3 × 8 · 22,5 kg (charge +) · Pull-up 3 × 8 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 10 · 25 kg (charge +) · Single-leg Calf Raise 3 × 13 · poids du corps (rep +)
 - **Nutrition** : 1 850 kcal · 150 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 5 · Bloc 2 · volume
-- **Lun · Full body A · 60 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 6 · 60 kg (charge +) · Dumbbell Bench Press 3 × 6 · 1re fois, 8 kg notés · Seated Cable Row 3 × 8 · 1re fois, 20 kg notés · Hanging Knee Raise 3 × 8 · poids du corps (départ)
+- **Lun · Full body A · 60 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 6 · 50 kg (charge +) · Dumbbell Bench Press 3 × 6 · 1re fois, 8 kg notés · Seated Cable Row 3 × 8 · 1re fois, 20 kg notés · Hanging Knee Raise 3 × 8 · poids du corps (départ)
 - **Mer · Easy run · 57 min** : 7,2 km
-- **Ven · Full body B · 70 min** : Romanian Deadlift 3 × 6 · 60 kg (charge +) · Dumbbell Shoulder Press 3 × 8 · 1re fois, 8 kg notés · Lat Pulldown 3 × 8 · 1re fois, 20 kg notés · Dumbbell Walking Lunge 3 × 10 · 1re fois, 8 kg notés · Single-leg Calf Raise 3 × 14 · poids du corps (rep +)
+- **Ven · Full body B · 65 min** : Romanian Deadlift 3 × 6 · 50 kg (charge +) · Dumbbell Shoulder Press 3 × 8 · 1re fois, 8 kg notés · Lat Pulldown 3 × 8 · 1re fois, 20 kg notés · Dumbbell Walking Lunge 3 × 10 · 1re fois, 8 kg notés · Single-leg Calf Raise 3 × 14 · poids du corps (rep +)
 - **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 6 · Bloc 2 · volume
-- **Lun · Full body A · 60 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 6 · 65 kg (charge +) · Dumbbell Bench Press 3 × 7 · 8 kg (rep +) · Seated Cable Row 3 × 9 · 20 kg (rep +) · Hanging Knee Raise 3 × 9 · poids du corps (rep +)
+- **Lun · Full body A · 60 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 6 · 52,5 kg (charge +) · Dumbbell Bench Press 3 × 7 · 8 kg (rep +) · Seated Cable Row 3 × 9 · 20 kg (rep +) · Hanging Knee Raise 3 × 9 · poids du corps (rep +)
 - **Mer · Easy run · 62 min** : 7,9 km
-- **Ven · Full body B · 70 min** : Romanian Deadlift 3 × 6 · 65 kg (charge +) · Dumbbell Shoulder Press 3 × 9 · 8 kg (rep +) · Lat Pulldown 3 × 9 · 20 kg (rep +) · Dumbbell Walking Lunge 3 × 11 · 8 kg (rep +) · Single-leg Calf Raise 3 × 15 · poids du corps (rep +)
+- **Ven · Full body B · 65 min** : Romanian Deadlift 3 × 6 · 52,5 kg (charge +) · Dumbbell Shoulder Press 3 × 9 · 8 kg (rep +) · Lat Pulldown 3 × 9 · 20 kg (rep +) · Dumbbell Walking Lunge 3 × 11 · 8 kg (rep +) · Single-leg Calf Raise 3 × 15 · poids du corps (rep +)
 - **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 7 · Bloc 2 · volume
-- **Lun · Full body A · 60 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 6 · 70 kg (charge +) · Dumbbell Bench Press 3 × 8 · 8 kg (rep +) · Seated Cable Row 3 × 10 · 20 kg (rep +) · Hanging Knee Raise 3 × 10 · poids du corps (rep +)
+- **Lun · Full body A · 60 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 6 · 55 kg (charge +) · Dumbbell Bench Press 3 × 8 · 8 kg (rep +) · Seated Cable Row 3 × 10 · 20 kg (rep +) · Hanging Knee Raise 3 × 10 · poids du corps (rep +)
 - **Mer · Easy run · 68 min** : 8,6 km
-- **Ven · Full body B · 70 min** : Romanian Deadlift 3 × 6 · 70 kg (charge +) · Dumbbell Shoulder Press 3 × 10 · 8 kg (rep +) · Lat Pulldown 3 × 10 · 20 kg (rep +) · Dumbbell Walking Lunge 3 × 12 · 8 kg (rep +) · Single-leg Calf Raise 3 × 10 · poids du corps (charge +)
-- **Nutrition** : 1 900 kcal · 145 g de protéines. "Eating 350 kcal less a day takes off about 0.3 kg a week, a pace that protects muscle."
+- **Ven · Full body B · 65 min** : Romanian Deadlift 3 × 6 · 55 kg (charge +) · Dumbbell Shoulder Press 3 × 10 · 8 kg (rep +) · Lat Pulldown 3 × 10 · 20 kg (rep +) · Dumbbell Walking Lunge 3 × 12 · 8 kg (rep +) · Single-leg Calf Raise 3 × 10 · poids du corps (charge +)
+- **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 8 · Bloc 2 · volume · Décharge
-- **Lun · Full body A · 50 min** : Back Squat 2 × 6 · 70 kg (décharge) · Dumbbell Bench Press 2 × 8 · 8 kg (décharge) · Seated Cable Row 2 × 10 · 20 kg (décharge) · Hanging Knee Raise 2 × 10 · poids du corps (décharge)
+- **Lun · Full body A · 45 min** : Back Squat 2 × 6 · 55 kg (décharge) · Dumbbell Bench Press 2 × 8 · 8 kg (décharge) · Seated Cable Row 2 × 10 · 20 kg (décharge) · Hanging Knee Raise 2 × 10 · poids du corps (décharge)
 - **Mer · Easy run · 40 min** : 5,1 km
-- **Ven · Full body B · 55 min** : Romanian Deadlift 2 × 6 · 70 kg (décharge) · Dumbbell Shoulder Press 2 × 10 · 8 kg (décharge) · Lat Pulldown 2 × 10 · 20 kg (décharge) · Dumbbell Walking Lunge 2 × 12 · 8 kg (décharge) · Single-leg Calf Raise 2 × 10 · poids du corps (décharge)
-- **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 350 kcal less a day takes off about 0.3 kg a week, a pace that protects muscle."
+- **Ven · Full body B · 55 min** : Romanian Deadlift 2 × 6 · 55 kg (décharge) · Dumbbell Shoulder Press 2 × 10 · 8 kg (décharge) · Lat Pulldown 2 × 10 · 20 kg (décharge) · Dumbbell Walking Lunge 2 × 12 · 8 kg (décharge) · Single-leg Calf Raise 2 × 10 · poids du corps (décharge)
+- **Nutrition** : 1 800 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 9 · Bloc 3 · volume
-- **Lun · Full body A · 65 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 6 · 75 kg (charge +) · Bench Press 3 × 7 · 32,5 kg (rep +) · Barbell Row 3 × 9 · 32,5 kg (rep +) · Plank 3 × 50 s (rep +)
+- **Lun · Full body A · 60 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 6 · 57,5 kg (charge +) · Bench Press 3 × 7 · 32,5 kg (rep +) · Barbell Row 3 × 9 · 32,5 kg (rep +) · Plank 3 × 50 s (rep +)
 - **Mer · Easy run · 74 min** : 9,4 km
-- **Ven · Full body B · 70 min** : Romanian Deadlift 3 × 6 · 75 kg (charge +) · Overhead Press 3 × 9 · 22,5 kg (rep +) · Pull-up 3 × 9 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 25 kg (rep +) · Single-leg Calf Raise 3 × 11 · poids du corps (rep +)
+- **Ven · Full body B · 65 min** : Romanian Deadlift 3 × 6 · 57,5 kg (charge +) · Overhead Press 3 × 9 · 22,5 kg (rep +) · Pull-up 3 × 9 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 25 kg (rep +) · Single-leg Calf Raise 3 × 11 · poids du corps (rep +)
 - **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 10 · Bloc 3 · volume
-- **Lun · Full body A · 65 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 6 · 80 kg (charge +) · Bench Press 3 × 8 · 32,5 kg (rep +) · Barbell Row 3 × 10 · 32,5 kg (rep +) · Plank 3 × 55 s (rep +)
+- **Lun · Full body A · 65 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 6 · 60 kg (charge +) · Bench Press 3 × 8 · 32,5 kg (rep +) · Barbell Row 3 × 10 · 32,5 kg (rep +) · Plank 3 × 55 s (rep +)
 - **Mer · Easy run · 75 min** : 9,5 km
-- **Ven · Full body B · 70 min** : Romanian Deadlift 3 × 6 · 80 kg (charge +) · Overhead Press 3 × 10 · 22,5 kg (rep +) · Pull-up 3 × 10 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 25 kg (rep +) · Single-leg Calf Raise 3 × 12 · poids du corps (rep +)
+- **Ven · Full body B · 70 min** : Romanian Deadlift 3 × 6 · 60 kg (charge +) · Overhead Press 3 × 10 · 22,5 kg (rep +) · Pull-up 3 × 10 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 12 · 25 kg (rep +) · Single-leg Calf Raise 3 × 12 · poids du corps (rep +)
 - **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 11 · Bloc 3 · volume
-- **Lun · Full body A · 65 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 6 · 85 kg (charge +) · Bench Press 3 × 6 · 35 kg (charge +) · Barbell Row 3 × 8 · 35 kg (charge +) · Plank 3 × 60 s (rep +)
+- **Lun · Full body A · 65 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 6 · 62,5 kg (charge +) · Bench Press 3 × 6 · 35 kg (charge +) · Barbell Row 3 × 8 · 35 kg (charge +) · Plank 3 × 60 s (rep +)
 - **Mer · Easy run · 75 min** : 9,5 km
-- **Ven · Full body B · 70 min** : Romanian Deadlift 3 × 6 · 85 kg (charge +) · Overhead Press 3 × 8 · 25 kg (charge +) · Pull-up 3 × 5 · poids du corps (charge +) · Sandbag Walking Lunge 3 × 10 · 30 kg (charge +) · Single-leg Calf Raise 3 × 13 · poids du corps (rep +)
+- **Ven · Full body B · 70 min** : Romanian Deadlift 3 × 6 · 62,5 kg (charge +) · Overhead Press 3 × 8 · 25 kg (charge +) · Pull-up 3 × 5 · poids du corps (charge +) · Sandbag Walking Lunge 3 × 10 · 30 kg (charge +) · Single-leg Calf Raise 3 × 13 · poids du corps (rep +)
 - **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 400 kcal less a day takes off about 0.4 kg a week, a pace that protects muscle."
 
 ### Semaine 12 · Bloc 3 · volume
-- **Lun · Full body A · 65 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 6 · 90 kg (charge +) · Bench Press 3 × 7 · 35 kg (rep +) · Barbell Row 3 × 9 · 35 kg (rep +) · Plank 3 × 60 s (maintien)
+- **Lun · Full body A · 65 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 6 · 65 kg (charge +) · Bench Press 3 × 7 · 35 kg (rep +) · Barbell Row 3 × 9 · 35 kg (rep +) · Plank 3 × 60 s (maintien)
 - **Mer · Easy run · 75 min** : 9,5 km
-- **Ven · Full body B · 70 min** : Romanian Deadlift 3 × 6 · 90 kg (charge +) · Overhead Press 3 × 9 · 25 kg (rep +) · Pull-up 3 × 6 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 30 kg (rep +) · Single-leg Calf Raise 3 × 14 · poids du corps (rep +)
+- **Ven · Full body B · 70 min** : Romanian Deadlift 3 × 6 · 65 kg (charge +) · Overhead Press 3 × 9 · 25 kg (rep +) · Pull-up 3 × 6 · poids du corps (rep +) · Sandbag Walking Lunge 3 × 11 · 30 kg (rep +) · Single-leg Calf Raise 3 × 14 · poids du corps (rep +)
 - **Nutrition** : 1 850 kcal · 145 g de protéines. "Eating 350 kcal less a day takes off about 0.3 kg a week, a pace that protects muscle."
 
 ## Marc · Avancé
@@ -210,7 +210,7 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 ## Sofia · Coureuse
 
 - **Profil** : Hybride, course d'abord · maison · 5 jours (lun, mar, jeu, sam, dim) · aucun maximum · court 30 km par semaine · semi-marathon en semaine 11 · dit oui aux courses en plus · 60 kg, garde son poids.
-- **À retenir** : Charges de travail (hors décharge) : Back Squat 40 → 55 kg · Romanian Deadlift 40 → 50 kg.
+- **À retenir** : Charges de travail (hors décharge) : Back Squat 40 → 47,5 kg · Romanian Deadlift 40 → 45 kg.
 - **À retenir** : Course par semaine : 2 h 57 en semaine 1, 4 h 48 au plus haut, 3 h 00 en semaine 12.
 - **À retenir** : Décharges : semaines 8.
 - **À retenir** : Nutrition : 2 300 à 2 500 kcal par jour, 110 g de protéines en semaine 1. Maintien.
@@ -256,40 +256,40 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 
 ### Semaine 4 · Bloc 1 · volume · Bloc course
 - **Lun · Easy run · 55 min** : 8,4 km
-- **Mar · Full body A · 55 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 6 · 45 kg (charge +) · Bench Press 2 × 6 · 32,5 kg (charge +) · Barbell Row 2 × 8 · 32,5 kg (charge +) · Plank 2 × 45 s (rep +)
+- **Mar · Full body A · 55 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 6 · 42,5 kg (charge +) · Bench Press 2 × 6 · 32,5 kg (charge +) · Barbell Row 2 × 8 · 32,5 kg (charge +) · Plank 2 × 45 s (rep +)
 - **Jeu · Half marathon pace reps · 57 min** : 9,6 km
-- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 6 · 45 kg (charge +) · Overhead Press 2 × 8 · 12,5 kg (charge +) · Pull-up 2 × 8 · poids du corps (rep +) · Dumbbell Walking Lunge 2 × 10 · 12 kg (charge +) · Single-leg Calf Raise 2 × 13 · poids du corps (rep +)
+- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 6 · 42,5 kg (charge +) · Overhead Press 2 × 8 · 12,5 kg (charge +) · Pull-up 2 × 8 · poids du corps (rep +) · Dumbbell Walking Lunge 2 × 10 · 12 kg (charge +) · Single-leg Calf Raise 2 × 13 · poids du corps (rep +)
 - **Dim · Long run · 102 min** : 15,3 km
 - **Nutrition** : 2 400 kcal · 110 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 5 · Bloc 2 · force · Bloc course
 - **Lun · Easy run · 65 min** : 9,8 km
-- **Mar · Full body A · 55 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 4 · 50 kg (charge +) · Dumbbell Bench Press 2 × 6 · 1re fois, 10 kg notés · One-arm Dumbbell Row 2 × 8 · 1re fois, 10 kg notés · Hanging Knee Raise 2 × 8 · poids du corps (départ)
+- **Mar · Full body A · 55 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 4 · 45 kg (charge +) · Dumbbell Bench Press 2 × 6 · 1re fois, 10 kg notés · One-arm Dumbbell Row 2 × 8 · 1re fois, 10 kg notés · Hanging Knee Raise 2 × 8 · poids du corps (départ)
 - **Jeu · Sub-threshold run · 61 min** : 10,3 km
-- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 4 · 50 kg (charge +) · Dumbbell Shoulder Press 2 × 8 · 1re fois, 10 kg notés · Dumbbell Pullover 2 × 8 · 1re fois, 10 kg notés · Bulgarian Split Squat 2 × 10 · 1re fois, 10 kg notés · Single-leg Calf Raise 2 × 14 · poids du corps (rep +)
+- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 4 · 45 kg (charge +) · Dumbbell Shoulder Press 2 × 8 · 1re fois, 10 kg notés · Dumbbell Pullover 2 × 8 · 1re fois, 10 kg notés · Bulgarian Split Squat 2 × 10 · 1re fois, 10 kg notés · Single-leg Calf Raise 2 × 14 · poids du corps (rep +)
 - **Dim · Long run · 105 min** : 15,6 km
 - **Nutrition** : 2 450 kcal · 110 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 6 · Bloc 2 · force · Bloc course
 - **Lun · Easy run · 60 min** : 9 km
 - **Mar · Easy run · 30 min** : 4,5 km · course en plus
-- **Mar · Full body A · 55 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 5 · 50 kg (rep +) · Dumbbell Bench Press 2 × 7 · 10 kg (rep +) · One-arm Dumbbell Row 2 × 9 · 10 kg (rep +) · Hanging Knee Raise 2 × 9 · poids du corps (rep +)
+- **Mar · Full body A · 55 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 5 · 45 kg (rep +) · Dumbbell Bench Press 2 × 7 · 10 kg (rep +) · One-arm Dumbbell Row 2 × 9 · 10 kg (rep +) · Hanging Knee Raise 2 × 9 · poids du corps (rep +)
 - **Jeu · 4 × 4 min intervals · 52 min** : 8,8 km
-- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 5 · 50 kg (rep +) · Dumbbell Shoulder Press 2 × 9 · 10 kg (rep +) · Dumbbell Pullover 2 × 9 · 10 kg (rep +) · Bulgarian Split Squat 2 × 11 · 10 kg (rep +) · Single-leg Calf Raise 2 × 15 · poids du corps (rep +)
+- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 5 · 45 kg (rep +) · Dumbbell Shoulder Press 2 × 9 · 10 kg (rep +) · Dumbbell Pullover 2 × 9 · 10 kg (rep +) · Bulgarian Split Squat 2 × 11 · 10 kg (rep +) · Single-leg Calf Raise 2 × 15 · poids du corps (rep +)
 - **Dim · Long run · 105 min** : 15,4 km
 - **Nutrition** : 2 450 kcal · 110 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 7 · Bloc 2 · force · Bloc course
 - **Lun · Easy run · 60 min** : 8,9 km
 - **Mar · Easy run · 30 min** : 4,5 km · course en plus
-- **Mar · Full body A · 55 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 6 · 50 kg (rep +) · Dumbbell Bench Press 2 × 8 · 10 kg (rep +) · One-arm Dumbbell Row 2 × 10 · 10 kg (rep +) · Hanging Knee Raise 2 × 10 · poids du corps (rep +)
+- **Mar · Full body A · 55 min** : Pogo Hops 2 × 20 s (primer) · Back Squat 3 × 6 · 45 kg (rep +) · Dumbbell Bench Press 2 × 8 · 10 kg (rep +) · One-arm Dumbbell Row 2 × 10 · 10 kg (rep +) · Hanging Knee Raise 2 × 10 · poids du corps (rep +)
 - **Jeu · Half marathon pace reps · 70 min** : 11,9 km
-- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 6 · 50 kg (rep +) · Dumbbell Shoulder Press 2 × 10 · 10 kg (rep +) · Dumbbell Pullover 2 × 10 · 10 kg (rep +) · Bulgarian Split Squat 2 × 12 · 10 kg (rep +) · Single-leg Calf Raise 2 × 10 · poids du corps (charge +)
+- **Sam · Full body B · 55 min** : Romanian Deadlift 3 × 6 · 45 kg (rep +) · Dumbbell Shoulder Press 2 × 10 · 10 kg (rep +) · Dumbbell Pullover 2 × 10 · 10 kg (rep +) · Bulgarian Split Squat 2 × 12 · 10 kg (rep +) · Single-leg Calf Raise 2 × 10 · poids du corps (charge +)
 - **Dim · Long run · 105 min** : 15,3 km
 - **Nutrition** : 2 500 kcal · 110 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 8 · Bloc 2 · force · Décharge · Bloc course
-- **Lun · Full body A · 45 min** : Back Squat 2 × 6 · 50 kg (décharge) · Dumbbell Bench Press 2 × 8 · 10 kg (décharge) · One-arm Dumbbell Row 2 × 10 · 10 kg (décharge) · Hanging Knee Raise 2 × 10 · poids du corps (décharge)
+- **Lun · Full body A · 45 min** : Back Squat 2 × 6 · 45 kg (décharge) · Dumbbell Bench Press 2 × 8 · 10 kg (décharge) · One-arm Dumbbell Row 2 × 10 · 10 kg (décharge) · Hanging Knee Raise 2 × 10 · poids du corps (décharge)
 - **Mar · Easy run · 35 min** : 5,2 km
 - **Jeu · Short reps · 42 min** : 6,8 km
 - **Sam · Long run · 65 min** : 9,4 km
@@ -297,7 +297,7 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 - **Nutrition** : 2 300 kcal · 110 g de protéines. "You eat at maintenance: your weight holds while lifts and run times improve."
 
 ### Semaine 9 · Bloc 3 · volume · Bloc course
-- **Lun · Full body A · 55 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 7 · 50 kg (rep +) · Bench Press 2 × 7 · 32,5 kg (rep +) · Barbell Row 2 × 9 · 32,5 kg (rep +) · Plank 2 × 50 s (rep +)
+- **Lun · Full body A · 55 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 3 × 7 · 45 kg (rep +) · Bench Press 2 × 7 · 32,5 kg (rep +) · Barbell Row 2 × 9 · 32,5 kg (rep +) · Plank 2 × 50 s (rep +)
 - **Mar · Easy run · 75 min** : 11,1 km
 - **Jeu · Sub-threshold run · 63 min** : 10,7 km
 - **Sam · Long run · 105 min** : 15,2 km
@@ -306,7 +306,7 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 
 ### Semaine 10 · Bloc 3 · volume · Affûtage
 - **Lun · Easy run · 20 min** : 2,9 km · course en plus
-- **Lun · Full body A · 50 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 2 × 8 · 50 kg (rep +) · Bench Press 2 × 8 · 32,5 kg (rep +) · Barbell Row 2 × 10 · 32,5 kg (rep +) · Plank 2 × 50 s (maintien)
+- **Lun · Full body A · 50 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 2 × 8 · 45 kg (rep +) · Bench Press 2 × 8 · 32,5 kg (rep +) · Barbell Row 2 × 10 · 32,5 kg (rep +) · Plank 2 × 50 s (maintien)
 - **Mar · Easy run · 45 min** : 6,6 km
 - **Jeu · Half marathon pace reps · 57 min** : 9,6 km
 - **Sam · Long run · 65 min** : 9,3 km
@@ -315,7 +315,7 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 
 ### Semaine 11 · Bloc 3 · volume · Semaine de course
 - **Lun · Easy run · 15 min** : 2,2 km · course en plus
-- **Lun · Full body A · 50 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 2 × 8 · 50 kg (maintien) · Bench Press 2 × 8 · 32,5 kg (maintien) · Barbell Row 2 × 10 · 32,5 kg (maintien) · Plank 2 × 50 s (maintien)
+- **Lun · Full body A · 50 min** : Squat Jump 2 × 5 · poids du corps (primer) · Back Squat 2 × 8 · 45 kg (maintien) · Bench Press 2 × 8 · 32,5 kg (maintien) · Barbell Row 2 × 10 · 32,5 kg (maintien) · Plank 2 × 50 s (maintien)
 - **Mar · Easy run · 35 min** : 5,1 km
 - **Jeu · Race openers · 30 min** : 4,6 km
 - **Sam · Long run · 20 min** : 2,8 km
@@ -325,9 +325,9 @@ Lecture des étiquettes : départ (1er poids calculé depuis ses maxima), 1re fo
 - **Lun · Easy run · 40 min** : 5,8 km
 - **Mar · Easy run · 40 min** : 5,8 km
 - **Mar · Easy run · 20 min** : 2,9 km · course en plus
-- **Jeu · Full body A · 45 min** : Back Squat 2 × 6 · 55 kg (charge +) · Bench Press 2 × 6 · 35 kg (charge +) · Barbell Row 2 × 8 · 35 kg (charge +) · Plank 2 × 55 s (rep +)
+- **Jeu · Full body A · 45 min** : Back Squat 2 × 6 · 47,5 kg (charge +) · Bench Press 2 × 6 · 35 kg (charge +) · Barbell Row 2 × 8 · 35 kg (charge +) · Plank 2 × 55 s (rep +)
 - **Sam · Easy run · 20 min** : 2,9 km · course en plus
-- **Sam · Full body B · 55 min** : Romanian Deadlift 2 × 7 · 50 kg (rep +) · Overhead Press 2 × 9 · 12,5 kg (rep +) · Pull-up 2 × 9 · poids du corps (rep +) · Dumbbell Walking Lunge 2 × 11 · 12 kg (rep +) · Single-leg Calf Raise 2 × 11 · poids du corps (rep +)
+- **Sam · Full body B · 55 min** : Romanian Deadlift 2 × 7 · 45 kg (rep +) · Overhead Press 2 × 9 · 12,5 kg (rep +) · Pull-up 2 × 9 · poids du corps (rep +) · Dumbbell Walking Lunge 2 × 11 · 12 kg (rep +) · Single-leg Calf Raise 2 × 11 · poids du corps (rep +)
 - **Dim · Long run · 60 min** : 8,5 km
 - **Nutrition** : 2 350 kcal · 110 g de protéines. "Week after your race: you eat at maintenance while your body recovers."
 

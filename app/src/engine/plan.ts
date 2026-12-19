@@ -121,14 +121,14 @@ export function deloadSignals(p: Profile, logs: Log[], monday: string): string |
   const back = (n: number) => iso(addDays(parseIso(monday), -n))
   const tired = new Set(logs.filter((l) => tiredCheckIn(l) && l.date < monday && l.date >= back(7)).map((l) => l.date)).size
   if (tired >= 2) return `${tired} tired or sore check-ins last week`
-  const by = new Map<string, { date: string; e: number; top: number; rpe: number }[]>()
+  const by = new Map<string, { date: string; e: number; top: number; reps: number; rpe: number }[]>()
   for (const l of logs) {
     if (l.type !== 'strength' || l.date >= monday || l.date < back(28) || deloadWeek(p, l.week)) continue
     for (const x of l.exercises) {
       const sets = x.sets.filter((s) => s.done !== false && s.w > 0 && s.r > 0)
       if (!sets.length || raceLighter(p, l.week, x.exId)) continue
       const e = Math.max(...sets.map((s) => s.w * (1 + (s.r + Math.max(0, 10 - x.rpe)) / 30)))
-      by.set(x.exId, [...(by.get(x.exId) ?? []), { date: l.date, e, top: Math.max(...sets.map((s) => s.w)), rpe: x.rpe }])
+      by.set(x.exId, [...(by.get(x.exId) ?? []), { date: l.date, e, top: Math.max(...sets.map((s) => s.w)), reps: Math.min(...sets.map((s) => s.r)), rpe: x.rpe }])
     }
   }
   for (const [exId, hs0] of by) {
@@ -138,8 +138,10 @@ export function deloadSignals(p: Profile, logs: Log[], monday: string): string |
     const last = c ?? b, prev = c ? b : a
     if (last.date < back(14)) continue
     const name = byId(exId).name
-    if (c && c.e < b.e * 0.99 && b.e < a.e * 0.99) return `${name} went down 2 sessions in a row`
-    if (last.top === prev.top && last.rpe >= prev.rpe + 1) return `${name} felt harder at the same weight`
+    // Dec 19, 2026 (responder audit): 1 bad day is noise. Down 2 sessions in a row means 1% each and 3% in all; harder at
+    // the same weight means no more reps than last time (1 rep more at the same weight is 1 RPE more by itself)
+    if (c && c.e < b.e * 0.99 && b.e < a.e * 0.99 && c.e < a.e * 0.97) return `${name} went down 2 sessions in a row`
+    if (last.top === prev.top && last.reps <= prev.reps && last.rpe >= prev.rpe + 1) return `${name} felt harder at the same weight`
   }
   return null
 }

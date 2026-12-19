@@ -8,7 +8,7 @@ Toutes les valeurs de la décharge sont réunies dans `DELOAD` (`src/engine/plan
 ### CHG-01 · Blocs de 4 semaines
 - **Quand** : toujours. Le plan avance par blocs.
 - **Le coach fait** : 3 semaines qui construisent, puis la semaine 4 du bloc. Elle devient une décharge seulement si elle est utile (décision fondateur, 19 déc. 2026) :
-  - Un signal dans les 2 semaines avant elle : 2 jours "Tired" ou "Sore" la semaine d'avant, un mouvement en baisse 2 séances de suite (max estimé −1 % à chaque fois, sur 28 jours), ou le même poids à RPE +1. La semaine reçoit `deloadNeed` avec la raison, affichée dans la note : "Deload week: 2 tired or sore check-ins last week."
+  - Un signal dans les 2 semaines avant elle : 2 jours "Tired" ou "Sore" la semaine d'avant, un mouvement en baisse 2 séances de suite (max estimé −1 % à chaque fois et −3 % en tout, sur 28 jours), ou le même poids à RPE +1 sans répétition de plus (1 répétition de plus au même poids donne déjà 1 RPE de plus). La semaine reçoit `deloadNeed` avec la raison, affichée dans la note : "Deload week: 2 tired or sore check-ins last week."
   - Sans signal : la semaine 4 construit encore. La décharge tombe au plus tard après 8 semaines de construction (`DELOAD_MAX`), donc en semaine 8, 16, 24 sans signal.
   - Affûtage, course et récupération après course comptent comme la décharge : les 8 semaines repartent après eux.
   - Semaine de l'objectif (target) : toujours une décharge, pour tester en forme.

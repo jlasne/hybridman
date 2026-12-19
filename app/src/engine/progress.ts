@@ -28,6 +28,10 @@ export function history(logs: Log[], exId: string): HistoryEntry[] {
 
 /** Founder, Dec 19, 2026: the weeks a beginner's main lifts go up each week (linear start), then double progression. */
 export const BEGINNER_WEEKS = 12
+/** Dec 19, 2026: the biggest jump after an easy session (RPE 6.5 or less): 10% over the last load. */
+export const JUMP_MAX = 1.1
+/** Dec 19, 2026: a 5 kg barbell step over 7.5% of the load becomes 2.5 kg (under 67.5 kg). */
+export const SMALL_STEP = 0.075
 
 export const e1rm = (w: number, r: number) => (r <= 1 ? w : w * (1 + r / 30))
 
@@ -535,16 +539,31 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
     const same = sameW === 'Same weight' ? `Same ${g.fmt(lastShow)}` : sameW
     return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: holdKind(pe.hold) ? `${HOLD_LEAD[holdKind(pe.hold)!]}: you earned ${g.upText(lastW)}. ${same}, ${HOLD_WAIT[holdKind(pe.hold)!]}` : `Lighter day: you earned ${g.upText(lastW)}, but you said you feel off today. ${same}, the increase waits for your next session.` }
   }
+  // Dec 19, 2026 (responder audit): a light barbell goes up 2.5 kg when the 5 kg step is more than 7.5% of the load
+  // (under 67.5 kg) and the last session was at RPE 7.5 or more: 40 to 45 kg was a 12.5% jump that a slow progresser
+  // failed, then went back to, for months. At RPE 7 or less she has the reserve for the full step.
+  const small = g.u === 'kg' && g.inc > 2.5 && ex.equipment.includes('barbell') && g.inc / lastW > SMALL_STEP && rpe >= 7.5
+  const up1 = (x: number) => (small ? x + 2.5 : g.add(x))
+  const upTxt = small ? '+2.5 kg' : g.upText(lastW)
+  // Dec 19, 2026 (responder audit): every set done with 4 reps or more left (RPE 6.5 or less), or the top of the range at
+  // RPE 7 or less: the load jumps to what leaves 2 reps at the bottom of the range, from her estimated max (reps left
+  // counted, 4 at most). One step at least, 10% at most: a member who finds lifting easy reaches her level in weeks.
+  if (!preg && !pe.hold && atW.length >= Math.min(pe.sets, done.length) && minReps >= pe.repMin && (rpe <= 6.5 || (allAtMax && rpe <= 7))) {
+    const est = Math.max(...atW.map((s) => s.w * (1 + (s.r + Math.min(4, 10 - rpe)) / 30)))
+    const w = Math.max(up1(lastW), g.floor(Math.min(est / (1 + (pe.repMin + 2) / 30), lastW * JUMP_MAX)))
+    const lead = w === up1(lastW) ? upTxt : `Up to ${g.fmt(w)}`
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `${lead}: ${atW.length} × ${minReps} at ${lastSaid} felt easy, RPE ${rpe}. ${pe.repMin} reps should leave 2 in the tank.` }
+  }
   // Founder, Dec 19, 2026: a beginner's main lift goes up each week in the first 12 weeks, once every set reached the
   // bottom of the range at RPE 8 or less (1 increase a week at most: the last session was in an earlier week)
   if (p.experience === 'beginner' && pe.main && week < BEGINNER_WEEKS && !preg && !pe.hold && rpe <= 8 && !allAtMax
     && hist[hist.length - 1].week < week && atW.length >= Math.min(pe.sets, done.length) && minReps >= pe.repMin) {
-    const w = g.add(lastW)
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `${g.upText(lastW)}: every set done at ${lastSaid} last week, at RPE ${rpe}. Your first 12 weeks: the load goes up each week while it moves well.` }
+    const w = up1(lastW)
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `${upTxt}: every set done at ${lastSaid} last week, at RPE ${rpe}. Your first 12 weeks: the load goes up each week while it moves well.` }
   }
   if (allAtMax && rpe <= 8.5) {
-    const w = g.add(lastW)
-    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `${g.upText(lastW)}: you hit ${atW.length} × ${pe.repMax} at ${lastSaid} last time, at RPE ${rpe}. Time to go heavier.` }
+    const w = up1(lastW)
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `${upTxt}: you hit ${atW.length} × ${pe.repMax} at ${lastSaid} last time, at RPE ${rpe}. Time to go heavier.` }
   }
   if (allAtMax) {
     return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: `${sameW}: all reps done at ${lastSaid}, but RPE ${rpe} was close to max. Own it once more before adding load.` }

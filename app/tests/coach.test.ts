@@ -1884,7 +1884,7 @@ import { altSuggest as altSg } from '../src/engine/swap'
   ok('old lb member: 8 kg dumbbells (17.6 lb) go to 20 lb, "+2.5 lb ... at 17.5 lb"', up8.tag === 'up' && loadIn(up8.weight!, 'lb') === 20 && up8.why.startsWith('+2.5 lb: you hit 3 × 12 at 17.5 lb'), up8)
   const hold8 = suggest(oldP, [dbLog(W0, 8, 12, 9.5)], DBX, W0)
   ok('old lb member: a hold on 8 kg takes the 15 lb dumbbell, never 20', hold8.tag === 'hold' && loadIn(hold8.weight!, 'lb') === 15 && hold8.why.startsWith('15 lb, the closest dumbbell: all reps done at 17.5 lb'), hold8)
-  const up15 = suggest(oldP, [dbLog(W0, 15, 12, 7, 'goblet-squat')], G, W0)
+  const up15 = suggest(oldP, [dbLog(W0, 15, 12, 7.5, 'goblet-squat')], G, W0) // RPE 7.5: the one-step rise (RPE 7 or less jumps)
   ok('old lb member: 15 kg goblet (33.1 lb) goes to 35 lb, not 40; copy "+2 lb ... at 33 lb"', up15.tag === 'up' && loadIn(up15.weight!, 'lb') === 35 && up15.why.startsWith('+2 lb: you hit 3 × 12 at 33 lb'), up15)
   const hold125 = suggest(oldP, [dbLog(W0, 12.5, 12, 9.5, 'goblet-squat')], G, W0)
   ok('old lb member: a hold on 12.5 kg (27.6 lb) after RPE 9.5 is 25 lb, never 30', hold125.tag === 'hold' && loadIn(hold125.weight!, 'lb') === 25, hold125)
@@ -2664,6 +2664,19 @@ import { READINESS as READY18, SICK_MAX_MIN as SICK_MAX18 } from '../src/engine/
   ok('19 Dec C: once a week at most: a 2nd session the same week chases reps', suggest(nb, [sq(3, 0, 45, [8, 8, 8])], SQ(8, 10), 3).tag === 'reps')
   ok('19 Dec C: RPE 9 or a missed rep keeps the weight', suggest(nb, [sq(2, 0, 40, [8, 8, 8], 9)], SQ(8, 10), 3).tag !== 'up' && suggest(nb, [sq(2, 0, 40, [8, 8, 7])], SQ(8, 10), 3).tag !== 'up')
   ok('19 Dec C: from week 13, and for an intermediate, double progression as before', suggest(nb, [sq(12, 0, 40, [8, 8, 8])], SQ(8, 10), 13).tag === 'reps' && suggest(ad, [sq(2, 0, 40, [8, 8, 8])], SQ(8, 10), 3).tag === 'reps' && suggest(nb, [sq(2, 0, 40, [8, 8, 8])], { ...SQ(8, 10), main: false }, 3).tag === 'reps')
+
+  // 19 Dec, responder audit: an easy session jumps the load (from the estimated max, 10% at most), a light barbell
+  // climbs 2.5 kg at a time from RPE 7.5, and noise never calls a deload
+  const easy = suggest(ad, [sq(2, 0, 80, [6, 6, 6, 6], 5)], SQ(6, 8), 3)
+  ok('19 Dec R: 80 kg x 6 at RPE 5 jumps to 85 kg (was 80 kg x 7), 10% at most', easy.tag === 'up' && easy.weight === 85 && easy.reps === 6 && /felt easy/.test(easy.why), easy)
+  const top7 = suggest(ad, [sq(2, 0, 100, [8, 8, 8, 8], 5)], SQ(6, 8), 3)
+  ok('19 Dec R: 100 kg x 8 at RPE 5 goes to 110 kg x 6 (2 left at 6 reps, the 10% cap)', top7.weight === 110 && top7.why.startsWith('Up to 110 kg'), top7)
+  ok('19 Dec R: RPE 7.5 chases reps as before', suggest(ad, [sq(2, 0, 80, [6, 6, 6, 6], 7.5)], SQ(6, 8), 3).tag === 'reps')
+  const lite = suggest(ad, [sq(2, 0, 40, [8, 8, 8, 8], 8)], SQ(6, 8), 3)
+  ok('19 Dec R: a 40 kg squat at the top of the range, RPE 8, goes up 2.5 kg (5 kg is 12.5%)', lite.weight === 42.5 && lite.why.startsWith('+2.5 kg'), lite)
+  ok('19 Dec R: from 67.5 kg, or at RPE 7, the full 5 kg step', suggest(ad, [sq(2, 0, 70, [8, 8, 8, 8], 8)], SQ(6, 8), 3).weight === 75 && suggest(ad, [sq(2, 0, 40, [8, 8, 8, 8], 7)], SQ(6, 8), 3).weight! >= 45)
+  ok('19 Dec R: 1 more rep at the same weight, 1 RPE higher, is no deload signal', PL.deloadSignals(ad, [sq(2, 0, 100, [5, 5, 5], 7), sq(2, 3, 100, [6, 6, 6], 8)], dIso(3, 0)) === null)
+  ok('19 Dec R: 2 small dips (under 3% in all) are no deload signal', PL.deloadSignals(ad, [sq(1, 0, 100, [6, 6, 6]), sq(2, 0, 99, [6, 6, 6]), sq(2, 3, 98, [6, 6, 6])], dIso(3, 0)) === null)
 
   // D. Still tired: 4 tired or sore check-ins on different days within 14 days, or 2 in the week right after a deload
   const four: Log[] = [tiredLog(5, 0), tiredLog(5, 2, 'sore'), tiredLog(5, 4), tiredLog(6, 0)]
