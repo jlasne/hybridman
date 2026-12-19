@@ -1,19 +1,25 @@
 # CHG · Charge, récupération et reprise
 
-Le coach alterne 3 semaines qui construisent et 1 semaine plus légère, la décharge. Il avance cette décharge quand la fatigue s'accumule, adapte chaque séance au check-in du jour et fait repartir plus bas après une pause.
+Le coach construit 3 semaines, puis place une semaine plus légère, la décharge, quand elle est utile : entre 4 et 8 semaines. Il avance cette décharge quand la fatigue s'accumule, adapte chaque séance au check-in du jour et fait repartir plus bas après une pause.
 Toutes les valeurs de la décharge sont réunies dans `DELOAD` (`src/engine/plan.ts`). Les points de charge des courses (`src/engine/load.ts`) appartiennent au domaine COU.
 
 ## Règles
 
 ### CHG-01 · Blocs de 4 semaines
 - **Quand** : toujours. Le plan avance par blocs.
-- **Le coach fait** : 3 semaines qui construisent, puis 1 semaine de décharge. La décharge tombe donc en semaine 4, 8, 12, etc.
+- **Le coach fait** : 3 semaines qui construisent, puis la semaine 4 du bloc. Elle devient une décharge seulement si elle est utile (décision fondateur, 19 déc. 2026) :
+  - Un signal dans les 2 semaines avant elle : 2 jours "Tired" ou "Sore" la semaine d'avant, un mouvement en baisse 2 séances de suite (max estimé −1 % à chaque fois, sur 28 jours), ou le même poids à RPE +1. La semaine reçoit `deloadNeed` avec la raison, affichée dans la note : "Deload week: 2 tired or sore check-ins last week."
+  - Sans signal : la semaine 4 construit encore. La décharge tombe au plus tard après 8 semaines de construction (`DELOAD_MAX`), donc en semaine 8, 16, 24 sans signal.
+  - Affûtage, course et récupération après course comptent comme la décharge : les 8 semaines repartent après eux.
+  - Semaine de l'objectif (target) : toujours une décharge, pour tester en forme.
+  - Dès 60 ans et pendant la grossesse : décharge à chaque semaine 4, comme avant.
+  - Le choix se fait le lundi de la semaine 4 (écran Today), puis ne bouge plus une fois une séance enregistrée.
   - Membre inscrite avant la v1.8 beta 12 (9 déc. 2026) : elle finit son bloc de 5 semaines en cours (4 + 1), puis passe aux blocs de 4. La bascule se fait au début de son bloc suivant.
   - 1re séance repoussée à une semaine plus tard ("Start another day") : le bloc 1 démarre cette semaine-là. Les semaines vides avant comptent comme semaine 1, jamais comme décharge.
   - Une décharge avancée (CHG-06) ne décale pas le calendrier des blocs.
-- **Source** : lettre Hybridman "lifting-and-running-same-week" ("every 4th week"). Décision fondateur, 12 déc. 2026 (départ repoussé).
+- **Source** : lettre Hybridman "lifting-and-running-same-week" ("every 4th week"). Décision fondateur, 12 déc. 2026 (départ repoussé). Décision fondateur, 19 déc. 2026 : "le déload programmé en fonction de si c'est nécessaire, toutes les 4 à 8 semaines".
 - **Écran** : Plan (barre du bloc, puce "Deload week", icône de décharge dans la liste des semaines), onboarding (graphique de charge, "Planning your deloads").
-- **Code** : `src/engine/plan.ts` (`BLOCK_LEN`, `blockPos`, `blockNum`, `blockLen`, `isDeload`, `block4From`), `src/store.tsx` (`migrateBlocks`).
+- **Code** : `src/engine/plan.ts` (`BLOCK_LEN`, `blockPos`, `blockNum`, `blockLen`, `isDeload`, `block4From`, `deloadWeek`, `deloadNeedDue`, `deloadSignals`, `DELOAD_MAX`), `src/screens/Today.tsx` (enregistre `deloadNeed`), `src/store.tsx` (`migrateBlocks`).
 
 ### CHG-02 · La décharge planifiée laisse la place à l'affûtage
 - **Quand** : une décharge du calendrier tombe près d'une course que le plan prépare.
@@ -66,7 +72,7 @@ Toutes les valeurs de la décharge sont réunies dans `DELOAD` (`src/engine/plan
 - **Le coach fait** : même nombre de courses, même allure facile (zone 2).
   - Footing et sortie longue : minutes d'une semaine normale × 0,65 (−35 %). × 0,75 (−25 %) si la semaine normale court moins de 150 min. Arrondi en dessous à 5 min, pour que la baisse ne soit jamais plus petite qu'annoncée.
   - Planchers : 20 min pour un footing, 30 min pour une sortie longue. Jamais plus long que la course de la semaine normale.
-  - Fractionné : "Short reps", des 400 m à l'allure 5 km, 2 min de récupération. Nombre : la moitié de la distance de fractionné de référence ÷ 400 m, entre 4 et 8. Débutante : 4. La référence est une table fixe (4 × 1000 m, +1 répétition par bloc, 2 au plus), pas la séance de qualité de la semaine : la décharge reste courte quelle que soit la rotation.
+  - Fractionné : "Short reps", des 400 m à l'allure 5 km, 2 min de récupération. Nombre : la moitié de la distance de fractionné de référence ÷ 400 m, entre 4 et 8. Débutante : 4. La référence est une table fixe (4 × 1000 m, +1 répétition par bloc, 2 au plus), pas la séance de qualité de la semaine : la décharge reste courte quelle que soit la rotation. Jamais plus longue que la séance de qualité de la semaine d'avant (19 déc. 2026) : le nombre de répétitions baisse, 4 au moins.
   - Course-marche : même palier, 25 % de répétitions en moins, 2 au minimum.
   - Plafond de minutes de course de la semaine et plafond de charge : coupés (domaine COU).
 - **Exemple** : plan équilibré 4 jours, 5 km en 25 min. Semaine 3 : footing 35 min. Semaine 4 : footing 25 min, 5 × 400 m. Bloc 2 : footing 40 → 30 min, 6 × 400 m.

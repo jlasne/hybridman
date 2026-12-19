@@ -113,7 +113,7 @@ function events(wk: ReturnType<typeof simulate>[number], prev?: ReturnType<typeo
   const txt = (k: string) => wk.rows.flatMap((r) => r.notes).find((n) => n.k === k)?.text ?? ''
   if (ks.has('block')) out.push(wk.bkind === 'strength' ? 'Nouveau bloc force : 4 à 6 reps sur le mouvement principal, 3 min de repos' : 'Nouveau bloc volume : 6 à 8 reps sur le mouvement principal')
   if (/Accessory moves switch/.test(txt('block'))) out.push('Les mouvements accessoires changent, les mouvements principaux restent')
-  if (wk.deload) { const m = /runs (\d+)% shorter/.exec(wk.rows.flatMap((r) => r.notes).map((n) => n.text).join(' ')); out.push(`Décharge : moitié des séries, charges à 80 %${m ? `, courses ${m[1]} % plus courtes` : ''}`) }
+  if (wk.deload) { const m = /runs (\d+)% shorter/.exec(wk.rows.flatMap((r) => r.notes).map((n) => n.text).join(' ')); const early = /Deload brought forward/.test(wk.rows.flatMap((r) => r.notes).map((n) => n.text).join(' ')); out.push(`Décharge : moitié des séries, charges ${early ? 'à 80 %' : 'identiques'}${m ? `, courses ${m[1]} % plus courtes` : ''}`) }
   if (wk.maint) out.push('Phase de course : 1 seule séance full body, les autres séances de muscu sortent (4 dernières semaines)')
   if (ks.has('taper')) out.push(wk.phase === 'race' ? 'Semaine de course : moitié du temps de course, tout en facile, 1 série de moins en muscu' : 'Affûtage : temps de course −30 %, 1 série de moins en muscu, charges gardées')
   if (ks.has('race')) out.push('Semaine d\'après course : 40 % de course en moins, aucun fractionné')

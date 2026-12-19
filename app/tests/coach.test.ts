@@ -465,10 +465,10 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
     && JSON.stringify(weekPlan(strong, 1, undefined, []).map((x) => x.exercises.map((e) => e.sets))) === JSON.stringify(weekPlan(fresh(), 1, undefined, []).map((x) => x.exercises.map((e) => e.sets))))
 
   // Targets: 8, 12 or 16 weeks, each ending on a deload week
-  ok('target dates end on the Sunday of a deload week', targetChoices(mon).every((c) => { const w = weekIndexOf(mon, parseIso(c.date)); return w === c.weeks - 1 && deloadWeek(fresh(), w) && weekday(parseIso(c.date)) === 6 }), targetChoices(mon))
-  ok('target 8 weeks holds 2 deloads', targetChoices(mon)[0].deloads.join() === '4,8' && targetDate(mon, 8) === iso(addDays(parseIso(mon), 55)))
+  ok('target dates end on the Sunday of a deload week', targetChoices(mon).every((c) => { const w = weekIndexOf(mon, parseIso(c.date)); return w === c.weeks - 1 && deloadWeek(fresh({ target: { kind: 'heavier', weeks: c.weeks, date: c.date } }), w) && weekday(parseIso(c.date)) === 6 }), targetChoices(mon))
+  ok('target 8 weeks holds 1 deload (week 8), 12 weeks holds 2', targetChoices(mon)[0].deloads.join() === '8' && targetChoices(mon)[1].deloads.join() === '8,12' && targetDate(mon, 8) === iso(addDays(parseIso(mon), 55)))
   const later = targetChoices(start, today) // a target set in week 9 (Profile): the next deload at least 8 weeks away
-  ok('a target set mid-plan ends on a later deload week', later[0].week === 15 && deloadWeek({ ...base, block4: 0 }, later[0].week) && later[0].deloads.join() === '12,16' && later.every((c) => c.week - W + 1 >= c.weeks), later)
+  ok('a target set mid-plan ends on a later deload week', later[0].week === 15 && deloadWeek({ ...base, block4: 0 }, later[0].week) && later[0].deloads.join() === '16' && later.every((c) => c.week - W + 1 >= c.weeks), later)
   const oldT = targetChoices(base, today) // a member still on 5-week blocks: her own deload weeks
   ok('a target on 5-week blocks ends on her own deload week', oldT[0].week === 19 && deloadWeek(base, 19) && oldT[0].deloads.join() === '10,15,20', oldT)
   const tg = (kind: TargetKind, o: Partial<Profile> = {}) => fresh({ ...o, target: makeTarget(mon, kind, 16) })
@@ -488,7 +488,7 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
   const lp = loadProjection(fresh({ target: makeTarget(mon, 'faster', 16) }), [], today)
   const sched = Array.from({ length: 16 }, (_, w) => weekPlan(fresh({ target: makeTarget(mon, 'faster', 16) }), w, undefined, []).filter((x) => x.day != null))
   ok('load graph: a 16-week target draws 16 weeks, its date on the last one, a deload', lp.horizon === 16 && lp.weeks.length === 16 && lp.weeks[15].anchor && lp.weeks[15].deload && lp.weeks[0].week === 1, lp.weeks[15])
-  ok('load graph totals: sessions, hours, deloads', lp.totals.sessions === sched.flat().length && lp.totals.hours === Math.round(sched.flat().reduce((a, x) => a + x.durationMin, 0) / 60) && lp.totals.deloads === 4, lp.totals)
+  ok('load graph totals: sessions, hours, deloads', lp.totals.sessions === sched.flat().length && lp.totals.hours === Math.round(sched.flat().reduce((a, x) => a + x.durationMin, 0) / 60) && lp.totals.deloads === 2, lp.totals)
   ok('load graph: 12 weeks with no date', loadProjection(fresh(), [], today).horizon === 12)
   ok('load graph: a race in 30 weeks draws 24, a race in 3 weeks draws 8 with its taper', loadProjection(fresh({ race: { kind: 'hyrox', date: iso(addDays(mondayOf(today), 30 * 7 + 5)) } }), [], today).horizon === 24
     && (() => { const n = loadProjection(fresh({ race: { kind: 'hyrox', date: iso(addDays(mondayOf(today), 3 * 7 + 5)) } }), [], today); return n.horizon === 8 && n.weeks[3].anchor && n.weeks[2].taper && n.weeks[3].taper && !n.weeks[1].taper })())
@@ -1438,7 +1438,7 @@ import { NUDGE_DECK as DECK6 } from '../src/engine/nudgeCopy'
   // Planned deload intervals
   const iv = runPlan(base, 'intervals', B3)
   const reps = iv.steps.filter((x) => x.kind === 'run')
-  ok('deload v2: intervals 400 m reps at 5 km pace (no +5%), zone 3, 4 to 8 reps, about half of week 4', reps.every((x) => x.distanceM === 400 && x.pace === 300 && x.zone === 3) && reps.length >= 4 && reps.length <= 8 && reps.length === Math.min(8, Math.max(4, Math.round((5 + 2) * 1000 / 2 / 400))), reps.length)
+  ok('deload v2: intervals 400 m reps at 5 km pace (no +5%), zone 3, 4 to 8 reps, about half of week 4, never longer than the build week (19 Dec)', reps.every((x) => x.distanceM === 400 && x.pace === 300 && x.zone === 3) && reps.length >= 4 && reps.length <= Math.min(8, Math.max(4, Math.round((5 + 2) * 1000 / 2 / 400))) && iv.totalMin <= runPlan(base, 'intervals', B3 - 1).totalMin && runPlan(base, 'intervals', B3 - 1).type === 'intervals', [reps.length, iv.totalMin, runPlan(base, 'intervals', B3 - 1).totalMin])
   ok('deload v2: beginners get 4 reps', runPlan({ ...base, experience: 'beginner' }, 'intervals', B3).steps.filter((x) => x.kind === 'run').length === 4)
   // Early deload: easy only, strides, x0.6
   const ear: Profile = { ...base, deloads: [{ w: 12, why: '3 tired check-ins' }] }
@@ -1466,7 +1466,7 @@ import { NUDGE_DECK as DECK6 } from '../src/engine/nudgeCopy'
   ok('deload v2: week_deload.2 says half the sets, true for both deloads', d2.body.startsWith('Half the sets this week') && !/80%/.test(d2.body), d2)
   ok('deload v2: no deload copy says 90% or 1 fewer set', !DECK6.filter((t) => t.situation === 'week_deload').some((t) => /90%|fewer set/.test(t.body + t.title)) && !/90%|fewer set/.test(GLOSSARY.find((t) => t.k === 'deload')!.def))
   const notes = [...weekPlan(base, B3, undefined, []), ...weekPlan(str, 4, undefined, []), ...weekPlan(ear, 12, undefined, [])].flatMap((x) => x.notes ?? []).filter((n) => n.k === 'deload').map((n) => n.text)
-  ok('deload v2: notes say half the sets, same weights (planned) or at 80% (early), no em dash, sentences under 30 words', notes.length > 0 && notes.every((t) => !/90%|\u2014/.test(t) && t.split(/[.:] /).every((x) => x.split(' ').length < 30)) && notes.some((t) => t.includes('half the sets, same weights')) && notes.some((t) => t.includes('Half the sets, loads at 80%')), notes)
+  ok('deload v2: notes say half the sets, same weights (planned) or at 80% (early), no em dash, sentences under 30 words', notes.length > 0 && notes.every((t) => !/90%|\u2014/.test(t) && t.split(/[.:] /).every((x) => x.split(' ').length < 30)) && notes.some((t) => /half the sets, same weights/i.test(t)) && notes.some((t) => t.includes('Half the sets, loads at 80%')), notes)
   ok('deload v2: strength-only notes never mention runs', weekPlan(str, 4, undefined, []).every((x) => !(x.notes ?? []).some((n) => /run/i.test(n.text))) && weekPlan({ ...str, deloads: [{ w: 12, why: 'x' }] }, 12, undefined, []).every((x) => !(x.notes ?? []).some((n) => /run/i.test(n.text))))
 }
 
@@ -2370,7 +2370,8 @@ import { walkBridge as walkBridgeT, walkRunSec as walkRunSecT, WALK_STAGES as WA
   const rp = (kind: RaceKind): Profile => ({ ...nw, days: [0, 1, 2, 3, 4], race: { kind, date: dIso(R, 6) } })
   const easyAfter = (kind: RaceKind, w: number) => runPlan(rp(kind), 'easy', w, [])
   const noRace: Profile = { ...nw, days: [0, 1, 2, 3, 4] }
-  const easyNo = (w: number) => runPlan(noRace, 'easy', w, []).totalMin
+  // without the race, week 15 would be the 8-week deload: the compare profile took its deload in week 11 instead
+  const easyNo = (w: number) => runPlan({ ...noRace, deloads: [{ w: 11, why: 'x' }] }, 'easy', w, []).totalMin
   const near5 = (x: number, y: number) => Math.abs(x - y) <= 5
   const k5 = rp('5k')
   ok('CMP-11 5K: the week after, runs 20% shorter', near5(easyAfter('5k', R + 1).totalMin, easyNo(R + 1) * 0.8) && !!easyAfter('5k', R + 1).notes?.some((n) => n.text.startsWith('Week after your race: 20% less running.')), [easyAfter('5k', R + 1).totalMin, easyNo(R + 1)])
@@ -2583,7 +2584,7 @@ import { painTrack, easingPain, postpartum, asksBaby, syncCare, newBaby } from '
 import * as CO18 from '../src/engine/coach'
 import { READINESS as READY18, SICK_MAX_MIN as SICK_MAX18 } from '../src/engine/adapt'
 {
-  const b4: Profile = { ...base, block4: 0 } // 4-week blocks from week 0: deloads in weeks 3, 7, 11 (0-based)
+  const b4: Profile = { ...base, block4: 0, deloadNeed: [3, 7, 11].map((w) => ({ w, why: 'x' })) } // 4-week blocks from week 0, deload needed in weeks 3, 7, 11 (0-based)
   const day = (w: number, d: number) => dIso(w, d)
   const tiredLog = (w: number, d: number, r: 'tired' | 'sore' = 'tired'): RunLog => run(w, d, 'easy', 30, 5, 5, { key: `${w}:easy:${d}`, readiness: r })
 
@@ -2628,6 +2629,41 @@ import { READINESS as READY18, SICK_MAX_MIN as SICK_MAX18 } from '../src/engine/
   ok('18 Dec C: ...and week 4 stays a full calendar deload inside the block', deloadWeek(pSat, 2) && deloadWeek(pSat, 3) && PL.deloadKind(pSat, 3) === 'planned' && weekPlan(pSat, 3, undefined, wk3).every((x) => x.deload), [deloadWeek(pSat, 3), PL.deloadKind(pSat, 3)])
   ok('18 Dec C: 2 sessions left still keeps it, 3 left eats it as before', deloadWeek({ ...b4, deloads: [{ w: 2, why: 'x', left: 2 }] }, 3) && !deloadWeek({ ...b4, deloads: [{ w: 2, why: 'x', left: 3 }] }, 3) && !deloadWeek({ ...b4, deloads: [{ w: 2, why: 'x' }] }, 3))
   ok('18 Dec C: no early deload right after the kept calendar one (2-week guard)', PL.fatigueDeload(pSat, 4, [...wk3, tiredLog(4, 1), tiredLog(4, 2), tiredLog(4, 3)], day(4, 3), 2) === null)
+
+  // 19 Dec: the calendar deload runs only when needed (a signal in the 2 weeks before it), else after 8 weeks of loading
+  const ad: Profile = { ...base, block4: 0 }
+  ok('19 Dec deload: no signal, week 4 trains and week 8 is the deload (8 weeks max)', PL.DELOAD_MAX === 8 && !deloadWeek(ad, 3) && deloadWeek(ad, 7) && !deloadWeek(ad, 11) && deloadWeek(ad, 15))
+  const climb = [sq(1, 0, 100, [5, 5, 5]), sq(2, 0, 102.5, [5, 5, 5]), sq(2, 3, 105, [5, 5, 5])]
+  ok('19 Dec deload: steady progress gives no need', PL.deloadNeedDue(ad, 3, climb) === null && PL.deloadSignals(ad, climb, dIso(3, 0)) === null)
+  const n1 = PL.deloadNeedDue(ad, 3, [tiredLog(2, 1), tiredLog(2, 4, 'sore')])
+  ok('19 Dec deload: 2 tired or sore days in the week before make week 4 a deload', n1?.w === 3 && /2 tired or sore check-ins/.test(n1.why) && deloadWeek({ ...ad, deloadNeed: [n1] }, 3), n1)
+  const n2 = PL.deloadNeedDue(ad, 3, [sq(1, 0, 100, [6, 6, 6]), sq(2, 0, 100, [5, 5, 5]), sq(2, 3, 100, [4, 4, 4])])
+  ok('19 Dec deload: a lift going down 2 sessions in a row is a need', /went down 2 sessions in a row/.test(n2?.why ?? ''), n2)
+  const n3 = PL.deloadNeedDue(ad, 3, [sq(2, 0, 100, [5, 5, 5], 7), sq(2, 3, 100, [5, 5, 5], 8.5)])
+  ok('19 Dec deload: the same weight feeling 1 RPE harder is a need', /felt harder at the same weight/.test(n3?.why ?? ''), n3)
+  ok('19 Dec deload: a signal older than 2 weeks counts for nothing', PL.deloadNeedDue(ad, 3, [tiredLog(0, 1), tiredLog(0, 2)]) === null)
+  ok('19 Dec deload: no change once the week has a log', PL.deloadNeedDue(ad, 3, [tiredLog(2, 1), tiredLog(2, 4), sq(3, 0, 100, [5, 5, 5])]) === null)
+  const raced: Profile = { ...ad, race: { kind: '10k', date: dIso(5, 6) } }
+  ok('19 Dec deload: race weeks count as the deload, the 8 weeks start again after them', !deloadWeek(raced, 7) && !deloadWeek(raced, 11), [7, 11].map((w) => deloadWeek(raced, w)))
+  ok('19 Dec deload: from 60 and in pregnancy, every 4th week stays', deloadWeek({ ...ad, body: { ...ad.body!, age: 62 } } as Profile, 3) && deloadWeek({ ...ad, care: { pregnant: true } } as Profile, 3))
+  ok('19 Dec deload: 5-week blocks keep their 5th week', deloadWeek(base, 14) && !deloadWeek(base, 13))
+  ok('19 Dec deload: the target week is a deload', deloadWeek({ ...ad, target: makeTarget(ad, 'heavier', 12, ad.startDate) }, 11))
+
+  // 19 Dec B: a new rep range keeps the gain: the max counts the reps left, the new load leaves 2, never under her last
+  // load in that range when the max allows it with 1 left
+  const SQ = (repMin: number, repMax: number) => ({ slot: 'lower.0', exId: 'back-squat', sets: 4, repMin, repMax, rest: 150, main: true })
+  const toVol = suggest(ad, [sq(2, 0, 100, [5, 5, 5, 5])], SQ(6, 8), 4)
+  ok('19 Dec B: 100 kg x 5 at RPE 8 becomes 95 kg for 8 reps (was 90)', toVol.weight === 95 && toVol.tag === 'start', toVol)
+  const back = suggest(ad, [sq(2, 0, 95, [5, 5, 5, 5]), sq(6, 0, 90, [8, 8, 8, 8], 9)], SQ(4, 6), 8)
+  ok('19 Dec B: back to 4 to 6 reps from 90 kg x 8 at RPE 9, the 95 kg of the last 4 to 6 block stays (was 90)', back.weight === 95, back)
+
+  // 19 Dec C: a beginner's main lift goes up each week in the first 12 weeks while every set is done at RPE 8 or less
+  const nb: Profile = { ...ad, experience: 'beginner' }
+  const lp1 = suggest(nb, [sq(2, 0, 40, [8, 8, 8])], SQ(8, 10), 3)
+  ok('19 Dec C: beginner squat 40 kg x 8 at RPE 8 goes up the next week', lp1.tag === 'up' && lp1.weight! > 40 && lp1.reps === 8, lp1)
+  ok('19 Dec C: once a week at most: a 2nd session the same week chases reps', suggest(nb, [sq(3, 0, 45, [8, 8, 8])], SQ(8, 10), 3).tag === 'reps')
+  ok('19 Dec C: RPE 9 or a missed rep keeps the weight', suggest(nb, [sq(2, 0, 40, [8, 8, 8], 9)], SQ(8, 10), 3).tag !== 'up' && suggest(nb, [sq(2, 0, 40, [8, 8, 7])], SQ(8, 10), 3).tag !== 'up')
+  ok('19 Dec C: from week 13, and for an intermediate, double progression as before', suggest(nb, [sq(12, 0, 40, [8, 8, 8])], SQ(8, 10), 13).tag === 'reps' && suggest(ad, [sq(2, 0, 40, [8, 8, 8])], SQ(8, 10), 3).tag === 'reps' && suggest(nb, [sq(2, 0, 40, [8, 8, 8])], { ...SQ(8, 10), main: false }, 3).tag === 'reps')
 
   // D. Still tired: 4 tired or sore check-ins on different days within 14 days, or 2 in the week right after a deload
   const four: Log[] = [tiredLog(5, 0), tiredLog(5, 2, 'sore'), tiredLog(5, 4), tiredLog(6, 0)]

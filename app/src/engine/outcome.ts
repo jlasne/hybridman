@@ -8,7 +8,7 @@ import { addDays, dateOf, fmtClock, fmtShort, iso, mondayOf, parseIso, weekIndex
 import { fuelTarget } from './fuel'
 import { cutShareOf, goalPace, projectKg } from './nutrition'
 import { HORIZON, projection, type Panel } from './onboarding'
-import { blockKind, blockLen, blockNum, deloadWeek, racePhase, weekPlan } from './plan'
+import { blockKind, blockLen, blockNum, deloadWeek, isDeload, racePhase, weekPlan } from './plan'
 import { knownMax, suggest } from './progress'
 import { forgeMax } from './forge'
 import { targetWeek } from './plan'
@@ -177,9 +177,9 @@ export function outcome(s: AppState, today: string): Outcome | null {
   const w0 = Math.max(0, weekIndexOf(p.startDate, parseIso(today)))
   const a = anchor(p, today)
   const shape: Outcome['shape'] = a?.shape ?? 'block'
-  // No anchor: the current block, to the Sunday of its deload week
+  // No anchor: the current block, to the Sunday of its last week (the deload when needed)
   let endWeek = a?.week ?? w0
-  if (!a) { while (!deloadWeek(p, endWeek) && endWeek < w0 + blockLen(p, w0)) endWeek++ }
+  if (!a) { while (!isDeload(p, endWeek) && endWeek < w0 + blockLen(p, w0)) endWeek++ }
   const end = a?.end ?? iso(addDays(parseIso(p.startDate), endWeek * 7 + 6))
   const logged = new Set(s.logs.map((l) => l.key))
 

@@ -26,6 +26,9 @@ export function history(logs: Log[], exId: string): HistoryEntry[] {
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 
+/** Founder, Dec 19, 2026: the weeks a beginner's main lifts go up each week (linear start), then double progression. */
+export const BEGINNER_WEEKS = 12
+
 export const e1rm = (w: number, r: number) => (r <= 1 ? w : w * (1 + r / 30))
 
 export function bestE1rm(entries: HistoryEntry[]): number {
@@ -494,11 +497,18 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
       return n
     }
   }
-  // New rep range (block change): convert the load through the estimated max
-  const lastAvg = done.reduce((a, s) => a + s.r, 0) / Math.max(1, done.length)
+  // New rep range (block change): convert the load through the estimated max. Founder, Dec 19, 2026: the max counts the
+  // reps left in the tank (RPE 8 = 2 left, 4 at most), the new load leaves 2, and it never starts under the load she
+  // last lifted in this rep range when the max allows it with 1 left: the gain of a block carries into the next.
+  const avgOf = (ss: { r: number }[]) => ss.reduce((a, s) => a + s.r, 0) / Math.max(1, ss.length)
+  const lastAvg = avgOf(done)
   if (blockNum(p, hist[hist.length - 1].week) !== blockNum(p, week) && (lastAvg > pe.repMax || lastAvg < pe.repMin)) {
-    const est = Math.max(...done.map((s) => e1rm(s.w, s.r)))
-    const full = g.round((est / (1 + pe.repMax / 30)) * 0.97)
+    const rir = Math.max(0, Math.min(4, 10 - last.rpe))
+    const est = Math.max(...done.map((s) => s.w * (1 + (s.r + rir) / 30)))
+    const at = (left: number) => est / (1 + (pe.repMax + left) / 30)
+    const same = [...hist].reverse().map((h) => h.log.sets.filter((s) => s.done)).find((ss) => { const a = avgOf(ss); return a >= pe.repMin && a <= pe.repMax })
+    const before = same ? Math.max(...same.map((s) => s.w)) : 0
+    const full = g.round(Math.max(at(2), Math.min(before, at(1))))
     const w = early ? deloadLoad(ex, full, u) : full // the why line names the weight on screen
     return { weight: w, reps: pe.repMax, sets: pe.sets, tag: 'start', why: `New rep range, ${pe.repMin} to ${pe.repMax}: ${g.fmt(w)} comes from your estimated max of ${g.fmt(est)}${early ? ', 20% lighter for the deload' : ''}. ${pe.repMax} reps should leave ${early ? '4 or more' : deload ? '3 or more' : '2'} in the tank.` }
   }
@@ -524,6 +534,13 @@ function core(p: Profile, logs: Log[], pe: PlannedExercise, week: number): Sugge
   if (allAtMax && rpe <= 8.5 && pe.hold) {
     const same = sameW === 'Same weight' ? `Same ${g.fmt(lastShow)}` : sameW
     return { weight: lastShow, reps: pe.repMax, sets: pe.sets, tag: 'hold', why: holdKind(pe.hold) ? `${HOLD_LEAD[holdKind(pe.hold)!]}: you earned ${g.upText(lastW)}. ${same}, ${HOLD_WAIT[holdKind(pe.hold)!]}` : `Lighter day: you earned ${g.upText(lastW)}, but you said you feel off today. ${same}, the increase waits for your next session.` }
+  }
+  // Founder, Dec 19, 2026: a beginner's main lift goes up each week in the first 12 weeks, once every set reached the
+  // bottom of the range at RPE 8 or less (1 increase a week at most: the last session was in an earlier week)
+  if (p.experience === 'beginner' && pe.main && week < BEGINNER_WEEKS && !preg && !pe.hold && rpe <= 8 && !allAtMax
+    && hist[hist.length - 1].week < week && atW.length >= Math.min(pe.sets, done.length) && minReps >= pe.repMin) {
+    const w = g.add(lastW)
+    return { weight: w, reps: pe.repMin, sets: pe.sets, tag: 'up', why: `${g.upText(lastW)}: every set done at ${lastSaid} last week, at RPE ${rpe}. Your first 12 weeks: the load goes up each week while it moves well.` }
   }
   if (allAtMax && rpe <= 8.5) {
     const w = g.add(lastW)

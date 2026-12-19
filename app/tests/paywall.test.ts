@@ -27,21 +27,21 @@ const state = (p: Profile, o: Partial<AppState> = {}): AppState => ({ version: 1
   const o = outcome(state(sam()), '2026-12-07')!
   ok('race: shape and label', o.shape === 'race' && o.label === 'HYROX', o)
   // v1.8: full body A and B (every muscle group twice a week); full B drops 2 days before the race
-  ok('race: 13 weeks, 50 sessions, 2 deloads', o.weeks === 13 && o.sessions === 50 && o.deloads.length === 2, { w: o.weeks, s: o.sessions, d: o.deloads })
-  // v1.8 beta 12: 4-week blocks, every 4th week is the deload
-  ok('race: deloads on Dec 28 and Jan 25', o.deloads.map((x) => x.date).join() === '2026-12-28,2027-01-25', o.deloads)
+  ok('race: 13 weeks, 50 sessions, 1 deload', o.weeks === 13 && o.sessions === 50 && o.deloads.length === 1, { w: o.weeks, s: o.sessions, d: o.deloads })
+  // v1.8 beta 27: the deload comes when needed, after 8 weeks of building at most
+  ok('race: deload on Jan 25', o.deloads.map((x) => x.date).join() === '2027-01-25', o.deloads)
   ok('race: race block from Jan 4, taper from Feb 22', o.blockFrom === '2027-01-04' && o.taperFrom === '2027-02-22' && o.hasTaper, [o.blockFrom, o.taperFrom])
   ok('race: 4 sessions a week', o.perWeek === 4, o.perWeek)
   ok('race: last cell is the race week', o.cells[o.cells.length - 1].kind === 'end' && o.cells.length === 13)
   ok('race: session 1 is today, Full body A', o.next?.date === '2026-12-07' && o.next.title === 'Full body A', o.next)
-  ok('race: later start Jan 4 after the holidays: 9 weeks, 34 sessions, 1 deload, no build phase',
-    !!o.later && o.later.date === '2027-01-04' && o.later.holidays && o.later.weeks === 9 && o.later.sessions === 34 && o.later.deloads === 1 && o.later.noBuild, o.later)
+  ok('race: later start Jan 4 after the holidays: 9 weeks, 34 sessions, no deload, no build phase',
+    !!o.later && o.later.date === '2027-01-04' && o.later.holidays && o.later.weeks === 9 && o.later.sessions === 34 && o.later.deloads === 0 && o.later.noBuild, o.later)
   ok('race: 89 days to go', o.daysLeft === 89, o.daysLeft)
 }
-// Timeline phases, cell by cell: build x4 (week 5 is a deload in the race block), block, deload, block, taper, race
+// Timeline phases, cell by cell: build x4, block x3, deload (week 8), block, taper, race
 {
   const o = outcome(state(sam()), '2026-12-07')!
-  const want = ['build', 'build', 'build', 'deload', 'block', 'block', 'block', 'deload', 'block', 'block', 'block', 'taper', 'end']
+  const want = ['build', 'build', 'build', 'build', 'block', 'block', 'block', 'deload', 'block', 'block', 'block', 'taper', 'end']
   ok('race: phases match the engine run', o.cells.map((c) => c.kind).join() === want.join(), o.cells.map((c) => c.kind))
 }
 
@@ -83,7 +83,7 @@ ok('laterMonday: other months -> next Monday', laterMonday('2027-03-10').date ==
   const p = sam({ race: null, baselines: { squat: 117, bench: 95, deadlift: 150 } })
   const o = outcome(state(p), '2026-12-07')!
   ok('block: shape, block 1 to Jan 3', o.shape === 'block' && o.block === 1 && o.end === '2027-01-03', { s: o.shape, e: o.end })
-  ok('block: 16 sessions in block 1, deload Dec 28', o.sessions === 16 && o.deloads[0]?.date === '2026-12-28', { s: o.sessions, d: o.deloads })
+  ok('block: 16 sessions in block 1, week 4 builds (no deload without a need)', o.sessions === 16 && o.deloads.length === 0, { s: o.sessions, d: o.deloads })
   ok('block: block 2 is sets of 4 to 6 (strength block)', o.nextBlockReps === 'sets of 4 to 6', o.nextBlockReps)
   ok('block: first week has up to 3 rows', o.first.length > 0 && o.first.length <= 3, o.first)
   const squat = o.first.find((r) => /back squat/i.test(r.title))
@@ -125,7 +125,7 @@ const MAXES = { 'back-squat': { w: 100, r: 6, date: '2026-12-07' }, bench: { w: 
   ok('v2: built line, one max', segs(builtLine({ ...p, maxes: { bench: MAXES.bench }, fiveK: null })) === 'Built from your max.')
   ok('v2: built line, nothing given', segs(builtLine({ ...p, maxes: {}, fiveK: null })) === 'Built from your answers.')
   ok('v2: built line, "I don\'t know" is not a number', numbersGiven({ ...p, maxes: {}, maxSkip: { 'back-squat': true }, fiveK: null }).lifts === 0)
-  ok('v2: sub line, race', segs(subLine(o, p)) === '13 weeks, 50 sessions, 2 deloads. Built from your 3 maxes and your 5K time.', segs(subLine(o, p)))
+  ok('v2: sub line, race', segs(subLine(o, p)) === '13 weeks, 50 sessions, 1 deload. Built from your 3 maxes and your 5K time.', segs(subLine(o, p)))
 }
 {
   const p = sam({ race: null, maxes: MAXES })

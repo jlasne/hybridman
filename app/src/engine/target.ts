@@ -49,7 +49,8 @@ export function targetChoices(start: Start, today = todayLocal()): TargetChoice[
     const week = targetEndWeek(p, weeks, today)
     const date = iso(addDays(parseIso(p.startDate), week * 7 + 6))
     const deloads: number[] = []
-    for (let w = cur; w <= week; w++) if (isDeload(p, w)) deloads.push(w + 1)
+    const q = { ...p, target: { kind: 'heavier', weeks, date } } as Profile
+    for (let w = cur; w <= week; w++) if (deloadWeek(q, w)) deloads.push(w + 1)
     return { weeks, week, date, label: fmtDay(date), deloads }
   })
 }

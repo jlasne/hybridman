@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Icon, Qty, Sheet, Why, haptic } from '../ui/kit'
 import { DAY_LONG, DAY_SHORT, addDays, dateOf, fmtDay, fmtDur, fmtShort, iso, parseIso, todayLocal, weekIndexOf, weekday } from '../engine/dates'
 import { awayOn, isOff } from '../engine/away'
-import { baseRunCount, blockWeek, deloadWeek, EXTRA_ASK_AGAIN, fatigueDeload, stillTiredDue, planFor, EXTRA_NO_MAX, extraRunOffer, extraRunsPatch, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, META, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
+import { baseRunCount, blockWeek, deloadNeedDue, deloadWeek, EXTRA_ASK_AGAIN, fatigueDeload, stillTiredDue, planFor, EXTRA_NO_MAX, extraRunOffer, extraRunsPatch, FIRST_MAX_DAYS, firstChoices, firstMove, firstPending, firstRoll, META, program, rampNow, reconcile, weekPlan, blockLen } from '../engine/plan'
 import { asksBaby, easyOnly, RACE_FAMILY, RACE_LABEL, recurringPain, sickPaused, zoneLabel } from '../engine/coach'
 import { countdown, makeTarget, pendingRace } from '../engine/target'
 import { blockStory, type BlockStory } from '../engine/blockStory'
@@ -78,6 +78,12 @@ export default function Today({ onStart, onProfile, onUnits, onDashboard }: { on
     const left = plan.filter((x) => x.day != null && x.day >= tIdx && !done.has(x.key)).length
     const e = fatigueDeload(p, w, s.logs, todayIso, left)
     if (e) d({ t: 'patch', p: { deloads: [...(p.deloads ?? []), e] } })
+  }, [w, s.logs.length]) // eslint-disable-line
+  // Founder, Dec 19, 2026: the calendar deload runs when needed. Checked before the week's first session: a need signal in
+  // the 2 weeks before saves it; without one the week stays a normal week (8 weeks of loading run it anyway)
+  useEffect(() => {
+    const n = deloadNeedDue(p, w, s.logs)
+    if (n) d({ t: 'patch', p: { deloadNeed: [...(p.deloadNeed ?? []), n] } })
   }, [w, s.logs.length]) // eslint-disable-line
   // Still tired (founder, Dec 18, 2026, CHG-16): tiredness that lasts gets 7 easy days and a word on sleep
   useEffect(() => {

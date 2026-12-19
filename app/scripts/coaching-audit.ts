@@ -1,7 +1,7 @@
 // Coaching audit: 12 member types followed for 24 weeks with the real engine. Every session done as planned: every set
 // at RPE 8, every run at its planned time. Writes a JSON summary (weekly loads, sets per pattern, run minutes by type)
 // to the path given as the first argument. Run: vite build --ssr scripts/coaching-audit.ts, then node on the output.
-import { weekPlan, deloadKind, blockNum, blockKind, racePhase, extraRunOffer, extraRunsPatch } from '../src/engine/plan'
+import { weekPlan, deloadNeedDue, deloadKind, blockNum, blockKind, racePhase, extraRunOffer, extraRunsPatch } from '../src/engine/plan'
 import { suggest } from '../src/engine/progress'
 import { byId } from '../src/data/exercises'
 import { iso, addDays, mondayOf, todayLocal, dateOf } from '../src/engine/dates'
@@ -28,7 +28,7 @@ const PERSONAS: Persona[] = [
   { k: 'lea', who: 'Débutante hybride, 3 jours, salle, court 8 km/sem, sans objectif daté', yes: false,
     p: P({ name: 'B', mode: 'hybrid', priority: 'balanced', days: [0, 2, 4], experience: 'beginner', setup: 'gym', fiveK: 1860, runWeek: 8 }) },
   { k: 'senior', who: 'Débutant 62 ans, hybride, 3 jours, salle, court 5 km/sem', yes: false,
-    p: P({ name: 'C', mode: 'hybrid', priority: 'balanced', days: [0, 2, 4], experience: 'beginner', setup: 'gym', fiveK: 2100, runWeek: 5, hr: { age: 62 } }) },
+    p: P({ name: 'C', mode: 'hybrid', priority: 'balanced', days: [0, 2, 4], experience: 'beginner', setup: 'gym', fiveK: 2100, runWeek: 5, hr: { age: 62 }, body: { age: 62 } as Profile['body'] }) },
   { k: 'k10', who: 'Intermédiaire hybride équilibré, 4 jours, salle, 20 km/sem, 10K en semaine 16', yes: true,
     p: P({ name: 'D', mode: 'hybrid', priority: 'balanced', days: [0, 1, 3, 5], experience: 'intermediate', setup: 'gym', fiveK: 1500, runWeek: 20, race: { kind: '10k', date: raceOn(15) } as Profile['race'] }) },
   { k: 'half', who: 'Coureuse intermédiaire, course d\'abord, 5 jours, maison, 30 km/sem, semi en semaine 16', yes: true,
@@ -57,6 +57,8 @@ function simulate(per: Persona) {
   for (let w = 0; w < WEEKS; w++) {
     const offer = extraRunOffer(p, w, logs)
     if (offer) p = per.yes ? { ...p, ...extraRunsPatch(p, offer.n, w) } : { ...p, extraNo: { w, n: (p.extraNo?.n ?? 0) + 1 } }
+    const need = deloadNeedDue(p, w, logs)
+    if (need) p = { ...p, deloadNeed: [...(p.deloadNeed ?? []), need] }
     let all: PlannedSession[]
     try { all = weekPlan(p, w, undefined, logs) } catch (e) { weeks.push({ w, error: String(e) }); continue }
     const strength: unknown[] = [], runs: unknown[] = []

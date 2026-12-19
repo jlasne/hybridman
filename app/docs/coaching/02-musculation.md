@@ -171,6 +171,7 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
   - **Hold (1 mauvaise séance)** : 2 séries sous le bas de la fourchette, ou 1 série sous le bas à RPE 10 → même poids, objectif le bas.
   - **Step back** : la même chose 2 séances de suite au même poids (la précédente avec au moins 1 série sous le bas) → −5 %, arrondi au pas, et au moins 1 pas de charge de moins (squat 40 kg → 35 kg, couché 25 kg → 22,5 kg). Haltères en lb : au moins 1 haltère de moins. Jamais sous la barre vide : à la barre vide, le poids reste et la pastille dit "Hold". Décision fondateur, 17 déc. 2026.
   - **Add reps** : tous les autres cas → même poids, objectif la série la plus faible + 1, plafonné au haut.
+  - **Débutant, 12 premières semaines** (décision fondateur, 19 déc. 2026) : sur un mouvement principal, toutes les séries au moins au bas de la fourchette à RPE 8 ou moins → +1 pas de charge, objectif le bas. Une hausse par semaine au plus (la séance d'avant date d'une semaine plus tôt). Ensuite : la double progression ci-dessus. Exemple : squat 40 kg × 8 → 45 kg la semaine suivante.
   - Check-in "Tired" ou "Sore", semaine d'affûtage ou de course : jamais de hausse, "Hold" à la place de "Load up".
   - Un poids choisi dans "Edit session" passe avant tout, jusqu'à ce que la membre enregistre ce mouvement en semaine normale.
   - Zone douloureuse : 80 % de la dernière charge enregistrée sans douleur active sur la zone, jamais 80 % d'une charge déjà protégée, jamais sous la charge de départ (barre vide). Détail : SEC-04.
@@ -185,8 +186,9 @@ Ordre : la semaine (MUS-01, MUS-02) → la séance (MUS-03 à MUS-08) → le 1er
 
 ### MUS-14 · Nouveau bloc : poids recalculé
 - **Quand** : 1re séance d'un nouveau bloc, si la moyenne des répétitions de la dernière séance sort de la nouvelle fourchette (exemple : 8 répétitions, puis bloc force 4 à 6).
-- **Le coach fait** : max estimé (Epley) de la meilleure série, ramené au haut de la nouvelle fourchette, × 0,97, arrondi au pas. Objectif : le haut de la fourchette, environ 2 répétitions en réserve. En décharge : 20 % de moins, jamais sous la barre vide.
-- **Exemple** : squat 100 kg × 8 (max estimé 126,7 kg) → bloc force 4 à 6 → 100 kg × 6 (102,4 kg arrondi au pas de 5 kg).
+- **Le coach fait** : max estimé (Epley) de la meilleure série en comptant les répétitions en réserve (RPE 8 = 2, 4 au plus), ramené au haut de la nouvelle fourchette avec 2 répétitions en réserve, arrondi au pas. Jamais sous le dernier poids soulevé dans cette fourchette, tant que le max estimé le permet avec 1 répétition en réserve. En décharge avancée : 20 % de moins, jamais sous la barre vide.
+- **Exemple** : squat 100 kg × 5 à RPE 8 (max estimé 123,3 kg) → bloc volume 6 à 8 → 95 kg × 8 (avant : 90 kg). Retour en 4 à 6 après 90 kg × 8 à RPE 9 : 95 kg, le poids du dernier bloc 4 à 6 (avant : 90 kg).
+- **Pourquoi** (décision fondateur, 19 déc. 2026) : l'ancienne formule (sans réserve, × 0,97) perdait le gain de chaque bloc. Audit 24 semaines : couché 83 → 77 kg chez un intermédiaire.
 - **Source** : décision 1.3, "pas de devinette quand les répétitions changent" (coaching-engine.md).
 - **Écran** : séance, vue liste (pastille "Start").
 - **Code** : `src/engine/progress.ts` (`core`, branche nouveau bloc), `src/engine/plan.ts` (`blockNum`).

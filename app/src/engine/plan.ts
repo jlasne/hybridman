@@ -70,7 +70,8 @@ export const block4From = (cur: number) => Math.ceil(Math.max(0, cur) / OLD_LEN)
  *  weeks use steps 0, 1, 2. A deload week reads its block's last build step. */
 const buildStep = (p: BlockP, w: number) => { const b = blockPos(p, w); return Math.min(b.k, b.len - 2) }
 
-/** Deload weeks: every 4th week (5th in an older 5-week block), or brought forward by the fatigue check.
+/** Deload weeks: week 4 of a 4-week block when needed (deloadNeedDue) or after 8 weeks of loading, every 5th week in an
+ *  older 5-week block, every 4th from 60 and in pregnancy, or brought forward by the fatigue check.
  *  A calendar deload that falls 1 or 2 weeks after an early one is skipped. So is one on the taper week, the race
  *  week or the week after (weeksToRace 1, 0, -1): the taper wins, cuts never stack. A deload 2 weeks out is kept:
  *  it keeps speed work, so it works as week 1 of a 2-week taper (Bosquet 2007, Wang 2023). */
@@ -81,7 +82,66 @@ export function deloadWeek(p: Profile, w: number): boolean {
   // count. Next week's calendar deload stays, so the block still gets a full easy week.
   if (!isDeload(p, w) || ds.some((d) => d.w === w - 2 || (d.w === w - 1 && !lateDeload(d)))) return false
   const wtr = weeksToRace(p, w)
-  return wtr == null || wtr > 1 || wtr < -1
+  if (wtr != null && wtr >= -1 && wtr <= 1) return false
+  if (!adaptiveDeload(p, w) || targetWeek(p) === w) return true
+  // Founder, Dec 19, 2026: a deload every 4 to 8 weeks, when needed. The taper, race week and recovery weeks count as
+  // one, so the count starts again after them; a need signal runs it at 4 weeks; 8 weeks of loading run it anyway.
+  if ([1, 2, 3].some((i) => w - i >= 0 && raceLight(p, w - i))) return false
+  if ((p.deloadNeed ?? []).some((d) => d.w === w)) return true
+  return loadingWeeks(p, w) >= DELOAD_MAX - 1
+}
+
+/** Founder, Dec 19, 2026: 8 weeks at most between 2 deloads (taper, race and recovery weeks count as deloads). */
+export const DELOAD_MAX = 8
+/** The calendar deload adapts in 4-week blocks, except from 60 and in pregnancy: there it stays every 4 weeks. */
+const adaptiveDeload = (p: Profile, w: number) => blockLen(p, w) === BLOCK_LEN && !olderOf(p) && !pregnantOf(p)
+/** A taper, race or recovery week: it counts as a deload. */
+const raceLight = (p: Profile, k: number) => { const t = weeksToRace(p, k); return (t != null && t >= -1 && t <= 1) || afterRace(p, k) != null }
+/** Loading weeks right before week w, back to the last deload, taper, race or recovery week (or the plan's start). */
+function loadingWeeks(p: Profile, w: number): number {
+  const from = p.planFrom ?? 0
+  let n = 0
+  for (let k = w - 1; k >= from; k--) { if (deloadWeek(p, k) || raceLight(p, k)) break; n++ }
+  return n
+}
+
+/** Founder, Dec 19, 2026 (the calendar deload when needed): run at the start of a calendar deload week, before its first
+ *  session. A need signal in the 2 weeks before saves the deload for week w; without one the week stays a normal week
+ *  (until 8 weeks of loading, deloadWeek). Signals: a main move whose estimated max went down 2 sessions in a row, a move
+ *  that felt 1 point harder at the same weight, or 2 tired or sore check-ins in the last 7 days. */
+export function deloadNeedDue(p: Profile, w: number, logs: Log[]): { w: number; why: string } | null {
+  if (!isDeload(p, w) || !adaptiveDeload(p, w) || deloadWeek(p, w) || logs.some((l) => l.week === w)) return null
+  if (!deloadWeek({ ...p, deloadNeed: [...(p.deloadNeed ?? []), { w, why: '' }] }, w)) return null // a race window: no deload
+  const why = deloadSignals(p, logs, iso(dateOf(p.startDate, w, 0)))
+  return why ? { w, why } : null
+}
+
+/** The need signals before `monday` (ISO), as one line, or null. Deload and race-lighter weeks are left out. */
+export function deloadSignals(p: Profile, logs: Log[], monday: string): string | null {
+  const back = (n: number) => iso(addDays(parseIso(monday), -n))
+  const tired = new Set(logs.filter((l) => tiredCheckIn(l) && l.date < monday && l.date >= back(7)).map((l) => l.date)).size
+  if (tired >= 2) return `${tired} tired or sore check-ins last week`
+  const by = new Map<string, { date: string; e: number; top: number; rpe: number }[]>()
+  for (const l of logs) {
+    if (l.type !== 'strength' || l.date >= monday || l.date < back(28) || deloadWeek(p, l.week)) continue
+    for (const x of l.exercises) {
+      const sets = x.sets.filter((s) => s.done !== false && s.w > 0 && s.r > 0)
+      if (!sets.length || raceLighter(p, l.week, x.exId)) continue
+      const e = Math.max(...sets.map((s) => s.w * (1 + (s.r + Math.max(0, 10 - x.rpe)) / 30)))
+      by.set(x.exId, [...(by.get(x.exId) ?? []), { date: l.date, e, top: Math.max(...sets.map((s) => s.w)), rpe: x.rpe }])
+    }
+  }
+  for (const [exId, hs0] of by) {
+    const hs = hs0.sort((a, b) => a.date.localeCompare(b.date))
+    const [a, b, c] = hs.slice(-3)
+    if (!c && !b) continue
+    const last = c ?? b, prev = c ? b : a
+    if (last.date < back(14)) continue
+    const name = byId(exId).name
+    if (c && c.e < b.e * 0.99 && b.e < a.e * 0.99) return `${name} went down 2 sessions in a row`
+    if (last.top === prev.top && last.rpe >= prev.rpe + 1) return `${name} felt harder at the same weight`
+  }
+  return null
 }
 /** Planned sessions left in the week at most, when the fatigue check fires, for the early deload to leave next week's
  *  calendar deload in place (founder, Dec 18, 2026). */
@@ -1109,10 +1169,14 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   if (deload) {
     // Planned deload: 400 m reps at 5 km pace, about half of week 4's interval distance, 4 to 8 reps (beginners 4)
     const [r4, d4] = buildIntervals(p, w)
-    const full = beg ? DELOAD.repsMin : Math.min(DELOAD.repsMax, Math.max(DELOAD.repsMin, Math.round((r4 * d4) / 2 / DELOAD.repM)))
+    const pace = p5 ?? undefined
+    // Dec 19, 2026: the deload session never runs longer than the build week's (4 reps at least)
+    const prev = w > 0 && !deloadWeek(p, w - 1) ? intervalsPlan(p, w - 1, logs, false, weeksToRace(p, w - 1), [], focus, o) : null
+    const repSec = (DELOAD.repM / 1000) * (pace ?? DEFAULT_PACE * 0.85)
+    const fit = prev?.type === 'intervals' ? Math.floor((prev.totalMin * 60 - 1200 + 120) / (repSec + 120)) : Infinity
+    const full = beg ? DELOAD.repsMin : Math.max(DELOAD.repsMin, Math.min(DELOAD.repsMax, fit, Math.round((r4 * d4) / 2 / DELOAD.repM)))
     const reps = ease ? easeReps(full) : full
     if (ease) notes.push(easeNote(ease, `${reps} reps instead of ${full}, same pace,`))
-    const pace = p5 ?? undefined
     return {
       type: 'intervals', name: 'Short reps', ...build(reps, { repM: DELOAD.repM }, 120, pace, 'Fast but relaxed, finish with more in the tank', 3),
       lead: 'pace', zone: 3, notes,
@@ -1914,7 +1978,8 @@ function easyWhy(e: { why: 'tired' | 'sick'; until: string }, lead: string): str
  *  Founder, Dec 18, 2026: the planned deload keeps the same weights (letter lifting-and-running-same-week). */
 function deloadNote(p: Profile, id: SessionId, w: number, why: string | undefined, runs: boolean, walk: boolean): string {
   if (why) return `Deload brought forward: ${why}. Half the sets, loads at 80%${runs ? ', runs 40% shorter, no intervals' : ''}.`
-  if (META[id].kind === 'strength') return 'Deload week: half the sets, same weights, 3 reps left in the tank. Your 3 build weeks turn into progress.'
+  const need = (p.deloadNeed ?? []).find((d) => d.w === w)?.why
+  if (META[id].kind === 'strength') return `Deload week${need ? `: ${lc(need)}` : ''}. Half the sets, same weights, 3 reps left in the tank. Your build weeks turn into progress.`
   if (walk) return 'Deload week: 25% fewer run-walk repeats, same stage.'
   if (id === 'intervals') return 'Deload week: short reps at your 5K pace, about half the usual distance.'
   return `Deload week: runs ${Math.round((1 - deloadRunFactor(p, w)) * 100)}% shorter, same easy pace.`
@@ -2164,7 +2229,7 @@ export function extraRunOffer(p0: Profile, w: number, logs: Log[]): { n: 1 | 2; 
   const cur = p.extraRuns?.n ?? 0
   if (cur >= 2 || blockNum(p, Math.max(0, w)) === 0) return null
   if (p.extraNo && (p.extraNo.n >= EXTRA_NO_MAX || w - p.extraNo.w < EXTRA_ASK_AGAIN)) return null
-  if (deloadWeek(p, w) || [0, 1, -1].includes(weeksToRace(p, w) ?? 9) || comeback(p, logs, w) || walkStage(p, logs, refDate(p, w)) != null) return null
+  if (deloadWeek(p, w) || deloadWeek(p, w + 1) || [0, 1, -1].includes(weeksToRace(p, w) ?? 9) || comeback(p, logs, w) || walkStage(p, logs, refDate(p, w)) != null) return null
   const runIds = sessionsFor(p).filter((id) => META[id].kind === 'run')
   const did = (k: number) => logs.filter((l) => l.type === 'run' && l.week === k).length >= runIds.length
   if (!did(w - 1) || !did(w - 2)) return null

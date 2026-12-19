@@ -32,6 +32,9 @@ export interface Profile {
   // deload weeks brought forward by the fatigue check (at: the day it fired, v1.8 beta 6). left: planned sessions still to
   // do that week when it fired (Dec 18, 2026): 2 or fewer keeps next week's calendar deload (plan.ts deloadWeek)
   deloads?: { w: number; why: string; at?: string; left?: number }[]
+  // Founder, Dec 19, 2026: the calendar deload (week 4 of a block) runs only when needed. deloadNeed: the weeks it runs
+  // because a need signal showed in the 2 weeks before it (plan.ts deloadNeedDue). Without one, it runs after 8 weeks.
+  deloadNeed?: { w: number; why: string }[]
   // Founder, Dec 18, 2026 (CHG-16): "Still tired" fired on day `on` (ISO). For 7 days: no load increases, intervals run
   // easy (coach.ts easyOnly). n: the tired or sore check-ins that fired it; why: over 14 days, or right after a deload
   stillTired?: { on: string; n: number; why: 'streak' | 'deload' }

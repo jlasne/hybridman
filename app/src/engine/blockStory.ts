@@ -4,7 +4,7 @@
 import { byId } from '../data/exercises'
 import { dateOf, fmtDur, fmtShort } from './dates'
 import { raceLabelOf, WALK_STAGES, walkStage, weeksToRace } from './coach'
-import { blockKind, blockPos, deloadKind, maintenance, maintPhase, planFor, program, racePhase, rampNow, weekPlan } from './plan'
+import { blockKind, blockPos, deloadKind, isDeload, maintenance, maintPhase, planFor, program, racePhase, rampNow, weekPlan } from './plan'
 import type { Log, PlannedSession, Profile } from './types'
 
 export interface StoryWeek {
@@ -128,6 +128,8 @@ export function blockStory(p0: Profile, w: number, logs: Log[] = []): BlockStory
       // Founder, Dec 18, 2026: a planned deload keeps the same weights; an early one runs at 80%
       line: `${dk === 'early' ? 'Brought forward: your recovery asked for it. Half the sets at 80% loads' : 'Half the sets, same weights'}${n.runs ? ', shorter runs' : ''}. Your body absorbs the work: this is where the gains show.`,
     }
+    // Dec 19, 2026: the last week of a block turns into a deload only when her recovery asks for it (plan.ts deloadNeedDue)
+    if (isDeload(px, x)) return { ...base, tag: 'Build', line: 'One more build week, or a deload if your recovery asks for it.', easy: false }
     const i = b++
     if (ramp) return { ...base, tag: 'Ramp', line: `Ramping in, step ${ramp.k + 1} of ${ramp.weeks}: the load builds up gently after your goal change.`, easy: false }
     const liftLines = heavy
