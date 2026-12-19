@@ -119,6 +119,20 @@ const gapLabel = (s) => (/corrig/i.test(s) ? 'Corrigé' : /nettoy/i.test(s) ? '�
 const openGaps = (d) => d.gaps.filter((g) => gapKind(g.state) !== 'ok')
 const total = domains.reduce((a, d) => a + d.rules.length, 0)
 
+// ---------- the blind spots file (angles-morts.md): what the coach misses, fixed or to decide ----------
+function parseBlind(file) {
+  const src = readFileSync(join(DIR, file), 'utf8').split('\n')
+  const { pre, out } = sections(src.slice(1), 2)
+  const t = blocks(out[0]?.lines ?? []).find((b) => b.t === 'table')
+  const items = (t?.rows ?? []).map((r) => ({ n: r[0], dom: r[1], title: r[2], miss: r[3], fix: r[4], prio: Number(r[5]) || 3, state: r[6] ?? '' }))
+  return { intro: blocks(pre), items }
+}
+const blind = readdirSync(DIR).includes('angles-morts.md') ? parseBlind('angles-morts.md') : null
+const blindOpen = blind ? blind.items.filter((b) => gapKind(b.state) !== 'ok').sort((a, b) => a.prio - b.prio || a.n - b.n) : []
+const blindDone = blind ? blind.items.filter((b) => gapKind(b.state) === 'ok') : []
+const blindCard = (b) => `<article class="card blind"><div class="id"><span>#${esc(b.n)}</span><a class="ref" href="#${esc(b.dom)}">${esc(b.dom)}</a>${gapKind(b.state) === 'ok' ? '' : `<span class="prio p${b.prio}">Priorité ${b.prio}</span>`}<span class="badge ${gapKind(b.state)}">${esc(gapKind(b.state) === 'ok' ? b.state : 'À décider')}</span></div>
+<h3>${inline(b.title)}</h3><dl><dt>Ce qu'on rate</dt><dd>${inline(b.miss)}</dd><dt>${gapKind(b.state) === 'ok' ? 'Corrigé par' : 'Proposition'}</dt><dd>${inline(b.fix)}</dd></dl></article>`
+
 // ---------- views ----------
 const MAIN = ['Quand', 'Le coach fait']
 const ruleCard = (d, r) => {
@@ -168,13 +182,24 @@ const journeyView = (j) => `<section class="view" data-v="PAR" hidden>
   </div>`).join('')}
 </div></div></section>`
 
+const blindView = (bl) => `<section class="view" data-v="AMO" hidden>
+<div class="band"><div class="wrap">
+  <p class="mut eyebrow">Angles morts · progression, course, musculation</p><h1>Ce que le coach rate encore</h1>
+  <div class="lead">${renderBlocks(bl.intro)}</div>
+  <div class="stats"><div><b>${bl.items.length}</b>angles morts</div><div><b>${blindDone.length}</b>corrigés</div><div><b>${blindOpen.length}</b>à décider</div></div>
+  <nav class="secs" aria-label="Sections"><a href="#AMO/ouverts">À décider</a><a href="#AMO/corriges">Corrigés</a></nav>
+</div></div>
+<div class="band alt" id="AMO/ouverts"><div class="wrap"><h2>À décider</h2><div class="rules">${blindOpen.map(blindCard).join('')}</div></div></div>
+<div class="band" id="AMO/corriges"><div class="wrap"><h2>Corrigés</h2><div class="rules">${blindDone.map(blindCard).join('')}</div></div></div>
+</section>`
+
 const overview = `<section class="view" data-v="home">
 <div class="band"><div class="wrap hero">
   <div>
     <p class="mut eyebrow">Hybridman · version du ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
     <h1>Règles du coach</h1>
     <p class="lead">Toutes les règles que le coach applique, domaine par domaine, relues contre le code de l'app. Chaque règle garde son numéro, même quand elle évolue.</p>
-    <div class="stats"><div><b>${total}</b>règles</div><div><b>${domains.length}</b>domaines</div><div><b>${journeys?.people.length ?? 0}</b>parcours</div><div><b>${domains.reduce((a, d) => a + openGaps(d).length, 0)}</b>écarts ouverts</div></div>
+    <div class="stats"><div><b>${total}</b>règles</div><div><b>${domains.length}</b>domaines</div><div><b>${journeys?.people.length ?? 0}</b>parcours</div><div><b>${domains.reduce((a, d) => a + openGaps(d).length, 0)}</b>écarts ouverts</div>${blind ? `<div><b>${blindOpen.length}</b>angles morts à décider</div>` : ''}</div>
   </div>
   <div class="search big"><input type="search" id="gq" placeholder="Chercher une règle : décharge, douleur…" aria-label="Chercher dans toutes les règles"><span class="mut" id="gcnt"></span></div>
 </div></div>
@@ -184,11 +209,16 @@ const overview = `<section class="view" data-v="home">
   <div class="dgrid">${domains.map((d) => `<a class="card dcard" href="#${d.code}"><span class="id">${d.code}</span><h3>${esc(d.name)}</h3><p class="mut">${esc(plain(d.intro.find((b) => b.t === 'p')?.text ?? '').split(/(?<=\.)\s/)[0])}</p><span class="dstats"><b>${d.rules.length}</b> règles${openGaps(d).length ? ` · <span class="red">${openGaps(d).length} à revoir</span>` : ''}</span></a>`).join('')}
   ${journeys ? `<a class="card dcard par" href="#PAR"><span class="id">PAR</span><h3>Parcours</h3><p class="mut">${journeys.people.map((p) => `${esc(p.name)} (${esc(p.tag.toLowerCase())})`).join(', ')} suivis 12 semaines avec le moteur.</p><span class="dstats"><b>${journeys.people.length}</b> membres types</span></a>` : ''}</div>
 </div></div>
-<div class="band" id="decider"><div class="wrap">
+${blind ? `<div class="band" id="angles"><div class="wrap">
+  <h2>Angles morts</h2><p class="mut">${blindDone.length} corrigés, ${blindOpen.length} à décider. Les priorités 1 :</p>
+  <div class="rules">${blindOpen.filter((b) => b.prio === 1).map(blindCard).join('')}</div>
+  <p style="margin-top:14px"><a href="#AMO">Voir les ${blind.items.length} angles morts</a></p>
+</div></div>` : ''}
+${domains.some((d) => openGaps(d).length) ? `<div class="band alt" id="decider"><div class="wrap">
   <h2>Écarts ouverts</h2><p class="mut">Les points où le code, la doc ou les textes de l'app ne disent pas la même chose. Classés par domaine.</p>
   ${domains.filter((d) => openGaps(d).length).map((d) => `<h3 class="gh"><a href="#${d.code}/ecarts">${d.code} · ${esc(d.name)}</a></h3><div class="gaps">${gapList(d, openGaps(d))}</div>`).join('')}
-</div></div>
-<div class="band alt"><div class="wrap">
+</div></div>` : ''}
+<div class="band${blind && domains.some((d) => openGaps(d).length) ? '' : ' alt'}"><div class="wrap">
   <h2>Comment lire une fiche</h2>
   ${table(['Champ', "Ce qu'il dit"], [['Quand', 'La situation qui déclenche la règle'], ['Le coach fait', 'Ce qui se passe, avec les chiffres'], ['Source', 'Lettre Hybridman, étude, ou décision du fondateur avec la date'], ['Écran', 'Où la membre le voit dans l\'app'], ['Code', 'Le fichier où la règle vit, pour l\'équipe technique']])}
   <p class="mut" style="margin-top:14px">Source unique : le dossier docs/coaching de l'app. Cette page en est la version de lecture, générée par scripts/coaching-page.mjs.</p>
@@ -259,6 +289,8 @@ tr:last-child td{border-bottom:0}
 .gh{font-size:20px;margin:18px 0 10px}.gh a{color:var(--ink);text-decoration:none}
 .badge{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
 .badge.ok{background:#1a1f12;color:var(--lime)}.badge.open{background:#2a1714;color:var(--red)}.badge.clean{background:#2a2213;color:var(--amber)}
+.blind .id{flex-wrap:wrap;gap:10px;align-items:center}.blind .badge{margin-left:auto}
+.prio{font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--bg3);color:var(--mut)}.prio.p1{color:var(--red);background:#2a1714}.prio.p2{color:var(--amber);background:#2a2213}
 .num{font:800 22px/1.1 "Barlow Condensed",sans-serif;color:var(--mut)}
 @media(max-width:560px){.gap{grid-template-columns:minmax(0,1fr)}.gap .num{display:none}}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:14px}
@@ -314,7 +346,7 @@ new MutationObserver(()=>0)
 for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i++;c.dataset.l=c.closest('table').tHead?.rows[0].cells[i]?.textContent||''}
 route()`
 
-const nav = `<a class="chip" data-v="home" href="#">Vue d'ensemble</a>${domains.map((d) => `<a class="chip" data-v="${d.code}" href="#${d.code}">${esc(d.name.split(',')[0])} <small>${d.rules.length}</small></a>`).join('')}${journeys ? '<a class="chip" data-v="PAR" href="#PAR">Parcours</a>' : ''}`
+const nav = `<a class="chip" data-v="home" href="#">Vue d'ensemble</a>${domains.map((d) => `<a class="chip" data-v="${d.code}" href="#${d.code}">${esc(d.name.split(',')[0])} <small>${d.rules.length}</small></a>`).join('')}${journeys ? '<a class="chip" data-v="PAR" href="#PAR">Parcours</a>' : ''}${blind ? `<a class="chip" data-v="AMO" href="#AMO">Angles morts <small>${blindOpen.length}</small></a>` : ''}`
 const html = `<title>Règles du coach</title>
 <meta name="claude:search" content="Carte des ${total} règles du coach de l'app Hybridman, domaine par domaine : échauffement, musculation, course, compétition, charge, sécurité, semaine, nutrition. Chaque règle a son numéro, ses chiffres, sa source et son écran. Quatre parcours de membres types sur 12 semaines montrent les règles en situation.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -322,7 +354,7 @@ const html = `<title>Règles du coach</title>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>${CSS}</style>
 <header class="top"><nav class="scroll" id="nav" aria-label="Domaines">${nav}</nav></header>
-<main>${overview}${domains.map(domainView).join('')}${journeys ? journeyView(journeys) : ''}</main>
+<main>${overview}${domains.map(domainView).join('')}${journeys ? journeyView(journeys) : ''}${blind ? blindView(blind) : ''}</main>
 <footer class="band"><div class="wrap">Hybridman · Règles du coach · ${total} règles, ${domains.length} domaines. Source : docs/coaching dans le dépôt de l'app.</div></footer>
 <script>${JS}</script>`
 

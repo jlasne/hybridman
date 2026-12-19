@@ -52,6 +52,7 @@ export interface Profile {
   target?: Target // the target chosen when there is no competition (onboarding Target step)
   body?: BodyStats // sex, age, height, weight, goal weight: for the calorie and protein target. Stays on the phone, never sent to support
   run?: RunAnswer // the numbers guide: how long she can run non-stop. Mapped onto runBase and fiveK (guide.ts runAnswer)
+  fiveKAt?: string // Dec 19, 2026: ISO day fiveK last changed (store.tsx patch). Interval paces learned from training count from it
   fiveKSkip?: true // the numbers guide: "I don't know" on the 5 km time. Runs by feel, never asked again
   runWeek?: number | null // the numbers guide (Dec 16, 2026): km she runs a week now (her starting point). null: "I don't know"
   guided?: string // ISO date the numbers guide was finished (guide.ts guidePatch): never asked again, even when the week changes

@@ -146,6 +146,10 @@ const pe = (p: Profile, w: number, logs: Log[], id: 'lower' | 'upper' = 'lower')
 {
   ok('max-effort intervals: one rep less', intervalTune([run(W - 1, 2, 'intervals', 50, 8, 10)])?.reps === -1)
   ok('2 easy interval sessions: 1.5% faster', intervalTune([run(W - 2, 2, 'intervals', 50, 8, 6), run(W - 1, 2, 'intervals', 50, 8, 6)])?.paceK === 0.985)
+  const ivs = (rpes: number[], from = W - 8) => rpes.map((r, i) => run(from + i, 2, 'intervals', 50, 8, r, { key: `${from + i}:intervals` }))
+  ok('19 Dec: paces keep following: 4 easy sessions, 3% faster; 10, 6% (the cap)', intervalTune(ivs([6, 6, 6, 6]))?.paceK === 0.9702 && intervalTune(ivs([6, 6, 6, 6, 6, 6, 6, 6, 6, 6]))?.paceK === 0.94, [intervalTune(ivs([6, 6, 6, 6]))?.paceK])
+  ok('19 Dec: a normal session keeps the faster pace, a maximal one steps back 1.5%', intervalTune(ivs([6, 6, 8]))?.paceK === 0.985 && /1\.5% faster than your 5K/.test(intervalTune(ivs([6, 6, 8]))!.why) && intervalTune(ivs([6, 6, 10]))?.paceK === 1 && intervalTune(ivs([6, 6, 10]))?.reps === -1)
+  ok('19 Dec: a new 5K time restarts the count', intervalTune(ivs([6, 6, 6, 6]), dIso(W - 5, 0)) === null)
 }
 // 9. Race taper
 {

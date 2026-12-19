@@ -336,14 +336,27 @@ export function learnedEasyPace(p: Profile, logs: Log[]): { pace: number; n: num
   return { pace, n: runs.length }
 }
 
-/** Interval tuning from the last interval sessions. */
-export function intervalTune(logs: Log[]): { paceK: number; reps: number; why: string } | null {
-  const iv = logs.filter((l): l is RunLog => l.type === 'run' && l.sessionId === 'intervals' && l.stage == null && !l.easy).sort((a, b) => a.date.localeCompare(b.date))
+/** Dec 19, 2026: quality paces follow her training from her last 5K time: 1.5% faster for every 2 sessions in a row at
+ *  6.5/10 or easier, back 1.5% after a maximal one, 6% faster at most until she logs a new 5K. */
+export const PACE_STEP = 0.985
+export const PACE_MAX = 0.94
+/** Interval tuning from the interval sessions since her last 5K time (since, ISO day). */
+export function intervalTune(logs: Log[], since?: string): { paceK: number; reps: number; why: string } | null {
+  const iv = logs.filter((l): l is RunLog => l.type === 'run' && l.sessionId === 'intervals' && l.stage == null && !l.easy && (!since || l.date >= since)).sort((a, b) => a.date.localeCompare(b.date))
   const last = iv[iv.length - 1]
   if (!last) return null
-  if (last.rpe >= 9.5) return { paceK: 1, reps: -1, why: 'Your last intervals felt maximal: 1 fewer rep, same pace. Finishing every rep at the target builds more speed than failing the last one.' }
-  const two = iv.slice(-2)
-  if (two.length === 2 && two.every((l) => l.rpe <= 6.5)) return { paceK: 0.985, reps: 0, why: 'Your last 2 interval sessions felt 6/10 or easier: reps 1.5% faster. Log a 5K result to reset every pace.' }
+  let k = 1, streak = 0, gained = false
+  for (const l of iv) {
+    gained = false
+    if (l.rpe <= 6.5 && ++streak === 2) { k = Math.max(PACE_MAX, k * PACE_STEP); streak = 0; gained = true }
+    else if (l.rpe >= 9.5) { k = Math.min(1, k / PACE_STEP); streak = 0 }
+    else if (l.rpe > 6.5) streak = 0
+  }
+  k = Math.round(k * 10000) / 10000
+  const pct = Math.round((1 - k) * 1000) / 10
+  if (last.rpe >= 9.5) return { paceK: k, reps: -1, why: `Your last intervals felt maximal: 1 fewer rep${k < 1 ? `, paces ${pct}% faster than your 5K` : ', same pace'}. Finishing every rep at the target builds more speed than failing the last one.` }
+  if (gained) return { paceK: k, reps: 0, why: `Your last 2 interval sessions felt 6/10 or easier: paces ${pct}% faster than your 5K. Log a 5K result to reset every pace.` }
+  if (k < 1) return { paceK: k, reps: 0, why: `Your interval paces are ${pct}% faster than your 5K: your sessions showed it. Log a 5K result to reset every pace.` }
   return null
 }
 

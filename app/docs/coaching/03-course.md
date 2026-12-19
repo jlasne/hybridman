@@ -260,12 +260,14 @@ Les échauffements des courses sont décrits dans [01-echauffement.md](01-echauf
 ### COU-19 · Réglage du fractionné
 - **Quand** : une course de qualité de construction ou d'affûtage, après au moins 1 qualité enregistrée hors décharge.
 - **Le coach fait** :
-  - Dernière qualité notée 9,5/10 ou plus : 1 répétition de moins, même allure. Note : "Your last intervals felt maximal: 1 fewer rep, same pace."
-  - 2 dernières qualités notées 6,5/10 ou moins : allure 1,5 % plus rapide. Note : "Log a 5K result to reset every pace."
-  - Une qualité faite en footing ne compte pas.
-- **Source** : Non précisée dans le code.
+  - Les allures de qualité suivent l'entraînement depuis son dernier temps sur 5 km (19 déc. 2026) : 1,5 % plus rapides à chaque paire de qualités notées 6,5/10 ou moins, cumulées.
+  - Dernière qualité notée 9,5/10 ou plus : 1 répétition de moins, et l'allure revient de 1,5 %. Note : "Your last intervals felt maximal: 1 fewer rep, 1,5 % de moins"
+  - Plafond : 6 % plus rapide que le 5K tant qu'aucun nouveau 5K n'est noté. Note : "Log a 5K result to reset every pace."
+  - Un nouveau temps sur 5 km (Progress, Profile, guide) remet le compte à zéro (`fiveKAt`).
+  - Une qualité faite en footing ne compte pas. Exemple : 4 qualités faciles de suite → allures 3 % plus rapides (avant : 1,5 %, puis retour à 0 dès une séance à 7/10).
+- **Source** : Non précisée dans le code. Cumul : audit du 19 déc. 2026, les allures restaient figées sur le 5K de l'inscription.
 - **Écran** : séance (note du coach).
-- **Code** : `src/engine/coach.ts` (`intervalTune`), `src/engine/plan.ts` (`intervalsPlan`).
+- **Code** : `src/engine/coach.ts` (`intervalTune`, `PACE_STEP`, `PACE_MAX`), `src/engine/plan.ts` (`intervalsPlan`), `src/store.tsx` (`fiveKAt`).
 
 ### COU-20 · Course-marche
 - **Quand** : réponse "10 to 30 min" ou "Under 10 min" à "How long can you run non-stop?", au guide des chiffres ou dans Profile.

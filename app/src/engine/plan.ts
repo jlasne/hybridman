@@ -1210,7 +1210,7 @@ function intervalsPlan(p: Profile, w: number, logs: Log[], deload: boolean, wtr:
   let reps = repsOf(spec)
   let paceK = 1
   // Deload-week intervals are relaxed by design: they never tune the next build week
-  const tune = back ? null : intervalTune(logs.filter((l) => l.week < w && !deloadWeek(p, l.week)))
+  const tune = back ? null : intervalTune(logs.filter((l) => l.week < w && !deloadWeek(p, l.week)), p.fiveKAt)
   if (tune) { reps += tune.reps; paceK = tune.paceK; notes.push({ k: 'tune', text: tune.why }) }
   if (back) { reps -= 1; notes.push({ k: 'return', text: 'First quality run after your break: a threshold run, 1 fewer rep.' }) }
   if (wtr === 1) { reps -= 1; notes.push({ k: 'taper', text: 'Race next week: your race-pace session, 1 fewer rep. You stay sharp without adding fatigue.' }) }

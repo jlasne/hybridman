@@ -53,7 +53,8 @@ function reduce(s: AppState, a: Action): AppState {
   switch (a.t) {
     // the sign-up visit is the first habit sample (coach messages, spec 2.1)
     case 'profile': return { ...EMPTY, profile: { ...a.p, block4: a.p.block4 ?? 0 }, ...(a.n ? { nutrition: a.n } : {}), nudge: recordOpen(undefined, localStamp(new Date())) }
-    case 'patch': return s.profile ? { ...s, profile: { ...s.profile, ...a.p } } : s
+    // Dec 19, 2026: a new 5K time dates itself (fiveKAt): the interval paces learned from training restart from it
+    case 'patch': return s.profile ? { ...s, profile: { ...s.profile, ...a.p, ...('fiveK' in a.p && a.p.fiveK !== s.profile.fiveK ? { fiveKAt: iso(todayLocal()) } : {}) } } : s
     case 'log': return dropDraft({ ...s, logs: [...s.logs.filter((l) => l.key !== a.log.key), a.log] }, a.log.key) // a logged session leaves no draft
     case 'week': return { ...s, weeks: { ...s.weeks, [a.w]: a.ov } }
     case 'seen': return s.weeks[a.w] ? { ...s, weeks: { ...s.weeks, [a.w]: { ...s.weeks[a.w], seen: true } } } : s
