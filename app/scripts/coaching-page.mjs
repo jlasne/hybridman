@@ -114,7 +114,7 @@ function parseJourneys(file) {
 const files = readdirSync(DIR).filter((f) => /^\d\d-.*\.md$/.test(f)).sort()
 const domains = files.filter((f) => !f.startsWith('09-')).map(parseDomain)
 const journeys = files.includes('09-parcours.md') ? parseJourneys('09-parcours.md') : null
-const gapKind = (s) => (/corrig/i.test(s) ? 'ok' : /nettoy/i.test(s) ? 'clean' : 'open')
+const gapKind = (s) => (/corrig|clos/i.test(s) ? 'ok' : /nettoy/i.test(s) ? 'clean' : 'open')
 const gapLabel = (s) => (/corrig/i.test(s) ? 'Corrigé' : /nettoy/i.test(s) ? 'À nettoyer' : 'À décider')
 const openGaps = (d) => d.gaps.filter((g) => gapKind(g.state) !== 'ok')
 const total = domains.reduce((a, d) => a + d.rules.length, 0)
@@ -131,7 +131,7 @@ const blind = readdirSync(DIR).includes('angles-morts.md') ? parseBlind('angles-
 const blindOpen = blind ? blind.items.filter((b) => gapKind(b.state) !== 'ok').sort((a, b) => a.prio - b.prio || a.n - b.n) : []
 const blindDone = blind ? blind.items.filter((b) => gapKind(b.state) === 'ok') : []
 const blindCard = (b) => `<article class="card blind"><div class="id"><span>#${esc(b.n)}</span><a class="ref" href="#${esc(b.dom)}">${esc(b.dom)}</a>${gapKind(b.state) === 'ok' ? '' : `<span class="prio p${b.prio}">Priorité ${b.prio}</span>`}<span class="badge ${gapKind(b.state)}">${esc(gapKind(b.state) === 'ok' ? b.state : 'À décider')}</span></div>
-<h3>${inline(b.title)}</h3><dl><dt>Ce qu'on rate</dt><dd>${inline(b.miss)}</dd><dt>${gapKind(b.state) === 'ok' ? 'Corrigé par' : 'Proposition'}</dt><dd>${inline(b.fix)}</dd></dl></article>`
+<h3>${inline(b.title)}</h3><dl><dt>Ce qu'on rate</dt><dd>${inline(b.miss)}</dd><dt>${/clos/i.test(b.state) ? 'Décision' : gapKind(b.state) === 'ok' ? 'Corrigé par' : 'Proposition'}</dt><dd>${inline(b.fix)}</dd></dl></article>`
 
 // ---------- views ----------
 const MAIN = ['Quand', 'Le coach fait']
@@ -186,11 +186,11 @@ const blindView = (bl) => `<section class="view" data-v="AMO" hidden>
 <div class="band"><div class="wrap">
   <p class="mut eyebrow">Angles morts · progression, course, musculation</p><h1>Ce que le coach rate encore</h1>
   <div class="lead">${renderBlocks(bl.intro)}</div>
-  <div class="stats"><div><b>${bl.items.length}</b>angles morts</div><div><b>${blindDone.length}</b>corrigés</div><div><b>${blindOpen.length}</b>à décider</div></div>
-  <nav class="secs" aria-label="Sections"><a href="#AMO/ouverts">À décider</a><a href="#AMO/corriges">Corrigés</a></nav>
+  <div class="stats"><div><b>${bl.items.length}</b>angles morts</div><div><b>${blindDone.length}</b>corrigés ou clos</div><div><b>${blindOpen.length}</b>à décider</div></div>
+  <nav class="secs" aria-label="Sections"><a href="#AMO/ouverts">À décider</a><a href="#AMO/corriges">Corrigés ou clos</a></nav>
 </div></div>
 <div class="band alt" id="AMO/ouverts"><div class="wrap"><h2>À décider</h2><div class="rules">${blindOpen.map(blindCard).join('')}</div></div></div>
-<div class="band" id="AMO/corriges"><div class="wrap"><h2>Corrigés</h2><div class="rules">${blindDone.map(blindCard).join('')}</div></div></div>
+<div class="band" id="AMO/corriges"><div class="wrap"><h2>Corrigés ou clos</h2><div class="rules">${blindDone.map(blindCard).join('')}</div></div></div>
 </section>`
 
 const overview = `<section class="view" data-v="home">
@@ -210,7 +210,7 @@ const overview = `<section class="view" data-v="home">
   ${journeys ? `<a class="card dcard par" href="#PAR"><span class="id">PAR</span><h3>Parcours</h3><p class="mut">${journeys.people.map((p) => `${esc(p.name)} (${esc(p.tag.toLowerCase())})`).join(', ')} suivis 12 semaines avec le moteur.</p><span class="dstats"><b>${journeys.people.length}</b> membres types</span></a>` : ''}</div>
 </div></div>
 ${blind ? `<div class="band" id="angles"><div class="wrap">
-  <h2>Angles morts</h2><p class="mut">${blindDone.length} corrigés, ${blindOpen.length} à décider. Les priorités 1 :</p>
+  <h2>Angles morts</h2><p class="mut">${blindDone.length} corrigés ou clos, ${blindOpen.length} à décider. Les priorités 1 :</p>
   <div class="rules">${blindOpen.filter((b) => b.prio === 1).map(blindCard).join('')}</div>
   <p style="margin-top:14px"><a href="#AMO">Voir les ${blind.items.length} angles morts</a></p>
 </div></div>` : ''}
