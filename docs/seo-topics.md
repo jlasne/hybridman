@@ -14,7 +14,7 @@ How the 2 daily runs use it (docs/autopilot.md section 1):
 
 | # | Search (US, per month) | Page to write | Category |
 |---|---|---|---|
-| 1 | farmers carry (40,500), hyrox farmers carry weight (1,900), hyrox farmers carry (480) | HYROX farmers carry: weights, grip and pacing | stations |
+| 1 | farmers carry (40,500), hyrox farmers carry weight (1,900), hyrox farmers carry (480) | HYROX farmers carry: weights, grip and pacing | stations · published: /resources/stations/hyrox-farmers-carry |
 | 2 | hyrox training program (4,400), hyrox 12 week training plan (260) | HYROX 12-week training program, week by week | plans |
 | 3 | burpee broad jump (3,600), hyrox burpee broad jumps (590) | HYROX burpee broad jumps: the standard and how to pace 80 m | stations |
 | 4 | hyrox relay (1,900) | HYROX relay: 4 racers, the rules and who does what | side-by-side · new 2026-12-18 |

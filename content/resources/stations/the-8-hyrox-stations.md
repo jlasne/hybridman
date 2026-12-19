@@ -67,7 +67,7 @@ Legs, then body, then arms. Hold a stroke rate you could keep for twice the dist
 
 ## 6. Farmers carry, 200 m
 
-Grip tight, walk fast, stand tall. Set the kettlebells down once at most. HYROX's own tip: you can practise this one on your weekly grocery run.
+Grip tight, walk fast, stand tall. Set the kettlebells down once at most. HYROX's own tip: you can practise this one on your weekly grocery run. Weights, rules and penalties: [HYROX farmers carry](/resources/stations/hyrox-farmers-carry).
 
 ## 7. Sandbag lunges, 100 m
 

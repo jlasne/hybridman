@@ -1,7 +1,7 @@
 ---
 title: "HYROX sled push and sled pull: weights, rules and technique (2026)"
 description: "Both sleds cover 50 m in 4 lengths of 12.5 m. The push weighs 102, 152 or 202 kg with the sled, the pull 78, 103 or 153 kg."
-updated: "2026-12-18"
+updated: "2026-12-19"
 cover: "/covers/hyrox-sled-push-and-pull.jpg"
 order: 3
 format: "answer"
@@ -21,7 +21,7 @@ faq:
   - q: "How far is the HYROX sled push and pull?"
     a: "50 m each, as 4 lengths of 12.5 m. The whole sled must cross the 12.5 m line before you change direction."
   - q: "How long does the sled push take in HYROX?"
-    a: "In a 2025 study of 11 athletes, the sled push took a median of 128 seconds and the sled pull 155 seconds. They were the 2 fastest stations."
+    a: "In a 2025 study of 11 athletes, the sled push took a median of 2.1 minutes and the sled pull 2.6 minutes. They were the 2 fastest stations."
   - q: "Can you sit down on the HYROX sled pull?"
     a: "No. You stay standing inside your Racers Box. Sitting, kneeling or stepping on the box line is a fault: a warning first, then 15 seconds each."
   - q: "Is chalk allowed on the sled?"
@@ -72,7 +72,7 @@ All weights include the sled. Source: the official HYROX Singles Rulebook 26/27.
 
 **Pull:** lean back, drive with your legs, then pull with your arms. Lay the rope behind you so it stays in your lane.
 
-In the Brandt 2025 study, the heaviest stations were the fastest. The sled push took a median of 128 seconds and the pull 155 seconds. Your sleds last about 2 to 3 minutes, so treat each one as a hard effort, not a pace.
+In the Brandt 2025 study, the heaviest stations were the fastest. The sled push took a median of 2.1 minutes and the pull 2.6 minutes. Your sleds last about 2 to 3 minutes, so treat each one as a hard effort, not a pace.
 
 ## Train it with no HYROX sled
 
@@ -82,4 +82,4 @@ In the Brandt 2025 study, the heaviest stations were the fastest. The sled push 
 
 Every other station and load is in [the 8 HYROX stations](/resources/stations/the-8-hyrox-stations) and [HYROX weights](/resources/tools/hyrox-weights).
 
-> Fun fact: the sled push is the heaviest load in HYROX, yet in the Brandt study it was the fastest station of all 8, at a median of 128 seconds.
+> Fun fact: the sled push is the heaviest load in HYROX, yet in the Brandt study it was the fastest station of all 8, at a median of 2.1 minutes.
