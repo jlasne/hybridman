@@ -13,7 +13,7 @@ Every issue, sent or scheduled. Never repeat a topic in this list.
 | 1 | 2026-12-06 | Can 1 lift make you a faster runner? | Heavy strength training and running economy | 1 | 1 | 100% | 0% | 0 | 0 |
 | 2 | 2026-12-09 | Want a faster sprint? Go to bed earlier | Sleep extension and sprint speed | 1 | 1 | 100% | 0% | 0 | 0 |
 | 3 | 2026-12-13 | Is HYROX harder than a marathon? | HYROX vs marathon heart rate, race-order session | 14 | 12 | 33% | 0% | 0 | 0 |
-| 4 | 2026-12-16 | 4 x 4 minutes: the run session that raised VO2max 7% | 4 x 4 intervals and VO2max, 2027 World Championships | 8 (scheduled) | | | | | |
+| 4 | 2026-12-16 | 4 x 4 minutes: the run session that raised VO2max 7% | 4 x 4 intervals and VO2max, 2027 World Championships | 8 | 8 | 88% (still moving) | 0% (still moving) | 0 | 0 |
 
 ## 2026-12-16 (first review, before issue 5)
 
