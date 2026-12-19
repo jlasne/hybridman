@@ -20,7 +20,7 @@ How the 2 daily runs use it (docs/autopilot.md section 1):
 | 4 | hyrox relay (1,900) | HYROX relay: 4 racers, the rules and who does what | side-by-side · new 2026-12-18 |
 | 5 | hyrox rules (1,600), hyrox penalties (210) | HYROX rules: penalties, no-reps and what gets you disqualified | made-for-you · new 2026-12-18 |
 | 6 | hyrox simulation (1,300), hyrox simulation workout (210), hyrox at home workout (110) | HYROX simulation workout: a full race at home or in the gym | plans |
-| 7 | hyrox youngstars (1,000) | HYROX Youngstars: ages, distances and weights for kids and teens | made-for-you · new 2026-12-18 |
+| 7 | hyrox youngstars (1,000) | HYROX Youngstars: ages, distances and weights for kids and teens | made-for-you · new 2026-12-18 · published: /resources/made-for-you/hyrox-youngstars |
 | 8 | protein for runners (880), best protein for runners (110), protein for endurance athletes (110) | How much protein do runners need? | made-for-you |
 | 9 | hyrox age groups (720), hyrox rankings (320) | HYROX age groups and rankings explained | made-for-you |
 | 10 | hyrox elite 15 (480) | HYROX Elite 15: who races and how to qualify | made-for-you · new 2026-12-18 |

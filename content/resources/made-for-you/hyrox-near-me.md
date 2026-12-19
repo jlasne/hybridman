@@ -53,7 +53,7 @@ Open find-my-race. The filters run in this order:
 1. **Continent:** Africa, Asia-Pacific, Europe, North America, South America.
 2. **Country or region:** 30 options, from Argentina to Vietnam.
 3. **City:** about 60 cities, like London, Paris, New York and Hong Kong.
-4. **Adults or Youngstars:** Youngstars is the kids' race.
+4. **Adults or Youngstars:** Youngstars is the kids' race. See [HYROX Youngstars: ages, distances and weights](/resources/made-for-you/hyrox-youngstars).
 
 Then press "Apply". Each card shows the city code and the race dates. Some show "Date coming soon!", like New York on 16 Dec 2026.
 
